@@ -700,11 +700,6 @@ fun RoomifySidebar(
                         }
                     }
                 }
-                                }
-                            }
-                        }
-                    }
-                }
 
                 Spacer(Modifier.height(24.dp))
 
