@@ -148,11 +148,9 @@ fun OwnerDashboardScreen(
                                 OwnerSidebarNavItem("Messages", Icons.Default.Message, selectedTab == 3) { selectedTab = 3 }
                                 OwnerSidebarNavItem("Analytics", Icons.AutoMirrored.Filled.TrendingUp, selectedTab == 4) {
                                     selectedTab = 4
-                                    onViewAnalytics()
                                 }
                                 OwnerSidebarNavItem("Finances", Icons.Default.Payments, selectedTab == 5) {
                                     selectedTab = 5
-                                    onViewFinances()
                                 }
                                 OwnerSidebarNavItem("Notified & Broadcast", Icons.Default.Notifications, selectedTab == 6) { selectedTab = 6 }
                                 OwnerSidebarNavItem("Supportive Agent", Icons.Default.Handshake, selectedTab == 7) { selectedTab = 7 }
@@ -319,13 +317,11 @@ fun OwnerDashboardScreen(
                             isCompact = isCompact,
                             onAddProperty = onAddProperty,
                             onViewAnalytics = {
-                                selectedTab = 4
-                                onViewAnalytics()
-                            },
+                                    selectedTab = 4
+                                },
                             onViewFinances = {
-                                selectedTab = 5
-                                onViewFinances()
-                            },
+                                    selectedTab = 5
+                                },
                             onManageSupportiveAgent = {
                                 selectedTab = 7
                             }
@@ -403,7 +399,6 @@ fun OwnerDashboardScreen(
                         .clickable {
                             showMoreSheet = false
                             selectedTab = 4
-                            onViewAnalytics()
                         },
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFFF8FAFC)
@@ -421,7 +416,6 @@ fun OwnerDashboardScreen(
                         .clickable {
                             showMoreSheet = false
                             selectedTab = 5
-                            onViewFinances()
                         },
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFFF8FAFC)
