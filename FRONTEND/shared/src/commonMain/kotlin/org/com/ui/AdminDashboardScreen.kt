@@ -30,7 +30,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.com.model.AdminStats
 import org.com.model.Booking
 import org.com.model.Room
@@ -100,54 +102,99 @@ fun AdminDashboardScreen(
         scope.launch {
             isLoading = true
             try {
-                val statsRes = RoomifyApi.getAdminStats()
-                if (statsRes.success && statsRes.data != null) {
+                // Fetch stats, properties, users, and bookings concurrently with 8s safety timeout
+                val statsDeferred = async {
+                    try {
+                        withTimeoutOrNull(8000) { RoomifyApi.getAdminStats() }
+                    } catch (e: Exception) { null }
+                }
+
+                val roomsDeferred = async {
+                    try {
+                        withTimeoutOrNull(8000) {
+                            // First fetch all admin properties (contains pending, verified, suspended, and rejected)
+                            val allRes = RoomifyApi.getAllAdminProperties()
+                            if (allRes.success && allRes.data != null) {
+                                allRes
+                            } else {
+                                RoomifyApi.getPendingProperties()
+                            }
+                        }
+                    } catch (e: Exception) { null }
+                }
+
+                val usersDeferred = async {
+                    try {
+                        withTimeoutOrNull(8000) { RoomifyApi.getAllUsers() }
+                    } catch (e: Exception) { null }
+                }
+
+                val bookingsDeferred = async {
+                    try {
+                        withTimeoutOrNull(8000) { RoomifyApi.getAllBookingsAdmin() }
+                    } catch (e: Exception) { null }
+                }
+
+                val logsDeferred = if (isSuperAdmin) async {
+                    try {
+                        withTimeoutOrNull(8000) { RoomifyApi.getSystemLogs() }
+                    } catch (e: Exception) { null }
+                } else null
+
+                val adminsDeferred = if (isSuperAdmin) async {
+                    try {
+                        withTimeoutOrNull(8000) { RoomifyApi.getAdministrators() }
+                    } catch (e: Exception) { null }
+                } else null
+
+                val statsRes = statsDeferred.await()
+                if (statsRes?.success == true && statsRes.data != null) {
                     stats = statsRes.data!!
                 }
 
-                val roomsRes = RoomifyApi.getPendingProperties()
-                val fetchedRooms = if (roomsRes.success && !roomsRes.data.isNullOrEmpty()) {
-                    roomsRes.data!!
-                } else {
-                    getSampleAllProperties()
-                }
-                properties = fetchedRooms
-
-                val usersRes = RoomifyApi.getAllUsers()
-                users = if (usersRes.success && !usersRes.data.isNullOrEmpty()) {
-                    usersRes.data!!
-                } else {
-                    getSampleUsers()
+                val roomsRes = roomsDeferred.await()
+                if (roomsRes?.success == true && roomsRes.data != null) {
+                    properties = roomsRes.data!!
+                } else if (properties.isEmpty()) {
+                    properties = getSampleAllProperties()
                 }
 
-                val bookingsRes = RoomifyApi.getAllBookingsAdmin()
-                bookings = if (bookingsRes.success && !bookingsRes.data.isNullOrEmpty()) {
-                    bookingsRes.data!!
-                } else {
-                    getSampleBookings()
+                val usersRes = usersDeferred.await()
+                if (usersRes?.success == true && usersRes.data != null) {
+                    users = usersRes.data!!
+                } else if (users.isEmpty()) {
+                    users = getSampleUsers()
+                }
+
+                val bookingsRes = bookingsDeferred.await()
+                if (bookingsRes?.success == true && bookingsRes.data != null) {
+                    bookings = bookingsRes.data!!
+                } else if (bookings.isEmpty()) {
+                    bookings = getSampleBookings()
                 }
 
                 if (isSuperAdmin) {
-                    val logsRes = RoomifyApi.getSystemLogs()
-                    logs = if (logsRes.success && !logsRes.data.isNullOrEmpty()) {
-                        logsRes.data!!
-                    } else {
-                        getSampleLogs()
+                    val logsRes = logsDeferred?.await()
+                    if (logsRes?.success == true && logsRes.data != null) {
+                        logs = logsRes.data!!
+                    } else if (logs.isEmpty()) {
+                        logs = getSampleLogs()
                     }
 
-                    val adminsRes = RoomifyApi.getAdministrators()
-                    admins = if (adminsRes.success && !adminsRes.data.isNullOrEmpty()) {
-                        adminsRes.data!!
-                    } else {
-                        getSampleAdmins()
+                    val adminsRes = adminsDeferred?.await()
+                    if (adminsRes?.success == true && adminsRes.data != null) {
+                        admins = adminsRes.data!!
+                    } else if (admins.isEmpty()) {
+                        admins = getSampleAdmins()
                     }
                 }
             } catch (e: Exception) {
-                properties = getSampleAllProperties()
-                users = getSampleUsers()
-                bookings = getSampleBookings()
-                logs = getSampleLogs()
-                admins = getSampleAdmins()
+                println("AdminDashboardScreen: Warning during data load: ${e.message}")
+                if (properties.isEmpty()) properties = getSampleAllProperties()
+                if (users.isEmpty()) users = getSampleUsers()
+                if (bookings.isEmpty()) bookings = getSampleBookings()
+                if (logs.isEmpty()) logs = getSampleLogs()
+                if (admins.isEmpty()) admins = getSampleAdmins()
             } finally {
                 isLoading = false
             }

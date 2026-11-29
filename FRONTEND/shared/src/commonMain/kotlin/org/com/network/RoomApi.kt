@@ -42,8 +42,12 @@ class RoomApi {
             "RoomApi: GET /api/rooms"
         )
 
+        val token = ApiClient.getToken()
         return client
             .get("rooms") {
+                if (!token.isNullOrBlank()) {
+                    header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                }
                 // Add cache buster to prevent stale data
                 parameter("t", currentTimeMillis())
             }
@@ -59,8 +63,12 @@ class RoomApi {
     suspend fun getMyProperties(): List<Room> {
         println("RoomApi: GET /api/rooms/my-properties")
         return try {
+            val token = ApiClient.getToken()
             client
                 .get("rooms/my-properties") {
+                    if (!token.isNullOrBlank()) {
+                        header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                    }
                     parameter("t", currentTimeMillis())
                 }
                 .body<List<Room>>()

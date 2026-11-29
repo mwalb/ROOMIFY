@@ -85,6 +85,12 @@ object ApiClient {
 
     val client = HttpClient {
 
+        install(io.ktor.client.plugins.HttpTimeout) {
+            requestTimeoutMillis = 15000
+            connectTimeoutMillis = 10000
+            socketTimeoutMillis = 15000
+        }
+
         install(ContentNegotiation) {
 
             json(
@@ -146,6 +152,10 @@ object ApiClient {
         return client
             .get {
                 url(endpoint)
+                val jwt = token
+                if (!jwt.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $jwt")
+                }
             }
             .body()
     }
@@ -167,6 +177,10 @@ object ApiClient {
         return client
             .post {
                 url(endpoint)
+                val jwt = token
+                if (!jwt.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $jwt")
+                }
 
                 if (body != null) {
                     contentType(ContentType.Application.Json)
@@ -193,6 +207,10 @@ object ApiClient {
         return client
             .put {
                 url(endpoint)
+                val jwt = token
+                if (!jwt.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $jwt")
+                }
 
                 if (body != null) {
                     contentType(ContentType.Application.Json)
@@ -218,6 +236,10 @@ object ApiClient {
         return client
             .delete {
                 url(endpoint)
+                val jwt = token
+                if (!jwt.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $jwt")
+                }
             }
             .body()
     }

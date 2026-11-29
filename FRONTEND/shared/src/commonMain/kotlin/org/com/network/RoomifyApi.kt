@@ -510,6 +510,15 @@ object RoomifyApi {
         }
     }
 
+    suspend fun getAllAdminProperties(): ApiResponse<List<Room>> {
+        return try {
+            val rooms = ApiClient.get<List<Room>>("rooms")
+            ApiResponse(success = true, data = rooms, message = "Properties retrieved")
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to fetch all properties")
+        }
+    }
+
     suspend fun getPendingProperties(): ApiResponse<List<Room>> {
         return try {
             ApiClient.get("rooms/admin/pending")
