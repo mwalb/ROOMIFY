@@ -1164,6 +1164,9 @@ fun App() {
                                     PostRoom(
                                         state = postRoomState,
                                         onPostModeChange = postRoomViewModel::onPostModeChange,
+                                        onPropertyNameChange = postRoomViewModel::onPropertyNameChange,
+                                        onUnitLabelChange = postRoomViewModel::onUnitLabelChange,
+                                        onCustomAdvanceMonthsChange = postRoomViewModel::onCustomAdvanceMonthsChange,
                                         onNumFloorsChange = postRoomViewModel::onNumFloorsChange,
                                         onUpdateFloorConfig = postRoomViewModel::updateFloorConfig,
                                         onAddRoomTemplate = postRoomViewModel::addRoomTemplate,
@@ -1175,6 +1178,11 @@ fun App() {
                                         onBulkUpdateUnits = postRoomViewModel::bulkUpdateUnits,
                                         onDeleteSelectedUnits = postRoomViewModel::deleteSelectedUnits,
                                         onUnitImagesSelected = postRoomViewModel::onUnitImagesSelected,
+                                        onOpenEditUnitModal = postRoomViewModel::onOpenEditUnitModal,
+                                        onUpdateIndividualUnit = postRoomViewModel::onUpdateIndividualUnit,
+                                        onCloseEditUnitModal = postRoomViewModel::onCloseEditUnitModal,
+                                        onAddSingleCustomUnit = postRoomViewModel::onAddSingleCustomUnit,
+                                        onDeleteUnitAt = postRoomViewModel::onDeleteUnitAt,
                                         onLocationModeChange = postRoomViewModel::onLocationModeChange,
                                         onManualAddressChange = postRoomViewModel::onManualAddressChange,
                                         onLatitudeChange = postRoomViewModel::onLatitudeChange,
@@ -1239,6 +1247,17 @@ fun App() {
                                         onOfficeFacesMainRoad = postRoomViewModel::onOfficeFacesMainRoadChange,
                                         onOfficePrivateToilet = postRoomViewModel::onOfficePrivateToiletChange,
                                         onOfficePriceIncludesTax = postRoomViewModel::onOfficePriceIncludesTaxChange,
+                                        onSaveDraft = {
+                                            postRoomViewModel.saveDraft(
+                                                context = platformContext,
+                                                onSuccess = {
+                                                    scope.launch { viewModel.loadRooms(force = true) }
+                                                },
+                                                onError = { error ->
+                                                    println("PostRoom SaveDraft Error: $error")
+                                                }
+                                            )
+                                        },
                                         onSubmit = {
                                             postRoomViewModel.submit(
                                                 context = platformContext,

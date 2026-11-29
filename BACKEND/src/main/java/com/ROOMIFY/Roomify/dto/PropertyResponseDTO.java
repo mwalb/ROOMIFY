@@ -25,6 +25,15 @@ public class PropertyResponseDTO {
     private String contactPhone;
     private String contactEmail;
     private String propertyType;
+    private String region;
+    private String district;
+    private String mtaa;
+    private Double distanceFromRoad;
+    private Integer rentAdvanceMonths;
+    private Boolean hasViewingFee;
+    private Double facilitationFee;
+    private Boolean ownerAuthorized;
+    private String status;
     private boolean hasVideo;
     private boolean hasContract;
     private String videoUrl;
@@ -33,6 +42,15 @@ public class PropertyResponseDTO {
     private LocalDateTime updatedAt;
     private List<Room> units = new ArrayList<>();
     private List<String> images = new ArrayList<>();
+    private List<String> amenities = new ArrayList<>();
+    private List<String> rules = new ArrayList<>();
+
+    // Calculated building availability metrics
+    private int totalUnits;
+    private int availableUnitsCount;
+    private int reservedUnitsCount;
+    private int rentedUnitsCount;
+    private int pendingUnitsCount;
 
     public PropertyResponseDTO() {}
 
@@ -46,14 +64,54 @@ public class PropertyResponseDTO {
         dto.setLongitude(p.getLongitude());
         dto.setOwnerId(p.getOwnerId());
         dto.setPropertyType(p.getPropertyType());
+        dto.setRegion(p.getRegion());
+        dto.setDistrict(p.getDistrict());
+        dto.setMtaa(p.getMtaa());
+        dto.setDistanceFromRoad(p.getDistanceFromRoad());
+        dto.setRentAdvanceMonths(p.getRentAdvanceMonths());
+        dto.setHasViewingFee(p.getHasViewingFee());
+        dto.setFacilitationFee(p.getFacilitationFee());
+        dto.setOwnerAuthorized(p.getOwnerAuthorized());
+        dto.setStatus(p.getStatus());
         dto.setHasVideo(p.isHasVideo());
         dto.setHasContract(p.isHasContract());
         dto.setVideoUrl(p.getVideoUrl());
         dto.setContractUrl(p.getContractUrl());
         dto.setCreatedAt(p.getCreatedAt());
         dto.setUpdatedAt(p.getUpdatedAt());
-        dto.setUnits(p.getUnits());
+        
+        List<Room> unitList = p.getUnits() != null ? p.getUnits() : new ArrayList<>();
+        dto.setUnits(unitList);
         dto.setImages(p.getImages() != null ? new ArrayList<>(p.getImages()) : new ArrayList<>());
+        dto.setAmenities(p.getAmenities() != null ? new ArrayList<>(p.getAmenities()) : new ArrayList<>());
+        dto.setRules(p.getRules() != null ? new ArrayList<>(p.getRules()) : new ArrayList<>());
+
+        // Automatic availability calculation from unit records
+        dto.setTotalUnits(unitList.size());
+        int availableCount = 0;
+        int reservedCount = 0;
+        int rentedCount = 0;
+        int pendingCount = 0;
+
+        for (Room unit : unitList) {
+            String st = unit.getStatus() != null ? unit.getStatus().trim().toUpperCase() : "AVAILABLE";
+            if ("AVAILABLE".equals(st) && unit.isAvailable()) {
+                availableCount++;
+            } else if ("RESERVED".equals(st)) {
+                reservedCount++;
+            } else if ("RENTED".equals(st)) {
+                rentedCount++;
+            } else if ("PENDING".equals(st)) {
+                pendingCount++;
+            } else if (unit.isAvailable()) {
+                availableCount++;
+            }
+        }
+
+        dto.setAvailableUnitsCount(availableCount);
+        dto.setReservedUnitsCount(reservedCount);
+        dto.setRentedUnitsCount(rentedCount);
+        dto.setPendingUnitsCount(pendingCount);
 
         // Obey 3NF: Resolve landlord contact dynamically from User table
         if (owner != null) {

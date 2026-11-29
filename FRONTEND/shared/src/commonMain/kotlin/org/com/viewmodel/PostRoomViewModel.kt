@@ -335,6 +335,28 @@ class PostRoomViewModel(
     // STEP 1 FIELDS SETTERS
     // =========================================================================
 
+    fun onPropertyNameChange(name: String) {
+        _uiState.value = _uiState.value.copy(
+            propertyName = name,
+            step1Errors = _uiState.value.step1Errors - "propertyName"
+        )
+    }
+
+    fun onUnitLabelChange(label: String) {
+        _uiState.value = _uiState.value.copy(unitLabel = label)
+    }
+
+    fun onCustomAdvanceMonthsChange(monthsStr: String) {
+        val clean = monthsStr.filter { it.isDigit() }
+        val months = clean.toIntOrNull() ?: 6
+        _uiState.value = _uiState.value.copy(
+            customAdvanceMonths = clean,
+            isCustomAdvance = true,
+            advanceMonths = months,
+            step1Errors = _uiState.value.step1Errors - "advanceMonths"
+        )
+    }
+
     fun onRegionChange(region: String) {
         // Invalidate dependent selections: district and mtaa
         _uiState.value = _uiState.value.copy(
@@ -380,6 +402,7 @@ class PostRoomViewModel(
     fun onAdvanceMonthsChange(months: Int) {
         _uiState.value = _uiState.value.copy(
             advanceMonths = months,
+            isCustomAdvance = false,
             step1Errors = _uiState.value.step1Errors - "advanceMonths"
         )
     }
@@ -1011,6 +1034,66 @@ class PostRoomViewModel(
         _uiState.value = _uiState.value.copy(unitImages = current)
     }
 
+    fun onOpenEditUnitModal(index: Int) {
+        val unit = _uiState.value.generatedUnits.getOrNull(index)
+        if (unit != null) {
+            _uiState.value = _uiState.value.copy(
+                editingUnitIndex = index,
+                editingUnit = unit,
+                showEditUnitModal = true
+            )
+        }
+    }
+
+    fun onUpdateIndividualUnit(index: Int, updatedUnit: Room) {
+        val currentUnits = _uiState.value.generatedUnits.toMutableList()
+        if (index in currentUnits.indices) {
+            currentUnits[index] = updatedUnit
+            _uiState.value = _uiState.value.copy(
+                generatedUnits = currentUnits,
+                showEditUnitModal = false,
+                editingUnitIndex = null,
+                editingUnit = null
+            )
+        }
+    }
+
+    fun onCloseEditUnitModal() {
+        _uiState.value = _uiState.value.copy(
+            showEditUnitModal = false,
+            editingUnitIndex = null,
+            editingUnit = null
+        )
+    }
+
+    fun onDeleteUnitAt(index: Int) {
+        val currentUnits = _uiState.value.generatedUnits.toMutableList()
+        if (index in currentUnits.indices) {
+            currentUnits.removeAt(index)
+            _uiState.value = _uiState.value.copy(generatedUnits = currentUnits)
+        }
+    }
+
+    fun onAddSingleCustomUnit(label: String, category: String, price: Double, advance: Int) {
+        val currentUnits = _uiState.value.generatedUnits.toMutableList()
+        val titlePrefix = _uiState.value.propertyName.ifBlank { _uiState.value.title.ifBlank { "Property Unit" } }
+        val newUnit = Room(
+            title = "$titlePrefix - $label",
+            unitNumber = label,
+            category = category,
+            propertyType = category,
+            price = price,
+            rentAdvanceMonths = advance,
+            status = "AVAILABLE",
+            isAvailable = true
+        )
+        currentUnits.add(newUnit)
+        _uiState.value = _uiState.value.copy(
+            generatedUnits = currentUnits,
+            step2Errors = _uiState.value.step2Errors - "generatedUnits"
+        )
+    }
+
     fun reset() {
         _uiState.value = PropertyFormState()
         val state = authManager.authState.value
@@ -1038,6 +1121,126 @@ class PostRoomViewModel(
                 }
             } catch (e: Exception) {
                 onError(e.message ?: "Failed to delete property")
+            }
+        }
+    }
+
+    fun saveDraft(context: PlatformContext, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (_uiState.value.isSubmitting) return
+        _uiState.value = _uiState.value.copy(isSubmitting = true, errorMessage = null)
+
+        scope.launch {
+            try {
+                val state = _uiState.value
+                val resolvedAddress = "${state.mtaa.trim()}, ${state.district.trim()}, ${state.region.trim()}"
+                val resolvedTitle = state.title.trim().ifBlank {
+                    if (state.postMode == org.com.ui.PostMode.BUILDING && state.propertyName.isNotBlank()) {
+                        state.propertyName
+                    } else {
+                        "${state.category} in ${state.mtaa.trim()}, ${state.district.trim()}"
+                    }
+                }
+                val constraintsMap = buildConstraintsMap()
+                val auth = authManager.authState.value
+                val userId = (auth as? AuthState.Authenticated)?.user?.id
+
+                if (state.postMode == org.com.ui.PostMode.SINGLE) {
+                    val room = Room(
+                        id = state.roomId,
+                        title = resolvedTitle,
+                        description = state.description,
+                        category = state.category,
+                        propertyType = state.category,
+                        price = state.price.trim().replace(",", "").toDoubleOrNull() ?: 0.0,
+                        region = state.region,
+                        district = state.district,
+                        mtaa = state.mtaa,
+                        address = resolvedAddress,
+                        distanceFromRoad = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0,
+                        rentAdvanceMonths = state.advanceMonths,
+                        hasViewingFee = state.hasViewingFee == true,
+                        facilitationFee = if (state.hasViewingFee == true) (state.viewingFee.trim().replace(",", "").toDoubleOrNull() ?: 0.0) else 0.0,
+                        ownerAuthorized = state.ownerAuthorized,
+                        constraints = constraintsMap,
+                        latitude = state.latitude.toDoubleOrNull() ?: -6.7924,
+                        longitude = state.longitude.toDoubleOrNull() ?: 39.2083,
+                        postedBy = userId,
+                        ownerName = state.ownerName.ifBlank { (auth as? AuthState.Authenticated)?.user?.name ?: "" },
+                        contactPhone = state.contactPhone,
+                        contactEmail = state.contactEmail,
+                        unitNumber = state.unitLabel,
+                        amenities = state.selectedAmenities.toList(),
+                        rules = if (state.rules.isNotBlank()) listOf(state.rules) else emptyList(),
+                        status = "DRAFT",
+                        isAvailable = false
+                    )
+
+                    val result = if (state.isEditing && state.roomId != null) {
+                        roomApi.updateRoom(state.roomId, room)
+                    } else {
+                        roomApi.createRoom(room)
+                    }
+
+                    if (result != null && result.id != null) {
+                        handleMediaUploads(result.id!!, context)
+                        _uiState.value = _uiState.value.copy(
+                            isSubmitting = false,
+                            successMessage = "Draft saved successfully!"
+                        )
+                        onSuccess()
+                    } else {
+                        throw Exception("Failed to save draft.")
+                    }
+                } else {
+                    // Building mode draft
+                    val property = Property(
+                        title = resolvedTitle,
+                        description = state.description,
+                        address = resolvedAddress,
+                        latitude = state.latitude.toDoubleOrNull() ?: -6.7924,
+                        longitude = state.longitude.toDoubleOrNull() ?: 39.2083,
+                        ownerId = userId,
+                        ownerName = state.ownerName,
+                        contactPhone = state.contactPhone,
+                        contactEmail = state.contactEmail,
+                        propertyType = "BUILDING",
+                        region = state.region,
+                        district = state.district,
+                        mtaa = state.mtaa,
+                        distanceFromRoad = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0,
+                        rentAdvanceMonths = state.advanceMonths,
+                        hasViewingFee = state.hasViewingFee == true,
+                        facilitationFee = if (state.hasViewingFee == true) (state.viewingFee.trim().replace(",", "").toDoubleOrNull() ?: 0.0) else 0.0,
+                        ownerAuthorized = state.ownerAuthorized,
+                        status = "DRAFT",
+                        amenities = state.selectedAmenities.toList(),
+                        rules = if (state.rules.isNotBlank()) listOf(state.rules) else emptyList(),
+                        units = state.generatedUnits.map { u ->
+                            u.copy(
+                                postedBy = userId,
+                                address = resolvedAddress,
+                                status = "DRAFT",
+                                isAvailable = false
+                            )
+                        }
+                    )
+                    val result = RoomifyApi.createProperty(property)
+                    if (result.success) {
+                        _uiState.value = _uiState.value.copy(
+                            isSubmitting = false,
+                            successMessage = "Building draft saved successfully!"
+                        )
+                        onSuccess()
+                    } else {
+                        throw Exception(result.message ?: "Failed to save building draft")
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    errorMessage = e.message ?: "Error saving draft"
+                )
+                onError(e.message ?: "Error saving draft")
             }
         }
     }

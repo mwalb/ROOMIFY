@@ -113,6 +113,36 @@ public class PropertyController {
                 if (unit.getLongitude() == 0.0 && property.getLongitude() != 0.0) {
                     unit.setLongitude(property.getLongitude());
                 }
+                if (unit.getRegion() == null || unit.getRegion().isBlank()) {
+                    unit.setRegion(property.getRegion());
+                }
+                if (unit.getDistrict() == null || unit.getDistrict().isBlank()) {
+                    unit.setDistrict(property.getDistrict());
+                }
+                if (unit.getMtaa() == null || unit.getMtaa().isBlank()) {
+                    unit.setMtaa(property.getMtaa());
+                }
+                if ((unit.getDistanceFromRoad() == null || unit.getDistanceFromRoad() == 0.0) && property.getDistanceFromRoad() != null) {
+                    unit.setDistanceFromRoad(property.getDistanceFromRoad());
+                }
+                if (unit.getRentAdvanceMonths() == null || unit.getRentAdvanceMonths() <= 0) {
+                    unit.setRentAdvanceMonths(property.getRentAdvanceMonths() != null ? property.getRentAdvanceMonths() : 6);
+                }
+                if (unit.getHasViewingFee() == null) {
+                    unit.setHasViewingFee(property.getHasViewingFee() != null ? property.getHasViewingFee() : false);
+                }
+                if ((unit.getFacilitationFee() == null || unit.getFacilitationFee() == 0.0) && Boolean.TRUE.equals(property.getHasViewingFee())) {
+                    unit.setFacilitationFee(property.getFacilitationFee() != null ? property.getFacilitationFee() : 0.0);
+                }
+                if (unit.getOwnerAuthorized() == null) {
+                    unit.setOwnerAuthorized(property.getOwnerAuthorized() != null ? property.getOwnerAuthorized() : true);
+                }
+                if ((unit.getAmenities() == null || unit.getAmenities().isEmpty()) && property.getAmenities() != null) {
+                    unit.setAmenities(new ArrayList<>(property.getAmenities()));
+                }
+                if ((unit.getRules() == null || unit.getRules().isEmpty()) && property.getRules() != null) {
+                    unit.setRules(new ArrayList<>(property.getRules()));
+                }
                 if (unit.getStatus() == null || unit.getStatus().isBlank()) {
                     unit.setStatus("AVAILABLE");
                 }

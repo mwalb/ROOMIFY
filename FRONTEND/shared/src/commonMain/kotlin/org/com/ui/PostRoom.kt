@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -25,7 +26,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +77,7 @@ data class RoomTemplate(
 data class PropertyFormState(
     val currentStep: Int = 1,
     val postMode: PostMode = PostMode.SINGLE,
+    val propertyName: String = "",
     val roomId: Long? = null,
     val isEditing: Boolean = false,
     val ownerName: String = "",
@@ -95,7 +96,10 @@ data class PropertyFormState(
     val district: String = "Kinondoni",
     val mtaa: String = "",
     val distanceFromRoad: String = "50", // in meters
-    val advanceMonths: Int = 6, // 1, 3, 6, 12
+    val advanceMonths: Int = 6, // 1, 3, 6, 12, or custom
+    val customAdvanceMonths: String = "",
+    val isCustomAdvance: Boolean = false,
+    val unitLabel: String = "",
     val hasViewingFee: Boolean? = false,
     val viewingFee: String = "", // in TZS
     val ownerAuthorized: Boolean = false,
@@ -167,7 +171,7 @@ data class PropertyFormState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
 
-    // Building Mode
+    // Building Mode & Individual Unit Management
     val numFloors: String = "1",
     val floorConfigs: List<FloorConfig> = listOf(FloorConfig(floorNumber = 1, numRooms = 10, startRoomNumber = 101)),
     val roomTemplates: List<RoomTemplate> = listOf(
@@ -180,7 +184,11 @@ data class PropertyFormState(
     val selectedUnits: Set<Int> = emptySet(),
     val unitSearchQuery: String = "",
     val unitFilterFloor: Int? = null,
-    val unitFilterStatus: String? = null
+    val unitFilterStatus: String? = null,
+    val editingUnitIndex: Int? = null,
+    val editingUnit: Room? = null,
+    val showEditUnitModal: Boolean = false,
+    val isDraft: Boolean = false
 ) {
     val isSuccess: Boolean get() = successMessage != null
 }
@@ -206,6 +214,9 @@ private val categoryList = listOf(
 fun PostRoom(
     state: PropertyFormState,
     onPostModeChange: (PostMode) -> Unit = {},
+    onPropertyNameChange: (String) -> Unit = {},
+    onUnitLabelChange: (String) -> Unit = {},
+    onCustomAdvanceMonthsChange: (String) -> Unit = {},
     onNumFloorsChange: (String) -> Unit = {},
     onUpdateFloorConfig: (Int, (FloorConfig) -> FloorConfig) -> Unit = { _, _ -> },
     onAddRoomTemplate: () -> Unit = {},
@@ -217,6 +228,11 @@ fun PostRoom(
     onBulkUpdateUnits: (String?, String?, String?) -> Unit = { _, _, _ -> },
     onDeleteSelectedUnits: () -> Unit = {},
     onUnitImagesSelected: (Int, List<KmpFile>) -> Unit = { _, _ -> },
+    onOpenEditUnitModal: (Int) -> Unit = {},
+    onUpdateIndividualUnit: (Int, Room) -> Unit = { _, _ -> },
+    onCloseEditUnitModal: () -> Unit = {},
+    onAddSingleCustomUnit: (String, String, Double, Int) -> Unit = { _, _, _, _ -> },
+    onDeleteUnitAt: (Int) -> Unit = {},
     onLocationModeChange: (LocationInputMode) -> Unit = {},
     onManualAddressChange: (String) -> Unit = {},
     onLatitudeChange: (String) -> Unit = {},
@@ -239,6 +255,7 @@ fun PostRoom(
     onVideoSelected: (KmpFile) -> Unit = {},
     onContractSelected: (KmpFile) -> Unit = {},
     onSubmit: () -> Unit = {},
+    onSaveDraft: () -> Unit = {},
     onSuccessDismissed: () -> Unit = {},
     onErrorDismissed: () -> Unit = {},
     onBack: () -> Unit = {},
@@ -343,6 +360,7 @@ fun PostRoom(
             WizardHeader(
                 currentStep = state.currentStep,
                 totalSteps = 4,
+                postMode = state.postMode,
                 category = state.category,
                 onBack = {
                     if (state.currentStep > 1) {
@@ -399,9 +417,12 @@ fun PostRoom(
                     1 -> Step1BasicInfo(
                         state = state,
                         isExpanded = isExpanded,
+                        onPostModeChange = onPostModeChange,
+                        onPropertyNameChange = onPropertyNameChange,
                         onCategorySelected = onCategorySelected,
                         onPriceChange = onPriceChange,
                         onAdvanceMonthsSelected = onAdvanceMonthsSelected,
+                        onCustomAdvanceMonthsChange = onCustomAdvanceMonthsChange,
                         onHasViewingFeeChanged = onHasViewingFeeChanged,
                         onViewingFeeChanged = onViewingFeeChanged,
                         onTitleChange = onTitleChange,
@@ -418,13 +439,19 @@ fun PostRoom(
                         onLocationSelected = onLocationSelected,
                         onLatitudeChange = onLatitudeChange,
                         onLongitudeChange = onLongitudeChange,
-                        onManualAddressChange = onManualAddressChange
+                        onManualAddressChange = onManualAddressChange,
+                        onToggleAmenity = onToggleAmenity
                     )
 
                     3 -> Step3DynamicDetails(
                         state = state,
                         isExpanded = isExpanded,
                         onChangeCategory = { onStepChanged(1) },
+                        onUnitLabelChange = onUnitLabelChange,
+                        onNumFloorsChange = onNumFloorsChange,
+                        onGenerateUnits = onGenerateUnits,
+                        onOpenEditUnitModal = onOpenEditUnitModal,
+                        onDeleteUnitAt = onDeleteUnitAt,
                         onSingleRoomSharedToiletRatio = onSingleRoomSharedToiletRatio,
                         onSingleRoomElectricity = onSingleRoomElectricity,
                         onSingleRoomWaterSource = onSingleRoomWaterSource,
@@ -491,9 +518,22 @@ fun PostRoom(
                         onStepChanged(state.currentStep + 1)
                     }
                 },
+                onSaveDraft = onSaveDraft,
                 onSubmit = onSubmit
             )
         }
+    }
+
+    // Individual Unit Editing Modal Dialog
+    if (state.showEditUnitModal && state.editingUnit != null && state.editingUnitIndex != null) {
+        IndividualUnitEditDialog(
+            unitIndex = state.editingUnitIndex,
+            unit = state.editingUnit,
+            onSave = { updated ->
+                onUpdateIndividualUnit(state.editingUnitIndex, updated)
+            },
+            onDismiss = onCloseEditUnitModal
+        )
     }
 
     // Success Dialog
@@ -506,7 +546,7 @@ fun PostRoom(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Rudi Kwenye Ramani (Go to ROOMIFY MAP)", fontWeight = FontWeight.Bold)
+                    Text("Angalia Kwenye Mfumo (Go to Dashboard)", fontWeight = FontWeight.Bold)
                 }
             },
             icon = {
@@ -526,7 +566,7 @@ fun PostRoom(
             },
             text = {
                 Text(
-                    text = state.successMessage ?: "Mali yako imehifadhiwa kikamilifu kwenye ROOMIFY na ipo hewani tayari kuonekana na wapangaji.",
+                    text = state.successMessage ?: "Mali yako imehifadhiwa kikamilifu kwenye ROOMIFY.",
                     fontSize = 14.sp,
                     color = TextMuted,
                     textAlign = TextAlign.Center
@@ -545,21 +585,23 @@ fun PostRoom(
 private fun WizardHeader(
     currentStep: Int,
     totalSteps: Int = 4,
+    postMode: PostMode,
     category: String,
     onBack: () -> Unit
 ) {
+    val modeText = if (postMode == PostMode.BUILDING) "Ghorofa / Complex" else category
     val stepTitle = when (currentStep) {
-        1 -> "Chapisha Mali (Post Property)"
-        2 -> "Mahali Ilipo Nyumba (Location)"
-        3 -> "Sifa za $category"
-        else -> "Picha & Masharti (Media & Rules)"
+        1 -> "Aina ya Tangazo & Kodi (Listing & Rent)"
+        2 -> "Mahali & Huduma (Location & Facilities)"
+        3 -> "Sifa za $modeText (Property Details)"
+        else -> "Picha & Publish (Media & Review)"
     }
 
     val stepSubtitle = when (currentStep) {
-        1 -> "Hatua ya 1 kati ya 4: Taarifa za Msingi & Kodi"
-        2 -> "Hatua ya 2 kati ya 4: Mahali Ilipo & Ramani"
-        3 -> "Hatua ya 3 kati ya 4: Sifa Maalum & Muhtasari"
-        else -> "Hatua ya 4 kati ya 4: Picha za Mali & Masharti"
+        1 -> "Hatua 1/4: Weka aina ya mali, kodi ya mwezi na advance"
+        2 -> "Hatua 2/4: Mahali ilipo kwenye ramani na huduma za pamoja"
+        3 -> "Hatua 3/4: Sifa maalum za vyumba au jengo"
+        else -> "Hatua 4/4: Weka picha na thibitisha kuchapisha"
     }
 
     Surface(
@@ -630,64 +672,224 @@ private fun WizardProgressBar(currentStep: Int, totalSteps: Int = 4) {
 }
 
 // =============================================================================
-// STEP 1: BASIC INFORMATION & PRICING
+// STEP 1: LISTING TYPE, CATEGORY & PRICING
 // =============================================================================
 
 @Composable
 private fun Step1BasicInfo(
     state: PropertyFormState,
     isExpanded: Boolean,
+    onPostModeChange: (PostMode) -> Unit,
+    onPropertyNameChange: (String) -> Unit,
     onCategorySelected: (String) -> Unit,
     onPriceChange: (String) -> Unit,
     onAdvanceMonthsSelected: (Int) -> Unit,
+    onCustomAdvanceMonthsChange: (String) -> Unit,
     onHasViewingFeeChanged: (Boolean) -> Unit,
     onViewingFeeChanged: (String) -> Unit,
     onTitleChange: (String) -> Unit,
     onOwnerAuthorizedChanged: (Boolean) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        // 1. PROPERTY CATEGORY SELECTION
+        // 1. LISTING MODE SELECTION: SINGLE UNIT VS BUILDING / COMPLEX
         SectionTitle(
-            title = "1. Chagua Aina ya Nyumba / Chumba (Property Category)",
-            subtitle = "Kila aina ya mali ina sifa na maswali maalum kwenye hatua inayofuata",
+            title = "Unatangaza Nini? (What are you listing?)",
+            subtitle = "Chagua kama unatangaza chumba/nyumba moja au jengo/ghorofa zima lenye vyumba vingi",
             icon = Icons.Rounded.HomeWork
         )
 
         Spacer(Modifier.height(12.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val rows = categoryList.chunked(if (isExpanded) 3 else 2)
-            rows.forEach { rowCategories ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Single Unit Card
+            val isSingle = state.postMode == PostMode.SINGLE
+            Surface(
+                onClick = { onPostModeChange(PostMode.SINGLE) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (isSingle) PrimaryNavy else Color(0xFFF8FAFC),
+                border = BorderStroke(1.5.dp, if (isSingle) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(110.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    rowCategories.forEach { item ->
-                        val isSelected = state.category == item.title
-                        CategoryCard(
-                            item = item,
-                            isSelected = isSelected,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onCategorySelected(item.title) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.Bed,
+                            null,
+                            tint = if (isSingle) AccentGold else PrimaryNavy,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (isSingle) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    Column {
+                        Text(
+                            text = "Single Unit",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = if (isSingle) Color.White else TextDark
+                        )
+                        Text(
+                            text = "Chumba kimoja, fleti au nyumba inayojitegemea",
+                            fontSize = 11.sp,
+                            color = if (isSingle) Color.White.copy(alpha = 0.8f) else TextMuted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (rowCategories.size < (if (isExpanded) 3 else 2)) {
-                        Spacer(Modifier.weight(1f))
+                }
+            }
+
+            // Building / Complex Card
+            val isBuilding = state.postMode == PostMode.BUILDING
+            Surface(
+                onClick = { onPostModeChange(PostMode.BUILDING) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (isBuilding) PrimaryNavy else Color(0xFFF8FAFC),
+                border = BorderStroke(1.5.dp, if (isBuilding) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(110.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.Apartment,
+                            null,
+                            tint = if (isBuilding) AccentGold else PrimaryNavy,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (isBuilding) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    Column {
+                        Text(
+                            text = "Building / Complex",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = if (isBuilding) Color.White else TextDark
+                        )
+                        Text(
+                            text = "Ghorofa au jengo lenye vyumba au fleti nyingi",
+                            fontSize = 11.sp,
+                            color = if (isBuilding) Color.White.copy(alpha = 0.8f) else TextMuted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
         }
 
-        if (state.showValidationErrors && state.step1Errors.containsKey("category")) {
-            ValidationErrorText(state.step1Errors["category"]!!)
+        Spacer(Modifier.height(28.dp))
+
+        // 2. CATEGORY SELECTION / PROPERTY NAME
+        if (state.postMode == PostMode.SINGLE) {
+            SectionTitle(
+                title = "Aina ya Chumba / Nyumba (Category)",
+                subtitle = "Chagua aina inayoelezea vizuri mali unayopangisha",
+                icon = Icons.Rounded.Category
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val rows = categoryList.chunked(if (isExpanded) 3 else 2)
+                rows.forEach { rowCategories ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowCategories.forEach { item ->
+                            val isSelected = state.category == item.title
+                            CategoryCard(
+                                item = item,
+                                isSelected = isSelected,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onCategorySelected(item.title) }
+                            )
+                        }
+                        if (rowCategories.size < (if (isExpanded) 3 else 2)) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            if (state.showValidationErrors && state.step1Errors.containsKey("category")) {
+                ValidationErrorText(state.step1Errors["category"]!!)
+            }
+        } else {
+            // Building mode fields
+            SectionTitle(
+                title = "Jina la Jengo au Complex (Building Name)",
+                subtitle = "Weka jina rasmi la jengo (mfano: Sinza Heights, Mlimani Towers)",
+                icon = Icons.Rounded.Domain
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = state.propertyName,
+                onValueChange = onPropertyNameChange,
+                label = { Text("Jina la Jengo (Building Name)") },
+                placeholder = { Text("Mfano: Kinondoni Park Apartments") },
+                isError = state.showValidationErrors && state.step1Errors.containsKey("propertyName"),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (state.showValidationErrors && state.step1Errors.containsKey("propertyName")) {
+                ValidationErrorText(state.step1Errors["propertyName"]!!)
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                text = "Aina ya Vyumba Vilivyomo (Primary Unit Category):",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDark
+            )
+            Spacer(Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(categoryList) { item ->
+                    val isSelected = state.category == item.title
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onCategorySelected(item.title) },
+                        label = { Text(item.title, fontSize = 12.sp) },
+                        leadingIcon = { Icon(item.icon, null, modifier = Modifier.size(16.dp)) },
+                        shape = RoundedCornerShape(10.dp)
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(28.dp))
 
-        // 2. RENTAL INFORMATION (KODI YA MWEZI & ADVANCE)
+        // 3. RENTAL INFORMATION (KODI YA MWEZI & ADVANCE)
         SectionTitle(
-            title = "2. Kodi na Muda wa Malipo (Rental Information)",
-            subtitle = "Weka kodi ya mwezi kwa Shilingi za Kitanzania (TZS) na miezi inayotakiwa mbele",
+            title = "Kodi ya Mwezi & Advance (Monthly Rent)",
+            subtitle = "Weka kodi ya mwezi kwa TZS na miezi inayotakiwa mbele",
             icon = Icons.Rounded.Payments
         )
 
@@ -696,17 +898,13 @@ private fun Step1BasicInfo(
         OutlinedTextField(
             value = state.price,
             onValueChange = onPriceChange,
-            label = { Text("Kodi ya Mwezi (Monthly Rent in TZS)") },
+            label = { Text(if (state.postMode == PostMode.BUILDING) "Kodi ya Kawaida ya Mwezi (Default Monthly Rent in TZS)" else "Monthly Rent (TZS)") },
             placeholder = { Text("Mfano: 150000, 250000, 500000...") },
             leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             isError = state.showValidationErrors && state.step1Errors.containsKey("price"),
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = PrimaryNavy,
-                focusedLabelColor = PrimaryNavy
-            )
+            modifier = Modifier.fillMaxWidth()
         )
 
         val numericPrice = state.price.toDoubleOrNull() ?: 0.0
@@ -728,7 +926,7 @@ private fun Step1BasicInfo(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            text = "Muda wa Advance Unaotakiwa (Advance Payment Duration):",
+            text = "Muda wa Advance (Advance Duration):",
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = TextDark
@@ -736,10 +934,10 @@ private fun Step1BasicInfo(
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(1 to "Mwezi 1", 3 to "Miezi 3", 6 to "Miezi 6", 12 to "Miezi 12").forEach { (months, label) ->
-                val isSelected = state.advanceMonths == months
+                val isSelected = !state.isCustomAdvance && state.advanceMonths == months
                 Surface(
                     onClick = { onAdvanceMonthsSelected(months) },
                     shape = RoundedCornerShape(10.dp),
@@ -757,14 +955,47 @@ private fun Step1BasicInfo(
                     }
                 }
             }
+
+            // Custom Advance Pill
+            val isCustomSelected = state.isCustomAdvance
+            Surface(
+                onClick = { onCustomAdvanceMonthsChange(state.customAdvanceMonths.ifBlank { "2" }) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (isCustomSelected) PrimaryNavy else Color(0xFFF1F5F9),
+                border = BorderStroke(1.5.dp, if (isCustomSelected) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Custom",
+                        color = if (isCustomSelected) Color.White else TextDark,
+                        fontSize = 12.sp,
+                        fontWeight = if (isCustomSelected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = state.isCustomAdvance) {
+            Column(modifier = Modifier.padding(top = 10.dp)) {
+                OutlinedTextField(
+                    value = state.customAdvanceMonths,
+                    onValueChange = onCustomAdvanceMonthsChange,
+                    label = { Text("Weka Idadi ya Miezi ya Advance (Custom Months)") },
+                    placeholder = { Text("Mfano: 2, 4, 18, 24...") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         Spacer(Modifier.height(28.dp))
 
-        // 3. DALALI VIEWING FEE
+        // 4. DALALI VIEWING FEE
         SectionTitle(
-            title = "3. Ada ya Kuona Nyumba (Dalali Viewing Fee)",
-            subtitle = "Je, mpangaji anapaswa kulipa ada ya kumuwezesha kuona nyumba hii?",
+            title = "Ada ya Kuona Nyumba (Viewing Fee)",
+            subtitle = "Je, mpangaji anapaswa kulipa ada ya kuonyeshwa nyumba?",
             icon = Icons.Rounded.MonetizationOn
         )
 
@@ -838,7 +1069,7 @@ private fun Step1BasicInfo(
                 OutlinedTextField(
                     value = state.viewingFee,
                     onValueChange = onViewingFeeChanged,
-                    label = { Text("Kiasi cha Ada ya Kuona (Viewing Fee in TZS)") },
+                    label = { Text("Viewing Fee (TZS)") },
                     placeholder = { Text("Mfano: 10000, 15000, 20000...") },
                     leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -855,10 +1086,10 @@ private fun Step1BasicInfo(
 
         Spacer(Modifier.height(28.dp))
 
-        // 4. TITLE & AUTHORIZATION
+        // 5. TITLE & AUTHORIZATION DECLARATION
         SectionTitle(
-            title = "4. Kichwa & Idhini (Title & Declaration)",
-            subtitle = "Weka kichwa cha tangazo na thibitisha idhini ya kutangaza nyumba",
+            title = "Kichwa & Idhini (Title & Declaration)",
+            subtitle = "Kichwa cha tangazo na idhini halali ya kutangaza",
             icon = Icons.Rounded.VerifiedUser
         )
 
@@ -867,7 +1098,7 @@ private fun Step1BasicInfo(
         OutlinedTextField(
             value = state.title,
             onValueChange = onTitleChange,
-            label = { Text("Kichwa cha Tangazo (Title - Hiari/Optional)") },
+            label = { Text("Kichwa cha Tangazo (Title - Optional)") },
             placeholder = { Text("Mfano: ${state.category} Nzuri ya Kisasa...") },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
@@ -906,7 +1137,7 @@ private fun Step1BasicInfo(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Nathibitisha na kutamka kuwa nina idhini halali kutoka kwa mmiliki wa nyumba au mimi ni mmiliki halali wa mali hii kuitangaza na kuipangisha kupitia mfumo wa ROOMIFY.",
+                        text = "Nathibitisha kuwa nina idhini au ni mmiliki halali wa mali hii kuitangaza na kuipangisha kupitia ROOMIFY.",
                         fontSize = 12.sp,
                         color = TextMuted,
                         lineHeight = 16.sp
@@ -922,7 +1153,7 @@ private fun Step1BasicInfo(
 }
 
 // =============================================================================
-// STEP 2: LOCATION & MAP PICKER
+// STEP 2: LOCATION & SHARED FACILITIES
 // =============================================================================
 
 @Composable
@@ -936,12 +1167,13 @@ private fun Step2LocationInfo(
     onLocationSelected: (AddressResult) -> Unit,
     onLatitudeChange: (String) -> Unit,
     onLongitudeChange: (String) -> Unit,
-    onManualAddressChange: (String) -> Unit
+    onManualAddressChange: (String) -> Unit,
+    onToggleAmenity: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionTitle(
             title = "1. Mahali Ilipo (Location Hierarchy)",
-            subtitle = "Muundo wa kijiografia: Mkoa → Wilaya → Mtaa / Eneo",
+            subtitle = "Mkoa → Wilaya → Mtaa / Eneo",
             icon = Icons.Rounded.LocationOn
         )
 
@@ -952,7 +1184,7 @@ private fun Step2LocationInfo(
         var regionExpanded by remember { mutableStateOf(false) }
 
         DropdownSelector(
-            label = "Mkoa (Region)",
+            label = "Region (Mkoa)",
             selectedText = state.region.ifBlank { "Chagua Mkoa" },
             isExpanded = regionExpanded,
             onExpandChange = { regionExpanded = it },
@@ -973,7 +1205,7 @@ private fun Step2LocationInfo(
         var districtExpanded by remember { mutableStateOf(false) }
 
         DropdownSelector(
-            label = "Wilaya (District)",
+            label = "District (Wilaya)",
             selectedText = state.district.ifBlank { if (state.region.isBlank()) "Kwanza chagua mkoa" else "Chagua Wilaya" },
             isExpanded = districtExpanded,
             onExpandChange = { if (state.region.isNotBlank()) districtExpanded = it },
@@ -996,22 +1228,18 @@ private fun Step2LocationInfo(
         OutlinedTextField(
             value = state.mtaa,
             onValueChange = onMtaaSelected,
-            label = { Text("Mtaa / Eneo / Neighborhood") },
+            label = { Text("Street / Ward / Area (Mtaa)") },
             placeholder = { Text("Mfano: Sinza Mori, Mikocheni B, Masaki...") },
             leadingIcon = { Icon(Icons.Rounded.Signpost, null, tint = PrimaryNavy) },
             isError = state.showValidationErrors && state.step1Errors.containsKey("mtaa"),
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = PrimaryNavy,
-                focusedLabelColor = PrimaryNavy
-            )
+            modifier = Modifier.fillMaxWidth()
         )
 
         if (suggestedMtaa.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Maeneo maarufu ya ${state.district} (Bofya kuchagua):",
+                text = "Maeneo maarufu ya ${state.district}:",
                 fontSize = 11.sp,
                 color = TextMuted
             )
@@ -1041,10 +1269,10 @@ private fun Step2LocationInfo(
 
         Spacer(Modifier.height(28.dp))
 
-        // 2. MAP LOCATION SELECTION
+        // 2. GOOGLE MAPS LOCATION PICKER
         SectionTitle(
-            title = "2. Teua Eneo Kwenye Ramani (Select Location on Map)",
-            subtitle = "Bofya kwenye ramani au tumia GPS kuteua mahali halisi nyumba ilipo",
+            title = "2. Ramani & GPS (Map Pin Drop)",
+            subtitle = "Teua mahali halisi au kiingilio cha nyumba/jengo kwenye ramani",
             icon = Icons.Rounded.Map
         )
 
@@ -1071,7 +1299,7 @@ private fun Step2LocationInfo(
                     ) {
                         Icon(Icons.Rounded.Place, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Chagua Kwenye Ramani (Map Pin)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Google Maps Pin", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -1082,7 +1310,7 @@ private fun Step2LocationInfo(
                     ) {
                         Icon(Icons.Rounded.MyLocation, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Eneo Langu", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryNavy)
+                        Text("GPS Langu", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryNavy)
                     }
                 }
 
@@ -1107,7 +1335,7 @@ private fun Step2LocationInfo(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Rounded.CheckCircle, null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Eneo Limehifadhiwa Kwenye Ramani", color = Color(0xFF166534), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("GPS Coordinates Saved", color = Color(0xFF166534), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(
@@ -1119,13 +1347,13 @@ private fun Step2LocationInfo(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Vipimo: $shortLat, $shortLng",
+                                    text = "$shortLat, $shortLng",
                                     color = Color(0xFF166534),
                                     fontSize = 11.sp
                                 )
                             }
                             TextButton(onClick = { showMapModal = true }) {
-                                Text("Badilisha", color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Change", color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -1153,9 +1381,9 @@ private fun Step2LocationInfo(
 
         // 3. ACCESSIBILITY (DISTANCE FROM ROAD)
         SectionTitle(
-            title = "3. Ufikiaji wa Barabara (Road Accessibility)",
-            subtitle = "Umbali kutoka nyumba ilipo hadi barabara kuu / ya lami inayopitika",
-            icon = Icons.Rounded.DirectionsWalk
+            title = "3. Distance to Main Road",
+            subtitle = "Umbali kutoka nyumbani hadi barabara kuu inayopitika",
+            icon = Icons.Rounded.Directions
         )
 
         Spacer(Modifier.height(12.dp))
@@ -1163,17 +1391,13 @@ private fun Step2LocationInfo(
         OutlinedTextField(
             value = state.distanceFromRoad,
             onValueChange = onDistanceFromRoadChanged,
-            label = { Text("Umbali kutoka barabara kuu (mita / meters)") },
+            label = { Text("Distance to Main Road (meters)") },
             placeholder = { Text("Mfano: 50, 100, 250...") },
-            trailingIcon = { Text("mita", modifier = Modifier.padding(end = 12.dp), color = TextMuted, fontWeight = FontWeight.Bold) },
+            trailingIcon = { Text("meters", modifier = Modifier.padding(end = 12.dp), color = TextMuted, fontWeight = FontWeight.Bold) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             isError = state.showValidationErrors && state.step1Errors.containsKey("distanceFromRoad"),
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = PrimaryNavy,
-                focusedLabelColor = PrimaryNavy
-            )
+            modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(Modifier.height(8.dp))
@@ -1192,11 +1416,71 @@ private fun Step2LocationInfo(
         if (state.showValidationErrors && state.step1Errors.containsKey("distanceFromRoad")) {
             ValidationErrorText(state.step1Errors["distanceFromRoad"]!!)
         }
+
+        Spacer(Modifier.height(28.dp))
+
+        // 4. SHARED FACILITIES & PROPERTY AMENITIES
+        SectionTitle(
+            title = "4. Shared Facilities & Amenities",
+            subtitle = "Huduma za pamoja za nyumba au jengo",
+            icon = Icons.Rounded.DesignServices
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        val standardAmenitiesList = listOf(
+            "DAWASA Water (24/7)",
+            "Private LUKU Meter",
+            "Reserve Water Tank (Simtank)",
+            "Fenced Compound",
+            "24/7 Security Guard",
+            "Car Parking",
+            "WiFi Internet",
+            "Air Conditioning (AC)",
+            "Standby Generator",
+            "Balcony"
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            standardAmenitiesList.chunked(if (isExpanded) 2 else 1).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    row.forEach { amen ->
+                        val isSelected = amen in state.selectedAmenities
+                        Surface(
+                            onClick = { onToggleAmenity(amen) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
+                            border = BorderStroke(1.dp, if (isSelected) PrimaryNavy else BorderMuted),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { onToggleAmenity(amen) },
+                                    colors = CheckboxDefaults.colors(checkedColor = PrimaryNavy)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(amen, fontSize = 12.sp, color = TextDark, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                    if (row.size < (if (isExpanded) 2 else 1)) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }
 
 // =============================================================================
-// STEP 3: DYNAMIC CATEGORY-SPECIFIC DETAILS
+// STEP 3: PROPERTY & UNIT DETAILS (ADAPTIVE)
 // =============================================================================
 
 @Composable
@@ -1204,6 +1488,11 @@ private fun Step3DynamicDetails(
     state: PropertyFormState,
     isExpanded: Boolean,
     onChangeCategory: () -> Unit,
+    onUnitLabelChange: (String) -> Unit,
+    onNumFloorsChange: (String) -> Unit,
+    onGenerateUnits: (Int, Int, Int, String) -> Unit,
+    onOpenEditUnitModal: (Int) -> Unit,
+    onDeleteUnitAt: (Int) -> Unit,
     onSingleRoomSharedToiletRatio: (String) -> Unit,
     onSingleRoomElectricity: (String) -> Unit,
     onSingleRoomWaterSource: (String) -> Unit,
@@ -1240,135 +1529,269 @@ private fun Step3DynamicDetails(
     onOfficePriceIncludesTax: (Boolean) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Surface(
-            color = Color(0xFFEEF2FF),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color(0xFFC7D2FE)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+        if (state.postMode == PostMode.SINGLE) {
+            // SINGLE UNIT MODE
+            Surface(
+                color = Color(0xFFEEF2FF),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color(0xFFC7D2FE)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    color = PrimaryNavy,
-                    shape = CircleShape,
-                    modifier = Modifier.size(42.dp)
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        val icon = when (state.category) {
-                            "Single Room" -> Icons.Rounded.Bed
-                            "Self-Contained" -> Icons.Rounded.Bathtub
-                            "Room & Sitting Room" -> Icons.Rounded.Weekend
-                            "Apartment" -> Icons.Rounded.Apartment
-                            "House" -> Icons.Rounded.Home
-                            else -> Icons.Rounded.Storefront
+                    Surface(
+                        color = PrimaryNavy,
+                        shape = CircleShape,
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            val icon = when (state.category) {
+                                "Single Room" -> Icons.Rounded.Bed
+                                "Self-Contained" -> Icons.Rounded.Bathtub
+                                "Room & Sitting Room" -> Icons.Rounded.Weekend
+                                "Apartment" -> Icons.Rounded.Apartment
+                                "House" -> Icons.Rounded.Home
+                                else -> Icons.Rounded.Storefront
+                            }
+                            Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
                         }
-                        Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Aina Iliyochaguliwa: ${state.category}",
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryNavy,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = "Jaza sifa maalum za chumba au nyumba hii",
+                            fontSize = 12.sp,
+                            color = TextMuted
+                        )
+                    }
+                    TextButton(onClick = onChangeCategory) {
+                        Text("Badili", color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Unit Label / Room Number
+            OutlinedTextField(
+                value = state.unitLabel,
+                onValueChange = onUnitLabelChange,
+                label = { Text("Room Label / Unit Number (Optional)") },
+                placeholder = { Text("Mfano: Room 3B, Apt 102...") },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(24.dp))
+
+            when (state.category) {
+                "Single Room" -> SingleRoomFields(state, onSingleRoomSharedToiletRatio, onSingleRoomElectricity, onSingleRoomWaterSource, onSingleRoomGateCurfew, onSingleRoomLandlordOnPremises)
+                "Self-Contained" -> SelfContainedFields(state, onSelfContainedIndependentLuku, onSelfContainedTilesAndGypsum, onSelfContainedWardrobe, onSelfContainedWaterBackup, onSelfContainedIsFenced, onSelfContainedParking)
+                "Room & Sitting Room" -> RoomSittingFields(state, onRoomSittingIndependentLuku, onRoomSittingSeparateKitchen, onRoomSittingToiletsCount, onRoomSittingIsFenced, onRoomSittingParking)
+                "Apartment" -> ApartmentFields(state, onApartmentBedrooms, onApartmentBathrooms, onApartmentFurnishing, onApartmentServiceCharges, onApartmentGenerator, onApartmentSecurity, onApartmentAirConditioning)
+                "House" -> HouseFields(state, onHouseBedrooms, onHouseMasterBedrooms, onHouseIsStandalone, onHouseServantQuarter, onHouseParkingCapacity, onHouseIndependentLuku)
+                "Office / Frame" -> OfficeFrameFields(state, onOfficeSpaceType, onOfficeElectricityPhase, onOfficeFacesMainRoad, onOfficePrivateToilet, onOfficePriceIncludesTax)
+            }
+
+            Spacer(Modifier.height(32.dp))
+            PropertySummaryCard(state = state)
+
+        } else {
+            // BUILDING / COMPLEX MODE - BULK UNIT GENERATION & INDIVIDUAL UNIT MANAGEMENT
+            SectionTitle(
+                title = "1. Structure & Unit Generation",
+                subtitle = "Tengeneza vyumba vyote vya jengo au ghorofa kwa pamoja",
+                icon = Icons.Rounded.Apartment
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            var selectedFloor by remember { mutableStateOf(1) }
+            var startUnitNum by remember { mutableStateOf("101") }
+            var unitsCountInput by remember { mutableStateOf("10") }
+            var selectedTemplateId by remember { mutableStateOf("self_contained") }
+
+            Surface(
+                color = Color(0xFFF8FAFC),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, BorderMuted),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(
+                            value = unitsCountInput,
+                            onValueChange = { unitsCountInput = it.filter { c -> c.isDigit() } },
+                            label = { Text("Number of Units") },
+                            placeholder = { Text("10") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        OutlinedTextField(
+                            value = startUnitNum,
+                            onValueChange = { startUnitNum = it.filter { c -> c.isDigit() } },
+                            label = { Text("Start Unit No.") },
+                            placeholder = { Text("101") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            val cnt = unitsCountInput.toIntOrNull() ?: 10
+                            val stNum = startUnitNum.toIntOrNull() ?: 101
+                            onGenerateUnits(selectedFloor, stNum, cnt, selectedTemplateId)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Generate Individual Units ($unitsCountInput Units)", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            if (state.showValidationErrors && state.step2Errors.containsKey("generatedUnits")) {
+                ValidationErrorText(state.step2Errors["generatedUnits"]!!)
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            // BUILDING UNITS MANAGEMENT LIST
+            val generatedUnits = state.generatedUnits
+            val totalUnits = generatedUnits.size
+            val availCount = generatedUnits.count { it.isAvailable && it.status.equals("AVAILABLE", true) }
+            val reservedCount = generatedUnits.count { it.status.equals("RESERVED", true) }
+            val rentedCount = generatedUnits.count { it.status.equals("RENTED", true) }
+
+            SectionTitle(
+                title = "2. Individual Unit Records ($totalUnits Total)",
+                subtitle = "Bofya kitufe cha 'Edit' kubadili kodi, namba, au status ya chumba chochote binafsi",
+                icon = Icons.Rounded.FormatListNumbered
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            // Metrics Summary Bar
+            Surface(
+                color = Color(0xFFF1F5F9),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceAround
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Total", fontSize = 11.sp, color = TextMuted)
+                        Text("$totalUnits", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryNavy)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Available", fontSize = 11.sp, color = TextMuted)
+                        Text("$availCount", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = SuccessGreen)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Reserved", fontSize = 11.sp, color = TextMuted)
+                        Text("$reservedCount", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = AccentGold)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Rented", fontSize = 11.sp, color = TextMuted)
+                        Text("$rentedCount", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF6366F1))
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            if (generatedUnits.isEmpty()) {
+                Surface(
+                    color = Color(0xFFFFFBEB),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, AccentGold),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                ) {
                     Text(
-                        text = "Aina Iliyochaguliwa: ${state.category}",
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryNavy,
-                        fontSize = 15.sp
-                    )
-                    Text(
-                        text = "Jaza sifa maalum zinazohusiana na aina hii hapa chini",
-                        fontSize = 12.sp,
-                        color = TextMuted
+                        text = "Bado hujatengeneza vyumba. Bofya kitufe cha 'Generate Individual Units' hapo juu.",
+                        fontSize = 13.sp,
+                        color = Color(0xFF92400E),
+                        modifier = Modifier.padding(16.dp),
+                        textAlign = TextAlign.Center
                     )
                 }
-                TextButton(onClick = onChangeCategory) {
-                    Text("Badili", color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    generatedUnits.forEachIndexed { index, unit ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, BorderMuted),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = unit.unitNumber?.let { "Unit $it" } ?: unit.title ?: "Unit ${index + 1}",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = TextDark
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        StatusBadge(status = unit.status)
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "${unit.effectiveCategory} • ${unit.formattedPrice} / mwezi",
+                                        fontSize = 12.sp,
+                                        color = TextMuted
+                                    )
+                                }
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedButton(
+                                        onClick = { onOpenEditUnitModal(index) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(36.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(14.dp), tint = PrimaryNavy)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Edit Unit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PrimaryNavy)
+                                    }
+
+                                    IconButton(onClick = { onDeleteUnitAt(index) }, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFFDC2626), modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
-
-        Spacer(Modifier.height(24.dp))
-
-        when (state.category) {
-            "Single Room" -> {
-                SingleRoomFields(
-                    state = state,
-                    onSharedToiletRatio = onSingleRoomSharedToiletRatio,
-                    onElectricity = onSingleRoomElectricity,
-                    onWaterSource = onSingleRoomWaterSource,
-                    onGateCurfew = onSingleRoomGateCurfew,
-                    onLandlordOnPremises = onSingleRoomLandlordOnPremises
-                )
-            }
-
-            "Self-Contained" -> {
-                SelfContainedFields(
-                    state = state,
-                    onIndependentLuku = onSelfContainedIndependentLuku,
-                    onTilesAndGypsum = onSelfContainedTilesAndGypsum,
-                    onWardrobe = onSelfContainedWardrobe,
-                    onWaterBackup = onSelfContainedWaterBackup,
-                    onIsFenced = onSelfContainedIsFenced,
-                    onParking = onSelfContainedParking
-                )
-            }
-
-            "Room & Sitting Room" -> {
-                RoomSittingFields(
-                    state = state,
-                    onIndependentLuku = onRoomSittingIndependentLuku,
-                    onSeparateKitchen = onRoomSittingSeparateKitchen,
-                    onToiletsCount = onRoomSittingToiletsCount,
-                    onIsFenced = onRoomSittingIsFenced,
-                    onParking = onRoomSittingParking
-                )
-            }
-
-            "Apartment" -> {
-                ApartmentFields(
-                    state = state,
-                    onBedrooms = onApartmentBedrooms,
-                    onBathrooms = onApartmentBathrooms,
-                    onFurnishing = onApartmentFurnishing,
-                    onServiceCharges = onApartmentServiceCharges,
-                    onGenerator = onApartmentGenerator,
-                    onSecurity = onApartmentSecurity,
-                    onAirConditioning = onApartmentAirConditioning
-                )
-            }
-
-            "House" -> {
-                HouseFields(
-                    state = state,
-                    onBedrooms = onHouseBedrooms,
-                    onMasterBedrooms = onHouseMasterBedrooms,
-                    onIsStandalone = onHouseIsStandalone,
-                    onServantQuarter = onHouseServantQuarter,
-                    onParkingCapacity = onHouseParkingCapacity,
-                    onIndependentLuku = onHouseIndependentLuku
-                )
-            }
-
-            "Office / Frame" -> {
-                OfficeFrameFields(
-                    state = state,
-                    onSpaceType = onOfficeSpaceType,
-                    onElectricityPhase = onOfficeElectricityPhase,
-                    onFacesMainRoad = onOfficeFacesMainRoad,
-                    onPrivateToilet = onOfficePrivateToilet,
-                    onPriceIncludesTax = onOfficePriceIncludesTax
-                )
-            }
-        }
-
-        Spacer(Modifier.height(32.dp))
-
-        PropertySummaryCard(state = state)
     }
 }
 
 // =============================================================================
-// STEP 4: MEDIA & HOUSE RULES
+// STEP 4: MEDIA, RULES & PUBLISH
 // =============================================================================
 
 @Composable
@@ -1382,8 +1805,8 @@ private fun Step4MediaAndRules(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         SectionTitle(
-            title = "1. Picha za Mali (Property Photos)",
-            subtitle = "Weka picha za chumba/nyumba ili wateja waone muonekano halisi",
+            title = "1. Property Photos",
+            subtitle = "Picha za mali zinazosaidia wapangaji kufanya maamuzi haraka",
             icon = Icons.Rounded.AddPhotoAlternate
         )
 
@@ -1410,8 +1833,8 @@ private fun Step4MediaAndRules(
         Spacer(Modifier.height(28.dp))
 
         SectionTitle(
-            title = "2. Video & Mkataba wa Ziada (Optional Video & Lease Contract)",
-            subtitle = "Weka video fupi ya mazingira au mkataba wa mfano kama upo",
+            title = "2. Video & Lease Contract",
+            subtitle = "Video fupi ya mazingira au mkataba wa mfano",
             icon = Icons.Rounded.Videocam
         )
 
@@ -1430,7 +1853,7 @@ private fun Step4MediaAndRules(
                 Icon(Icons.Rounded.Videocam, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (state.videoSelected || !state.existingVideo.isNullOrBlank()) "Video Imechaguliwa ✓" else "+ Ongeza Video",
+                    text = if (state.videoSelected || !state.existingVideo.isNullOrBlank()) "Video Selected ✓" else "+ Add Video",
                     fontSize = 12.sp,
                     color = PrimaryNavy,
                     fontWeight = FontWeight.Bold
@@ -1446,7 +1869,7 @@ private fun Step4MediaAndRules(
                 Icon(Icons.Rounded.Description, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (state.contractSelected || !state.existingContract.isNullOrBlank()) "Mkataba Umechaguliwa ✓" else "+ Ongeza Mkataba",
+                    text = if (state.contractSelected || !state.existingContract.isNullOrBlank()) "Contract Selected ✓" else "+ Add Contract",
                     fontSize = 12.sp,
                     color = PrimaryNavy,
                     fontWeight = FontWeight.Bold
@@ -1457,9 +1880,9 @@ private fun Step4MediaAndRules(
         Spacer(Modifier.height(28.dp))
 
         SectionTitle(
-            title = "3. Masharti & Mwongozo (House Rules & Guidelines)",
-            subtitle = "Weka masharti ya nyumba kama muda wa usiku, wanyama, au kelele",
-            icon = Icons.Rounded.Rule
+            title = "3. House Rules",
+            subtitle = "Masharti ya nyumba kama muda wa usiku, wanyama, au kelele",
+            icon = Icons.Rounded.Gavel
         )
 
         Spacer(Modifier.height(12.dp))
@@ -1467,11 +1890,655 @@ private fun Step4MediaAndRules(
         OutlinedTextField(
             value = state.rules,
             onValueChange = onRulesChange,
-            label = { Text("Masharti ya Nyumba (House Rules - Hiari/Optional)") },
-            placeholder = { Text("Mfano: Hakuna wanyama wa kufugwa, geti linafungwa saa 5 usiku...") },
+            label = { Text("House Rules (Optional)") },
+            placeholder = { Text("Mfano: Hakuna wanyama, geti linafungwa saa 5 usiku...") },
             minLines = 3,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(32.dp))
+
+        // FINAL REVIEW COMPACT CARD
+        PropertySummaryCard(state = state)
+    }
+}
+
+// =============================================================================
+// PROPERTY SUMMARY CARD
+// =============================================================================
+
+@Composable
+private fun PropertySummaryCard(state: PropertyFormState) {
+    Surface(
+        color = Color(0xFFF8FAFC),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.5.dp, BorderMuted),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = PrimaryNavy,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "MUHTASARI WA TANGAZO",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = if (state.postMode == PostMode.BUILDING) "Building / Complex" else state.category,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryNavy,
+                    fontSize = 14.sp
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = BorderMuted)
+            Spacer(Modifier.height(14.dp))
+
+            SummaryRow(label = "Aina ya Mali:", value = if (state.postMode == PostMode.BUILDING) "Building / Complex (${state.generatedUnits.size} Units)" else state.category)
+            SummaryRow(label = "Eneo / Mahali:", value = "${state.mtaa.ifBlank { "..." }}, ${state.district}, ${state.region}")
+            SummaryRow(label = "Umbali Barabarani:", value = "${state.distanceFromRoad} meters from main road")
+
+            val numericPrice = state.price.toDoubleOrNull() ?: 0.0
+            val formattedPrice = if (numericPrice > 0)
+                numericPrice.toLong().toString().reversed().chunked(3).joinToString(",").reversed() + " TZS / mwezi"
+            else "Haijawekwa"
+            SummaryRow(label = "Kodi ya Mwezi:", value = formattedPrice, valueColor = SuccessGreen, isBold = true)
+
+            SummaryRow(label = "Advance Duration:", value = "Miezi ${state.advanceMonths} mbele")
+
+            val feeText = if (state.hasViewingFee == true) {
+                val f = state.viewingFee.toDoubleOrNull() ?: 0.0
+                if (f > 0) "${f.toLong().toString().reversed().chunked(3).joinToString(",").reversed()} TZS" else "Inalipiwa"
+            } else "Bure (Direct by Owner)"
+            SummaryRow(label = "Viewing Fee:", value = feeText)
+            SummaryRow(label = "Idhini ya Mmiliki:", value = if (state.ownerAuthorized) "✓ Imethibitishwa" else "✗ Haijathibitishwa", valueColor = if (state.ownerAuthorized) SuccessGreen else Color(0xFFDC2626))
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(
+    label: String,
+    value: String,
+    valueColor: Color = TextDark,
+    isBold: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = label, fontSize = 12.sp, color = TextMuted)
+        Text(text = value, fontSize = 12.sp, color = valueColor, fontWeight = if (isBold) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+// =============================================================================
+// FOOTER ACTIONS
+// =============================================================================
+
+@Composable
+private fun WizardFooter(
+    currentStep: Int,
+    totalSteps: Int = 4,
+    isSubmitting: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSaveDraft: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    Surface(
+        color = Color.White,
+        shadowElevation = 8.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (currentStep > 1) {
+                OutlinedButton(
+                    onClick = onPrevious,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.5.dp, PrimaryNavy),
+                    modifier = Modifier.height(48.dp).weight(0.8f)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(16.dp), tint = PrimaryNavy)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Rudi", color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+
+            OutlinedButton(
+                onClick = onSaveDraft,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, BorderMuted),
+                modifier = Modifier.height(48.dp).weight(0.9f)
+            ) {
+                Icon(Icons.Rounded.Save, null, modifier = Modifier.size(16.dp), tint = TextMuted)
+                Spacer(Modifier.width(4.dp))
+                Text("Save Draft", color = TextDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+
+            if (currentStep < totalSteps) {
+                Button(
+                    onClick = onNext,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
+                    modifier = Modifier.height(48.dp).weight(1.2f)
+                ) {
+                    Text("Continue", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(16.dp), tint = Color.White)
+                }
+            } else {
+                Button(
+                    onClick = onSubmit,
+                    enabled = !isSubmitting,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                    modifier = Modifier.height(48.dp).weight(1.3f)
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Submitting...", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    } else {
+                        Icon(Icons.Rounded.Publish, null, modifier = Modifier.size(18.dp), tint = Color.White)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Publish Listing", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// =============================================================================
+// INDIVIDUAL UNIT EDIT DIALOG
+// =============================================================================
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IndividualUnitEditDialog(
+    unitIndex: Int,
+    unit: Room,
+    onSave: (Room) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var labelInput by remember { mutableStateOf(unit.unitNumber ?: "Unit ${unitIndex + 1}") }
+    var rentInput by remember { mutableStateOf(if (unit.price > 0) unit.price.toInt().toString() else "180000") }
+    var advanceInput by remember { mutableStateOf(unit.rentAdvanceMonths.toString()) }
+    var selectedStatus by remember { mutableStateOf(unit.status) }
+    var selectedCategory by remember { mutableStateOf(unit.effectiveCategory) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            Button(
+                onClick = {
+                    val p = rentInput.filter { it.isDigit() }.toDoubleOrNull() ?: unit.price
+                    val adv = advanceInput.filter { it.isDigit() }.toIntOrNull() ?: unit.rentAdvanceMonths
+                    val updated = unit.copy(
+                        unitNumber = labelInput,
+                        title = "${unit.title?.substringBefore(" - ") ?: "Building"} - $labelInput",
+                        price = p,
+                        rentAdvanceMonths = adv,
+                        status = selectedStatus,
+                        isAvailable = "AVAILABLE".equals(selectedStatus, ignoreCase = true),
+                        category = selectedCategory,
+                        propertyType = selectedCategory
+                    )
+                    onSave(updated)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Save Unit Changes", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss, shape = RoundedCornerShape(10.dp)) {
+                Text("Cancel")
+            }
+        },
+        title = {
+            Text("Edit Unit: $labelInput", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                OutlinedTextField(
+                    value = labelInput,
+                    onValueChange = { labelInput = it },
+                    label = { Text("Unit Label / Room No.") },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = rentInput,
+                    onValueChange = { rentInput = it.filter { c -> c.isDigit() } },
+                    label = { Text("Monthly Rent (TZS)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = advanceInput,
+                    onValueChange = { advanceInput = it.filter { c -> c.isDigit() } },
+                    label = { Text("Advance Months") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Availability Status:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextDark)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("AVAILABLE", "RESERVED", "RENTED", "PENDING").forEach { st ->
+                        FilterChip(
+                            selected = selectedStatus.equals(st, ignoreCase = true),
+                            onClick = { selectedStatus = st },
+                            label = { Text(st, fontSize = 10.sp) },
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    }
+                }
+            }
+        },
+        shape = RoundedCornerShape(18.dp)
+    )
+}
+
+// =============================================================================
+// REUSABLE FORM COMPONENTS
+// =============================================================================
+
+@Composable
+private fun StatusBadge(status: String) {
+    val (bg, fg, label) = when (status.uppercase()) {
+        "AVAILABLE" -> Triple(Color(0xFFDCFCE7), Color(0xFF15803D), "✓ Available")
+        "RESERVED" -> Triple(Color(0xFFFEF3C7), Color(0xFFB45309), "🔒 Reserved")
+        "RENTED" -> Triple(Color(0xFFE0E7FF), Color(0xFF4338CA), "🏠 Rented")
+        "PENDING" -> Triple(Color(0xFFF3F4F6), Color(0xFF4B5563), "⏳ Pending")
+        else -> Triple(Color(0xFFF3F4F6), Color(0xFF4B5563), status)
+    }
+
+    Surface(color = bg, shape = CircleShape) {
+        Text(
+            text = label,
+            color = fg,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(
+    title: String,
+    subtitle: String,
+    icon: ImageVector
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            color = PrimaryNavy.copy(alpha = 0.1f),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.size(36.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = PrimaryNavy, modifier = Modifier.size(20.dp))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDark
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                color = TextMuted
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryCard(
+    item: CategoryDisplayItem,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = if (isSelected) PrimaryNavy else Color(0xFFF8FAFC),
+        border = BorderStroke(1.5.dp, if (isSelected) PrimaryNavy else BorderMuted),
+        modifier = modifier.height(90.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    item.icon,
+                    null,
+                    tint = if (isSelected) AccentGold else PrimaryNavy,
+                    modifier = Modifier.size(22.dp)
+                )
+                if (isSelected) {
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Column {
+                Text(
+                    text = item.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = if (isSelected) Color.White else TextDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = item.swahiliTitle,
+                    fontSize = 10.sp,
+                    color = if (isSelected) Color.White.copy(alpha = 0.8f) else TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DropdownSelector(
+    label: String,
+    selectedText: String,
+    isExpanded: Boolean,
+    onExpandChange: (Boolean) -> Unit,
+    items: List<String>,
+    enabled: Boolean = true,
+    onItemSelected: (String) -> Unit,
+    isError: Boolean = false
+) {
+    Column {
+        Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+        Spacer(Modifier.height(6.dp))
+        Box {
+            Surface(
+                onClick = { if (enabled) onExpandChange(!isExpanded) },
+                shape = RoundedCornerShape(12.dp),
+                color = if (enabled) Color.White else Color(0xFFF1F5F9),
+                border = BorderStroke(1.dp, if (isError) Color(0xFFEF4444) else BorderMuted),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = selectedText,
+                        color = if (enabled) TextDark else TextMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Icon(
+                        if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        null,
+                        tint = TextMuted
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = isExpanded,
+                onDismissRequest = { onExpandChange(false) },
+                modifier = Modifier.fillMaxWidth(0.9f).background(Color.White)
+            ) {
+                items.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(item, fontSize = 13.sp, color = TextDark) },
+                        onClick = { onItemSelected(item) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChipSelectionGroup(
+    title: String,
+    subtitle: String,
+    options: List<String>,
+    selected: String?,
+    onSelect: (String) -> Unit,
+    isError: Boolean = false,
+    errorMessage: String? = null
+) {
+    Column {
+        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+        Text(text = subtitle, fontSize = 11.sp, color = TextMuted)
+        Spacer(Modifier.height(8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(options) { opt ->
+                val isSelected = selected == opt
+                Surface(
+                    onClick = { onSelect(opt) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) PrimaryNavy else Color(0xFFF1F5F9),
+                    border = BorderStroke(1.dp, if (isSelected) PrimaryNavy else BorderMuted),
+                    modifier = Modifier.height(40.dp)
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = opt,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else TextDark
+                        )
+                    }
+                }
+            }
+        }
+        if (isError && errorMessage != null) {
+            ValidationErrorText(errorMessage)
+        }
+    }
+}
+
+@Composable
+private fun BooleanChoiceField(
+    title: String,
+    subtitle: String,
+    value: Boolean?,
+    onChange: (Boolean) -> Unit,
+    isError: Boolean = false,
+    errorMessage: String? = null
+) {
+    Column {
+        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+        Text(text = subtitle, fontSize = 11.sp, color = TextMuted)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val isYes = value == true
+            Surface(
+                onClick = { onChange(true) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (isYes) PrimaryNavy else Color(0xFFF1F5F9),
+                border = BorderStroke(1.dp, if (isYes) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(42.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        null,
+                        tint = if (isYes) Color.White else TextMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Ndiyo (Yes)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = if (isYes) Color.White else TextDark
+                    )
+                }
+            }
+
+            val isNo = value == false
+            Surface(
+                onClick = { onChange(false) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (isNo) PrimaryNavy else Color(0xFFF1F5F9),
+                border = BorderStroke(1.dp, if (isNo) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(42.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        null,
+                        tint = if (isNo) Color.White else TextMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Hapana (No)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = if (isNo) Color.White else TextDark
+                    )
+                }
+            }
+        }
+        if (isError && errorMessage != null) {
+            ValidationErrorText(errorMessage)
+        }
+    }
+}
+
+@Composable
+private fun NumericCounterField(
+    title: String,
+    subtitle: String,
+    value: String,
+    minValue: Int,
+    onChange: (String) -> Unit,
+    isError: Boolean = false,
+    errorMessage: String? = null
+) {
+    val currentInt = value.toIntOrNull() ?: minValue
+    Column {
+        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
+        Text(text = subtitle, fontSize = 11.sp, color = TextMuted)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = {
+                    val newVal = (currentInt - 1).coerceAtLeast(minValue)
+                    onChange(newVal.toString())
+                },
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(Color(0xFFF1F5F9), RoundedCornerShape(10.dp))
+            ) {
+                Icon(Icons.Rounded.Remove, null, tint = PrimaryNavy)
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, if (isError) Color(0xFFEF4444) else BorderMuted),
+                modifier = Modifier.weight(1f).height(42.dp).padding(horizontal = 8.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "$currentInt",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = PrimaryNavy
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = {
+                    val newVal = currentInt + 1
+                    onChange(newVal.toString())
+                },
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(Color(0xFFF1F5F9), RoundedCornerShape(10.dp))
+            ) {
+                Icon(Icons.Rounded.Add, null, tint = PrimaryNavy)
+            }
+        }
+        if (isError && errorMessage != null) {
+            ValidationErrorText(errorMessage)
+        }
+    }
+}
+
+@Composable
+private fun ValidationErrorText(message: String) {
+    Row(
+        modifier = Modifier.padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Rounded.ErrorOutline, null, tint = Color(0xFFDC2626), modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = message,
+            color = Color(0xFFDC2626),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium
         )
     }
 }
@@ -1887,515 +2954,6 @@ private fun OfficeFrameFields(
             onChange = onPriceIncludesTax,
             isError = state.showValidationErrors && state.step2Errors.containsKey("officePriceIncludesTax"),
             errorMessage = state.step2Errors["officePriceIncludesTax"]
-        )
-    }
-}
-
-// =============================================================================
-// PROPERTY SUMMARY CARD
-// =============================================================================
-
-@Composable
-private fun PropertySummaryCard(state: PropertyFormState) {
-    Surface(
-        color = Color(0xFFF8FAFC),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.5.dp, BorderMuted),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    color = PrimaryNavy,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = "MUHTASARI WA TANGAZO",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = state.category,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryNavy,
-                    fontSize = 14.sp
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-            HorizontalDivider(color = BorderMuted)
-            Spacer(Modifier.height(14.dp))
-
-            SummaryRow(label = "Eneo / Mahali:", value = "${state.mtaa.ifBlank { "..." }}, ${state.district}, ${state.region}")
-            SummaryRow(label = "Umbali Barabarani:", value = "${state.distanceFromRoad} mita kutoka barabara kuu")
-
-            val numericPrice = state.price.toDoubleOrNull() ?: 0.0
-            val formattedPrice = if (numericPrice > 0)
-                numericPrice.toLong().toString().reversed().chunked(3).joinToString(",").reversed() + " TZS / mwezi"
-            else "Haijawekwa"
-            SummaryRow(label = "Kodi ya Mwezi:", value = formattedPrice, valueColor = SuccessGreen, isBold = true)
-
-            SummaryRow(label = "Muda wa Advance:", value = "Miezi ${state.advanceMonths} mbele")
-
-            val feeText = if (state.hasViewingFee == true) {
-                val f = state.viewingFee.toDoubleOrNull() ?: 0.0
-                if (f > 0) "${f.toLong().toString().reversed().chunked(3).joinToString(",").reversed()} TZS" else "Inalipiwa"
-            } else "Bure (Direct by Owner)"
-            SummaryRow(label = "Ada ya Kuona (Viewing):", value = feeText)
-            SummaryRow(label = "Idhini ya Mmiliki:", value = if (state.ownerAuthorized) "✓ Imethibitishwa Halali" else "✗ Haijathibitishwa", valueColor = if (state.ownerAuthorized) SuccessGreen else Color(0xFFDC2626))
-        }
-    }
-}
-
-@Composable
-private fun SummaryRow(
-    label: String,
-    value: String,
-    valueColor: Color = TextDark,
-    isBold: Boolean = false
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(text = label, fontSize = 12.sp, color = TextMuted)
-        Text(text = value, fontSize = 12.sp, color = valueColor, fontWeight = if (isBold) FontWeight.Bold else FontWeight.Medium)
-    }
-}
-
-// =============================================================================
-// FOOTER ACTIONS
-// =============================================================================
-
-@Composable
-private fun WizardFooter(
-    currentStep: Int,
-    totalSteps: Int = 4,
-    isSubmitting: Boolean,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    onSubmit: () -> Unit
-) {
-    Surface(
-        color = Color.White,
-        shadowElevation = 8.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (currentStep > 1) {
-                OutlinedButton(
-                    onClick = onPrevious,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.5.dp, PrimaryNavy),
-                    modifier = Modifier.height(48.dp).weight(1f)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(16.dp), tint = PrimaryNavy)
-                    Spacer(Modifier.width(6.dp))
-                    Text("RUDI NYUMA (PREVIOUS)", color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                Spacer(Modifier.width(16.dp))
-            }
-
-            if (currentStep < totalSteps) {
-                Button(
-                    onClick = onNext,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
-                    modifier = Modifier.height(48.dp).weight(1f)
-                ) {
-                    Text("ENDELEA (HATUA $currentStep/$totalSteps)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Rounded.ArrowForward, null, modifier = Modifier.size(16.dp), tint = Color.White)
-                }
-            } else {
-                Button(
-                    onClick = onSubmit,
-                    enabled = !isSubmitting,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
-                    modifier = Modifier.height(48.dp).weight(1f)
-                ) {
-                    if (isSubmitting) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text("INACHAPISHA...", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    } else {
-                        Icon(Icons.Rounded.Publish, null, modifier = Modifier.size(18.dp), tint = Color.White)
-                        Spacer(Modifier.width(8.dp))
-                        Text("CHAPISHA TANGAZO (PUBLISH)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-    }
-}
-
-// =============================================================================
-// REUSABLE FORM COMPONENTS
-// =============================================================================
-
-@Composable
-private fun SectionTitle(
-    title: String,
-    subtitle: String,
-    icon: ImageVector
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            color = PrimaryNavy.copy(alpha = 0.1f),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.size(36.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = PrimaryNavy, modifier = Modifier.size(20.dp))
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextDark
-            )
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = TextMuted
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategoryCard(
-    item: CategoryDisplayItem,
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) PrimaryNavy else Color(0xFFF8FAFC),
-        border = BorderStroke(1.5.dp, if (isSelected) PrimaryNavy else BorderMuted),
-        modifier = modifier.height(90.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    item.icon,
-                    null,
-                    tint = if (isSelected) AccentGold else PrimaryNavy,
-                    modifier = Modifier.size(22.dp)
-                )
-                if (isSelected) {
-                    Icon(
-                        Icons.Rounded.CheckCircle,
-                        null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            Column {
-                Text(
-                    text = item.title,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = if (isSelected) Color.White else TextDark,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = item.swahiliTitle,
-                    fontSize = 10.sp,
-                    color = if (isSelected) Color.White.copy(alpha = 0.8f) else TextMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DropdownSelector(
-    label: String,
-    selectedText: String,
-    isExpanded: Boolean,
-    onExpandChange: (Boolean) -> Unit,
-    items: List<String>,
-    enabled: Boolean = true,
-    onItemSelected: (String) -> Unit,
-    isError: Boolean = false
-) {
-    Column {
-        Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
-        Spacer(Modifier.height(6.dp))
-        Box {
-            Surface(
-                onClick = { if (enabled) onExpandChange(!isExpanded) },
-                shape = RoundedCornerShape(12.dp),
-                color = if (enabled) Color.White else Color(0xFFF1F5F9),
-                border = BorderStroke(1.dp, if (isError) Color(0xFFEF4444) else BorderMuted),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = selectedText,
-                        color = if (enabled) TextDark else TextMuted,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Icon(
-                        if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                        null,
-                        tint = TextMuted
-                    )
-                }
-            }
-
-            DropdownMenu(
-                expanded = isExpanded,
-                onDismissRequest = { onExpandChange(false) },
-                modifier = Modifier.fillMaxWidth(0.9f).background(Color.White)
-            ) {
-                items.forEach { item ->
-                    DropdownMenuItem(
-                        text = { Text(item, fontSize = 13.sp, color = TextDark) },
-                        onClick = { onItemSelected(item) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChipSelectionGroup(
-    title: String,
-    subtitle: String,
-    options: List<String>,
-    selected: String?,
-    onSelect: (String) -> Unit,
-    isError: Boolean = false,
-    errorMessage: String? = null
-) {
-    Column {
-        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
-        Text(text = subtitle, fontSize = 11.sp, color = TextMuted)
-        Spacer(Modifier.height(8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(options) { opt ->
-                val isSelected = selected == opt
-                Surface(
-                    onClick = { onSelect(opt) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) PrimaryNavy else Color(0xFFF1F5F9),
-                    border = BorderStroke(1.dp, if (isSelected) PrimaryNavy else BorderMuted),
-                    modifier = Modifier.height(40.dp)
-                ) {
-                    Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = opt,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else TextDark
-                        )
-                    }
-                }
-            }
-        }
-        if (isError && errorMessage != null) {
-            ValidationErrorText(errorMessage)
-        }
-    }
-}
-
-@Composable
-private fun BooleanChoiceField(
-    title: String,
-    subtitle: String,
-    value: Boolean?,
-    onChange: (Boolean) -> Unit,
-    isError: Boolean = false,
-    errorMessage: String? = null
-) {
-    Column {
-        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
-        Text(text = subtitle, fontSize = 11.sp, color = TextMuted)
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            val isYes = value == true
-            Surface(
-                onClick = { onChange(true) },
-                shape = RoundedCornerShape(10.dp),
-                color = if (isYes) PrimaryNavy else Color(0xFFF1F5F9),
-                border = BorderStroke(1.dp, if (isYes) PrimaryNavy else BorderMuted),
-                modifier = Modifier.weight(1f).height(42.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.Check,
-                        null,
-                        tint = if (isYes) Color.White else TextMuted,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Ndiyo (Yes)",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = if (isYes) Color.White else TextDark
-                    )
-                }
-            }
-
-            val isNo = value == false
-            Surface(
-                onClick = { onChange(false) },
-                shape = RoundedCornerShape(10.dp),
-                color = if (isNo) PrimaryNavy else Color(0xFFF1F5F9),
-                border = BorderStroke(1.dp, if (isNo) PrimaryNavy else BorderMuted),
-                modifier = Modifier.weight(1f).height(42.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        null,
-                        tint = if (isNo) Color.White else TextMuted,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Hapana (No)",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        color = if (isNo) Color.White else TextDark
-                    )
-                }
-            }
-        }
-        if (isError && errorMessage != null) {
-            ValidationErrorText(errorMessage)
-        }
-    }
-}
-
-@Composable
-private fun NumericCounterField(
-    title: String,
-    subtitle: String,
-    value: String,
-    minValue: Int,
-    onChange: (String) -> Unit,
-    isError: Boolean = false,
-    errorMessage: String? = null
-) {
-    val currentInt = value.toIntOrNull() ?: minValue
-    Column {
-        Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
-        Text(text = subtitle, fontSize = 11.sp, color = TextMuted)
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = {
-                    val newVal = (currentInt - 1).coerceAtLeast(minValue)
-                    onChange(newVal.toString())
-                },
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(Color(0xFFF1F5F9), RoundedCornerShape(10.dp))
-            ) {
-                Icon(Icons.Rounded.Remove, null, tint = PrimaryNavy)
-            }
-
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, if (isError) Color(0xFFEF4444) else BorderMuted),
-                modifier = Modifier.weight(1f).height(42.dp).padding(horizontal = 8.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "$currentInt",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = PrimaryNavy
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = {
-                    val newVal = currentInt + 1
-                    onChange(newVal.toString())
-                },
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(Color(0xFFF1F5F9), RoundedCornerShape(10.dp))
-            ) {
-                Icon(Icons.Rounded.Add, null, tint = PrimaryNavy)
-            }
-        }
-        if (isError && errorMessage != null) {
-            ValidationErrorText(errorMessage)
-        }
-    }
-}
-
-@Composable
-private fun ValidationErrorText(message: String) {
-    Row(
-        modifier = Modifier.padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(Icons.Rounded.ErrorOutline, null, tint = Color(0xFFDC2626), modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = message,
-            color = Color(0xFFDC2626),
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Medium
         )
     }
 }

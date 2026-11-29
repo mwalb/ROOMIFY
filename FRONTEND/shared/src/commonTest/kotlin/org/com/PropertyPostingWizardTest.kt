@@ -123,18 +123,16 @@ class PropertyPostingWizardTest {
     fun testStep1ValidationRequiredFields() {
         val vm = createViewModel()
 
-        // Blank state should fail Step 1 validation
-        vm.onMtaaChange("")
+        // Blank price and authorization should fail Step 1 validation
         vm.onPriceChange("")
         vm.onOwnerAuthorizedChange(false)
 
         assertFalse(vm.validateStep1())
         val errors = vm.uiState.value.step1Errors
-        assertTrue(errors.containsKey("mtaa"))
         assertTrue(errors.containsKey("price"))
         assertTrue(errors.containsKey("ownerAuthorized"))
 
-        // Add invalid negative price and distance
+        // Add invalid negative price
         vm.onPriceChange("-50000")
         assertFalse(vm.validateStep1())
 
@@ -144,24 +142,44 @@ class PropertyPostingWizardTest {
         assertFalse(vm.validateStep1())
         assertTrue(vm.uiState.value.step1Errors.containsKey("viewingFee"))
 
-        // Fill valid values
-        vm.onMtaaChange("Sinza Mori")
+        // Fill valid values for Step 1
         vm.onPriceChange("250000")
-        vm.onDistanceFromRoadChange("100")
         vm.onViewingFeeChange("10000")
         vm.onOwnerAuthorizedChange(true)
         vm.onContactPhoneChange("0712345678")
 
-        assertTrue(vm.validateStep1(), "Step 1 should pass when all fields are valid")
+        assertTrue(vm.validateStep1(), "Step 1 should pass when all pricing and authorization fields are valid")
     }
 
     @Test
-    fun testStep2ValidationDistinguishesUnansweredBooleans() {
+    fun testStep2LocationValidation() {
+        val vm = createViewModel()
+
+        vm.onRegionChange("")
+        vm.onDistrictChange("")
+        vm.onMtaaChange("")
+
+        assertFalse(vm.validateStep2())
+        val errors = vm.uiState.value.step1Errors
+        assertTrue(errors.containsKey("region"))
+        assertTrue(errors.containsKey("district"))
+        assertTrue(errors.containsKey("mtaa"))
+
+        vm.onRegionChange("Dar es Salaam")
+        vm.onDistrictChange("Kinondoni")
+        vm.onMtaaChange("Sinza Mori")
+        vm.onDistanceFromRoadChange("50")
+
+        assertTrue(vm.validateStep2(), "Step 2 location should pass with valid location details")
+    }
+
+    @Test
+    fun testStep3ValidationDistinguishesUnansweredBooleans() {
         val vm = createViewModel()
         vm.onCategoryChange("Self-Contained")
 
         // Unanswered booleans (null) must fail validation
-        assertFalse(vm.validateStep2())
+        assertFalse(vm.validateStep3())
         val errors = vm.uiState.value.step2Errors
         assertTrue(errors.containsKey("selfContainedIndependentLuku"))
         assertTrue(errors.containsKey("selfContainedTilesAndGypsum"))
@@ -178,7 +196,7 @@ class PropertyPostingWizardTest {
         vm.onSelfContainedIsFencedChange(true)
         vm.onSelfContainedParkingChange(false)
 
-        assertTrue(vm.validateStep2(), "Self-Contained should be valid when all questions have explicit Yes/No answers")
+        assertTrue(vm.validateStep3(), "Self-Contained should be valid when all questions have explicit Yes/No answers")
         val constraints = vm.buildConstraintsMap()
         assertEquals("false", constraints["independentLuku"]?.toString())
         assertEquals("true", constraints["tilesAndGypsum"]?.toString())
@@ -187,48 +205,112 @@ class PropertyPostingWizardTest {
     }
 
     @Test
-    fun testStep2ValidationAllCategories() {
+    fun testStep3ValidationAllCategories() {
         val vm = createViewModel()
 
         // 1. Single Room
         vm.onCategoryChange("Single Room")
-        assertFalse(vm.validateStep2())
+        assertFalse(vm.validateStep3())
         vm.onSingleRoomSharedToiletRatioChange("1:2")
         vm.onSingleRoomElectricityChange("Shared LUKU")
         vm.onSingleRoomWaterSourceChange("DAWASA / Mamlaka")
         vm.onSingleRoomGateCurfewChange("Saa 5:00 Usiku (11:00 PM)")
         vm.onSingleRoomLandlordOnPremisesChange(true)
-        assertTrue(vm.validateStep2())
+        assertTrue(vm.validateStep3())
 
         // 2. Room & Sitting Room
         vm.onCategoryChange("Room & Sitting Room")
-        assertFalse(vm.validateStep2())
+        assertFalse(vm.validateStep3())
         vm.onRoomSittingIndependentLukuChange(true)
         vm.onRoomSittingSeparateKitchenChange(true)
         vm.onRoomSittingToiletsCountChange("1")
         vm.onRoomSittingIsFencedChange(true)
         vm.onRoomSittingParkingChange(true)
-        assertTrue(vm.validateStep2())
+        assertTrue(vm.validateStep3())
 
         // 3. House
         vm.onCategoryChange("House")
-        assertFalse(vm.validateStep2())
+        assertFalse(vm.validateStep3())
         vm.onHouseBedroomsChange("4")
         vm.onHouseMasterBedroomsChange("2")
         vm.onHouseIsStandaloneChange(true)
         vm.onHouseServantQuarterChange(true)
         vm.onHouseParkingCapacityChange("3")
         vm.onHouseIndependentLukuChange(true)
-        assertTrue(vm.validateStep2())
+        assertTrue(vm.validateStep3())
 
         // 4. Office / Frame
         vm.onCategoryChange("Office / Frame")
-        assertFalse(vm.validateStep2())
+        assertFalse(vm.validateStep3())
         vm.onOfficeSpaceTypeChange("Frame")
         vm.onOfficeElectricityPhaseChange("Three Phase")
         vm.onOfficeFacesMainRoadChange(true)
         vm.onOfficePrivateToiletChange(true)
         vm.onOfficePriceIncludesTaxChange(false)
-        assertTrue(vm.validateStep2())
+        assertTrue(vm.validateStep3())
+    }
+
+    @Test
+    fun testSingleUnitVsBuildingModeSelection() {
+        val vm = createViewModel()
+        assertEquals(org.com.ui.PostMode.SINGLE, vm.uiState.value.postMode)
+
+        vm.onPostModeChange(org.com.ui.PostMode.BUILDING)
+        assertEquals(org.com.ui.PostMode.BUILDING, vm.uiState.value.postMode)
+
+        vm.onPropertyNameChange("Mlimani Heights Complex")
+        assertEquals("Mlimani Heights Complex", vm.uiState.value.propertyName)
+    }
+
+    @Test
+    fun testBuildingBulkUnitGenerationAndIndividualEditing() {
+        val vm = createViewModel()
+        vm.onPostModeChange(org.com.ui.PostMode.BUILDING)
+        vm.onPropertyNameChange("Kilimani Towers")
+        vm.onPriceChange("200000")
+
+        // Bulk generate 10 units
+        vm.generateUnits(floorNum = 1, startNum = 101, count = 10, templateId = "self_contained")
+        val units = vm.uiState.value.generatedUnits
+        assertEquals(10, units.size)
+        assertEquals("101", units[0].unitNumber)
+        assertEquals("110", units[9].unitNumber)
+        assertEquals(200000.0, units[0].price)
+
+        // Customize unit #4 individually without changing others
+        val originalUnit4 = units[3]
+        val customizedUnit4 = originalUnit4.copy(
+            price = 280000.0,
+            unitNumber = "104 Executive",
+            status = "RENTED",
+            isAvailable = false
+        )
+        vm.onUpdateIndividualUnit(3, customizedUnit4)
+
+        val updatedUnits = vm.uiState.value.generatedUnits
+        assertEquals(10, updatedUnits.size)
+        assertEquals("104 Executive", updatedUnits[3].unitNumber)
+        assertEquals(280000.0, updatedUnits[3].price)
+        assertEquals("RENTED", updatedUnits[3].status)
+        assertFalse(updatedUnits[3].isAvailable)
+
+        // Verify other units remained untouched
+        assertEquals(200000.0, updatedUnits[0].price)
+        assertEquals("101", updatedUnits[0].unitNumber)
+        assertEquals("AVAILABLE", updatedUnits[0].status)
+    }
+
+    @Test
+    fun testCustomAdvanceMonths() {
+        val vm = createViewModel()
+
+        vm.onAdvanceMonthsChange(6)
+        assertEquals(6, vm.uiState.value.advanceMonths)
+        assertFalse(vm.uiState.value.isCustomAdvance)
+
+        vm.onCustomAdvanceMonthsChange("18")
+        assertEquals(18, vm.uiState.value.advanceMonths)
+        assertTrue(vm.uiState.value.isCustomAdvance)
+        assertEquals("18", vm.uiState.value.customAdvanceMonths)
     }
 }

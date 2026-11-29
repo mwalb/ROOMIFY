@@ -44,6 +44,33 @@ public class Property {
     @Column(name = "property_type")
     private String propertyType; // BUILDING, SINGLE_ROOM, HOUSE, etc.
 
+    @Column(name = "region")
+    private String region;
+
+    @Column(name = "district")
+    private String district;
+
+    @Column(name = "mtaa")
+    private String mtaa;
+
+    @Column(name = "distance_from_road")
+    private Double distanceFromRoad = 0.0;
+
+    @Column(name = "rent_advance_months")
+    private Integer rentAdvanceMonths = 6;
+
+    @Column(name = "has_viewing_fee")
+    private Boolean hasViewingFee = false;
+
+    @Column(name = "facilitation_fee")
+    private Double facilitationFee = 0.0;
+
+    @Column(name = "owner_authorized")
+    private Boolean ownerAuthorized = false;
+
+    @Column(name = "status")
+    private String status = "AVAILABLE";
+
     @Column(name = "has_video")
     private boolean hasVideo;
 
@@ -69,6 +96,16 @@ public class Property {
     @CollectionTable(name = "property_images", joinColumns = @JoinColumn(name = "property_id"))
     @Column(name = "image")
     private List<String> images = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "property_amenities", joinColumns = @JoinColumn(name = "property_id"))
+    @Column(name = "amenity")
+    private List<String> amenities = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "property_rules", joinColumns = @JoinColumn(name = "property_id"))
+    @Column(name = "rule")
+    private List<String> rules = new ArrayList<>();
 
     public Property() {}
 }

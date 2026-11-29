@@ -163,4 +163,28 @@ public class PropertyPostingWizardBackendTest {
         assertEquals("Three Phase", room.getConstraints().get("electricityPhase"));
         assertEquals(true, room.getConstraints().get("facesMainRoad"));
     }
+
+    @Test
+    public void testPropertyResponseDTOAvailabilityCalculation() {
+        com.ROOMIFY.Roomify.model.Property property = new com.ROOMIFY.Roomify.model.Property();
+        property.setId(50L);
+        property.setTitle("Sinza Towers");
+        property.setAddress("Sinza Mori, Kinondoni, Dar es Salaam");
+
+        Room unit1 = new Room(); unit1.setId(1L); unit1.setStatus("AVAILABLE"); unit1.setAvailable(true);
+        Room unit2 = new Room(); unit2.setId(2L); unit2.setStatus("AVAILABLE"); unit2.setAvailable(true);
+        Room unit3 = new Room(); unit3.setId(3L); unit3.setStatus("RESERVED"); unit3.setAvailable(false);
+        Room unit4 = new Room(); unit4.setId(4L); unit4.setStatus("RENTED"); unit4.setAvailable(false);
+        Room unit5 = new Room(); unit5.setId(5L); unit5.setStatus("PENDING"); unit5.setAvailable(false);
+
+        java.util.List<Room> units = java.util.Arrays.asList(unit1, unit2, unit3, unit4, unit5);
+        property.setUnits(units);
+
+        com.ROOMIFY.Roomify.dto.PropertyResponseDTO dto = com.ROOMIFY.Roomify.dto.PropertyResponseDTO.fromEntity(property, null);
+        assertEquals(5, dto.getTotalUnits());
+        assertEquals(2, dto.getAvailableUnitsCount());
+        assertEquals(1, dto.getReservedUnitsCount());
+        assertEquals(1, dto.getRentedUnitsCount());
+        assertEquals(1, dto.getPendingUnitsCount());
+    }
 }
