@@ -41,6 +41,8 @@ import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
 import org.com.data.TanzaniaLocations
 import org.com.model.*
 import org.com.i18n.LocalRoomifyStrings
+import org.com.ui.components.LocationPickerModal
+import kotlin.math.roundToInt
 
 private val PrimaryNavy = Color(0xFF142170)
 private val PrimaryBlue = Color(0xFF1E3A8A)
@@ -480,7 +482,7 @@ fun PostRoom(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("Angalia Mali Yangu (View Properties)", fontWeight = FontWeight.Bold)
+                    Text("Rudi Kwenye Ramani (Go to ROOMIFY MAP)", fontWeight = FontWeight.Bold)
                 }
             },
             icon = {
@@ -751,6 +753,115 @@ private fun Step1GeneralInfo(
 
         if (state.showValidationErrors && state.step1Errors.containsKey("mtaa")) {
             ValidationErrorText(state.step1Errors["mtaa"]!!)
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // MAP LOCATION SELECTION
+        var showMapModal by remember { mutableStateOf(false) }
+
+        Surface(
+            color = Color(0xFFF8FAFC),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, BorderMuted),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Teua Eneo Kwenye Ramani (Select Location on Map)",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryNavy
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = { showMapModal = true },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) {
+                        Icon(Icons.Rounded.Place, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Chagua Kwenye Ramani (Map Pin)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    OutlinedButton(
+                        onClick = { showMapModal = true },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, PrimaryNavy),
+                        modifier = Modifier.height(44.dp)
+                    ) {
+                        Icon(Icons.Rounded.MyLocation, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Eneo Langu", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryNavy)
+                    }
+                }
+
+                if (state.latitude.isNotBlank() && state.longitude.isNotBlank()) {
+                    val latNum = state.latitude.toDoubleOrNull()
+                    val lngNum = state.longitude.toDoubleOrNull()
+                    val shortLat = if (latNum != null) ((latNum * 10000.0).roundToInt() / 10000.0).toString() else state.latitude
+                    val shortLng = if (lngNum != null) ((lngNum * 10000.0).roundToInt() / 10000.0).toString() else state.longitude
+
+                    Surface(
+                        color = Color(0xFFDCFCE7),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, Color(0xFF86EFAC))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.CheckCircle, null, tint = SuccessGreen, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Eneo Limehifadhiwa Kwenye Ramani", color = Color(0xFF166534), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = state.manualAddress.ifBlank { state.selectedAddress },
+                                    color = Color(0xFF14532D),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Vipimo: $shortLat, $shortLng",
+                                    color = Color(0xFF166534),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            TextButton(onClick = { showMapModal = true }) {
+                                Text("Badilisha", color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showMapModal) {
+            LocationPickerModal(
+                currentLat = state.latitude,
+                currentLng = state.longitude,
+                initialSearch = listOf(state.mtaa, state.district, state.region).filter { it.isNotBlank() }.joinToString(", "),
+                onConfirmed = { result ->
+                    onLocationSelected(result)
+                    onLatitudeChange(result.latitude.toString())
+                    onLongitudeChange(result.longitude.toString())
+                    onManualAddressChange(result.address)
+                    showMapModal = false
+                },
+                onDismiss = { showMapModal = false }
+            )
         }
 
         Spacer(Modifier.height(28.dp))

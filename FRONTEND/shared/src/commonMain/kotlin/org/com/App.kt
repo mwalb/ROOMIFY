@@ -1251,12 +1251,12 @@ fun App() {
                                             )
                                         },
                                         onSuccessDismissed = {
-                                            // Refresh map rooms in background without blocking UI transition
+                                            // Refresh map rooms in background and navigate directly to ROOMIFY MAP
                                             scope.launch {
-                                                viewModel.loadRooms()
+                                                viewModel.loadRooms(force = true)
                                             }
                                             postRoomViewModel.reset()
-                                            currentRoute = "ownerdashboard"
+                                            currentRoute = "map"
                                         },
                                         onErrorDismissed = postRoomViewModel::dismissError,
                                         onBack = {

@@ -53,20 +53,24 @@ class MapViewModel(
             return rooms.filter { room ->
                 val matchesType = filterType.isNullOrBlank() || run {
                     val ft = filterType!!.trim().lowercase()
-                    val pt = (room.propertyType ?: "").trim().lowercase()
+                    val pt = room.effectiveCategory.trim().lowercase()
                     when {
                         ft.contains("single") -> pt.contains("single") || pt == "room" || pt.contains("single room")
-                        ft.contains("self-contained") || ft.contains("self contained") -> pt.contains("self-contained") || pt.contains("self contained") || pt.contains("studio") || pt.contains("bedsitter")
+                        ft.contains("self-contained") || ft.contains("self contained") -> pt.contains("self-contained") || pt.contains("self contained") || pt.contains("studio") || pt.contains("bedsitter") || pt.contains("master")
                         ft.contains("sitting") || ft.contains("sebule") -> pt.contains("sitting") || pt.contains("sebule")
                         ft.contains("apartment") -> pt.contains("apartment")
                         ft.contains("house") -> pt.contains("house")
-                        ft.contains("office") || ft.contains("frame") -> pt.contains("office") || pt.contains("frame") || pt.contains("commercial") || pt.contains("fremu")
+                        ft.contains("office") || ft.contains("frame") -> pt.contains("office") || pt.contains("frame") || pt.contains("commercial") || pt.contains("fremu") || pt.contains("godown")
                         else -> pt.contains(ft) || ft.contains(pt)
                     }
                 }
-                
-                val matchesArea = filterArea.isNullOrBlank() || 
-                    room.address?.contains(filterArea!!, ignoreCase = true) == true || 
+
+                val matchesArea = filterArea.isNullOrBlank() ||
+                    room.address?.contains(filterArea!!, ignoreCase = true) == true ||
+                    room.region?.contains(filterArea!!, ignoreCase = true) == true ||
+                    room.district?.contains(filterArea!!, ignoreCase = true) == true ||
+                    room.mtaa?.contains(filterArea!!, ignoreCase = true) == true ||
+                    room.displayLocation.contains(filterArea!!, ignoreCase = true) ||
                     room.title?.contains(filterArea!!, ignoreCase = true) == true
                 
                 val matchesPrice = filterMaxPrice == null || room.price <= filterMaxPrice!!
