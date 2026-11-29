@@ -350,6 +350,8 @@ class PostRoomViewModel(
                             isSubmitting = false,
                             successMessage = "1 property published successfully"
                         )
+                    } else {
+                        throw Exception("Failed to publish property. Please verify your internet connection and details, then try again.")
                     }
                 } else {
                     // BUILDING MODE
@@ -388,15 +390,23 @@ class PostRoomViewModel(
                         val firstUnitId = savedUnits.firstOrNull { it.id != null }?.id
                         var sharedVideoUploaded = false
                         if (firstUnitId != null && state.video != null) {
-                            val videoBytes = state.video.readByteArray(context)
-                            sharedVideoUploaded = roomApi.uploadVideo(firstUnitId, videoBytes)
+                            try {
+                                val videoBytes = state.video.readByteArray(context)
+                                sharedVideoUploaded = roomApi.uploadVideo(firstUnitId, videoBytes)
+                            } catch (e: Exception) {
+                                println("PostRoomViewModel: Warning uploading building video: ${e.message}")
+                            }
                         }
 
                         // 2. Upload shared building images ONCE on the first unit if provided
                         var sharedImagesUploaded = false
                         if (firstUnitId != null && state.images.isNotEmpty() && state.unitImages.isEmpty()) {
-                            val sharedBytes = state.images.map { it.readByteArray(context) }
-                            sharedImagesUploaded = roomApi.uploadImages(firstUnitId, sharedBytes)
+                            try {
+                                val sharedBytes = state.images.map { it.readByteArray(context) }
+                                sharedImagesUploaded = roomApi.uploadImages(firstUnitId, sharedBytes)
+                            } catch (e: Exception) {
+                                println("PostRoomViewModel: Warning uploading building images: ${e.message}")
+                            }
                         }
 
                         // 3. Upload custom unit images ONLY for units where the user actually provided specific photos
@@ -406,12 +416,16 @@ class PostRoomViewModel(
                                 unitsWithCustomPhotos.chunked(6).forEach { batch ->
                                     batch.map { savedUnit ->
                                         async {
-                                            val index = savedUnits.indexOf(savedUnit)
-                                            val unitId = savedUnit.id ?: return@async
-                                            val unitImages = state.unitImages[index]
-                                            if (!unitImages.isNullOrEmpty()) {
-                                                val imageBytes = unitImages.map { it.readByteArray(context) }
-                                                roomApi.uploadImages(unitId, imageBytes)
+                                            try {
+                                                val index = savedUnits.indexOf(savedUnit)
+                                                val unitId = savedUnit.id ?: return@async
+                                                val unitImages = state.unitImages[index]
+                                                if (!unitImages.isNullOrEmpty()) {
+                                                    val imageBytes = unitImages.map { it.readByteArray(context) }
+                                                    roomApi.uploadImages(unitId, imageBytes)
+                                                }
+                                            } catch (e: Exception) {
+                                                println("PostRoomViewModel: Warning uploading unit photos: ${e.message}")
                                             }
                                         }
                                     }.awaitAll()
@@ -435,7 +449,7 @@ class PostRoomViewModel(
                             successMessage = "$unitCount units published successfully"
                         )
                     } else {
-                        throw Exception(result.message)
+                        throw Exception(result.message ?: "Failed to publish building property")
                     }
                 }
             } catch (e: Exception) {
@@ -451,11 +465,27 @@ class PostRoomViewModel(
     private suspend fun handleMediaUploads(roomId: Long, context: PlatformContext) {
         val state = _uiState.value
         if (state.images.isNotEmpty()) {
-            val imageBytes = state.images.map { it.readByteArray(context) }
-            roomApi.uploadImages(roomId, imageBytes)
+            try {
+                val imageBytes = state.images.map { it.readByteArray(context) }
+                roomApi.uploadImages(roomId, imageBytes)
+            } catch (e: Exception) {
+                println("PostRoomViewModel: Warning uploading images: ${e.message}")
+            }
         }
-        state.video?.let { roomApi.uploadVideo(roomId, it.readByteArray(context)) }
-        state.contract?.let { roomApi.uploadContract(roomId, it.readByteArray(context)) }
+        state.video?.let {
+            try {
+                roomApi.uploadVideo(roomId, it.readByteArray(context))
+            } catch (e: Exception) {
+                println("PostRoomViewModel: Warning uploading video: ${e.message}")
+            }
+        }
+        state.contract?.let {
+            try {
+                roomApi.uploadContract(roomId, it.readByteArray(context))
+            } catch (e: Exception) {
+                println("PostRoomViewModel: Warning uploading contract: ${e.message}")
+            }
+        }
     }
 
     fun deleteRoom(roomId: Long, onSuccess: () -> Unit, onError: (String) -> Unit) {

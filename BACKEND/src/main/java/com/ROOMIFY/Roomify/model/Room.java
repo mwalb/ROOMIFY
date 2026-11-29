@@ -1,6 +1,8 @@
 package com.ROOMIFY.Roomify.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -13,6 +15,7 @@ import java.util.List;
 @Table(name = "rooms")
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Room {
 
     @Id
@@ -20,6 +23,8 @@ public class Room {
     private Long id;
 
     private String title;
+
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     @Column(name = "property_type")
@@ -52,7 +57,11 @@ public class Room {
     private String status;
 
     @Column(name = "is_available")
+    @JsonProperty("isAvailable")
     private boolean isAvailable;
+
+    @Column(name = "max_guests")
+    private Integer maxGuests = 1;
 
     @Column(name = "bookings_count")
     private int bookingsCount;

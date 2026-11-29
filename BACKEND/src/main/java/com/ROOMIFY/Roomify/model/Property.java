@@ -1,6 +1,7 @@
 package com.ROOMIFY.Roomify.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -13,6 +14,7 @@ import java.util.List;
 @Table(name = "properties")
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Property {
 
     @Id
@@ -20,6 +22,8 @@ public class Property {
     private Long id;
 
     private String title;
+
+    @Column(columnDefinition = "TEXT")
     private String description;
     private String address;
     private double latitude;

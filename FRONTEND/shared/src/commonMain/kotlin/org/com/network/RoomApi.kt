@@ -168,9 +168,12 @@ class RoomApi {
         )
 
         return try {
-
+            val token = ApiClient.getToken()
             val response =
                 client.post("rooms") {
+                    if (!token.isNullOrBlank()) {
+                        header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                    }
                     setBody(room)
                     contentType(ContentType.Application.Json)
                 }
@@ -203,9 +206,12 @@ class RoomApi {
         )
 
         return try {
-
+            val token = ApiClient.getToken()
             val response =
                 client.put("rooms/$id") {
+                    if (!token.isNullOrBlank()) {
+                        header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                    }
                     setBody(room)
                     contentType(ContentType.Application.Json)
                 }
