@@ -29,19 +29,26 @@ public class AIService {
     @Value("${gemini.api.key:}")
     private String apiKey;
 
-    @Value("${gemini.model:gemini-2.5-flash-image}")
+    @Value("${gemini.model:gemini-3.1-flash-image}")
     private String model;
 
     private static final List<String> IMAGE_MODEL_CANDIDATES = List.of(
+            "gemini-3.1-flash-image",
+            "gemini-nano-banana-2.1",
+            "gemini-3-pro-image",
+            "gemini-3.1-flash-lite-image",
             "gemini-2.5-flash-image",
             "gemini-3.0-flash-image",
             "gemini-2.0-flash-exp-image-generation"
     );
 
     private static final List<String> TEXT_FALLBACK_MODELS = List.of(
+            "gemini-3.5-flash",
             "gemini-3.8-flash",
-            "gemini-3.0-flash",
-            "gemini-2.5-flash"
+            "gemini-3.7-flash",
+            "gemini-flash-latest",
+            "gemini-3.1-flash-lite",
+            "gemini-3.0-flash"
     );
 
     private final RestTemplate geminiRestTemplate = createTimedRestTemplate(6000, 14000);
@@ -371,7 +378,7 @@ public class AIService {
                 JsonNode modelsNode = objectMapper.readTree(resp.getBody()).path("models");
                 for (JsonNode m : modelsNode) {
                     String name = stripModelsPrefix(m.path("name").asText(""));
-                    if (!name.startsWith("gemini-")) continue;
+                    if (!name.startsWith("gemini-") && !name.contains("banana")) continue;
                     boolean supportsGenerate = false;
                     for (JsonNode method : m.path("supportedGenerationMethods")) {
                         if ("generateContent".equals(method.asText())) {
