@@ -1273,13 +1273,14 @@ private fun MessagesTabView(
                 color = Color.White,
                 border = BorderStroke(1.dp, CardBorderColor)
             ) {
-                if (selectedConversation != null) {
+                val activeConv = selectedConversation
+                if (activeConv != null) {
                     ChatScreen(
                         currentUser = user,
-                        otherUserName = selectedConversation!!.otherPartyName,
-                        otherUserId = selectedConversation!!.otherPartyId,
-                        roomId = selectedConversation!!.roomId,
-                        roomTitle = selectedConversation!!.roomTitle,
+                        otherUserName = activeConv.otherPartyName,
+                        otherUserId = activeConv.otherPartyId,
+                        roomId = activeConv.roomId,
+                        roomTitle = activeConv.roomTitle,
                         onBack = {}
                     )
                 } else {

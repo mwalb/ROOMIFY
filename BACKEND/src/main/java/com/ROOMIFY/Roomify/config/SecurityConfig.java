@@ -61,9 +61,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/shops/**").permitAll()
                         .requestMatchers("/api/properties/**").permitAll()
                         .requestMatchers("/api/reviews/**").permitAll()
-                        .requestMatchers("/api/payments/**").permitAll()
-                        .requestMatchers("/api/favorites/**").permitAll()
-                        .requestMatchers("/api/notifications/**").permitAll()
+                        // Guests may check subscription status (returns false when anonymous)
+                        .requestMatchers(HttpMethod.GET, "/api/notifications/subscribed").permitAll()
+                        // Payments, favorites and notifications are user-scoped: login required.
+                        // Ownership is enforced inside the controllers via CurrentUserService.
+                        .requestMatchers("/api/payments/**").authenticated()
+                        .requestMatchers("/api/favorites/**").authenticated()
+                        .requestMatchers("/api/notifications/**").authenticated()
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers("/favicon.ico").permitAll()
                         .requestMatchers("/api/ai/**").permitAll()

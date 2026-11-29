@@ -992,7 +992,7 @@ fun App() {
                         // ================================================
                         // USER IS LOGGED IN - Main App logic
                         // ================================================
-                        val user = (authState as AuthState.Authenticated).user
+                        val user = (authState as? AuthState.Authenticated)?.user ?: return@Scaffold
                         when (activeRoute) {
                                 "login", "register" -> {
                                     LaunchedEffect(activeRoute, postLoginDestination) {
@@ -1021,7 +1021,6 @@ fun App() {
                                     )
                                 }
                                 "ownerdashboard" -> {
-                                    val user = (authState as AuthState.Authenticated).user
                                     var ownerProperties by remember(user.id) { mutableStateOf<List<Room>>(emptyList()) }
                                     LaunchedEffect(user.id, currentRoute) {
                                         try {
@@ -1094,7 +1093,6 @@ fun App() {
                                     )
                                 }
                                 "dalalidashboard" -> {
-                                    val user = (authState as AuthState.Authenticated).user
                                     var dalaliProperties by remember(user.id) { mutableStateOf<List<Room>>(emptyList()) }
                                     LaunchedEffect(user.id, currentRoute) {
                                         try {
@@ -1267,7 +1265,7 @@ fun App() {
                                     )
                                 }
                                 "profile" -> {
-                                    val authedUser = (authState as AuthState.Authenticated).user
+                                    val authedUser = user
                                     ProfileScreen(
                                         user = authedUser,
                                         onBack = { navigateBack() },
@@ -1301,7 +1299,6 @@ fun App() {
                                     )
                                 }
                                 "tenant" -> {
-                                    val user = (authState as AuthState.Authenticated).user
                                     TenantScreen(
                                         user = user,
                                         bookings = tenantBookings,

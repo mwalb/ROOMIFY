@@ -41,16 +41,11 @@ object ApiClient {
         if (path.isNullOrBlank()) return ""
 
         val trimmed = path.trim()
+        // Strip any local/dev host prefix (localhost, 127.0.0.1, emulator 10.0.2.2, or 192.168.x.x LAN IPs)
+        // so stored media paths resolve against MEDIA_BASE_URL regardless of which dev machine uploaded them.
         val cleanPath = trimmed
-            .replace("http://192.168.12.133:8080", "")
-            .replace("https://192.168.12.133:8080", "")
-            .replace("http://localhost:8080", "")
-            .replace("https://localhost:8080", "")
-            .replace("http://127.0.0.1:8080", "")
-            .replace("http://10.0.2.2:8080", "")
-            .replace("10.0.2.2:8080", "")
-            .replace("localhost:8080", "")
-            .replace("127.0.0.1:8080", "")
+            .replace(Regex("^https?://(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2|192\\.168\\.\\d+\\.\\d+)(:\\d+)?", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2|192\\.168\\.\\d+\\.\\d+):\\d+", RegexOption.IGNORE_CASE), "")
 
         if (cleanPath.startsWith("http://", ignoreCase = true) ||
             cleanPath.startsWith("https://", ignoreCase = true) ||
@@ -115,7 +110,8 @@ object ApiClient {
                     }
                 }
 
-            level = LogLevel.BODY
+            // INFO logs method/URL/status without dumping Authorization headers, JWTs or passwords.
+            level = LogLevel.INFO
         }
 
         defaultRequest {

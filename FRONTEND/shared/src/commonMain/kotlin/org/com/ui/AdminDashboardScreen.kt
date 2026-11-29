@@ -157,46 +157,31 @@ fun AdminDashboardScreen(
                 val roomsRes = roomsDeferred.await()
                 if (roomsRes?.success == true && roomsRes.data != null) {
                     properties = roomsRes.data!!
-                } else if (properties.isEmpty()) {
-                    properties = getSampleAllProperties()
                 }
 
                 val usersRes = usersDeferred.await()
                 if (usersRes?.success == true && usersRes.data != null) {
                     users = usersRes.data!!
-                } else if (users.isEmpty()) {
-                    users = getSampleUsers()
                 }
 
                 val bookingsRes = bookingsDeferred.await()
                 if (bookingsRes?.success == true && bookingsRes.data != null) {
                     bookings = bookingsRes.data!!
-                } else if (bookings.isEmpty()) {
-                    bookings = getSampleBookings()
                 }
 
                 if (isSuperAdmin) {
                     val logsRes = logsDeferred?.await()
                     if (logsRes?.success == true && logsRes.data != null) {
                         logs = logsRes.data!!
-                    } else if (logs.isEmpty()) {
-                        logs = getSampleLogs()
                     }
 
                     val adminsRes = adminsDeferred?.await()
                     if (adminsRes?.success == true && adminsRes.data != null) {
                         admins = adminsRes.data!!
-                    } else if (admins.isEmpty()) {
-                        admins = getSampleAdmins()
                     }
                 }
             } catch (e: Exception) {
                 println("AdminDashboardScreen: Warning during data load: ${e.message}")
-                if (properties.isEmpty()) properties = getSampleAllProperties()
-                if (users.isEmpty()) users = getSampleUsers()
-                if (bookings.isEmpty()) bookings = getSampleBookings()
-                if (logs.isEmpty()) logs = getSampleLogs()
-                if (admins.isEmpty()) admins = getSampleAdmins()
             } finally {
                 isLoading = false
             }

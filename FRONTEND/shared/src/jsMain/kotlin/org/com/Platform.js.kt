@@ -16,7 +16,7 @@ actual fun getPlatform(): Platform = JsPlatform()
 
 actual fun currentTimeMillis(): Long = Date.now().toLong()
 
-actual fun getPlatformBaseUrl(): String = "http://localhost:8080"
+actual fun getPlatformBaseUrl(): String = AppConfig.REMOTE_API_BASE_URL
 
 actual fun openVideoPlayerModal(videoUrl: String): Boolean = false
 

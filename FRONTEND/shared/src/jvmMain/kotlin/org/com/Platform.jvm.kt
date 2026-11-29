@@ -8,7 +8,7 @@ actual fun getPlatform(): Platform = JVMPlatform()
 
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
 
-actual fun getPlatformBaseUrl(): String = "http://localhost:8080"
+actual fun getPlatformBaseUrl(): String = AppConfig.REMOTE_API_BASE_URL
 
 actual fun openVideoPlayerModal(videoUrl: String): Boolean = false
 

@@ -48,26 +48,56 @@ public class NotificationController {
     @Autowired
     private com.ROOMIFY.Roomify.service.NotificationService notificationService;
 
+    @Autowired
+    private com.ROOMIFY.Roomify.service.CurrentUserService currentUserService;
+
     private User getAuthenticatedUser() {
-        try {
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
-                String email = auth.getName();
-                if (email != null && !email.isBlank()) {
-                    return userRepository.findByEmail(email).orElse(null);
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("Error getting authenticated user: " + e.getMessage());
+        return currentUserService.getCurrentUser();
+    }
+
+    /** Returns an error response unless the caller is the given user or an admin; otherwise null. */
+    private <T> ResponseEntity<ApiResponse<T>> denyUnlessSelf(Long userId, T emptyValue) {
+        User user = getAuthenticatedUser();
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, emptyValue, "Authentication required"));
+        }
+        if (!currentUserService.isSelfOrAdmin(user, userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, emptyValue, "Access denied"));
         }
         return null;
     }
 
-    // REGISTER TOKEN
+    private <T> ResponseEntity<ApiResponse<T>> denyUnlessAdmin() {
+        User user = getAuthenticatedUser();
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
+        if (!currentUserService.isAdmin(user)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Administrator access required"));
+        }
+        return null;
+    }
+
+    // REGISTER TOKEN (always bound to the authenticated user; the userId param is kept for client compatibility)
     @PostMapping("/register-token")
     public ResponseEntity<ApiResponse<Void>> registerToken(
-            @RequestParam Long userId,
+            @RequestParam(required = false) Long userId,
             @RequestParam String fcmToken) {
+
+        User currentUser = getAuthenticatedUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
+        if (userId != null && !userId.equals(currentUser.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Cannot register a token for another user"));
+        }
+        userId = currentUser.getId();
 
         try {
             NotificationToken token = tokenRepository
@@ -97,6 +127,9 @@ public class NotificationController {
             @RequestParam String title,
             @RequestParam String body) {
 
+        ResponseEntity<ApiResponse<Void>> denied = denyUnlessAdmin();
+        if (denied != null) return denied;
+
         try {
             NotificationToken token = tokenRepository.findByUserId(userId)
                     .orElseThrow(() -> new RuntimeException("Token not found"));
@@ -125,6 +158,16 @@ public class NotificationController {
         try {
             Room room = roomRepository.findById(roomId)
                     .orElseThrow(() -> new RuntimeException("Room not found"));
+
+            User currentUser = getAuthenticatedUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            if (!currentUserService.canManageRoom(currentUser, room)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied"));
+            }
 
             List<NotificationToken> tokens = tokenRepository.findAll();
 
@@ -206,6 +249,8 @@ public class NotificationController {
 
     @GetMapping("/user/{userId}")
     public ResponseEntity<ApiResponse<List<com.ROOMIFY.Roomify.model.InAppNotification>>> getUserNotifications(@PathVariable Long userId) {
+        ResponseEntity<ApiResponse<List<com.ROOMIFY.Roomify.model.InAppNotification>>> denied = denyUnlessSelf(userId, new ArrayList<>());
+        if (denied != null) return denied;
         try {
             List<com.ROOMIFY.Roomify.model.InAppNotification> list = inAppNotificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
             return ResponseEntity.ok(new ApiResponse<>(true, list, "Notifications retrieved"));
@@ -216,11 +261,23 @@ public class NotificationController {
 
     @PutMapping("/{id}/read")
     public ResponseEntity<ApiResponse<Void>> markAsRead(@PathVariable Long id) {
+        User currentUser = getAuthenticatedUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
         try {
-            inAppNotificationRepository.findById(id).ifPresent(n -> {
-                n.setRead(true);
-                inAppNotificationRepository.save(n);
-            });
+            com.ROOMIFY.Roomify.model.InAppNotification n = inAppNotificationRepository.findById(id).orElse(null);
+            if (n == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(new ApiResponse<>(false, null, "Notification not found"));
+            }
+            if (!currentUserService.isSelfOrAdmin(currentUser, n.getUserId())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied"));
+            }
+            n.setRead(true);
+            inAppNotificationRepository.save(n);
             return ResponseEntity.ok(new ApiResponse<>(true, null, "Marked as read"));
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(new ApiResponse<>(false, null, e.getMessage()));
@@ -229,6 +286,8 @@ public class NotificationController {
 
     @PutMapping("/user/{userId}/read-all")
     public ResponseEntity<ApiResponse<Void>> markAllAsRead(@PathVariable Long userId) {
+        ResponseEntity<ApiResponse<Void>> denied = denyUnlessSelf(userId, null);
+        if (denied != null) return denied;
         try {
             List<com.ROOMIFY.Roomify.model.InAppNotification> list = inAppNotificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
             for (com.ROOMIFY.Roomify.model.InAppNotification n : list) {
@@ -245,6 +304,8 @@ public class NotificationController {
 
     @GetMapping("/user/{userId}/unread-count")
     public ResponseEntity<ApiResponse<Long>> getUnreadCount(@PathVariable Long userId) {
+        ResponseEntity<ApiResponse<Long>> denied = denyUnlessSelf(userId, 0L);
+        if (denied != null) return denied;
         try {
             long count = inAppNotificationRepository.countByUserIdAndIsReadFalse(userId);
             return ResponseEntity.ok(new ApiResponse<>(true, count, "Unread count retrieved"));
@@ -257,6 +318,8 @@ public class NotificationController {
     @GetMapping("/owner/{ownerId}/notified-users")
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<User>>> getOwnerNotifiedUsers(@PathVariable Long ownerId) {
+        ResponseEntity<ApiResponse<List<User>>> denied = denyUnlessSelf(ownerId, null);
+        if (denied != null) return denied;
         try {
             List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
             Set<Long> userIds = new HashSet<>();
@@ -281,6 +344,8 @@ public class NotificationController {
             @PathVariable Long ownerId,
             @RequestParam String title,
             @RequestParam String message) {
+        ResponseEntity<ApiResponse<Void>> denied = denyUnlessSelf(ownerId, null);
+        if (denied != null) return denied;
         try {
             List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
             Set<Long> userIds = new HashSet<>();
@@ -306,6 +371,8 @@ public class NotificationController {
     @RequestMapping(value = "/test-email", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<ApiResponse<String>> testEmail(@RequestBody(required = false) Map<String, String> body,
                                                          @RequestParam(required = false) String email) {
+        ResponseEntity<ApiResponse<String>> denied = denyUnlessAdmin();
+        if (denied != null) return denied;
         try {
             String targetEmail = email;
             if (targetEmail == null && body != null) {

@@ -789,6 +789,13 @@ public class RoomController {
                 effectiveOwnerId = user.getId();
             }
             List<Room> rooms = repo.findByPostedBy(effectiveOwnerId);
+            // Only the owner themself (or an admin) may see unverified / rejected listings.
+            boolean privileged = user != null && (user.getId().equals(effectiveOwnerId) || isAdminRole(user));
+            if (!privileged) {
+                rooms = rooms.stream()
+                        .filter(r -> r.getVerificationStatus() == VerificationStatus.VERIFIED)
+                        .collect(java.util.stream.Collectors.toList());
+            }
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
             e.printStackTrace();
@@ -1166,6 +1173,12 @@ public class RoomController {
                 effectiveDalaliId = user.getId();
             }
             List<Room> rooms = repo.findByDalaliId(effectiveDalaliId);
+            boolean privileged = user != null && (user.getId().equals(effectiveDalaliId) || isAdminRole(user));
+            if (!privileged) {
+                rooms = rooms.stream()
+                        .filter(r -> r.getVerificationStatus() == VerificationStatus.VERIFIED)
+                        .collect(java.util.stream.Collectors.toList());
+            }
             return ResponseEntity.ok(new ApiResponse<>(true, rooms, "Properties retrieved successfully"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -1177,6 +1190,11 @@ public class RoomController {
     @GetMapping("/dalali/{dalaliId}/pending")
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Room>>> getPendingPropertiesByDalali(@PathVariable Long dalaliId) {
+        User user = getAuthenticatedUser();
+        if (user == null || (!user.getId().equals(dalaliId) && !isAdminRole(user))) {
+            return ResponseEntity.status(user == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Access denied"));
+        }
         try {
             List<Room> rooms = repo.findPendingPropertiesByDalali(dalaliId);
             return ResponseEntity.ok(new ApiResponse<>(true, rooms, "Pending properties retrieved successfully"));
@@ -1190,6 +1208,11 @@ public class RoomController {
     @GetMapping("/dalali/{dalaliId}/rented")
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Room>>> getRentedPropertiesByDalali(@PathVariable Long dalaliId) {
+        User user = getAuthenticatedUser();
+        if (user == null || (!user.getId().equals(dalaliId) && !isAdminRole(user))) {
+            return ResponseEntity.status(user == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Access denied"));
+        }
         try {
             List<Room> rooms = repo.findRentedPropertiesByDalali(dalaliId);
             return ResponseEntity.ok(new ApiResponse<>(true, rooms, "Rented properties retrieved successfully"));

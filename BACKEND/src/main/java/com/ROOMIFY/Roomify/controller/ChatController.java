@@ -7,7 +7,9 @@ import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.repository.ChatMessageRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
+import com.ROOMIFY.Roomify.service.CurrentUserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,9 +31,28 @@ public class ChatController {
     @Autowired
     private RoomRepository roomRepository;
 
+    @Autowired
+    private CurrentUserService currentUserService;
+
+    private <T> ResponseEntity<ApiResponse<T>> denied(User user) {
+        HttpStatus status = user == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
+        return ResponseEntity.status(status)
+                .body(new ApiResponse<>(false, null, user == null ? "Authentication required" : "Access denied"));
+    }
+
     @PostMapping("/send")
     public ResponseEntity<ApiResponse<ChatMessage>> sendMessage(@RequestBody ChatMessage message) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return denied(null);
+        }
         try {
+            // The sender is always the authenticated user; prevents impersonation.
+            message.setId(null);
+            message.setSenderId(currentUser.getId());
+            if (message.getReceiverId() == null || message.getReceiverId().equals(currentUser.getId())) {
+                return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "A valid receiver is required"));
+            }
             message.setTimestamp(LocalDateTime.now());
             message.setRead(false);
 
@@ -55,6 +76,11 @@ public class ChatController {
             @RequestParam Long user2,
             @RequestParam(required = false) Long roomId) {
 
+        User currentUser = currentUserService.getCurrentUser();
+        if (!currentUserService.isSelfOrAdmin(currentUser, user1) && !currentUserService.isSelfOrAdmin(currentUser, user2)) {
+            return denied(currentUser);
+        }
+
         List<ChatMessage> history;
         if (roomId != null) {
             history = chatRepository.findConversationForRoom(user1, user2, roomId);
@@ -76,6 +102,10 @@ public class ChatController {
 
     @GetMapping("/conversations/{userId}")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getConversations(@PathVariable Long userId) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (!currentUserService.isSelfOrAdmin(currentUser, userId)) {
+            return denied(currentUser);
+        }
         List<ChatMessage> latest = chatRepository.findLatestMessagesGrouped(userId);
 
         List<Map<String, Object>> result = latest.stream().map(msg -> {

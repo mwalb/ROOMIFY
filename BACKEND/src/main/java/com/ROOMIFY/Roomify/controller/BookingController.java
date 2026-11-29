@@ -49,6 +49,25 @@ public class BookingController {
     @Autowired(required = false)
     private com.ROOMIFY.Roomify.service.RoomNotifier roomNotifier;
 
+    @Autowired
+    private com.ROOMIFY.Roomify.service.CurrentUserService currentUserService;
+
+    private <T> ResponseEntity<ApiResponse<T>> denied(User user, String message) {
+        HttpStatus status = user == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
+        return ResponseEntity.status(status)
+                .body(new ApiResponse<>(false, null, user == null ? "Authentication required" : message));
+    }
+
+    /** Owner / dalali of the booked room, or an admin. */
+    private boolean canManageBooking(User user, Booking booking) {
+        return currentUserService.canManageRoom(user, booking.getRoom());
+    }
+
+    /** The tenant who made the booking. */
+    private boolean isBookingTenant(User user, Booking booking) {
+        return user != null && booking.getUser() != null && user.getId().equals(booking.getUser().getId());
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<BookingResponseDTO>> createBooking(@RequestBody BookingRequestDto bookingRequest) {
         try {
@@ -117,7 +136,7 @@ public class BookingController {
             Booking booking = new Booking();
             booking.setRoom(room);
             booking.setUser(currentUser);
-            booking.setStatus(bookingRequest.getStatus() != null ? bookingRequest.getStatus() : "PENDING");
+            booking.setStatus("PENDING"); // status is server-controlled; never trust client-supplied status
             booking.setCreatedAt(LocalDateTime.now());
             booking.setUpdatedAt(LocalDateTime.now());
             booking.setRentAmount(rentAmount);
@@ -154,6 +173,10 @@ public class BookingController {
 
     @GetMapping("/user/{userId}")
     public ResponseEntity<ApiResponse<List<BookingResponseDTO>>> getUserBookings(@PathVariable Long userId) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (!currentUserService.isSelfOrAdmin(currentUser, userId)) {
+            return denied(currentUser, "You can only view your own bookings");
+        }
         try {
             List<Booking> bookings = bookingRepository.findByUserId(userId);
 
@@ -170,6 +193,10 @@ public class BookingController {
 
     @GetMapping("/owner/{ownerId}")
     public ResponseEntity<ApiResponse<List<BookingResponseDTO>>> getOwnerBookings(@PathVariable Long ownerId) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (!currentUserService.isSelfOrAdmin(currentUser, ownerId)) {
+            return denied(currentUser, "You can only view bookings for your own properties");
+        }
         try {
             List<Booking> bookings = bookingRepository.findByOwnerOrDalali(ownerId);
             List<BookingResponseDTO> dtos = bookings.stream()
@@ -188,6 +215,10 @@ public class BookingController {
     public ResponseEntity<ApiResponse<List<BookingResponseDTO>>> checkUserBooking(
             @PathVariable Long userId,
             @PathVariable Long roomId) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (!currentUserService.isSelfOrAdmin(currentUser, userId)) {
+            return denied(currentUser, "Access denied");
+        }
         try {
             List<Booking> bookings = bookingRepository.findByUserIdAndRoomId(userId, roomId);
 
@@ -294,6 +325,11 @@ public class BookingController {
         try {
             Booking booking = bookingRepository.findById(bookingId)
                     .orElseThrow(() -> new RuntimeException("Booking not found with id: " + bookingId));
+
+            User currentUser = currentUserService.getCurrentUser();
+            if (!canManageBooking(currentUser, booking)) {
+                return denied(currentUser, "Only the property owner can accept this booking");
+            }
             
             // Mark booking as accepted
             booking.setStatus("ACCEPTED");
@@ -345,6 +381,10 @@ public class BookingController {
         try {
             Booking booking = bookingRepository.findById(bookingId)
                     .orElseThrow(() -> new RuntimeException("Booking not found with id: " + bookingId));
+            User currentUser = currentUserService.getCurrentUser();
+            if (!canManageBooking(currentUser, booking)) {
+                return denied(currentUser, "Only the property owner can reject this booking");
+            }
             booking.setStatus("REJECTED");
             booking.setUpdatedAt(LocalDateTime.now());
             Booking savedBooking = bookingRepository.save(booking);
@@ -372,6 +412,11 @@ public class BookingController {
         try {
             Booking booking = bookingRepository.findById(bookingId)
                     .orElseThrow(() -> new RuntimeException("Booking not found with id: " + bookingId));
+
+            User currentUser = currentUserService.getCurrentUser();
+            if (!isBookingTenant(currentUser, booking) && !canManageBooking(currentUser, booking)) {
+                return denied(currentUser, "You are not allowed to cancel this booking");
+            }
             
             String oldStatus = booking.getStatus();
             booking.setStatus("CANCELLED");
@@ -411,6 +456,10 @@ public class BookingController {
 
     @DeleteMapping("/{bookingId}")
     public ResponseEntity<ApiResponse<Void>> deleteBooking(@PathVariable Long bookingId) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (!currentUserService.isAdmin(currentUser)) {
+            return denied(currentUser, "Only administrators can delete bookings");
+        }
         try {
             bookingRepository.deleteById(bookingId);
             return ResponseEntity.ok(new ApiResponse<>(true, null, "Booking deleted successfully"));
@@ -422,6 +471,10 @@ public class BookingController {
 
     @GetMapping("/debug/all")
     public ResponseEntity<ApiResponse<List<Booking>>> getAllBookingsDebug() {
+        User currentUser = currentUserService.getCurrentUser();
+        if (!currentUserService.isAdmin(currentUser)) {
+            return denied(currentUser, "Administrator access required");
+        }
         try {
             List<Booking> bookings = bookingRepository.findAll();
             return ResponseEntity.ok(new ApiResponse<>(true, bookings, "Retrieved all " + bookings.size() + " bookings"));

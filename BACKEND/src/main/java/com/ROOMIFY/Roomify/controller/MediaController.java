@@ -15,7 +15,6 @@ import java.util.Arrays;
 import java.util.Optional;
 
 @RestController
-@CrossOrigin(origins = "*")
 public class MediaController {
 
     @Autowired

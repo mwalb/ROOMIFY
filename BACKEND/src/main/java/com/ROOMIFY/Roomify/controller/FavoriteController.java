@@ -5,7 +5,10 @@ import com.ROOMIFY.Roomify.model.Favorite;
 import com.ROOMIFY.Roomify.model.Room;
 import com.ROOMIFY.Roomify.repository.FavoriteRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
+import com.ROOMIFY.Roomify.model.User;
+import com.ROOMIFY.Roomify.service.CurrentUserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,8 +26,27 @@ public class FavoriteController {
     @Autowired
     private RoomRepository roomRepository;
 
+    @Autowired
+    private CurrentUserService currentUserService;
+
+    /** Returns an error response when the caller is not the given user (or an admin), else null. */
+    private <T> ResponseEntity<ApiResponse<T>> denyUnlessSelf(Long userId, T emptyValue) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, emptyValue, "Authentication required"));
+        }
+        if (!currentUserService.isSelfOrAdmin(currentUser, userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, emptyValue, "Access denied"));
+        }
+        return null;
+    }
+
     @GetMapping("/{userId}")
     public ResponseEntity<ApiResponse<List<Room>>> getUserFavorites(@PathVariable Long userId) {
+        ResponseEntity<ApiResponse<List<Room>>> denied = denyUnlessSelf(userId, new ArrayList<>());
+        if (denied != null) return denied;
         try {
             List<Favorite> favorites = favoriteRepository.findByUserIdOrderByCreatedAtDesc(userId);
             List<Room> rooms = new ArrayList<>();
@@ -40,6 +62,8 @@ public class FavoriteController {
 
     @GetMapping("/{userId}/{roomId}")
     public ResponseEntity<ApiResponse<Boolean>> isFavorite(@PathVariable Long userId, @PathVariable Long roomId) {
+        ResponseEntity<ApiResponse<Boolean>> denied = denyUnlessSelf(userId, false);
+        if (denied != null) return denied;
         try {
             boolean exists = favoriteRepository.existsByUserIdAndRoomId(userId, roomId);
             return ResponseEntity.ok(new ApiResponse<>(true, exists, "Status retrieved"));
@@ -51,6 +75,8 @@ public class FavoriteController {
 
     @PostMapping("/{userId}/{roomId}/toggle")
     public ResponseEntity<ApiResponse<Boolean>> toggleFavorite(@PathVariable Long userId, @PathVariable Long roomId) {
+        ResponseEntity<ApiResponse<Boolean>> denied = denyUnlessSelf(userId, false);
+        if (denied != null) return denied;
         try {
             Optional<Favorite> existing = favoriteRepository.findByUserIdAndRoomId(userId, roomId);
             if (existing.isPresent()) {
