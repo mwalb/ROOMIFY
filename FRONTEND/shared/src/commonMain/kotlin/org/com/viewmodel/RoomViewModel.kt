@@ -39,8 +39,18 @@ class RoomViewModel(
     val filteredRooms: List<Room>
         get() {
             return rooms.filter { room ->
-                val matchesType = filterType.isNullOrBlank() || 
-                    room.propertyType?.equals(filterType, ignoreCase = true) == true
+                val matchesType = filterType.isNullOrBlank() || run {
+                    val ft = filterType!!.trim().lowercase()
+                    val pt = (room.propertyType ?: "").trim().lowercase()
+                    when {
+                        ft.contains("single") -> pt.contains("single") || pt == "room" || pt.contains("single room")
+                        ft.contains("self-contained") || ft.contains("self contained") -> pt.contains("self-contained") || pt.contains("self contained") || pt.contains("studio") || pt.contains("bedsitter")
+                        ft.contains("apartment") -> pt.contains("apartment")
+                        ft.contains("house") -> pt.contains("house")
+                        ft.contains("office") || ft.contains("frame") -> pt.contains("office") || pt.contains("frame") || pt.contains("commercial") || pt.contains("fremu")
+                        else -> pt.contains(ft) || ft.contains(pt)
+                    }
+                }
                 
                 val matchesArea = filterArea.isNullOrBlank() || 
                     room.address?.contains(filterArea!!, ignoreCase = true) == true || 

@@ -89,7 +89,7 @@ data class PropertyFormState(
     val description: String = "",
     val price: String = "", // Used for Single Room rent
     val defaultRent: String = "180000", // Used for Building mode default rent
-    val propertyType: String = "Apartment",
+    val propertyType: String = "Single Room",
     val rooms: String = "1",
     val bathrooms: String = "1",
     val area: String = "",
@@ -114,9 +114,9 @@ data class PropertyFormState(
     val numFloors: String = "1",
     val floorConfigs: List<FloorConfig> = listOf(FloorConfig(floorNumber = 1, numRooms = 10, startRoomNumber = 101)),
     val roomTemplates: List<RoomTemplate> = listOf(
-        RoomTemplate(id = "default", name = "Standard Room", price = "180000", type = "Hostel / Rooms"),
-        RoomTemplate(id = "master", name = "Self-Contained / Master", price = "250000", type = "Apartment"),
-        RoomTemplate(id = "studio", name = "Bedsitter / Studio", price = "200000", type = "Studio / Bedsitter")
+        RoomTemplate(id = "single", name = "Single Room", price = "150000", type = "Single Room"),
+        RoomTemplate(id = "self_contained", name = "Self-Contained", price = "250000", type = "Self-Contained"),
+        RoomTemplate(id = "apartment", name = "Apartment", price = "400000", type = "Apartment")
     ),
     val generatedUnits: List<Room> = emptyList(),
     val unitImages: Map<Int, List<KmpFile>> = emptyMap(),
@@ -128,7 +128,7 @@ data class PropertyFormState(
     val isSuccess: Boolean get() = successMessage != null
 }
 
-private val propertyTypes = listOf("Apartment", "Hostel / Rooms", "Studio / Bedsitter", "Commercial / Mixed")
+private val propertyTypes = listOf("Single Room", "Self-Contained", "Apartment", "House", "Office / Frame")
 private val amenitiesList = listOf(
     "Maji ya DAWASA (24/7 Flow)",
     "LUKU ya Kujitegemea (Private Meter)",

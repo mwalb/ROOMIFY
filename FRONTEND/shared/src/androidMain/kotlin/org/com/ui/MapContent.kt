@@ -132,15 +132,15 @@ private val RoomifyWhite80 = Color(0xCCFFFFFF)
 private val RoomifyWhite70 = Color(0xB3FFFFFF)
 private val RoomifyWhite55 = Color(0x8CFFFFFF)
 private val RoomifyGreen = Color(0xFF16A34A)
-private val RoomifyYellow = Color(0xFFD97706)
-private val RoomifyRed = Color(0xFFD97706)
+private val RoomifyYellow = Color(0xFFEAB308)
+private val RoomifyRed = Color(0xFFDC2626)
 private val RoomifyViewedGray = Color(0xFF16A34A)
 private val RoomifySavedPink = Color(0xFFE91E63)
 
 private const val ROOMIFY_VIEWED_GRAY = 0xFF16A34A
 private const val ROOMIFY_SAVED_PINK = 0xFFE91E63
-private const val ROOMIFY_YELLOW = 0xFFD97706
-private const val ROOMIFY_RED = 0xFFD97706
+private const val ROOMIFY_YELLOW = 0xFFEAB308
+private const val ROOMIFY_RED = 0xFFDC2626
 private const val ROOMIFY_ORANGE = 0xFFD97706
 
 /*
@@ -165,8 +165,8 @@ private fun statusColor(
 
     return when (status?.uppercase() ?: "AVAILABLE") {
         "AVAILABLE" -> ROOMIFY_GREEN.toInt()
-        "PENDING" -> ROOMIFY_YELLOW.toInt()
-        "RENTED" -> ROOMIFY_YELLOW.toInt()
+        "PENDING", "PROCESSED", "PROCESSING" -> ROOMIFY_YELLOW.toInt()
+        "RENTED" -> ROOMIFY_RED.toInt()
         else -> ROOMIFY_GREEN.toInt()
     }
 }
@@ -961,7 +961,7 @@ actual fun MapContent(
 fun parseSearchQuery(query: String): Triple<String?, Double?, String?> {
     if (query.isBlank()) return Triple(null, null, null)
 
-    val validTypes = listOf("ROOM", "APARTMENT", "STUDIO", "HOUSE", "OFFICE")
+    val validTypes = listOf("SINGLE ROOM", "SELF-CONTAINED", "APARTMENT", "HOUSE", "OFFICE / FRAME", "OFFICE", "FRAME", "STUDIO", "ROOM")
     var extractedType: String? = null
     var extractedPrice: Double? = null
     val locationTokens = mutableListOf<String>()
@@ -1520,8 +1520,9 @@ private fun StatusBadge(status: String?) {
     val normalized = status?.uppercase()?.trim() ?: "AVAILABLE"
     val (bgColor, dotColor, textColor) = when (normalized) {
         "AVAILABLE" -> Triple(Color(0xFFDCFCE7), Color(0xFF16A34A), Color(0xFF15803D))
-        "PENDING" -> Triple(Color(0xFFFEF3C7), Color(0xFFD97706), Color(0xFFB45309))
-        else -> Triple(Color(0xFFFEF2F2), Color(0xFFDC2626), Color(0xFF991B1B))
+        "PENDING", "PROCESSED", "PROCESSING" -> Triple(Color(0xFFFEF9C3), Color(0xFFEAB308), Color(0xFFA16207))
+        "RENTED" -> Triple(Color(0xFFFEF2F2), Color(0xFFDC2626), Color(0xFF991B1B))
+        else -> Triple(Color(0xFFF1F5F9), Color(0xFF64748B), Color(0xFF334155))
     }
 
     Row(

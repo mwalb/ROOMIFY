@@ -2990,7 +2990,7 @@ private fun getSampleAllProperties(): List<Room> = listOf(
     ),
     Room(
         id = 102,
-        title = "Kinondoni Studio Apartment",
+        title = "Kinondoni Self-Contained Unit",
         address = "Kinondoni, Dar es Salaam",
         price = 250000.0,
         ownerName = "Asha Ally",
@@ -3096,7 +3096,7 @@ private fun getSampleBookings(): List<Booking> = listOf(
     Booking(
         id = 502,
         roomId = 101,
-        roomTitle = "Kijitonyama Studio",
+        roomTitle = "Kijitonyama Self-Contained",
         userId = 5,
         userName = "Neema Tenant",
         totalPrice = 450000.0,

@@ -782,8 +782,18 @@ fun TenantScreen(
                                     else -> true
                                 }
 
-                                val matchesType = selectedPropertyType == null ||
-                                    room.propertyType.equals(selectedPropertyType, ignoreCase = true)
+                                val matchesType = selectedPropertyType == null || run {
+                                    val sel = selectedPropertyType!!.trim().lowercase()
+                                    val pt = (room.propertyType ?: "").trim().lowercase()
+                                    when {
+                                        sel.contains("single") -> pt.contains("single") || pt == "room" || pt.contains("single room")
+                                        sel.contains("self-contained") || sel.contains("self contained") -> pt.contains("self-contained") || pt.contains("self contained") || pt.contains("studio") || pt.contains("bedsitter")
+                                        sel.contains("apartment") -> pt.contains("apartment")
+                                        sel.contains("house") -> pt.contains("house")
+                                        sel.contains("office") || sel.contains("frame") -> pt.contains("office") || pt.contains("frame") || pt.contains("commercial") || pt.contains("fremu")
+                                        else -> pt.contains(sel) || sel.contains(pt)
+                                    }
+                                }
 
                                 val matchesCustomReq = req.isBlank() ||
                                     (room.title?.lowercase()?.contains(req) == true) ||

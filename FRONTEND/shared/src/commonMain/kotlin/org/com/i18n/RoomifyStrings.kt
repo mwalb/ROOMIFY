@@ -118,6 +118,11 @@ interface RoomifyStrings {
     val whatAreYouLookingFor: String
     val maxBudget: String
     val status: String
+    val singleRoom: String
+    val selfContained: String
+    val apartment: String
+    val house: String
+    val officeFrame: String
     val applyFilter: String
     val clearFilter: String
     val clearFilters: String
@@ -304,6 +309,11 @@ object EnStrings : RoomifyStrings {
     override val whatAreYouLookingFor = "What are you looking for?"
     override val maxBudget = "Max budget"
     override val status = "Status"
+    override val singleRoom = "Single Room"
+    override val selfContained = "Self-Contained"
+    override val apartment = "Apartment"
+    override val house = "House"
+    override val officeFrame = "Office / Frame"
     override val applyFilter = "Apply Filter"
     override val clearFilter = "Clear Filter"
     override val clearFilters = "Clear Filters"
@@ -490,6 +500,11 @@ object SwStrings : RoomifyStrings {
     override val whatAreYouLookingFor = "Unatafuta nini?"
     override val maxBudget = "Bajeti ya juu"
     override val status = "Hali"
+    override val singleRoom = "Chumba Kimoja"
+    override val selfContained = "Self-Contained"
+    override val apartment = "Ghorofa"
+    override val house = "Nyumba"
+    override val officeFrame = "Ofisi / Fremu"
     override val applyFilter = "Tumia Chujio"
     override val clearFilter = "Futa Chujio"
     override val clearFilters = "Futa Vichujio"

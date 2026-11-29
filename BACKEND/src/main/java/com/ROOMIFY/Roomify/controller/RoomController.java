@@ -788,17 +788,7 @@ public class RoomController {
     @GetMapping("/types")
     @Transactional(readOnly = true)
     public ResponseEntity<List<String>> getPropertyTypes() {
-        try {
-            List<String> types = repo.findDistinctPropertyTypes();
-            // If empty, return some defaults
-            if (types.isEmpty()) {
-                types = Arrays.asList("Room", "Apartment", "Studio", "House", "Office");
-            }
-            return ResponseEntity.ok(types);
-        } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.ok(Arrays.asList("Room", "Apartment", "Studio", "House", "Office"));
-        }
+        return ResponseEntity.ok(Arrays.asList("Single Room", "Self-Contained", "Apartment", "House", "Office / Frame"));
     }
 
     @GetMapping("/areas")

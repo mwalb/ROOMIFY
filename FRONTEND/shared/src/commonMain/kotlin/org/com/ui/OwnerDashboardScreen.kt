@@ -926,7 +926,7 @@ private fun PropertiesTabView(
                         Text("No properties listed yet", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "List your first room, studio, or space to start receiving inquiries.",
+                            "List your first room, self-contained unit, or space to start receiving inquiries.",
                             fontSize = 14.sp,
                             color = SubtitleColor,
                             textAlign = TextAlign.Center

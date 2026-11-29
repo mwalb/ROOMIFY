@@ -116,8 +116,8 @@
     var ROOMIFY_WHITE_55 = "rgba(255,255,255,0.55)";
     var ROOMIFY_WHITE_25 = "rgba(255,255,255,0.25)";
     var ROOMIFY_GREEN = "#16A34A";
-    var ROOMIFY_YELLOW = "#D97706";
-    var ROOMIFY_RED = "#C62828";
+    var ROOMIFY_YELLOW = "#EAB308";
+    var ROOMIFY_RED = "#DC2626";
     var ROOMIFY_ORANGE = "#D97706";
     var ROOMIFY_VIEWED_GRAY = "#16A34A";
     var ROOMIFY_SAVED_PINK = "#E91E63";
@@ -2822,17 +2822,20 @@
                 var allTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="ALL"] span:last-child');
                 if (allTypeChip) allTypeChip.textContent = loc.all || (isSw ? "Zote" : "All");
 
-                var roomTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="Room"] span:last-child');
-                if (roomTypeChip) roomTypeChip.textContent = isSw ? "Chumba" : "Room";
+                var singleRoomTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="Single Room"] span:last-child');
+                if (singleRoomTypeChip) singleRoomTypeChip.textContent = loc.singleRoom || (isSw ? "Chumba Kimoja" : "Single Room");
+
+                var selfContainedTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="Self-Contained"] span:last-child');
+                if (selfContainedTypeChip) selfContainedTypeChip.textContent = loc.selfContained || "Self-Contained";
 
                 var aptTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="Apartment"] span:last-child');
-                if (aptTypeChip) aptTypeChip.textContent = isSw ? "Ghorofa" : "Apartment";
+                if (aptTypeChip) aptTypeChip.textContent = loc.apartment || (isSw ? "Ghorofa" : "Apartment");
 
                 var houseTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="House"] span:last-child');
-                if (houseTypeChip) houseTypeChip.textContent = isSw ? "Nyumba" : "House";
+                if (houseTypeChip) houseTypeChip.textContent = loc.house || (isSw ? "Nyumba" : "House");
 
-                var officeTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="Office"] span:last-child');
-                if (officeTypeChip) officeTypeChip.textContent = isSw ? "Ofisi" : "Office";
+                var officeTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="Office / Frame"] span:last-child');
+                if (officeTypeChip) officeTypeChip.textContent = loc.officeFrame || (isSw ? "Ofisi / Fremu" : "Office / Frame");
 
                 var allStatusChip = sidebar.querySelector('#status-chips .roomify-chip[data-status="ALL"] span:last-child');
                 if (allStatusChip) allStatusChip.textContent = loc.all || (isSw ? "Zote" : "All");
@@ -2930,11 +2933,11 @@
                         <div id="sidebar-looking-for-heading" style="font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 8px;">${loc.whatAreYouLookingFor || (isSw ? "Unatafuta nini?" : "What are you looking for?")}</div>
                         <div class="roomify-chip-group" id="type-chips" style="display: flex; gap: 8px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 4px;">
                             <div class="roomify-chip active" data-type="ALL"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.all || (isSw ? "Zote" : "All")}</span></div>
-                            <div class="roomify-chip" data-type="Room"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${isSw ? "Chumba" : "Room"}</span></div>
-                            <div class="roomify-chip" data-type="Apartment"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${isSw ? "Ghorofa" : "Apartment"}</span></div>
-                            <div class="roomify-chip" data-type="Studio"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Studio</span></div>
-                            <div class="roomify-chip" data-type="House"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${isSw ? "Nyumba" : "House"}</span></div>
-                            <div class="roomify-chip" data-type="Office"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${isSw ? "Ofisi" : "Office"}</span></div>
+                            <div class="roomify-chip" data-type="Single Room"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.singleRoom || (isSw ? "Chumba Kimoja" : "Single Room")}</span></div>
+                            <div class="roomify-chip" data-type="Self-Contained"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.selfContained || "Self-Contained"}</span></div>
+                            <div class="roomify-chip" data-type="Apartment"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.apartment || (isSw ? "Ghorofa" : "Apartment")}</span></div>
+                            <div class="roomify-chip" data-type="House"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.house || (isSw ? "Nyumba" : "House")}</span></div>
+                            <div class="roomify-chip" data-type="Office / Frame"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.officeFrame || (isSw ? "Ofisi / Fremu" : "Office / Frame")}</span></div>
                         </div>
 
                         <!-- Max Budget Field (Placeholder "Max budget", no separate heading above) -->
@@ -2949,17 +2952,6 @@
                             <div class="roomify-chip active" data-status="AVAILABLE"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.available || (isSw ? "Inapatikana" : "Available")}</span></div>
                             <div class="roomify-chip" data-status="PENDING"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.pending || (isSw ? "Inasubiri" : "Pending")}</span></div>
                             <div class="roomify-chip" data-status="RENTED"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.rented || (isSw ? "Imepangishwa" : "Rented")}</span></div>
-                        </div>
-
-                        <!-- APPLY FILTER & CLEAR FILTER Buttons -->
-                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                            <div id="sidebar-filter-btn" style="flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #1A237E, #283593); color: white; border-radius: 14px; height: 48px; font-weight: 700; cursor: pointer; font-size: 13.5px; letter-spacing: 0.5px; box-shadow: 0 4px 14px rgba(26, 35, 126, 0.35); transition: all 0.2s ease;">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                                <span>${loc.applyFilter || (isSw ? "Tumia Vigezo" : "Apply Filter")}</span>
-                            </div>
-                            <div id="sidebar-clear-btn" onclick="window.roomifyClearSidebarFilters()" style="flex: 1; min-width: 110px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #ffffff; color: #475569; border: 1.5px solid #CBD5E1; border-radius: 14px; height: 48px; font-weight: 700; cursor: pointer; font-size: 13.5px; letter-spacing: 0.5px; transition: all 0.2s ease;">
-                                <span>${loc.clearFilter || (isSw ? "Futa" : "Clear")}</span>
-                            </div>
                         </div>
 
                         <!-- NO RESULTS CONTAINER -->
@@ -2986,6 +2978,19 @@
                 </div>
 
                 <div id="dynamic-menu-items"></div>
+            </div>
+
+            <!-- Static Apply Filter & Clear Filter bar (always visible without scrolling) -->
+            <div class="roomify-sidebar-actions" style="flex-shrink: 0; padding: 12px 20px; background: #ffffff; border-top: 1px solid #E2E8F0; box-shadow: 0 -2px 10px rgba(0,0,0,0.04); z-index: 10;">
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <div id="sidebar-filter-btn" style="flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #1A237E, #283593); color: white; border-radius: 14px; height: 48px; font-weight: 700; cursor: pointer; font-size: 13.5px; letter-spacing: 0.5px; box-shadow: 0 4px 14px rgba(26, 35, 126, 0.35); transition: all 0.2s ease;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                        <span>${loc.applyFilter || (isSw ? "Tumia Vigezo" : "Apply Filter")}</span>
+                    </div>
+                    <div id="sidebar-clear-btn" onclick="window.roomifyClearSidebarFilters()" style="flex: 1; min-width: 110px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #ffffff; color: #475569; border: 1.5px solid #CBD5E1; border-radius: 14px; height: 48px; font-weight: 700; cursor: pointer; font-size: 13.5px; letter-spacing: 0.5px; transition: all 0.2s ease;">
+                        <span>${loc.clearFilter || (isSw ? "Futa" : "Clear Filter")}</span>
+                    </div>
+                </div>
             </div>
 
             <div class="roomify-sidebar-footer" id="sidebar-footer-content">
@@ -3407,7 +3412,18 @@
                     if (parsedBudget !== null && room.price > parsedBudget) return false;
                     if (type && type !== "ALL") {
                         var pType = String(room.propertyType || "").toLowerCase();
-                        if (!pType.includes(type.toLowerCase())) return false;
+                        var target = type.toLowerCase();
+                        var matched = false;
+                        if (target.includes("single")) {
+                            matched = pType.includes("single") || pType === "room" || pType.includes("single room");
+                        } else if (target.includes("self-contained") || target.includes("self contained")) {
+                            matched = pType.includes("self-contained") || pType.includes("self contained") || pType.includes("studio") || pType.includes("bedsitter");
+                        } else if (target.includes("office") || target.includes("frame")) {
+                            matched = pType.includes("office") || pType.includes("frame") || pType.includes("commercial") || pType.includes("fremu");
+                        } else {
+                            matched = pType.includes(target);
+                        }
+                        if (!matched) return false;
                     }
                     var rStatus = normalizePropertyStatus(room.status);
                     var cStatus = normalizePropertyStatus(status);
@@ -3965,7 +3981,7 @@
             return;
         }
 
-        var validTypes = ["room", "apartment", "studio", "house", "office"];
+        var validTypes = ["single room", "self-contained", "apartment", "house", "office / frame", "office", "frame", "studio", "room"];
         var targetType = null;
         var maxBudget = null;
         var locationTerms = [];
@@ -4008,7 +4024,18 @@
 
             if (targetType) {
                 var pType = String(room.propertyType || "").toLowerCase();
-                if (!pType.includes(targetType)) return false;
+                var target = targetType.toLowerCase();
+                var matched = false;
+                if (target.includes("single")) {
+                    matched = pType.includes("single") || pType === "room" || pType.includes("single room");
+                } else if (target.includes("self-contained") || target.includes("self contained")) {
+                    matched = pType.includes("self-contained") || pType.includes("self contained") || pType.includes("studio") || pType.includes("bedsitter");
+                } else if (target.includes("office") || target.includes("frame")) {
+                    matched = pType.includes("office") || pType.includes("frame") || pType.includes("commercial") || pType.includes("fremu");
+                } else {
+                    matched = pType.includes(target);
+                }
+                if (!matched) return false;
             }
 
             var roomStatus = normalizePropertyStatus(room.status);
@@ -4761,10 +4788,12 @@
                 return "#16A34A";
 
             case "PENDING":
-                return "#D97706";
+            case "PROCESSED":
+            case "PROCESSING":
+                return "#EAB308";
 
             case "RENTED":
-                return "#D97706";
+                return "#DC2626";
 
             default:
                 return "#16A34A";
@@ -5014,11 +5043,11 @@
         var statusDotBg = "#16A34A";
         var statusTextColor = "#15803D";
 
-        if (vStatus === "PENDING" || status === "PENDING") {
+        if (vStatus === "PENDING" || status === "PENDING" || status === "PROCESSED" || status === "PROCESSING") {
             statusLabel = "Pending Verification";
-            statusContainerBg = "#FEF3C7";
-            statusDotBg = "#D97706";
-            statusTextColor = "#B45309";
+            statusContainerBg = "#FEF9C3";
+            statusDotBg = "#EAB308";
+            statusTextColor = "#A16207";
         } else if (vStatus === "REJECTED" || status === "RENTED") {
             statusLabel = status === "RENTED" ? "Rented" : "Rejected";
             statusContainerBg = "#FEF2F2";

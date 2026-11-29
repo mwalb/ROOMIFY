@@ -105,7 +105,7 @@ object RoomifyApi {
         return try {
             ApiClient.get("rooms/types")
         } catch (e: Exception) {
-            listOf("Room", "Apartment", "Studio", "House", "Office")
+            listOf("Single Room", "Self-Contained", "Apartment", "House", "Office / Frame")
         }
     }
 

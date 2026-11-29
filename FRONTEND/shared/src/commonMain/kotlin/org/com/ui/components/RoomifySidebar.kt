@@ -248,19 +248,26 @@ fun RoomifySidebar(
                             modifier = Modifier.padding(bottom = 8.dp).align(Alignment.Start)
                         )
 
-                        val propertyTypes = listOf(strings.all, "Room", "Apartment", "Studio", "House", "Office")
+                        val propertyTypes = listOf(
+                            "ALL" to strings.all,
+                            "Single Room" to strings.singleRoom,
+                            "Self-Contained" to strings.selfContained,
+                            "Apartment" to strings.apartment,
+                            "House" to strings.house,
+                            "Office / Frame" to strings.officeFrame
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            propertyTypes.forEach { type ->
-                                val isSelected = selectedType.equals(type, ignoreCase = true)
+                            propertyTypes.forEach { (typeKey, typeLabel) ->
+                                val isSelected = selectedType.equals(typeKey, ignoreCase = true)
                                 FilterChip(
                                     selected = isSelected,
-                                    onClick = { selectedType = type },
-                                    label = { Text(type, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
+                                    onClick = { selectedType = typeKey },
+                                    label = { Text(typeLabel, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = PrimaryColor,
                                         selectedLabelColor = Color.White,
@@ -322,67 +329,30 @@ fun RoomifySidebar(
                             modifier = Modifier.padding(bottom = 8.dp).align(Alignment.Start)
                         )
 
-                        val statusOptions = listOf(strings.all, strings.available, strings.pending, strings.rented)
+                        val statusOptions = listOf(
+                            "ALL" to strings.all,
+                            "AVAILABLE" to strings.available,
+                            "PENDING" to strings.pending,
+                            "RENTED" to strings.rented
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            statusOptions.forEach { status ->
-                                val isSelected = selectedStatus.equals(status, ignoreCase = true)
+                            statusOptions.forEach { (statusKey, statusLabel) ->
+                                val isSelected = selectedStatus.equals(statusKey, ignoreCase = true)
                                 FilterChip(
                                     selected = isSelected,
-                                    onClick = { selectedStatus = status },
-                                    label = { Text(status, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
+                                    onClick = { selectedStatus = statusKey },
+                                    label = { Text(statusLabel, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = PrimaryColor,
                                         selectedLabelColor = Color.White,
                                         containerColor = Color(0xFFF1F5F9),
                                         labelColor = TextDarkGray
                                     )
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        // APPLY FILTER & CLEAR FILTER Buttons
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Button(
-                                onClick = { applyFilter() },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
-                            ) {
-                                Text(
-                                    strings.applyFilter,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    letterSpacing = 0.5.sp
-                                )
-                            }
-
-                            OutlinedButton(
-                                onClick = { clearFilter() },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.5.dp, PrimaryColor),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryColor)
-                            ) {
-                                Text(
-                                    strings.clearFilter,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    letterSpacing = 0.5.sp
                                 )
                             }
                         }
@@ -475,6 +445,55 @@ fun RoomifySidebar(
                             Icons.Default.ChevronRight,
                             contentDescription = null,
                             tint = PrimaryColor
+                        )
+                    }
+                }
+            }
+
+            // Static APPLY FILTER & CLEAR FILTER Bar (Always visible without scrolling down)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.White,
+                shadowElevation = 8.dp,
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { applyFilter() },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                    ) {
+                        Text(
+                            strings.applyFilter,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = { clearFilter() },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, PrimaryColor),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryColor)
+                    ) {
+                        Text(
+                            strings.clearFilter,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            letterSpacing = 0.5.sp
                         )
                     }
                 }
