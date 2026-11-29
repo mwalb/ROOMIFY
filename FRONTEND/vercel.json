@@ -1,0 +1,5 @@
+{
+  "buildCommand": "./gradlew :webApp:wasmJsBrowserDistribution",
+  "outputDirectory": "webApp/build/dist/wasmJs/productionExecutable",
+  "framework": null
+}
