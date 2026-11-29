@@ -2431,7 +2431,7 @@ private fun NeighborhoodInsights(room: Room? = null) {
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
-                            Icons.Default.Verified,
+                            Icons.Default.VerifiedUser,
                             contentDescription = null,
                             tint = Color(0xFF059669),
                             modifier = Modifier.size(13.dp)

@@ -205,7 +205,7 @@
             }
         }
 
-        if (menuControl) menuControl.style.display = isSmall ? "flex" : "none";
+        if (menuControl) menuControl.style.display = "none";
         if (searchControl) searchControl.style.display = "flex";
         if (searchCount) searchCount.style.display = isSmall ? "none" : "block";
         if (topRightControls) topRightControls.style.display = "flex";
@@ -6116,7 +6116,7 @@
 
             var menuControl = document.getElementById("roomify-menu-button");
         if (menuControl) {
-            menuControl.style.display = isSmallScreen ? "flex" : "none";
+            menuControl.style.display = "none";
         }
 
         if (map) {
