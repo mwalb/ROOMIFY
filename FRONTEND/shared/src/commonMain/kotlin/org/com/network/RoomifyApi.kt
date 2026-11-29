@@ -486,6 +486,22 @@ object RoomifyApi {
         }
     }
 
+    suspend fun getOwnerNotifiedUsers(ownerId: Long): ApiResponse<List<User>> {
+        return try {
+            ApiClient.get("notifications/owner/$ownerId/notified-users")
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to fetch notified users")
+        }
+    }
+
+    suspend fun broadcastOwnerAlert(ownerId: Long, title: String, message: String): ApiResponse<Unit> {
+        return try {
+            ApiClient.post("notifications/owner/$ownerId/broadcast?title=$title&message=$message", Unit)
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to broadcast alert")
+        }
+    }
+
     suspend fun checkSubscription(propertyId: Long): ApiResponse<Boolean> {
         return try {
             ApiClient.get("notifications/subscribed?propertyId=$propertyId")

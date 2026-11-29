@@ -253,6 +253,55 @@ public class NotificationController {
         }
     }
 
+    // GET NOTIFIED USERS FOR OWNER
+    @GetMapping("/owner/{ownerId}/notified-users")
+    @Transactional(readOnly = true)
+    public ResponseEntity<ApiResponse<List<User>>> getOwnerNotifiedUsers(@PathVariable Long ownerId) {
+        try {
+            List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
+            Set<Long> userIds = new HashSet<>();
+            for (Room room : ownerRooms) {
+                List<NotificationSubscription> subs = subscriptionRepository.findByPropertyId(room.getId());
+                for (NotificationSubscription sub : subs) {
+                    userIds.add(sub.getUserId());
+                }
+            }
+            List<User> users = userIds.isEmpty() ? Collections.emptyList() : userRepository.findAllById(userIds);
+            return ResponseEntity.ok(new ApiResponse<>(true, users, "Notified users retrieved successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
+        }
+    }
+
+    // BROADCAST ALERT TO ALL NOTIFIED USERS
+    @PostMapping("/owner/{ownerId}/broadcast")
+    @Transactional
+    public ResponseEntity<ApiResponse<Void>> broadcastToNotifiedUsers(
+            @PathVariable Long ownerId,
+            @RequestParam String title,
+            @RequestParam String message) {
+        try {
+            List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
+            Set<Long> userIds = new HashSet<>();
+            for (Room room : ownerRooms) {
+                List<NotificationSubscription> subs = subscriptionRepository.findByPropertyId(room.getId());
+                for (NotificationSubscription sub : subs) {
+                    userIds.add(sub.getUserId());
+                }
+            }
+
+            for (Long userId : userIds) {
+                notificationService.sendInAppAndPush(userId, title, message, "OWNER_BROADCAST", ownerId);
+            }
+
+            return ResponseEntity.ok(new ApiResponse<>(true, null, "Broadcast alert sent to " + userIds.size() + " notified users!"));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
+        }
+    }
+
     // TEST EMAIL ENDPOINT (BREVO SMTP / REST API) - Supports both GET and POST
     @RequestMapping(value = "/test-email", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<ApiResponse<String>> testEmail(@RequestBody(required = false) Map<String, String> body,

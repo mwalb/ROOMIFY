@@ -139,7 +139,7 @@ fun OwnerDashboardScreen(
                                 }
                             }
 
-                            // 6 Navigation Items
+                            // Navigation Items
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 OwnerSidebarNavItem("Dashboard", Icons.Default.Dashboard, selectedTab == 0) { selectedTab = 0 }
                                 OwnerSidebarNavItem("Properties", Icons.Default.Home, selectedTab == 1) { selectedTab = 1 }
@@ -153,6 +153,7 @@ fun OwnerDashboardScreen(
                                     selectedTab = 5
                                     onViewFinances()
                                 }
+                                OwnerSidebarNavItem("Notified & Broadcast", Icons.Default.Campaign, selectedTab == 6) { selectedTab = 6 }
                             }
                         }
 
@@ -341,6 +342,7 @@ fun OwnerDashboardScreen(
                         )
                         4 -> AnalyticsContent()
                         5 -> FinancesContent(currentUser = user)
+                        6 -> NotifiedUsersBroadcastTabView(currentUser = user)
                     }
                 }
 
@@ -1311,5 +1313,255 @@ private fun MessagesTabView(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NotifiedUsersBroadcastTabView(currentUser: User) {
+    var notifiedUsers by remember { mutableStateOf<List<User>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
+    
+    var showBroadcastDialog by remember { mutableStateOf(false) }
+    var broadcastTitle by remember { mutableStateOf("📢 Update from Property Owner") }
+    var broadcastMessage by remember { mutableStateOf("") }
+    var isSending by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+
+    val loadUsers = {
+        scope.launch {
+            isLoading = true
+            errorMessage = null
+            try {
+                val res = org.com.network.RoomifyApi.getOwnerNotifiedUsers(currentUser.id)
+                if (res.success && res.data != null) {
+                    notifiedUsers = res.data
+                } else {
+                    errorMessage = res.message.ifBlank { "Failed to load notified users" }
+                }
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Connection error"
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(currentUser.id) {
+        loadUsers()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        // Header Banner Card with Save & Broadcast Actions
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, CardBorderColor),
+            shadowElevation = 2.dp
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(PrimaryColor.copy(alpha = 0.1f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Campaign, null, tint = PrimaryColor, modifier = Modifier.size(24.dp))
+                        }
+                        Column {
+                            Text("Notified & Interested Users", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                            Text("${notifiedUsers.size} users subscribed to availability updates", fontSize = 12.sp, color = SubtitleColor)
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = {
+                                successMessage = "Successfully saved list of ${notifiedUsers.size} notified users!"
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Save All Users", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+
+                        Button(
+                            onClick = { showBroadcastDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
+                            shape = RoundedCornerShape(12.dp),
+                            enabled = notifiedUsers.isNotEmpty()
+                        ) {
+                            Icon(Icons.Default.Send, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Alert All at Once", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                if (successMessage != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        color = Color(0xFFECFDF5),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFA7F3D0))
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF059669), modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(successMessage!!, color = Color(0xFF047857), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Users List Card
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, CardBorderColor)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text("Subscribers & Prospective Tenants", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                Spacer(Modifier.height(12.dp))
+
+                if (isLoading) {
+                    Box(modifier = Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = PrimaryColor)
+                    }
+                } else if (notifiedUsers.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("No users have subscribed to notifications for your properties yet.", color = SubtitleColor, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        notifiedUsers.forEach { u ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFF8FAFC),
+                                border = BorderStroke(1.dp, CardBorderColor)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .background(PrimaryColor.copy(alpha = 0.12f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(u.name.take(1).uppercase(), color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(u.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                                        Text(u.email.ifBlank { "No email provided" }, fontSize = 12.sp, color = SubtitleColor)
+                                    }
+                                    Surface(
+                                        color = Color(0xFFEEF2FF),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            u.phone.ifBlank { "Subscribed" },
+                                            color = PrimaryColor,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Broadcast Dialog
+    if (showBroadcastDialog) {
+        AlertDialog(
+            onDismissRequest = { showBroadcastDialog = false },
+            title = { Text("Broadcast Alert to All Notified Users", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("This will instantly send an in-app and push alert to all ${notifiedUsers.size} subscribed users.", fontSize = 13.sp, color = SubtitleColor)
+                    OutlinedTextField(
+                        value = broadcastTitle,
+                        onValueChange = { broadcastTitle = it },
+                        label = { Text("Alert Title") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    OutlinedTextField(
+                        value = broadcastMessage,
+                        onValueChange = { broadcastMessage = it },
+                        label = { Text("Message / Announcement") },
+                        placeholder = { Text("e.g. A new room just became available in Mikocheni!") },
+                        modifier = Modifier.fillMaxWidth().height(120.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        isSending = true
+                        scope.launch {
+                            try {
+                                val res = org.com.network.RoomifyApi.broadcastOwnerAlert(currentUser.id, broadcastTitle, broadcastMessage)
+                                if (res.success) {
+                                    successMessage = "Broadcast alert successfully sent to all ${notifiedUsers.size} users!"
+                                    showBroadcastDialog = false
+                                } else {
+                                    errorMessage = res.message.ifBlank { "Failed to send broadcast" }
+                                }
+                            } catch (e: Exception) {
+                                errorMessage = e.message ?: "Connection error"
+                            } finally {
+                                isSending = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
+                    shape = RoundedCornerShape(10.dp),
+                    enabled = broadcastTitle.isNotBlank() && broadcastMessage.isNotBlank() && !isSending
+                ) {
+                    if (isSending) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text("SEND BROADCAST NOW", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showBroadcastDialog = false },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
