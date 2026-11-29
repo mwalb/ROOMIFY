@@ -2995,6 +2995,13 @@
 
         document.body.appendChild(sidebar);
 
+        // Ensure localization is immediately applied to all elements upon creation
+        try {
+            if (typeof window.roomifyUpdateLocalization === "function") {
+                window.roomifyUpdateLocalization(JSON.stringify(window.roomifyLocalization || {}));
+            }
+        } catch (e) {}
+
         // Mobile swipe-down gesture on header to smoothly dismiss bottom-sheet
         var sbHeader = sidebar.querySelector(".roomify-sidebar-header");
         if (sbHeader) {
@@ -3517,50 +3524,6 @@
         var loc = window.roomifyLocalization || {};
         var isSw = (loc.languageCode === "sw");
         var bodyHtml = "";
-
-        const upperRole = (role || "").toUpperCase();
-
-        if (upperRole === "TENANT") {
-            bodyHtml += `
-                <div class="roomify-sidebar-section">
-                    <div class="roomify-sidebar-label">${loc.myDashboard || (isSw ? "Dashibodi Yangu" : "My Dashboard")}</div>
-                    <div class="roomify-chip-group">
-                        <div class="roomify-chip" data-roomify-menu="tenant">${loc.overview || (isSw ? "Muhtasari" : "Overview")}</div>
-                        <div class="roomify-chip" data-roomify-menu="saved">${loc.savedRooms || (isSw ? "Vipendwa" : "Favourites")}</div>
-                        <div class="roomify-chip" data-roomify-menu="bookings">${loc.myBookings || (isSw ? "Maombi Yangu" : "My Bookings")}</div>
-                        <div class="roomify-chip" data-roomify-menu="messages">${loc.messages || (isSw ? "Ujumbe" : "Messages")}</div>
-                    </div>
-                </div>
-            `;
-        } else if (upperRole === "OWNER") {
-            bodyHtml += `
-                <div class="roomify-sidebar-section">
-                    <div class="roomify-sidebar-label">${loc.management || (isSw ? "Usimamizi" : "Management")}</div>
-                    <div class="roomify-chip-group">
-                        <div class="roomify-chip" data-roomify-menu="ownerdashboard">${loc.dashboard || (isSw ? "Dashibodi" : "Dashboard")}</div>
-                        <div class="roomify-chip" data-roomify-menu="postroom">${loc.postARoom || (isSw ? "Weka Chumba" : "Post a Room")}</div>
-                    </div>
-                </div>
-            `;
-        } else if (upperRole === "DALALI") {
-            bodyHtml += `
-                <div class="roomify-sidebar-section">
-                    <div class="roomify-sidebar-label">${loc.dalaliTools || (isSw ? "Zana za Dalali" : "Dalali Tools")}</div>
-                    <div class="roomify-chip-group">
-                        <div class="roomify-chip" data-roomify-menu="dalalidashboard">${loc.dashboard || (isSw ? "Dashibodi" : "Dashboard")}</div>
-                    </div>
-                </div>
-            `;
-        } else if (upperRole === "ADMIN" || upperRole === "SUPER_ADMIN") {
-             bodyHtml += `
-                <div class="roomify-sidebar-section">
-                    <div class="roomify-sidebar-label">${loc.administration || (isSw ? "Utawala" : "Administration")}</div>
-                    <div class="roomify-chip-group">
-                        <div class="roomify-chip" data-roomify-menu="admindashboard">${loc.adminPanel || (isSw ? "Dashibodi ya Admin" : "Admin Panel")}</div>
-                    </div>
-                </div>
-            `;
-        }
 
         dynamicBody.innerHTML = bodyHtml;
 
