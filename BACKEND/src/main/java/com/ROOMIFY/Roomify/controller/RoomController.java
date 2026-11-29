@@ -201,6 +201,13 @@ public class RoomController {
                     return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("postedBy is required");
                 }
             }
+
+            // Perform complete validation and sanitization for Wizard fields
+            String validationError = validateAndSanitizeWizardSubmission(room);
+            if (validationError != null) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(validationError);
+            }
+
             if (room.getTitle() == null || room.getTitle().isEmpty()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("title is required");
             }
@@ -298,6 +305,17 @@ public class RoomController {
             room.setStatus(roomDetails.getStatus());
             room.setUpdatedAt(LocalDateTime.now());
 
+            if (roomDetails.getCategory() != null) room.setCategory(roomDetails.getCategory());
+            if (roomDetails.getRegion() != null) room.setRegion(roomDetails.getRegion());
+            if (roomDetails.getDistrict() != null) room.setDistrict(roomDetails.getDistrict());
+            if (roomDetails.getMtaa() != null) room.setMtaa(roomDetails.getMtaa());
+            if (roomDetails.getDistanceFromRoad() != null) room.setDistanceFromRoad(roomDetails.getDistanceFromRoad());
+            if (roomDetails.getHasViewingFee() != null) room.setHasViewingFee(roomDetails.getHasViewingFee());
+            if (roomDetails.getOwnerAuthorized() != null) room.setOwnerAuthorized(roomDetails.getOwnerAuthorized());
+            if (roomDetails.getConstraints() != null && !roomDetails.getConstraints().isEmpty()) {
+                room.setConstraints(roomDetails.getConstraints());
+            }
+
             // Update commission if needed
             if (room.getDalaliId() != null && room.getCommissionRate() > 0) {
                 room.calculateCommission();
@@ -320,6 +338,288 @@ public class RoomController {
                     .body(new ApiResponse<>(false, null, "Error updating room: " + e.getMessage()));
         }
     }
+
+    private String validateAndSanitizeWizardSubmission(Room room) {
+        if (room == null) {
+            return "Property submission cannot be null.";
+        }
+
+        // 1. Resolve and normalize category
+        String rawCategory = room.getCategory();
+        if (rawCategory == null || rawCategory.isBlank()) {
+            rawCategory = room.getPropertyType();
+        }
+        if (rawCategory == null || rawCategory.isBlank() || "Studio".equalsIgnoreCase(rawCategory.trim())) {
+            rawCategory = "Single Room";
+        }
+
+        String category;
+        String catLower = rawCategory.trim().toLowerCase();
+        if (catLower.contains("single")) {
+            category = "Single Room";
+        } else if (catLower.contains("self-contained") || catLower.contains("self contained") || catLower.contains("master")) {
+            category = "Self-Contained";
+        } else if (catLower.contains("sitting") || catLower.contains("sebule")) {
+            category = "Room & Sitting Room";
+        } else if (catLower.contains("apartment") || catLower.contains("fleti") || catLower.contains("ghorofa")) {
+            category = "Apartment";
+        } else if (catLower.contains("house") || catLower.contains("nyumba")) {
+            category = "House";
+        } else if (catLower.contains("office") || catLower.contains("frame") || catLower.contains("fremu") || catLower.contains("godown")) {
+            category = "Office / Frame";
+        } else {
+            return "Invalid property category: " + rawCategory + ". Allowed: Single Room, Self-Contained, Room & Sitting Room, Apartment, House, Office / Frame.";
+        }
+        room.setCategory(category);
+        room.setPropertyType(category);
+
+        // 2. Location Information (Region, District, Mtaa)
+        if (room.getRegion() == null || room.getRegion().isBlank()) {
+            return "Region (Mkoa) is required.";
+        }
+        if (room.getDistrict() == null || room.getDistrict().isBlank()) {
+            return "District (Wilaya) is required.";
+        }
+        if (room.getMtaa() == null || room.getMtaa().isBlank()) {
+            return "Mtaa / Neighborhood is required.";
+        }
+        room.setRegion(room.getRegion().trim());
+        room.setDistrict(room.getDistrict().trim());
+        room.setMtaa(room.getMtaa().trim());
+
+        // Address synchronization if empty or placeholder
+        if (room.getAddress() == null || room.getAddress().isBlank() || "No location selected".equalsIgnoreCase(room.getAddress().trim())) {
+            room.setAddress(room.getMtaa() + ", " + room.getDistrict() + ", " + room.getRegion());
+        }
+
+        // 3. Accessibility (distance from nearest/main road in meters)
+        if (room.getDistanceFromRoad() == null) {
+            room.setDistanceFromRoad(0.0);
+        } else if (room.getDistanceFromRoad() < 0) {
+            return "Distance from main road cannot be negative.";
+        }
+
+        // 4. Rental Information (Monthly rent)
+        if (room.getPrice() <= 0) {
+            return "Monthly rental amount (Kodi ya mwezi) must be greater than zero.";
+        }
+
+        // 5. Advance Payment Duration
+        if (room.getRentAdvanceMonths() == null || room.getRentAdvanceMonths() <= 0) {
+            room.setRentAdvanceMonths(6);
+        } else if (room.getRentAdvanceMonths() != 1 && room.getRentAdvanceMonths() != 3 &&
+                   room.getRentAdvanceMonths() != 6 && room.getRentAdvanceMonths() != 12) {
+            return "Advance payment duration must be 1, 3, 6, or 12 months.";
+        }
+
+        // 6. Dalali Viewing Fee
+        if (Boolean.TRUE.equals(room.getHasViewingFee())) {
+            if (room.getFacilitationFee() == null || room.getFacilitationFee() <= 0) {
+                return "Viewing fee amount must be specified and greater than zero when viewing fee is required.";
+            }
+        } else {
+            room.setHasViewingFee(false);
+            room.setFacilitationFee(0.0);
+        }
+
+        // 7. Owner Authorization Confirmation
+        if (!Boolean.TRUE.equals(room.getOwnerAuthorized())) {
+            return "Owner authorization declaration is required to publish this property.";
+        }
+
+        // Auto-generate title if missing
+        if (room.getTitle() == null || room.getTitle().isBlank()) {
+            room.setTitle(category + " in " + room.getMtaa() + ", " + room.getDistrict());
+        }
+
+        // 8. Validate and sanitize category constraints
+        Map<String, Object> inputConstraints = room.getConstraints();
+        Map<String, Object> sanitizedConstraints = new HashMap<>();
+
+        switch (category) {
+            case "Single Room": {
+                Object sharedToiletRatio = inputConstraints.get("sharedToiletRatio");
+                if (sharedToiletRatio == null || sharedToiletRatio.toString().isBlank()) {
+                    return "Shared toilet ratio is required for Single Room.";
+                }
+                sanitizedConstraints.put("sharedToiletRatio", sharedToiletRatio.toString());
+
+                Object electricity = inputConstraints.get("electricityArrangement");
+                if (electricity == null || electricity.toString().isBlank()) {
+                    return "Electricity arrangement (Shared LUKU or Sub-meter) is required for Single Room.";
+                }
+                sanitizedConstraints.put("electricityArrangement", electricity.toString());
+
+                Object waterSource = inputConstraints.get("waterSource");
+                if (waterSource == null || waterSource.toString().isBlank()) {
+                    return "Water source is required for Single Room.";
+                }
+                sanitizedConstraints.put("waterSource", waterSource.toString());
+
+                Object gateCurfew = inputConstraints.get("gateCurfew");
+                if (gateCurfew == null || gateCurfew.toString().isBlank()) {
+                    return "Gate curfew information is required for Single Room.";
+                }
+                sanitizedConstraints.put("gateCurfew", gateCurfew.toString());
+
+                Object landlord = inputConstraints.get("landlordOnPremises");
+                if (landlord == null) {
+                    return "Landlord on-site status is required for Single Room.";
+                }
+                sanitizedConstraints.put("landlordOnPremises", parseBoolean(landlord));
+
+                room.setRoomsCount(1);
+                room.setBathroomsCount(0);
+                break;
+            }
+
+            case "Self-Contained": {
+                if (inputConstraints.get("independentLuku") == null) return "Independent LUKU status is required for Self-Contained.";
+                if (inputConstraints.get("tilesAndGypsum") == null) return "Tiles and gypsum availability is required for Self-Contained.";
+                if (inputConstraints.get("wardrobe") == null) return "Wardrobe availability is required for Self-Contained.";
+                if (inputConstraints.get("waterBackup") == null) return "Water backup availability is required for Self-Contained.";
+                if (inputConstraints.get("isFenced") == null) return "Fenced status is required for Self-Contained.";
+                if (inputConstraints.get("parkingAvailable") == null) return "Parking availability is required for Self-Contained.";
+
+                sanitizedConstraints.put("independentLuku", parseBoolean(inputConstraints.get("independentLuku")));
+                sanitizedConstraints.put("tilesAndGypsum", parseBoolean(inputConstraints.get("tilesAndGypsum")));
+                sanitizedConstraints.put("wardrobe", parseBoolean(inputConstraints.get("wardrobe")));
+                sanitizedConstraints.put("waterBackup", parseBoolean(inputConstraints.get("waterBackup")));
+                sanitizedConstraints.put("isFenced", parseBoolean(inputConstraints.get("isFenced")));
+                sanitizedConstraints.put("parkingAvailable", parseBoolean(inputConstraints.get("parkingAvailable")));
+
+                room.setRoomsCount(1);
+                room.setBathroomsCount(1);
+                break;
+            }
+
+            case "Room & Sitting Room": {
+                if (inputConstraints.get("independentLuku") == null) return "Independent LUKU status is required for Room & Sitting Room.";
+                if (inputConstraints.get("separateKitchen") == null) return "Separate kitchen status is required for Room & Sitting Room.";
+                if (inputConstraints.get("toiletsCount") == null) return "Number of toilets is required for Room & Sitting Room.";
+                int toilets = parseInt(inputConstraints.get("toiletsCount"), -1);
+                if (toilets < 1) return "Number of toilets must be at least 1.";
+                if (inputConstraints.get("isFenced") == null) return "Fenced status is required for Room & Sitting Room.";
+                if (inputConstraints.get("parkingAvailable") == null) return "Parking availability is required for Room & Sitting Room.";
+
+                sanitizedConstraints.put("independentLuku", parseBoolean(inputConstraints.get("independentLuku")));
+                sanitizedConstraints.put("separateKitchen", parseBoolean(inputConstraints.get("separateKitchen")));
+                sanitizedConstraints.put("toiletsCount", toilets);
+                sanitizedConstraints.put("isFenced", parseBoolean(inputConstraints.get("isFenced")));
+                sanitizedConstraints.put("parkingAvailable", parseBoolean(inputConstraints.get("parkingAvailable")));
+
+                room.setRoomsCount(2);
+                room.setBathroomsCount(toilets);
+                break;
+            }
+
+            case "Apartment": {
+                if (inputConstraints.get("bedroomsCount") == null) return "Number of bedrooms is required for Apartment.";
+                int bedrooms = parseInt(inputConstraints.get("bedroomsCount"), -1);
+                if (bedrooms < 1) return "Bedrooms count must be at least 1 for Apartment.";
+
+                if (inputConstraints.get("bathroomsCount") == null) return "Number of bathrooms is required for Apartment.";
+                int bathrooms = parseInt(inputConstraints.get("bathroomsCount"), -1);
+                if (bathrooms < 1) return "Bathrooms count must be at least 1 for Apartment.";
+
+                Object furnishing = inputConstraints.get("furnishingStatus");
+                if (furnishing == null || furnishing.toString().isBlank()) return "Furnishing status is required for Apartment.";
+
+                if (inputConstraints.get("serviceChargesIncluded") == null) return "Service charges status is required for Apartment.";
+                if (inputConstraints.get("generator") == null) return "Generator availability is required for Apartment.";
+                if (inputConstraints.get("security") == null) return "Security availability is required for Apartment.";
+                if (inputConstraints.get("airConditioning") == null) return "Air-conditioning availability is required for Apartment.";
+
+                sanitizedConstraints.put("bedroomsCount", bedrooms);
+                sanitizedConstraints.put("bathroomsCount", bathrooms);
+                sanitizedConstraints.put("furnishingStatus", furnishing.toString());
+                sanitizedConstraints.put("serviceChargesIncluded", parseBoolean(inputConstraints.get("serviceChargesIncluded")));
+                sanitizedConstraints.put("generator", parseBoolean(inputConstraints.get("generator")));
+                sanitizedConstraints.put("security", parseBoolean(inputConstraints.get("security")));
+                sanitizedConstraints.put("airConditioning", parseBoolean(inputConstraints.get("airConditioning")));
+
+                room.setRoomsCount(bedrooms);
+                room.setBathroomsCount(bathrooms);
+                break;
+            }
+
+            case "House": {
+                if (inputConstraints.get("bedroomsCount") == null) return "Number of bedrooms is required for House.";
+                int bedrooms = parseInt(inputConstraints.get("bedroomsCount"), -1);
+                if (bedrooms < 1) return "Bedrooms count must be at least 1 for House.";
+
+                if (inputConstraints.get("masterBedroomsCount") == null) return "Number of master bedrooms is required for House.";
+                int masterBedrooms = parseInt(inputConstraints.get("masterBedroomsCount"), -1);
+                if (masterBedrooms < 0) return "Master bedrooms count cannot be negative.";
+                if (masterBedrooms > bedrooms) return "Master bedrooms cannot exceed total bedrooms.";
+
+                if (inputConstraints.get("isStandalone") == null) return "Standalone status is required for House.";
+                if (inputConstraints.get("servantQuarter") == null) return "Servant quarter availability is required for House.";
+
+                if (inputConstraints.get("parkingCapacity") == null) return "Parking capacity is required for House.";
+                int parking = parseInt(inputConstraints.get("parkingCapacity"), -1);
+                if (parking < 0) return "Parking capacity cannot be negative.";
+
+                if (inputConstraints.get("independentLuku") == null) return "Independent LUKU status is required for House.";
+
+                sanitizedConstraints.put("bedroomsCount", bedrooms);
+                sanitizedConstraints.put("masterBedroomsCount", masterBedrooms);
+                sanitizedConstraints.put("isStandalone", parseBoolean(inputConstraints.get("isStandalone")));
+                sanitizedConstraints.put("servantQuarter", parseBoolean(inputConstraints.get("servantQuarter")));
+                sanitizedConstraints.put("parkingCapacity", parking);
+                sanitizedConstraints.put("independentLuku", parseBoolean(inputConstraints.get("independentLuku")));
+
+                room.setRoomsCount(bedrooms);
+                room.setBathroomsCount(Math.max(1, masterBedrooms));
+                break;
+            }
+
+            case "Office / Frame": {
+                Object spaceType = inputConstraints.get("spaceType");
+                if (spaceType == null || spaceType.toString().isBlank()) return "Space type (Frame, Office, Godown) is required.";
+
+                Object phase = inputConstraints.get("electricityPhase");
+                if (phase == null || phase.toString().isBlank()) return "Electricity phase (Single Phase or Three Phase) is required.";
+
+                if (inputConstraints.get("facesMainRoad") == null) return "Road frontage status is required for Office / Frame.";
+                if (inputConstraints.get("privateToilet") == null) return "Private toilet availability is required for Office / Frame.";
+                if (inputConstraints.get("priceIncludesTax") == null) return "Tax inclusion status is required for Office / Frame.";
+
+                sanitizedConstraints.put("spaceType", spaceType.toString());
+                sanitizedConstraints.put("electricityPhase", phase.toString());
+                sanitizedConstraints.put("facesMainRoad", parseBoolean(inputConstraints.get("facesMainRoad")));
+                sanitizedConstraints.put("privateToilet", parseBoolean(inputConstraints.get("privateToilet")));
+                sanitizedConstraints.put("priceIncludesTax", parseBoolean(inputConstraints.get("priceIncludesTax")));
+
+                room.setRoomsCount(1);
+                room.setBathroomsCount(parseBoolean(inputConstraints.get("privateToilet")) ? 1 : 0);
+                break;
+            }
+        }
+
+        room.setConstraints(sanitizedConstraints);
+        return null;
+    }
+
+    private boolean parseBoolean(Object val) {
+        if (val instanceof Boolean) return (Boolean) val;
+        if (val != null) {
+            String s = val.toString().trim().toLowerCase();
+            return "true".equals(s) || "1".equals(s) || "yes".equals(s);
+        }
+        return false;
+    }
+
+    private int parseInt(Object val, int defaultVal) {
+        if (val instanceof Number) return ((Number) val).intValue();
+        if (val != null) {
+            try {
+                return Integer.parseInt(val.toString().trim());
+            } catch (Exception ignored) {}
+        }
+        return defaultVal;
+    }
+
 
     // Delete room
     @DeleteMapping("/{id}")
@@ -411,9 +711,29 @@ public class RoomController {
                 if (isAdminRole(user)) {
                     rooms = repo.findAll();
                 } else if (UserRole.OWNER.equals(user.getRole())) {
-                    rooms = repo.findByPostedBy(user.getId());
+                    // Return all verified market rooms so explore/map works, plus owner's own rooms (including pending)
+                    List<Room> verified = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
+                    List<Room> myRooms = repo.findByPostedBy(user.getId());
+                    Set<Long> seenIds = new HashSet<>();
+                    rooms = new ArrayList<>();
+                    for (Room r : myRooms) {
+                        if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
+                    }
+                    for (Room r : verified) {
+                        if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
+                    }
                 } else if (UserRole.DALALI.equals(user.getRole())) {
-                    rooms = repo.findByDalaliIdOrPostedBy(user.getId(), user.getId());
+                    // Return all verified market rooms plus dalali's assigned/posted rooms
+                    List<Room> verified = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
+                    List<Room> myRooms = repo.findByDalaliIdOrPostedBy(user.getId(), user.getId());
+                    Set<Long> seenIds = new HashSet<>();
+                    rooms = new ArrayList<>();
+                    for (Room r : myRooms) {
+                        if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
+                    }
+                    for (Room r : verified) {
+                        if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
+                    }
                 } else {
                     // TENANT
                     rooms = repo.findByVerificationStatus(VerificationStatus.VERIFIED);

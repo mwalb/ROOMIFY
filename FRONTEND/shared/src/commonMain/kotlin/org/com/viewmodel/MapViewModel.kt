@@ -57,6 +57,7 @@ class MapViewModel(
                     when {
                         ft.contains("single") -> pt.contains("single") || pt == "room" || pt.contains("single room")
                         ft.contains("self-contained") || ft.contains("self contained") -> pt.contains("self-contained") || pt.contains("self contained") || pt.contains("studio") || pt.contains("bedsitter")
+                        ft.contains("sitting") || ft.contains("sebule") -> pt.contains("sitting") || pt.contains("sebule")
                         ft.contains("apartment") -> pt.contains("apartment")
                         ft.contains("house") -> pt.contains("house")
                         ft.contains("office") || ft.contains("frame") -> pt.contains("office") || pt.contains("frame") || pt.contains("commercial") || pt.contains("fremu")

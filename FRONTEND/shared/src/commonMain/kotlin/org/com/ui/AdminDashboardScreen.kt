@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
@@ -41,6 +42,7 @@ import org.com.model.User
 import org.com.model.isUserSuspended
 import org.com.model.isVerified
 import org.com.network.RoomifyApi
+import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.theme.RoomifyColors
 
 // Theme Colors for Admin Portal
@@ -205,7 +207,11 @@ fun AdminDashboardScreen(
         loadAllAdminData()
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .roomifyAmbientBackground()
+    ) {
         val isCompact = maxWidth < 840.dp
         val isSmallScreen = maxWidth < 600.dp
 
@@ -239,6 +245,7 @@ fun AdminDashboardScreen(
                     isSuperAdmin = isSuperAdmin,
                     onOpenDrawer = { scope.launch { drawerState.open() } },
                     onBack = onBack,
+                    onLogout = onLogout,
                     onSelectSection = { selectedSection = it },
                     content = {
                         AdminSectionSwitcher(
@@ -295,6 +302,7 @@ fun AdminDashboardScreen(
                         isSuperAdmin = isSuperAdmin,
                         onOpenDrawer = {},
                         onBack = onBack,
+                        onLogout = onLogout,
                         onSelectSection = { selectedSection = it },
                         content = {
                             AdminSectionSwitcher(
@@ -429,6 +437,7 @@ fun AdminSidebarContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminMainShell(
     isCompact: Boolean,
@@ -438,95 +447,103 @@ fun AdminMainShell(
     isSuperAdmin: Boolean = false,
     onOpenDrawer: () -> Unit,
     onBack: () -> Unit = {},
+    onLogout: () -> Unit = {},
     onSelectSection: (String) -> Unit = {},
     content: @Composable () -> Unit
 ) {
+    var showAdminMoreSheet by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RoomifyColors.PageBackgroundBrush)
+            .roomifyAmbientBackground()
     ) {
-        // Clean Top Header (Height = 64.dp - 68.dp, #FFFFFF, 1.dp bottom border #E2E8F0)
+        // Clean Top Header (Height = 60.dp on small screens, 72.dp on desktop, border #E2E8F0)
         Surface(
             color = Color.White,
-            modifier = Modifier.fillMaxWidth().height(if (isSmallScreen) 60.dp else 68.dp),
+            modifier = Modifier.fillMaxWidth().height(if (isSmallScreen) 60.dp else 72.dp),
             border = BorderStroke(1.dp, BorderGray)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = if (isSmallScreen) 12.dp else 24.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = if (isSmallScreen) 16.dp else 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(Color(0xFFF1F5F9), CircleShape)
+                Row(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = NavySidebarBg, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(8.dp))
-
-                if (isCompact) {
                     IconButton(
-                        onClick = onOpenDrawer,
+                        onClick = onBack,
                         modifier = Modifier
                             .size(36.dp)
                             .background(Color(0xFFF1F5F9), CircleShape)
                     ) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menu", tint = PrimaryTextDark, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = NavySidebarBg, modifier = Modifier.size(18.dp))
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(12.dp))
+
+                    if (isCompact && !isSmallScreen) {
+                        IconButton(
+                            onClick = onOpenDrawer,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(Color(0xFFF1F5F9), CircleShape)
+                        ) {
+                            Icon(Icons.Default.Menu, contentDescription = "Menu", tint = PrimaryTextDark, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
+
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        val adminName = user.name.ifBlank { "Raphael Frank" }
+                        val currentTitle = if (selectedSection == "Overview") "Welcome back, $adminName" else selectedSection
+                        val currentSub = when (selectedSection) {
+                            "Overview" -> "Property performance overview"
+                            "Properties" -> "Manage verified and pending properties"
+                            "Users" -> "Manage user accounts and roles"
+                            "Bookings" -> "Review system-wide booking requests"
+                            "Reports" -> "System audits, logs, and activity reports"
+                            "Administrators" -> "Admin access and permission management"
+                            else -> "Admin Control Panel"
+                        }
+                        Text(
+                            text = currentTitle,
+                            fontSize = if (isSmallScreen) 15.sp else 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryTextDark,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = currentSub,
+                            fontSize = 11.sp,
+                            color = MutedTextGray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
-                Text(
-                    text = selectedSection,
-                    fontSize = if (isSmallScreen) 16.sp else 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryTextDark,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-
-                Spacer(Modifier.weight(1f))
-
-                // Logged-in Admin Badge (e.g., Raphael Frank / admin + circular avatar "R")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val adminName = user.name.ifBlank { "Raphael Frank" }
-                    val adminRoleLabel = if (user.role.equals("SUPER_ADMIN", true)) "super_admin" else "admin"
-
-                    if (!isSmallScreen) {
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = adminName,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = PrimaryTextDark
-                            )
-                            Text(
-                                text = adminRoleLabel,
-                                fontSize = 11.sp,
-                                color = MutedTextGray,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(if (isSmallScreen) 34.dp else 40.dp)
-                            .clip(CircleShape)
-                            .background(NavySidebarBg),
-                        contentAlignment = Alignment.Center
+                // Right Pill Badge matching Owner Dashboard
+                Surface(
+                    color = NavySidebarBg,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (isSmallScreen) 10.dp else 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Icon(Icons.Default.Security, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = adminName.take(1).uppercase(),
+                            if (isSuperAdmin) "SUPER ADMIN" else "ADMIN",
                             color = Color.White,
+                            fontSize = if (isSmallScreen) 12.sp else 13.sp,
                             fontWeight = FontWeight.Bold,
-                            fontSize = if (isSmallScreen) 13.sp else 16.sp
+                            softWrap = false
                         )
                     }
                 }
@@ -564,11 +581,82 @@ fun AdminMainShell(
                     horizontalArrangement = Arrangement.SpaceAround,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AdminBottomNavItem("Overview", Icons.Default.Dashboard, selectedSection == "Overview") { onSelectSection("Overview") }
+                    AdminBottomNavItem("Dashboard", Icons.Default.Dashboard, selectedSection == "Overview") { onSelectSection("Overview") }
                     AdminBottomNavItem("Properties", Icons.Default.Home, selectedSection == "Properties") { onSelectSection("Properties") }
                     AdminBottomNavItem("Users", Icons.Default.People, selectedSection == "Users") { onSelectSection("Users") }
                     AdminBottomNavItem("Bookings", Icons.Default.BookOnline, selectedSection == "Bookings") { onSelectSection("Bookings") }
-                    AdminBottomNavItem("Reports", Icons.Default.Assessment, selectedSection == "Reports") { onSelectSection("Reports") }
+                    AdminBottomNavItem("More", Icons.Default.Menu, selectedSection in listOf("Reports", "Administrators")) { showAdminMoreSheet = true }
+                }
+            }
+        }
+    }
+
+    // Compact Bottom Sheet for Admin "More" Destinations
+    if (showAdminMoreSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAdminMoreSheet = false },
+            containerColor = Color.White
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("More Options", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
+                HorizontalDivider(color = BorderGray)
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showAdminMoreSheet = false
+                            onSelectSection("Reports")
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF8FAFC)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Assessment, null, tint = NavySidebarBg, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("System Reports & Audits", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryTextDark)
+                    }
+                }
+
+                if (isSuperAdmin) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showAdminMoreSheet = false
+                                onSelectSection("Administrators")
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFF8FAFC)
+                    ) {
+                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.AdminPanelSettings, null, tint = NavySidebarBg, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text("Manage Administrators", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryTextDark)
+                        }
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showAdminMoreSheet = false
+                            onLogout()
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFEF2F2)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, null, tint = DangerRed, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Logout", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DangerRed)
+                    }
                 }
             }
         }
@@ -804,39 +892,83 @@ fun AdminOverviewContent(
                 }
 
                 else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OverviewKpiCard(
-                            title = "Total Properties",
-                            value = (stats.totalProperties.takeIf { it > 0 } ?: properties.size.toLong()).toString(),
-                            icon = Icons.Default.Home,
-                            iconColor = InfoBlue,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { onNavigateToSection("Properties", "Active", null) }
-                        )
-                        OverviewKpiCard(
-                            title = "Active Users",
-                            value = (stats.activeUsers.takeIf { it > 0 } ?: activeUsersCount.toLong()).toString(),
-                            icon = Icons.Default.People,
-                            iconColor = SuccessGreen,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { onNavigateToSection("Users", null, "ALL") }
-                        )
-                        OverviewKpiCard(
-                            title = "Total Bookings",
-                            value = (stats.totalBookings.takeIf { it > 0 } ?: bookings.size.toLong()).toString(),
-                            icon = Icons.Default.BookOnline,
-                            iconColor = WarningAmber,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { onNavigateToSection("Bookings", null, null) }
-                        )
-                        OverviewKpiCard(
-                            title = "Verified Properties",
-                            value = (stats.verifiedProperties.takeIf { it > 0 } ?: verifiedCount.toLong()).toString(),
-                            icon = Icons.Default.Verified,
-                            iconColor = Color(0xFF9333EA),
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { onNavigateToSection("Properties", "Active", null) }
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Monthly System Activity Performance Bar Chart (matching Owner Dashboard)
+                        AdminPerformanceCard(propertiesCount = properties.size)
+
+                        // Quick Management Actions
+                        Column {
+                            Text("Quick Management Actions", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MutedTextGray)
+                            Spacer(Modifier.height(12.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                AdminQuickActionCard("Review Properties", Icons.Default.Home, NavySidebarBg, Modifier.fillMaxWidth()) {
+                                    onNavigateToSection("Properties", "Pending Verification", null)
+                                }
+                                AdminQuickActionCard("Manage Users", Icons.Default.People, Color(0xFF00897B), Modifier.fillMaxWidth()) {
+                                    onNavigateToSection("Users", null, "ALL")
+                                }
+                                AdminQuickActionCard("Bookings & Approvals", Icons.Default.BookOnline, Color(0xFFD97706), Modifier.fillMaxWidth()) {
+                                    onNavigateToSection("Bookings", null, null)
+                                }
+                            }
+                        }
+
+                        // KPI Cards
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OverviewKpiCard(
+                                title = "Total Properties",
+                                value = (stats.totalProperties.takeIf { it > 0 } ?: properties.size.toLong()).toString(),
+                                icon = Icons.Default.Home,
+                                iconColor = InfoBlue,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onNavigateToSection("Properties", "Active", null) }
+                            )
+                            OverviewKpiCard(
+                                title = "Active Users",
+                                value = (stats.activeUsers.takeIf { it > 0 } ?: activeUsersCount.toLong()).toString(),
+                                icon = Icons.Default.People,
+                                iconColor = SuccessGreen,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onNavigateToSection("Users", null, "ALL") }
+                            )
+                            OverviewKpiCard(
+                                title = "Total Bookings",
+                                value = (stats.totalBookings.takeIf { it > 0 } ?: bookings.size.toLong()).toString(),
+                                icon = Icons.Default.BookOnline,
+                                iconColor = WarningAmber,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onNavigateToSection("Bookings", null, null) }
+                            )
+                            OverviewKpiCard(
+                                title = "Verified Properties",
+                                value = (stats.verifiedProperties.takeIf { it > 0 } ?: verifiedCount.toLong()).toString(),
+                                icon = Icons.Default.Verified,
+                                iconColor = Color(0xFF9333EA),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { onNavigateToSection("Properties", "Active", null) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Desktop / Tablet Performance and Quick Actions
+            if (screenWidth >= 600.dp) {
+                AdminPerformanceCard(propertiesCount = properties.size)
+
+                Column {
+                    Text("Quick Management Actions", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MutedTextGray)
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        AdminQuickActionCard("Review Properties", Icons.Default.Home, NavySidebarBg, Modifier.weight(1f)) {
+                            onNavigateToSection("Properties", "Pending Verification", null)
+                        }
+                        AdminQuickActionCard("Manage Users", Icons.Default.People, Color(0xFF00897B), Modifier.weight(1f)) {
+                            onNavigateToSection("Users", null, "ALL")
+                        }
+                        AdminQuickActionCard("Bookings & Approvals", Icons.Default.BookOnline, Color(0xFFD97706), Modifier.weight(1f)) {
+                            onNavigateToSection("Bookings", null, null)
+                        }
                     }
                 }
             }
@@ -1165,6 +1297,163 @@ fun OverviewPendingPropertyRow(
             ) {
                 Text("Reject", fontSize = 12.sp)
             }
+        }
+    }
+}
+
+// Admin Performance Card (Matching RevenuePerformanceCard in OwnerDashboard)
+@Composable
+private fun AdminPerformanceCard(propertiesCount: Int) {
+    val activityData = listOf(1.2f, 2.4f, 1.8f, 3.6f, 4.2f, 3.1f)
+    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun")
+    val maxVal = activityData.maxOrNull() ?: 1f
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, BorderGray),
+        shadowElevation = 1.dp
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .background(NavySidebarBg.copy(alpha = 0.08f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.ShowChart, null, tint = NavySidebarBg, modifier = Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text("Monthly System Activity", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = PrimaryTextDark)
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (propertiesCount == 0) {
+                        Surface(
+                            color = Color(0xFFFEF3C7),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                "Sample / Preview",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFD97706),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        color = Color(0xFFF1F5F9),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            "TZS (Millions)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NavySidebarBg,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Chart area
+            Column(
+                modifier = Modifier.fillMaxWidth().height(160.dp),
+                verticalArrangement = Arrangement.Bottom
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    activityData.forEachIndexed { index, value ->
+                        val barRatio = value / maxVal
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom
+                        ) {
+                            Text(
+                                text = "${value}M",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NavySidebarBg,
+                                softWrap = false
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(barRatio.coerceIn(0.1f, 1f))
+                                    .background(
+                                        Brush.verticalGradient(listOf(ActivePillBg, NavySidebarBg)),
+                                        RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
+                                    )
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    months.forEach { month ->
+                        Text(
+                            text = month,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MutedTextGray,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+// Admin Quick Action Card
+@Composable
+private fun AdminQuickActionCard(title: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, BorderGray),
+        shadowElevation = 1.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(color.copy(alpha = 0.12f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
         }
     }
 }

@@ -280,8 +280,17 @@ CREATE TABLE public.rooms (
     view_count integer,
     property_id bigint,
     floor_number integer,
-    unit_number character varying(255)
+    unit_number character varying(255),
+    category character varying(100),
+    region character varying(100),
+    district character varying(100),
+    mtaa character varying(100),
+    distance_from_road double precision DEFAULT 0.0,
+    has_viewing_fee boolean DEFAULT false,
+    owner_authorized boolean DEFAULT false,
+    constraints text
 );
+
 
 
 --

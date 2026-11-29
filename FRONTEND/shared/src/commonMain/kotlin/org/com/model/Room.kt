@@ -49,8 +49,19 @@ data class Room(
     val roadCondition: String = "LAMI",
     val isFloodSafe: Boolean = true,
     val nearestCampus: String? = null,
-    val campusDistanceMinutes: Int? = null
+    val campusDistanceMinutes: Int? = null,
+    val category: String? = null,
+    val region: String? = null,
+    val district: String? = null,
+    val mtaa: String? = null,
+    val distanceFromRoad: Double? = null,
+    val hasViewingFee: Boolean = false,
+    val ownerAuthorized: Boolean = false,
+    val constraints: Map<String, kotlinx.serialization.json.JsonElement> = emptyMap()
 ) {
+    val effectiveCategory: String
+        get() = category ?: propertyType ?: "Single Room"
+
     val formattedAdvanceRent: String
         get() {
             val total = price * (if (rentAdvanceMonths > 0) rentAdvanceMonths else 1)

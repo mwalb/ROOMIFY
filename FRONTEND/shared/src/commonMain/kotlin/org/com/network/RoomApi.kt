@@ -93,13 +93,17 @@ class RoomApi {
             "RoomApi: GET /api/rooms/search?q=$query"
         )
 
+        val token = ApiClient.getToken()
         return client
             .get("rooms/search") {
-
+                if (!token.isNullOrBlank()) {
+                    header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                }
                 parameter(
                     "q",
                     query
                 )
+                parameter("t", currentTimeMillis())
             }
             .body<List<Room>>()
     }
@@ -115,10 +119,16 @@ class RoomApi {
         id: Long
     ): Room? {
 
+        val token = ApiClient.getToken()
         return try {
 
             client
-                .get("rooms/$id")
+                .get("rooms/$id") {
+                    if (!token.isNullOrBlank()) {
+                        header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                    }
+                    parameter("t", currentTimeMillis())
+                }
                 .body<Room>()
 
         } catch (e: Exception) {
@@ -145,10 +155,16 @@ class RoomApi {
             "RoomApi: GET /api/rooms/owner/$ownerId"
         )
 
+        val token = ApiClient.getToken()
         return try {
 
             client
-                .get("rooms/owner/$ownerId")
+                .get("rooms/owner/$ownerId") {
+                    if (!token.isNullOrBlank()) {
+                        header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                    }
+                    parameter("t", currentTimeMillis())
+                }
                 .body<List<Room>>()
 
         } catch (e: Exception) {

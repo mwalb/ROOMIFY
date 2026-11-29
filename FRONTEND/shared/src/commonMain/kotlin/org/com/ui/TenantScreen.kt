@@ -788,6 +788,7 @@ fun TenantScreen(
                                     when {
                                         sel.contains("single") -> pt.contains("single") || pt == "room" || pt.contains("single room")
                                         sel.contains("self-contained") || sel.contains("self contained") -> pt.contains("self-contained") || pt.contains("self contained") || pt.contains("studio") || pt.contains("bedsitter")
+                                        sel.contains("sitting") || sel.contains("sebule") -> pt.contains("sitting") || pt.contains("sebule")
                                         sel.contains("apartment") -> pt.contains("apartment")
                                         sel.contains("house") -> pt.contains("house")
                                         sel.contains("office") || sel.contains("frame") -> pt.contains("office") || pt.contains("frame") || pt.contains("commercial") || pt.contains("fremu")

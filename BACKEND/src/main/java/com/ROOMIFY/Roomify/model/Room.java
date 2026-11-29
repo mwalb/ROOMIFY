@@ -9,10 +9,25 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Entity
-@Table(name = "rooms")
+@Table(name = "rooms", indexes = {
+    @Index(name = "idx_rooms_property_type", columnList = "property_type"),
+    @Index(name = "idx_rooms_category", columnList = "category"),
+    @Index(name = "idx_rooms_region", columnList = "region"),
+    @Index(name = "idx_rooms_district", columnList = "district"),
+    @Index(name = "idx_rooms_mtaa", columnList = "mtaa"),
+    @Index(name = "idx_rooms_price", columnList = "price"),
+    @Index(name = "idx_rooms_status", columnList = "status"),
+    @Index(name = "idx_rooms_is_available", columnList = "is_available"),
+    @Index(name = "idx_rooms_posted_by", columnList = "posted_by"),
+    @Index(name = "idx_rooms_composite_search", columnList = "property_type, region, district, is_available")
+})
 @Getter
 @Setter
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -117,6 +132,34 @@ public class Room {
 
     @Column(name = "campus_distance_minutes")
     private Integer campusDistanceMinutes; // Walking / transit time to campus
+
+    // ==================== DYNAMIC PROPERTY POSTING WIZARD FIELDS ====================
+
+    @Column(name = "category")
+    private String category; // Single Room, Self-Contained, Room & Sitting Room, Apartment, House, Office / Frame
+
+    @Column(name = "region")
+    private String region;
+
+    @Column(name = "district")
+    private String district;
+
+    @Column(name = "mtaa")
+    private String mtaa;
+
+    @Column(name = "distance_from_road")
+    private Double distanceFromRoad = 0.0; // Distance in meters from nearest/main road
+
+    @Column(name = "has_viewing_fee")
+    private Boolean hasViewingFee = false;
+
+    @Column(name = "owner_authorized")
+    private Boolean ownerAuthorized = false;
+
+    @Convert(converter = JsonMapConverter.class)
+    @Column(name = "constraints", columnDefinition = "TEXT")
+    private Map<String, Object> constraints = new HashMap<>();
+
 
     // ==================== DALALI (AGENT) & LISTING TYPE FIELDS ====================
 
@@ -389,5 +432,47 @@ public class Room {
             sb.append(String.format("%.0f", area)).append(" m²");
         }
         return sb.toString();
+    }
+
+    public String getCategory() {
+        return category != null && !category.isBlank() ? category : propertyType;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+        if (this.propertyType == null || this.propertyType.isBlank() || "Studio".equalsIgnoreCase(this.propertyType)) {
+            this.propertyType = category;
+        }
+    }
+
+    public String getPropertyType() {
+        return propertyType != null && !propertyType.isBlank() ? propertyType : category;
+    }
+
+    public void setPropertyType(String propertyType) {
+        this.propertyType = propertyType;
+        if (this.category == null || this.category.isBlank()) {
+            this.category = propertyType;
+        }
+    }
+
+    public Map<String, Object> getConstraints() {
+        return constraints != null ? constraints : new HashMap<>();
+    }
+
+    @SuppressWarnings("unchecked")
+    @JsonProperty("constraints")
+    public void setConstraints(Object value) {
+        if (value instanceof Map) {
+            this.constraints = (Map<String, Object>) value;
+        } else if (value instanceof String) {
+            try {
+                this.constraints = new ObjectMapper().readValue((String) value, new TypeReference<Map<String, Object>>() {});
+            } catch (Exception e) {
+                this.constraints = new HashMap<>();
+            }
+        } else {
+            this.constraints = new HashMap<>();
+        }
     }
 }

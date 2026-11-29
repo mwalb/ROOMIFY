@@ -82,4 +82,28 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS booking_type VARCHAR(50) DEFAULT '
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS viewing_time_slot VARCHAR(100);
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS meeting_point VARCHAR(255);
 
+-- ============================================================================
+-- Dynamic Property Posting Wizard Columns & Indexing
+-- ============================================================================
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS category VARCHAR(100);
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS region VARCHAR(100);
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS district VARCHAR(100);
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS mtaa VARCHAR(100);
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS distance_from_road DOUBLE PRECISION DEFAULT 0.0;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS has_viewing_fee BOOLEAN DEFAULT FALSE;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS owner_authorized BOOLEAN DEFAULT FALSE;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS constraints TEXT;
+
+-- Core Query Optimization Indexes
+CREATE INDEX IF NOT EXISTS idx_rooms_property_type ON rooms(property_type);
+CREATE INDEX IF NOT EXISTS idx_rooms_category ON rooms(category);
+CREATE INDEX IF NOT EXISTS idx_rooms_region ON rooms(region);
+CREATE INDEX IF NOT EXISTS idx_rooms_district ON rooms(district);
+CREATE INDEX IF NOT EXISTS idx_rooms_mtaa ON rooms(mtaa);
+CREATE INDEX IF NOT EXISTS idx_rooms_price ON rooms(price);
+CREATE INDEX IF NOT EXISTS idx_rooms_status ON rooms(status);
+CREATE INDEX IF NOT EXISTS idx_rooms_is_available ON rooms(is_available);
+CREATE INDEX IF NOT EXISTS idx_rooms_posted_by ON rooms(posted_by);
+CREATE INDEX IF NOT EXISTS idx_rooms_search_composite ON rooms(property_type, region, district, is_available);
+
 

@@ -332,11 +332,16 @@ fun App() {
 
     LaunchedEffect(currentRoute) {
         when (currentRoute) {
+            "map", "discovery" -> {
+                viewModel.loadRooms()
+            }
             "ownerdashboard", "dalalidashboard" -> {
+                viewModel.loadRooms()
                 loadOwnerBookings()
                 loadOwnerConversations()
             }
             "tenant", "bookings", "messages" -> {
+                viewModel.loadRooms()
                 loadTenantBookings()
                 loadTenantConversations()
             }
@@ -384,7 +389,6 @@ fun App() {
     LaunchedEffect(authState) {
         if (authState is AuthState.Authenticated) {
             val authenticatedState = authState as AuthState.Authenticated
-            viewModel.loadRooms(force = true)
             println("App: ✅✅✅ User authenticated successfully - ${authenticatedState.user.name}")
             println("App: ✅✅✅ currentRoute before navigation: $currentRoute")
             println("App: ✅✅✅ pendingRoom: ${pendingRoom?.id}")
@@ -1018,17 +1022,22 @@ fun App() {
                                 }
                                 "ownerdashboard" -> {
                                     val user = (authState as AuthState.Authenticated).user
-                                    var ownerProperties by remember { mutableStateOf<List<Room>>(emptyList()) }
-                                    LaunchedEffect(user.id) {
+                                    var ownerProperties by remember(user.id) { mutableStateOf<List<Room>>(emptyList()) }
+                                    LaunchedEffect(user.id, currentRoute) {
                                         try {
-                                            ownerProperties = roomApi.getRoomsByOwner(user.id)
+                                            val props = roomApi.getMyProperties()
+                                            if (props.isNotEmpty()) {
+                                                ownerProperties = props
+                                            } else {
+                                                ownerProperties = roomApi.getRoomsByOwner(user.id)
+                                            }
                                         } catch (e: Exception) {
                                             ownerProperties = viewModel.rooms.filter { it.postedBy == user.id }
                                         }
                                     }
                                     OwnerDashboardScreen(
                                         user = user,
-                                        properties = ownerProperties,
+                                        properties = ownerProperties.ifEmpty { viewModel.rooms.filter { it.postedBy == user.id } },
                                         bookings = ownerBookings,
                                         conversations = ownerConversations,
                                         isRefreshing = viewModel.isLoading,
@@ -1086,9 +1095,22 @@ fun App() {
                                 }
                                 "dalalidashboard" -> {
                                     val user = (authState as AuthState.Authenticated).user
+                                    var dalaliProperties by remember(user.id) { mutableStateOf<List<Room>>(emptyList()) }
+                                    LaunchedEffect(user.id, currentRoute) {
+                                        try {
+                                            val props = roomApi.getMyProperties()
+                                            if (props.isNotEmpty()) {
+                                                dalaliProperties = props
+                                            } else {
+                                                dalaliProperties = viewModel.rooms.filter { it.dalaliId == user.id || it.postedBy == user.id }
+                                            }
+                                        } catch (e: Exception) {
+                                            dalaliProperties = viewModel.rooms.filter { it.dalaliId == user.id || it.postedBy == user.id }
+                                        }
+                                    }
                                     DalaliDashboardScreen(
                                         user = user,
-                                        properties = viewModel.rooms.filter { it.dalaliId == user.id || it.postedBy == user.id },
+                                        properties = dalaliProperties.ifEmpty { viewModel.rooms.filter { it.dalaliId == user.id || it.postedBy == user.id } },
                                         bookings = ownerBookings,
                                         isRefreshing = viewModel.isLoading,
                                         onAddProperty = {
@@ -1175,6 +1197,50 @@ fun App() {
                                         onImagesSelected = postRoomViewModel::onImagesSelected,
                                         onVideoSelected = postRoomViewModel::onVideoSelected,
                                         onContractSelected = postRoomViewModel::onContractSelected,
+                                        onCategorySelected = postRoomViewModel::onCategoryChange,
+                                        onRegionSelected = postRoomViewModel::onRegionChange,
+                                        onDistrictSelected = postRoomViewModel::onDistrictChange,
+                                        onMtaaSelected = postRoomViewModel::onMtaaChange,
+                                        onDistanceFromRoadChanged = postRoomViewModel::onDistanceFromRoadChange,
+                                        onAdvanceMonthsSelected = postRoomViewModel::onAdvanceMonthsChange,
+                                        onHasViewingFeeChanged = postRoomViewModel::onHasViewingFeeChange,
+                                        onViewingFeeChanged = postRoomViewModel::onViewingFeeChange,
+                                        onOwnerAuthorizedChanged = postRoomViewModel::onOwnerAuthorizedChange,
+                                        onStepChanged = postRoomViewModel::onStepChange,
+                                        onSingleRoomSharedToiletRatio = postRoomViewModel::onSingleRoomSharedToiletRatioChange,
+                                        onSingleRoomElectricity = postRoomViewModel::onSingleRoomElectricityChange,
+                                        onSingleRoomWaterSource = postRoomViewModel::onSingleRoomWaterSourceChange,
+                                        onSingleRoomGateCurfew = postRoomViewModel::onSingleRoomGateCurfewChange,
+                                        onSingleRoomLandlordOnPremises = postRoomViewModel::onSingleRoomLandlordOnPremisesChange,
+                                        onSelfContainedIndependentLuku = postRoomViewModel::onSelfContainedIndependentLukuChange,
+                                        onSelfContainedTilesAndGypsum = postRoomViewModel::onSelfContainedTilesAndGypsumChange,
+                                        onSelfContainedWardrobe = postRoomViewModel::onSelfContainedWardrobeChange,
+                                        onSelfContainedWaterBackup = postRoomViewModel::onSelfContainedWaterBackupChange,
+                                        onSelfContainedIsFenced = postRoomViewModel::onSelfContainedIsFencedChange,
+                                        onSelfContainedParking = postRoomViewModel::onSelfContainedParkingChange,
+                                        onRoomSittingIndependentLuku = postRoomViewModel::onRoomSittingIndependentLukuChange,
+                                        onRoomSittingSeparateKitchen = postRoomViewModel::onRoomSittingSeparateKitchenChange,
+                                        onRoomSittingToiletsCount = postRoomViewModel::onRoomSittingToiletsCountChange,
+                                        onRoomSittingIsFenced = postRoomViewModel::onRoomSittingIsFencedChange,
+                                        onRoomSittingParking = postRoomViewModel::onRoomSittingParkingChange,
+                                        onApartmentBedrooms = postRoomViewModel::onApartmentBedroomsChange,
+                                        onApartmentBathrooms = postRoomViewModel::onApartmentBathroomsChange,
+                                        onApartmentFurnishing = postRoomViewModel::onApartmentFurnishingChange,
+                                        onApartmentServiceCharges = postRoomViewModel::onApartmentServiceChargesChange,
+                                        onApartmentGenerator = postRoomViewModel::onApartmentGeneratorChange,
+                                        onApartmentSecurity = postRoomViewModel::onApartmentSecurityChange,
+                                        onApartmentAirConditioning = postRoomViewModel::onApartmentAirConditioningChange,
+                                        onHouseBedrooms = postRoomViewModel::onHouseBedroomsChange,
+                                        onHouseMasterBedrooms = postRoomViewModel::onHouseMasterBedroomsChange,
+                                        onHouseIsStandalone = postRoomViewModel::onHouseIsStandaloneChange,
+                                        onHouseServantQuarter = postRoomViewModel::onHouseServantQuarterChange,
+                                        onHouseParkingCapacity = postRoomViewModel::onHouseParkingCapacityChange,
+                                        onHouseIndependentLuku = postRoomViewModel::onHouseIndependentLukuChange,
+                                        onOfficeSpaceType = postRoomViewModel::onOfficeSpaceTypeChange,
+                                        onOfficeElectricityPhase = postRoomViewModel::onOfficeElectricityPhaseChange,
+                                        onOfficeFacesMainRoad = postRoomViewModel::onOfficeFacesMainRoadChange,
+                                        onOfficePrivateToilet = postRoomViewModel::onOfficePrivateToiletChange,
+                                        onOfficePriceIncludesTax = postRoomViewModel::onOfficePriceIncludesTaxChange,
                                         onSubmit = {
                                             postRoomViewModel.submit(
                                                 context = platformContext,
