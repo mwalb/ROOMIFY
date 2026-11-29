@@ -1475,14 +1475,14 @@ private fun NotifiedUsersBroadcastTabView(currentUser: User) {
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(u.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                                        Text(u.email.ifBlank { "No email provided" }, fontSize = 12.sp, color = SubtitleColor)
+                                        Text(if (u.email.isBlank()) "No email provided" else u.email, fontSize = 12.sp, color = SubtitleColor)
                                     }
                                     Surface(
                                         color = Color(0xFFEEF2FF),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Text(
-                                            u.phone.ifBlank { "Subscribed" },
+                                            if (u.phone.isNullOrBlank()) "Subscribed" else u.phone!!,
                                             color = PrimaryColor,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
