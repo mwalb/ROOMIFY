@@ -759,7 +759,7 @@
             }
 
             .roomify-lang-toggle-wrapper {
-                margin-top: 14px;
+                margin-top: 12px;
                 display: inline-flex;
                 align-items: center;
                 background: rgba(255, 255, 255, 0.2);
@@ -768,6 +768,26 @@
                 padding: 3px;
                 gap: 4px;
                 user-select: none;
+            }
+
+            .roomify-lang-btn {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                padding: 4px 12px;
+                border-radius: 16px;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                font-size: 12px;
+                color: #ffffff;
+                font-weight: 500;
+            }
+
+            .roomify-lang-btn.active {
+                background: #ffffff;
+                color: #1A237E;
+                font-weight: 700;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
             }
 
             .roomify-sidebar-close {
@@ -895,175 +915,6 @@
                 background: #F8FAFC;
                 border-color: #94A3B8;
                 transform: translateY(-1px);
-            }
-
-            /* Dropdown Accordion Cards (Drop format) */
-            .roomify-drop-card {
-                background: #FFFFFF;
-                border: 1.5px solid #E2E8F0;
-                border-radius: 16px;
-                margin-bottom: 12px;
-                overflow: hidden;
-                transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-            }
-
-            .roomify-drop-card:hover {
-                border-color: #CBD5E1;
-                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
-            }
-
-            .roomify-drop-header {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding: 12px 14px;
-                cursor: pointer;
-                user-select: none;
-                background: #FFFFFF;
-                transition: background 0.2s ease;
-            }
-
-            .roomify-drop-header:hover {
-                background: #F8FAFC;
-            }
-
-            .roomify-drop-title-wrap {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                flex: 1;
-            }
-
-            .roomify-drop-icon-badge {
-                width: 32px;
-                height: 32px;
-                border-radius: 10px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                font-size: 14px;
-                flex-shrink: 0;
-            }
-
-            .roomify-drop-title {
-                font-size: 13.5px;
-                font-weight: 700;
-                color: #1E293B;
-                letter-spacing: -0.2px;
-            }
-
-            .roomify-drop-state-badge {
-                font-size: 11px;
-                font-weight: 700;
-                padding: 3px 9px;
-                border-radius: 20px;
-                background: #EEF2FF;
-                color: #1A237E;
-                border: 1px solid #C7D2FE;
-                margin-right: 8px;
-                max-width: 130px;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                display: inline-flex;
-                align-items: center;
-                gap: 4px;
-            }
-
-            .roomify-drop-chevron {
-                width: 18px;
-                height: 18px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                color: #64748B;
-                transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-            }
-
-            .roomify-drop-card.open .roomify-drop-chevron {
-                transform: rotate(180deg);
-                color: #1A237E;
-            }
-
-            .roomify-drop-body {
-                display: none;
-                padding: 12px 14px 16px 14px;
-                border-top: 1px solid #F1F5F9;
-                background: #FFFFFF;
-            }
-
-            .roomify-drop-card.open .roomify-drop-body {
-                display: block;
-                animation: roomifyDropSlide 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-            }
-
-            @keyframes roomifyDropSlide {
-                from { opacity: 0; transform: translateY(-4px); }
-                to { opacity: 1; transform: translateY(0); }
-            }
-
-            /* Attractive Badge UI for All Chips and Filter Items */
-            .roomify-badge-chip {
-                padding: 7px 12px;
-                border-radius: 12px;
-                background: #F1F5F9;
-                border: 1.5px solid #E2E8F0;
-                font-size: 12.5px;
-                font-weight: 600;
-                color: #1E293B;
-                cursor: pointer;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                transition: all 0.2s ease;
-                user-select: none;
-                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-            }
-
-            .roomify-badge-chip:hover {
-                background: #E2E8F0;
-                border-color: #CBD5E1;
-                transform: translateY(-1px);
-            }
-
-            .roomify-badge-chip.active {
-                background: linear-gradient(135deg, #1A237E, #283593) !important;
-                color: #FFFFFF !important;
-                border-color: #1A237E !important;
-                box-shadow: 0 3px 10px rgba(26, 35, 126, 0.35) !important;
-                transform: translateY(-1px) scale(1.02);
-                font-weight: 700 !important;
-            }
-
-            .roomify-badge-chip .roomify-badge-icon {
-                font-size: 13px;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-            }
-
-            .roomify-badge-check-icon {
-                color: #10B981;
-                font-weight: 800;
-                font-size: 13px;
-            }
-
-            .roomify-badge-chip.active .roomify-badge-check-icon {
-                color: #34D399;
-            }
-
-            .roomify-verified-badge {
-                display: inline-flex;
-                align-items: center;
-                gap: 4px;
-                padding: 4px 8px;
-                border-radius: 8px;
-                background: #ECFDF5;
-                border: 1px solid #A7F3D0;
-                color: #065F46;
-                font-size: 11px;
-                font-weight: 700;
             }
 
             /* Dedicated Checkbox Icon inside each chip */
@@ -2869,7 +2720,7 @@
         maxBudget: "Max budget",
         status: "Status",
         applyFilter: "Apply Filter",
-        clearFilter: "Clear Filter",
+        clearFilter: "Clear",
         clearFilters: "Clear Filters",
         noPropertiesFound: "No properties found",
         tryChangingFilters: "Try changing your location, property type, or budget filters.",
@@ -2881,59 +2732,29 @@
         dalaliTools: "Dalali Tools",
         administration: "Administration",
         accountSettings: "Account Settings",
-        yourLivingSpacePartner: "Your living space partner",
-        propertyType: "Property Type",
-        budgetRange: "Budget Range",
-        amenitiesAndFeatures: "Amenities & Features",
-        popularAreas: "Popular Areas",
-        livingInsights: "Living Insights"
+        yourLivingSpacePartner: "Your living space partner"
     };
 
-    window.toggleDropCard = function(headerEl) {
-        var card = headerEl.closest('.roomify-drop-card');
-        if (card) {
-            card.classList.toggle('open');
+    window.handleLanguageChange = function(langCode) {
+        var evt = new CustomEvent("roomifyLanguageChange", { detail: { language: langCode } });
+        document.dispatchEvent(evt);
+        if (typeof window.roomifySetLanguageUI === "function") {
+            window.roomifySetLanguageUI(langCode);
         }
     };
 
-    window.selectPopularArea = function(areaName, el) {
-        var locInput = document.getElementById("sidebar-search-input");
-        if (locInput) locInput.value = areaName;
-        var areaChips = document.querySelectorAll("#area-chips .roomify-badge-chip");
-        areaChips.forEach(function(c) { c.classList.remove("active"); });
-        if (el) el.classList.add("active");
-        var stateBadge = document.getElementById("drop-state-location");
-        if (stateBadge) stateBadge.textContent = areaName || (window.roomifyLocalization.all || "All");
-        if (typeof window.roomifyApplyFilters === "function") {
-            window.roomifyApplyFilters();
-        }
-    };
-
-    window.selectQuickBudget = function(maxPrice, label, el) {
-        var budgetInput = document.getElementById("sidebar-budget-input");
-        if (budgetInput) {
-            budgetInput.value = maxPrice ? Number(maxPrice).toLocaleString() : "";
-        }
-        var budgetChips = document.querySelectorAll("#budget-chips .roomify-badge-chip");
-        budgetChips.forEach(function(c) { c.classList.remove("active"); });
-        if (el) el.classList.add("active");
-        var stateBadge = document.getElementById("drop-state-budget");
-        if (stateBadge) stateBadge.textContent = label || (maxPrice ? maxPrice.toLocaleString() + " TZS" : (window.roomifyLocalization.all || "Any"));
-        if (typeof window.roomifyApplyFilters === "function") {
-            window.roomifyApplyFilters();
-        }
-    };
-
-    window.toggleAmenityChip = function(el) {
-        el.classList.toggle("active");
-        var activeChips = document.querySelectorAll("#amenity-chips .roomify-badge-chip.active");
-        var count = activeChips.length;
-        var stateBadge = document.getElementById("drop-state-amenities");
-        if (stateBadge) {
-            stateBadge.textContent = count > 0 ? (count + " " + (window.roomifyLocalization.languageCode === "sw" ? "vifaa" : "selected")) : (window.roomifyLocalization.all || "All");
-        }
-        if (typeof window.roomifyApplyFilters === "function") {
-            window.roomifyApplyFilters();
+    window.roomifySetLanguageUI = function(langCode) {
+        var isSw = (langCode === "sw");
+        var btnSw = document.getElementById("roomify-lang-btn-sw");
+        var btnEn = document.getElementById("roomify-lang-btn-en");
+        if (btnSw && btnEn) {
+            if (isSw) {
+                btnSw.classList.add("active");
+                btnEn.classList.remove("active");
+            } else {
+                btnEn.classList.add("active");
+                btnSw.classList.remove("active");
+            }
         }
     };
 
@@ -2943,84 +2764,69 @@
             window.roomifyLocalization = Object.assign({}, window.roomifyLocalization, newLoc);
             console.log("Roomify: Localization updated", window.roomifyLocalization.languageCode);
 
-            // Re-render sidebar static texts if sidebar exists
+            var loc = window.roomifyLocalization;
+            var isSw = (loc.languageCode === "sw");
+
+            // Update language toggle buttons visual state
+            window.roomifySetLanguageUI(loc.languageCode || (isSw ? "sw" : "en"));
+
+            // Refresh sidebar if it's open
             var sidebar = document.getElementById("roomify-sidebar");
             if (sidebar) {
-                var loc = window.roomifyLocalization;
-                var isSw = (loc.languageCode === "sw");
+                var taglineEl = sidebar.querySelector("#sidebar-tagline");
+                if (taglineEl) taglineEl.textContent = loc.yourLivingSpacePartner || (isSw ? "Mshirika wako wa makazi bora" : "Your living space partner");
 
-                var taglineEl = sidebar.querySelector(".roomify-sidebar-tagline");
-                if (taglineEl) taglineEl.textContent = loc.yourLivingSpacePartner || "Your living space partner";
+                var nearMeEl = sidebar.querySelector("#use-my-location span");
+                if (nearMeEl) nearMeEl.textContent = loc.nearbyMe || (isSw ? "Karibu nami" : "Nearby me");
 
-                var nearMeEl = sidebar.querySelector("#use-my-location span:last-child");
-                if (nearMeEl) nearMeEl.textContent = loc.nearbyMe || "Nearby me";
-
-                var dropTitleLoc = sidebar.querySelector("#drop-title-location");
-                if (dropTitleLoc) dropTitleLoc.textContent = isSw ? "Eneo & Mitaa" : "Location & Areas";
+                var prefHeaderEl = sidebar.querySelector("#sidebar-pref-heading");
+                if (prefHeaderEl) prefHeaderEl.textContent = loc.preferences || (isSw ? "Vigezo na Mapendekezo" : "Preferences");
 
                 var locInput = sidebar.querySelector("#sidebar-search-input");
-                if (locInput) locInput.placeholder = (loc.location || "Location") + " (e.g. Mikocheni, Sinza, UDSM...)";
+                if (locInput) locInput.placeholder = (loc.location || (isSw ? "Eneo" : "Location")) + " (e.g. Mikocheni, Sinza, UDSM...)";
 
-                var dropTitleType = sidebar.querySelector("#drop-title-type");
-                if (dropTitleType) dropTitleType.textContent = loc.whatAreYouLookingFor || "Property Type";
-
-                var dropTitleBudget = sidebar.querySelector("#drop-title-budget");
-                if (dropTitleBudget) dropTitleBudget.textContent = isSw ? "Bajeti ya Kodi (TZS)" : "Budget Range (TZS)";
+                var lookingForEl = sidebar.querySelector("#sidebar-looking-for-heading");
+                if (lookingForEl) lookingForEl.textContent = loc.whatAreYouLookingFor || (isSw ? "Unatafuta nini?" : "What are you looking for?");
 
                 var budgetInput = sidebar.querySelector("#sidebar-budget-input");
-                if (budgetInput) budgetInput.placeholder = loc.maxBudget || "Max budget";
+                if (budgetInput) budgetInput.placeholder = loc.maxBudget || (isSw ? "Kiwango cha juu cha bajeti" : "Max budget");
 
-                var dropTitleAmenities = sidebar.querySelector("#drop-title-amenities");
-                if (dropTitleAmenities) dropTitleAmenities.textContent = isSw ? "Sifa & Huduma" : "Amenities & Features";
-
-                var dropTitleStatus = sidebar.querySelector("#drop-title-status");
-                if (dropTitleStatus) dropTitleStatus.textContent = loc.status || "Status & Availability";
+                var statusHeadingEl = sidebar.querySelector("#sidebar-status-heading");
+                if (statusHeadingEl) statusHeadingEl.textContent = loc.status || (isSw ? "Hali" : "Status");
 
                 var applyBtnText = sidebar.querySelector("#sidebar-filter-btn span");
-                if (applyBtnText) applyBtnText.textContent = loc.applyFilter || "Apply Filter";
+                if (applyBtnText) applyBtnText.textContent = loc.applyFilter || (isSw ? "Tumia Vigezo" : "Apply Filter");
 
                 var clearBtnText = sidebar.querySelector("#sidebar-clear-btn span");
-                if (clearBtnText) clearBtnText.textContent = loc.clearFilter || "Clear";
+                if (clearBtnText) clearBtnText.textContent = loc.clearFilter || (isSw ? "Futa" : "Clear");
 
-                var furnTitle = sidebar.querySelector("#sidebar-furniture-title");
-                if (furnTitle) furnTitle.textContent = loc.furnitureHub || "Furniture Hub";
+                var noFoundHeading = sidebar.querySelector("#sidebar-no-results-title");
+                if (noFoundHeading) noFoundHeading.textContent = loc.noPropertiesFound || (isSw ? "Hakuna vyumba vilivyopatikana" : "No properties found");
 
-                var furnSubtitle = sidebar.querySelector("#sidebar-furniture-subtitle");
-                if (furnSubtitle) furnSubtitle.textContent = loc.furnishYourSpace || "Furnish Your Space";
+                var noFoundSub = sidebar.querySelector("#sidebar-no-results-desc");
+                if (noFoundSub) noFoundSub.textContent = loc.tryChangingFilters || (isSw ? "Jaribu kubadilisha eneo, aina ya chumba au bajeti." : "Try changing your location, property type, or budget filters.");
+
+                var noFoundBtn = sidebar.querySelector("#sidebar-clear-filters-btn");
+                if (noFoundBtn) noFoundBtn.textContent = loc.clearFilters || (isSw ? "Futa Vichujio" : "Clear Filters");
 
                 var furnLabel = sidebar.querySelector("#sidebar-furniture-label");
-                if (furnLabel) furnLabel.textContent = (loc.furnitureHub || "FURNITURE HUB").toUpperCase();
+                if (furnLabel) furnLabel.textContent = (loc.furnitureHub || (isSw ? "DUKA LA SAMANI" : "EXPLORE FURNITURE")).toUpperCase();
 
-                // Update language toggle buttons visual state
-                var btnSw = sidebar.querySelector("#roomify-lang-btn-sw");
-                var btnEn = sidebar.querySelector("#roomify-lang-btn-en");
-                if (btnSw && btnEn) {
-                    if (isSw) {
-                        btnSw.style.background = "#ffffff";
-                        btnSw.style.color = "#1A237E";
-                        btnSw.style.fontWeight = "700";
-                        btnEn.style.background = "transparent";
-                        btnEn.style.color = "#ffffff";
-                        btnEn.style.fontWeight = "500";
-                    } else {
-                        btnEn.style.background = "#ffffff";
-                        btnEn.style.color = "#1A237E";
-                        btnEn.style.fontWeight = "700";
-                        btnSw.style.background = "transparent";
-                        btnSw.style.color = "#ffffff";
-                        btnSw.style.fontWeight = "500";
-                    }
-                }
+                var furnTitle = sidebar.querySelector("#sidebar-furniture-title");
+                if (furnTitle) furnTitle.textContent = loc.furnitureHub || (isSw ? "Duka la Samani" : "Furniture Hub");
 
-                // Update chip texts that have translations
+                var furnSubtitle = sidebar.querySelector("#sidebar-furniture-subtitle");
+                if (furnSubtitle) furnSubtitle.textContent = loc.furnishYourSpace || (isSw ? "Pendezesha chumba chako" : "Furnish Your Space");
+
+                // Update chip labels
                 var allTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="ALL"] span:last-child');
-                if (allTypeChip) allTypeChip.textContent = loc.all || "All";
+                if (allTypeChip) allTypeChip.textContent = loc.all || (isSw ? "Zote" : "All");
 
                 var roomTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="Room"] span:last-child');
                 if (roomTypeChip) roomTypeChip.textContent = isSw ? "Chumba" : "Room";
 
                 var aptTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="Apartment"] span:last-child');
-                if (aptTypeChip) aptTypeChip.textContent = isSw ? "Ghorofa (Apartment)" : "Apartment";
+                if (aptTypeChip) aptTypeChip.textContent = isSw ? "Ghorofa" : "Apartment";
 
                 var houseTypeChip = sidebar.querySelector('#type-chips .roomify-chip[data-type="House"] span:last-child');
                 if (houseTypeChip) houseTypeChip.textContent = isSw ? "Nyumba" : "House";
@@ -3029,34 +2835,17 @@
                 if (officeTypeChip) officeTypeChip.textContent = isSw ? "Ofisi" : "Office";
 
                 var allStatusChip = sidebar.querySelector('#status-chips .roomify-chip[data-status="ALL"] span:last-child');
-                if (allStatusChip) allStatusChip.textContent = loc.all || "All";
+                if (allStatusChip) allStatusChip.textContent = loc.all || (isSw ? "Zote" : "All");
 
                 var availStatusChip = sidebar.querySelector('#status-chips .roomify-chip[data-status="AVAILABLE"] span:last-child');
-                if (availStatusChip) availStatusChip.textContent = loc.available || "Available";
+                if (availStatusChip) availStatusChip.textContent = loc.available || (isSw ? "Inapatikana" : "Available");
 
                 var pendingStatusChip = sidebar.querySelector('#status-chips .roomify-chip[data-status="PENDING"] span:last-child');
-                if (pendingStatusChip) pendingStatusChip.textContent = loc.pending || "Pending";
+                if (pendingStatusChip) pendingStatusChip.textContent = loc.pending || (isSw ? "Inasubiri" : "Pending");
 
                 var rentedStatusChip = sidebar.querySelector('#status-chips .roomify-chip[data-status="RENTED"] span:last-child');
-                if (rentedStatusChip) rentedStatusChip.textContent = loc.rented || "Rented";
+                if (rentedStatusChip) rentedStatusChip.textContent = loc.rented || (isSw ? "Imepangishwa" : "Rented");
 
-                // Update budget chip translations
-                var bAnyChip = sidebar.querySelector('#budget-chips .roomify-badge-chip[data-budget=""] span');
-                if (bAnyChip) bAnyChip.textContent = loc.all || "Any";
-
-                var b100Chip = sidebar.querySelector('#budget-chips .roomify-badge-chip[data-budget="100000"] span');
-                if (b100Chip) b100Chip.textContent = isSw ? "Chini ya Laki 1" : "< 100k";
-
-                var b250Chip = sidebar.querySelector('#budget-chips .roomify-badge-chip[data-budget="250000"] span');
-                if (b250Chip) b250Chip.textContent = isSw ? "Laki 1 - 2.5" : "100k - 250k";
-
-                var b600Chip = sidebar.querySelector('#budget-chips .roomify-badge-chip[data-budget="600000"] span');
-                if (b600Chip) b600Chip.textContent = isSw ? "Laki 3 - 6" : "300k - 600k";
-
-                var b1mChip = sidebar.querySelector('#budget-chips .roomify-badge-chip[data-budget="1000000"] span');
-                if (b1mChip) b1mChip.textContent = isSw ? "Laki 7+" : "700k+";
-
-                // Refresh user role dynamic section & footer
                 if (window.roomifyCurrentUser) {
                     window.roomifyUpdateUser(
                         window.roomifyCurrentUser.role,
@@ -3101,15 +2890,15 @@
         sidebar.innerHTML = `
             <div class="roomify-sidebar-header">
                 <div class="roomify-sidebar-brand">Roomify</div>
-                <div class="roomify-sidebar-tagline">\${loc.yourLivingSpacePartner || "Your living space partner"}</div>
+                <div class="roomify-sidebar-tagline" id="sidebar-tagline">${loc.yourLivingSpacePartner || (isSw ? "Mshirika wako wa makazi bora" : "Your living space partner")}</div>
 
                 <!-- Language Selector Toggle in Map Sidebar Header -->
-                <div class="roomify-lang-toggle-wrapper" style="margin-top: 12px; display: inline-flex; align-items: center; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 20px; padding: 3px; gap: 4px;">
-                    <div id="roomify-lang-btn-sw" onclick="window.handleLanguageChange('sw')" style="display: flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 16px; cursor: pointer; transition: all 0.2s ease; \${isSw ? 'background:#ffffff; color:#1A237E; font-weight:700;' : 'background:transparent; color:#ffffff; font-weight:500;'} font-size: 12px;">
+                <div class="roomify-lang-toggle-wrapper">
+                    <div id="roomify-lang-btn-sw" class="roomify-lang-btn ${isSw ? 'active' : ''}" onclick="window.handleLanguageChange('sw')">
                         <span>🇹🇿</span>
                         <span>Kiswahili</span>
                     </div>
-                    <div id="roomify-lang-btn-en" onclick="window.handleLanguageChange('en')" style="display: flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 16px; cursor: pointer; transition: all 0.2s ease; \${!isSw ? 'background:#ffffff; color:#1A237E; font-weight:700;' : 'background:transparent; color:#ffffff; font-weight:500;'} font-size: 12px;">
+                    <div id="roomify-lang-btn-en" class="roomify-lang-btn ${!isSw ? 'active' : ''}" onclick="window.handleLanguageChange('en')">
                         <span>🇬🇧</span>
                         <span>English</span>
                     </div>
@@ -3118,191 +2907,80 @@
                 <div class="roomify-sidebar-close" onclick="window.roomifyCloseSidebar()">✕</div>
             </div>
 
-            <div class="roomify-sidebar-body" style="padding: 18px 16px;">
-                <!-- 1. Nearby Me Quick Action with Prominent GPS Badge -->
-                <div class="roomify-sidebar-section" style="margin-bottom: 14px;">
-                    <div class="roomify-location-btn" id="use-my-location" style="border: 1.5px solid #1A237E; border-radius: 14px; background: #ffffff; padding: 12px 16px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; color: #1A237E; font-weight: 700; box-shadow: 0 2px 6px rgba(26, 35, 126, 0.08); transition: all 0.2s ease;">
-                        <span style="font-size: 16px;">📍</span>
-                        <span>\${loc.nearbyMe || "Nearby me"}</span>
+            <div class="roomify-sidebar-body" style="padding: 20px;">
+                <!-- 1. Nearby Me Button at the Top with Visible Border -->
+                <div class="roomify-sidebar-section" style="margin-bottom: 20px;">
+                    <div class="roomify-location-btn" id="use-my-location" style="border: 1.5px solid #1A237E; border-radius: 12px; background: #ffffff; padding: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; color: #1A237E; font-weight: 700;">
+                        <span>${loc.nearbyMe || (isSw ? "Karibu nami" : "Nearby me")}</span>
                     </div>
                 </div>
 
-                <!-- 2. Drop Card: Location & Popular Areas -->
-                <div class="roomify-drop-card open" id="drop-location">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #EEF2FF; color: #1A237E;">📍</span>
-                            <span class="roomify-drop-title" id="drop-title-location">\${isSw ? "Eneo & Mitaa" : "Location & Areas"}</span>
-                        </div>
-                        <span class="roomify-drop-state-badge" id="drop-state-location">\${loc.all || "All"}</span>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div id="sidebar-search-wrapper" style="margin-bottom: 12px; position: relative;">
-                            <input type="text" id="sidebar-search-input" autocomplete="off" placeholder="\${(loc.location || 'Location')} (e.g. Mikocheni, Sinza, UDSM...)" style="width: 100%; height: 46px; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 0 14px; outline: none; font-size: 13.5px; background: #ffffff; box-sizing: border-box;">
-                            <div id="sidebar-autocomplete-dropdown" class="roomify-autocomplete-dropdown" style="max-height: 280px;"></div>
-                        </div>
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">\${isSw ? "Mitaa Maarufu" : "Popular Areas"}</div>
-                        <div class="roomify-chip-group" id="area-chips" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                            <div class="roomify-badge-chip active" data-area="" onclick="window.selectPopularArea('', this)"><span>\${loc.all || "All"}</span></div>
-                            <div class="roomify-badge-chip" data-area="Mikocheni" onclick="window.selectPopularArea('Mikocheni', this)"><span>Mikocheni</span></div>
-                            <div class="roomify-badge-chip" data-area="Sinza" onclick="window.selectPopularArea('Sinza', this)"><span>Sinza</span></div>
-                            <div class="roomify-badge-chip" data-area="Kinondoni" onclick="window.selectPopularArea('Kinondoni', this)"><span>Kinondoni</span></div>
-                            <div class="roomify-badge-chip" data-area="Mwenge" onclick="window.selectPopularArea('Mwenge', this)"><span>Mwenge</span></div>
-                            <div class="roomify-badge-chip" data-area="Masaki" onclick="window.selectPopularArea('Masaki', this)"><span>Masaki</span></div>
-                            <div class="roomify-badge-chip" data-area="UDSM" onclick="window.selectPopularArea('UDSM', this)"><span>UDSM</span></div>
-                        </div>
-                    </div>
-                </div>
+                <!-- 2. Preferences Card with Visible Outer Border -->
+                <div class="roomify-sidebar-section" style="margin-bottom: 20px;">
+                    <div style="border: 1px solid #CBD5E1; border-radius: 20px; padding: 20px; background: #ffffff;">
+                        <div id="sidebar-pref-heading" style="font-size: 16px; font-weight: bold; color: #111827; margin-bottom: 16px;">${loc.preferences || (isSw ? "Vigezo na Mapendekezo" : "Preferences")}</div>
 
-                <!-- 3. Drop Card: What are you looking for? (Property Type) -->
-                <div class="roomify-drop-card open" id="drop-type">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #E0E7FF; color: #3730A3;">🏠</span>
-                            <span class="roomify-drop-title" id="drop-title-type">\${loc.whatAreYouLookingFor || "Property Type"}</span>
+                        <!-- Location Field (Placeholder "Location", no separate heading above) -->
+                        <div id="sidebar-search-wrapper" style="margin-bottom: 16px; position: relative;">
+                            <input type="text" id="sidebar-search-input" autocomplete="off" placeholder="${(loc.location || (isSw ? 'Eneo' : 'Location'))} (e.g. Mikocheni, Sinza, UDSM...)" style="width: 100%; height: 48px; border: 1px solid #CBD5E1; border-radius: 14px; padding: 0 14px; outline: none; font-size: 14px; background: #ffffff;">
+                            <div id="sidebar-autocomplete-dropdown" class="roomify-autocomplete-dropdown" style="max-height: 300px;"></div>
                         </div>
-                        <span class="roomify-drop-state-badge" id="drop-state-type">\${loc.all || "All"}</span>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div class="roomify-chip-group" id="type-chips" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <div class="roomify-chip active" data-type="ALL"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${loc.all || "All"}</span></div>
-                            <div class="roomify-chip" data-type="Room"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${isSw ? "Chumba" : "Room"}</span></div>
-                            <div class="roomify-chip" data-type="Apartment"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${isSw ? "Ghorofa (Apartment)" : "Apartment"}</span></div>
+
+                        <!-- What are you looking for? -->
+                        <div id="sidebar-looking-for-heading" style="font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 8px;">${loc.whatAreYouLookingFor || (isSw ? "Unatafuta nini?" : "What are you looking for?")}</div>
+                        <div class="roomify-chip-group" id="type-chips" style="display: flex; gap: 8px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 4px;">
+                            <div class="roomify-chip active" data-type="ALL"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.all || (isSw ? "Zote" : "All")}</span></div>
+                            <div class="roomify-chip" data-type="Room"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${isSw ? "Chumba" : "Room"}</span></div>
+                            <div class="roomify-chip" data-type="Apartment"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${isSw ? "Ghorofa" : "Apartment"}</span></div>
                             <div class="roomify-chip" data-type="Studio"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>Studio</span></div>
-                            <div class="roomify-chip" data-type="House"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${isSw ? "Nyumba" : "House"}</span></div>
-                            <div class="roomify-chip" data-type="Office"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${isSw ? "Ofisi" : "Office"}</span></div>
+                            <div class="roomify-chip" data-type="House"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${isSw ? "Nyumba" : "House"}</span></div>
+                            <div class="roomify-chip" data-type="Office"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${isSw ? "Ofisi" : "Office"}</span></div>
+                        </div>
+
+                        <!-- Max Budget Field (Placeholder "Max budget", no separate heading above) -->
+                        <div style="margin-bottom: 16px;">
+                            <input type="text" id="sidebar-budget-input" placeholder="${loc.maxBudget || (isSw ? 'Kiwango cha juu cha bajeti' : 'Max budget')}" style="width: 100%; height: 48px; border: 1.5px solid #CBD5E1; border-radius: 14px; padding: 0 14px; outline: none; font-size: 14px; background: #ffffff; color: #0F172A; font-weight: 600;">
+                        </div>
+
+                        <!-- Status Section inside Preferences card -->
+                        <div id="sidebar-status-heading" style="font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 8px;">${loc.status || (isSw ? "Hali" : "Status")}</div>
+                        <div class="roomify-chip-group" id="status-chips" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;">
+                            <div class="roomify-chip" data-status="ALL"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.all || (isSw ? "Zote" : "All")}</span></div>
+                            <div class="roomify-chip active" data-status="AVAILABLE"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.available || (isSw ? "Inapatikana" : "Available")}</span></div>
+                            <div class="roomify-chip" data-status="PENDING"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.pending || (isSw ? "Inasubiri" : "Pending")}</span></div>
+                            <div class="roomify-chip" data-status="RENTED"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.rented || (isSw ? "Imepangishwa" : "Rented")}</span></div>
+                        </div>
+
+                        <!-- APPLY FILTER & CLEAR FILTER Buttons -->
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <div id="sidebar-filter-btn" style="flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #1A237E, #283593); color: white; border-radius: 14px; height: 48px; font-weight: 700; cursor: pointer; font-size: 13.5px; letter-spacing: 0.5px; box-shadow: 0 4px 14px rgba(26, 35, 126, 0.35); transition: all 0.2s ease;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                                <span>${loc.applyFilter || (isSw ? "Tumia Vigezo" : "Apply Filter")}</span>
+                            </div>
+                            <div id="sidebar-clear-btn" onclick="window.roomifyClearSidebarFilters()" style="flex: 1; min-width: 110px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #ffffff; color: #475569; border: 1.5px solid #CBD5E1; border-radius: 14px; height: 48px; font-weight: 700; cursor: pointer; font-size: 13.5px; letter-spacing: 0.5px; transition: all 0.2s ease;">
+                                <span>${loc.clearFilter || (isSw ? "Futa" : "Clear")}</span>
+                            </div>
+                        </div>
+
+                        <!-- NO RESULTS CONTAINER -->
+                        <div id="sidebar-no-results" style="display: none; padding: 16px; background: #FEF2F2; border: 1px solid #FCA5A5; border-radius: 14px; text-align: center; margin-top: 12px;">
+                            <div id="sidebar-no-results-title" style="font-size: 14px; font-weight: 700; color: #991B1B; margin-bottom: 4px;">${loc.noPropertiesFound || (isSw ? "Hakuna vyumba vilivyopatikana" : "No properties found")}</div>
+                            <div id="sidebar-no-results-desc" style="font-size: 12px; color: #7F1D1D; margin-bottom: 12px; line-height: 1.4;">${loc.tryChangingFilters || (isSw ? "Jaribu kubadilisha eneo, aina ya chumba au bajeti." : "Try changing your location, property type, or budget filters.")}</div>
+                            <div id="sidebar-clear-filters-btn" onclick="window.roomifyClearSidebarFilters()" style="display: inline-block; padding: 8px 16px; background: #DC2626; color: white; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer;">${loc.clearFilters || (isSw ? "Futa Vichujio" : "Clear Filters")}</div>
                         </div>
                     </div>
                 </div>
 
-                <!-- 4. Drop Card: Budget Range (TZS) -->
-                <div class="roomify-drop-card open" id="drop-budget">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #ECFDF5; color: #065F46;">💰</span>
-                            <span class="roomify-drop-title" id="drop-title-budget">\${isSw ? "Bajeti ya Kodi (TZS)" : "Budget Range (TZS)"}</span>
-                        </div>
-                        <span class="roomify-drop-state-badge" id="drop-state-budget">\${loc.all || "Any"}</span>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">\${isSw ? "Bajeti ya Haraka" : "Quick Budget (TZS)"}</div>
-                        <div class="roomify-chip-group" id="budget-chips" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;">
-                            <div class="roomify-badge-chip active" data-budget="" onclick="window.selectQuickBudget(null, '\${loc.all || \"Any\"}', this)"><span>\${loc.all || "Any"}</span></div>
-                            <div class="roomify-badge-chip" data-budget="100000" onclick="window.selectQuickBudget(100000, '< 100k', this)"><span>\${isSw ? "Chini ya Laki 1" : "< 100k"}</span></div>
-                            <div class="roomify-badge-chip" data-budget="250000" onclick="window.selectQuickBudget(250000, '100k - 250k', this)"><span>\${isSw ? "Laki 1 - 2.5" : "100k - 250k"}</span></div>
-                            <div class="roomify-badge-chip" data-budget="600000" onclick="window.selectQuickBudget(600000, '300k - 600k', this)"><span>\${isSw ? "Laki 3 - 6" : "300k - 600k"}</span></div>
-                            <div class="roomify-badge-chip" data-budget="1000000" onclick="window.selectQuickBudget(1000000, '700k+', this)"><span>\${isSw ? "Laki 7+" : "700k+"}</span></div>
-                        </div>
-
-                        <div style="position: relative; display: flex; align-items: center;">
-                            <span style="position: absolute; left: 12px; font-size: 12px; font-weight: 800; color: #1A237E; background: #EEF2FF; padding: 3px 8px; border-radius: 6px; border: 1px solid #C7D2FE;">TZS</span>
-                            <input type="text" id="sidebar-budget-input" placeholder="\${loc.maxBudget || 'Max budget'}" style="width: 100%; height: 46px; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 0 14px 0 62px; outline: none; font-size: 13.5px; background: #ffffff; color: #0F172A; font-weight: 600; box-sizing: border-box;">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 5. Drop Card: Amenities & Living Features (Matching Image 2 Badge UI) -->
-                <div class="roomify-drop-card open" id="drop-amenities">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #FEF3C7; color: #92400E;">✨</span>
-                            <span class="roomify-drop-title" id="drop-title-amenities">\${isSw ? "Sifa & Huduma" : "Amenities & Features"}</span>
-                        </div>
-                        <span class="roomify-drop-state-badge" id="drop-state-amenities">\${loc.all || "All"}</span>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-                            <span style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px;">\${isSw ? "VIFAA MAALUM" : "POPULAR AMENITIES"}</span>
-                            <span class="roomify-verified-badge">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                <span>Verified by Agent</span>
-                            </span>
-                        </div>
-
-                        <div class="roomify-chip-group" id="amenity-chips" style="display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px;">
-                            <div class="roomify-badge-chip" data-amenity="Maji ya DAWASA" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>Maji ya DAWASA (24/7)</span></div>
-                            <div class="roomify-badge-chip" data-amenity="LUKU" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>LUKU ya Kujitegemea</span></div>
-                            <div class="roomify-badge-chip" data-amenity="Simtank" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>Reserve Water (Simtank)</span></div>
-                            <div class="roomify-badge-chip" data-amenity="WiFi" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>WiFi</span></div>
-                            <div class="roomify-badge-chip" data-amenity="Parking" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>Parking ya Gari</span></div>
-                            <div class="roomify-badge-chip" data-amenity="AC" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>Air Conditioning (AC)</span></div>
-                            <div class="roomify-badge-chip" data-amenity="Furnished" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>Furnished</span></div>
-                            <div class="roomify-badge-chip" data-amenity="Security" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>Security (Mlinzi/Fensi)</span></div>
-                            <div class="roomify-badge-chip" data-amenity="Balcony" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-check-icon">✔</span><span>Balcony</span></div>
-                        </div>
-
-                        <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">\${isSw ? "MAZINGIRA NA HUDUMA" : "LIVING INSIGHTS"}</div>
-                        <div class="roomify-chip-group" style="display: flex; gap: 6px; flex-wrap: wrap;">
-                            <div class="roomify-badge-chip" data-amenity="Lami" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-icon">🚗</span><span>Lami Tu</span></div>
-                            <div class="roomify-badge-chip" data-amenity="Mafuriko" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-icon">🛡️</span><span>Salama Mafuriko</span></div>
-                            <div class="roomify-badge-chip" data-amenity="Chuo" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-icon">🎓</span><span>Karibu na Chuo</span></div>
-                            <div class="roomify-badge-chip" data-amenity="Mwezi" onclick="window.toggleAmenityChip(this)"><span class="roomify-badge-icon">📅</span><span>Mwezi kwa Mwezi</span></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 6. Drop Card: Availability Status -->
-                <div class="roomify-drop-card open" id="drop-status">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #F3E8FF; color: #6B21A8;">📊</span>
-                            <span class="roomify-drop-title" id="drop-title-status">\${loc.status || "Status & Availability"}</span>
-                        </div>
-                        <span class="roomify-drop-state-badge" id="drop-state-status">\${loc.available || "Available"}</span>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div class="roomify-chip-group" id="status-chips" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <div class="roomify-chip" data-status="ALL"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${loc.all || "All"}</span></div>
-                            <div class="roomify-chip active" data-status="AVAILABLE"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${loc.available || "Available"}</span></div>
-                            <div class="roomify-chip" data-status="PENDING"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${loc.pending || "Pending"}</span></div>
-                            <div class="roomify-chip" data-status="RENTED"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>\${loc.rented || "Rented"}</span></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 7. APPLY FILTER & CLEAR FILTER Action Badges -->
-                <div style="display: flex; gap: 10px; margin-bottom: 16px;">
-                    <div id="sidebar-filter-btn" style="flex: 1; min-width: 120px; display: flex; align-items: center; justify-content: center; gap: 8px; background: linear-gradient(135deg, #1A237E, #283593); color: white; border-radius: 14px; height: 48px; font-weight: 700; cursor: pointer; font-size: 13.5px; letter-spacing: 0.5px; box-shadow: 0 4px 14px rgba(26, 35, 126, 0.35); transition: all 0.2s ease;">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                        <span>\${loc.applyFilter || "Apply Filter"}</span>
-                    </div>
-                    <div id="sidebar-clear-btn" onclick="window.roomifyClearSidebarFilters()" style="flex: 1; min-width: 100px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #ffffff; color: #475569; border: 1.5px solid #CBD5E1; border-radius: 14px; height: 48px; font-weight: 700; cursor: pointer; font-size: 13.5px; letter-spacing: 0.5px; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);">
-                        <span>\${loc.clearFilter || "Clear"}</span>
-                    </div>
-                </div>
-
-                <!-- NO RESULTS CONTAINER -->
-                <div id="sidebar-no-results" style="display: none; padding: 16px; background: #FEF2F2; border: 1.5px solid #FCA5A5; border-radius: 16px; text-align: center; margin-bottom: 16px;">
-                    <div style="font-size: 14px; font-weight: 700; color: #991B1B; margin-bottom: 4px;">\${loc.noPropertiesFound || "No properties found"}</div>
-                    <div style="font-size: 12px; color: #7F1D1D; margin-bottom: 12px; line-height: 1.4;">\${loc.tryChangingFilters || "Try changing your location, property type, or budget filters."}</div>
-                    <div id="sidebar-clear-filters-btn" onclick="window.roomifyClearSidebarFilters()" style="display: inline-block; padding: 8px 16px; background: #DC2626; color: white; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer;">\${loc.clearFilters || "Clear Filters"}</div>
-                </div>
-
-                <!-- 8. Explore Furniture Hub Badge Card -->
-                <div class="roomify-sidebar-section" style="margin-bottom: 16px;">
-                    <div id="sidebar-furniture-label" class="roomify-sidebar-label" style="font-size: 11px; font-weight: 800; color: #475569; letter-spacing: 1px; margin-bottom: 8px;">\${(loc.furnitureHub || "EXPLORE FURNITURE").toUpperCase()}</div>
-                    <div class="roomify-furniture-card" data-roomify-menu="furniture_choice" style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: #EEF2FF; border-radius: 16px; border: 1.5px solid #C7D2FE; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 2px 6px rgba(30, 41, 59, 0.04);">
+                <!-- 3. Explore Furniture -->
+                <div class="roomify-sidebar-section" style="margin-bottom: 20px;">
+                    <div id="sidebar-furniture-label" class="roomify-sidebar-label" style="font-size: 11px; font-weight: bold; color: #374151; letter-spacing: 1px; margin-bottom: 8px;">${(loc.furnitureHub || (isSw ? "DUKA LA SAMANI" : "EXPLORE FURNITURE")).toUpperCase()}</div>
+                    <div class="roomify-furniture-card" data-roomify-menu="furniture_choice" style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: #E8EAF6; border-radius: 16px; border: 1px solid #C7D2FE; cursor: pointer;">
                         <span style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: #1A237E; color: white;">
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v5z"/><line x1="6" y1="18" x2="6" y2="21"/><line x1="18" y1="18" x2="18" y2="21"/></svg>
                         </span>
                         <div>
-                            <div id="sidebar-furniture-title" style="font-weight: 700; color: #1A237E; font-size: 15px;">\${loc.furnitureHub || "Furniture Hub"}</div>
-                            <div id="sidebar-furniture-subtitle" style="font-size: 12px; color: #283593; font-weight: 600;">\${loc.furnishYourSpace || "Furnish Your Space"}</div>
+                            <div id="sidebar-furniture-title" style="font-weight: 700; color: #1A237E; font-size: 15px;">${loc.furnitureHub || (isSw ? "Duka la Samani" : "Furniture Hub")}</div>
+                            <div id="sidebar-furniture-subtitle" style="font-size: 12px; color: #283593; font-weight: 600;">${loc.furnishYourSpace || (isSw ? "Pendezesha chumba chako" : "Furnish Your Space")}</div>
                         </div>
                     </div>
                 </div>
@@ -3616,23 +3294,8 @@
             };
         };
 
-        setupChips("type-chips", "data-type", (type) => {
-            var stateBadge = document.getElementById("drop-state-type");
-            if (stateBadge) {
-                var activeSpan = document.querySelector("#type-chips .roomify-chip.active span:last-child");
-                stateBadge.textContent = activeSpan ? activeSpan.textContent : type;
-            }
-            applySidebarFilters();
-        });
-
-        setupChips("status-chips", "data-status", (status) => {
-            var stateBadge = document.getElementById("drop-state-status");
-            if (stateBadge) {
-                var activeSpan = document.querySelector("#status-chips .roomify-chip.active span:last-child");
-                stateBadge.textContent = activeSpan ? activeSpan.textContent : status;
-            }
-            applySidebarFilters();
-        });
+        setupChips("type-chips", "data-type", (type) => {});
+        setupChips("status-chips", "data-status", (status) => {});
 
         // Max Budget Comma Formatting
         const budgetInput = document.getElementById("sidebar-budget-input");
@@ -3645,13 +3308,6 @@
                 } else {
                     e.target.value = "";
                 }
-                var budgetChips = document.querySelectorAll("#budget-chips .roomify-badge-chip");
-                budgetChips.forEach(function(c) { c.classList.remove("active"); });
-                var stateBadge = document.getElementById("drop-state-budget");
-                if (stateBadge) {
-                    stateBadge.textContent = e.target.value ? (e.target.value + " TZS") : (window.roomifyLocalization.all || "Any");
-                }
-                applySidebarFilters();
             });
         }
 
@@ -3673,38 +3329,6 @@
                 if (c.getAttribute("data-status") === "ALL") c.classList.add("active");
                 else c.classList.remove("active");
             });
-
-            var areaChips = document.querySelectorAll("#area-chips .roomify-badge-chip");
-            areaChips.forEach(function(c, i) {
-                if (i === 0) c.classList.add("active");
-                else c.classList.remove("active");
-            });
-
-            var budgetChips = document.querySelectorAll("#budget-chips .roomify-badge-chip");
-            budgetChips.forEach(function(c, i) {
-                if (i === 0) c.classList.add("active");
-                else c.classList.remove("active");
-            });
-
-            var amenityChips = document.querySelectorAll("#amenity-chips .roomify-badge-chip");
-            amenityChips.forEach(function(c) {
-                c.classList.remove("active");
-            });
-
-            var stateLoc = document.getElementById("drop-state-location");
-            if (stateLoc) stateLoc.textContent = window.roomifyLocalization.all || "All";
-
-            var stateType = document.getElementById("drop-state-type");
-            if (stateType) stateType.textContent = window.roomifyLocalization.all || "All";
-
-            var stateBudget = document.getElementById("drop-state-budget");
-            if (stateBudget) stateBudget.textContent = window.roomifyLocalization.all || "Any";
-
-            var stateAmenities = document.getElementById("drop-state-amenities");
-            if (stateAmenities) stateAmenities.textContent = window.roomifyLocalization.all || "All";
-
-            var stateStatus = document.getElementById("drop-state-status");
-            if (stateStatus) stateStatus.textContent = window.roomifyLocalization.available || "Available";
 
             var noResultsEl = document.getElementById("sidebar-no-results");
             if (noResultsEl) noResultsEl.style.display = "none";
@@ -3765,14 +3389,6 @@
             const typeActiveEl = typeChipsEl ? typeChipsEl.querySelector(".active") : null;
             const type = typeActiveEl ? typeActiveEl.getAttribute("data-type") : "ALL";
 
-            // Filter by selected amenities / features
-            var activeAmenityEls = document.querySelectorAll("#amenity-chips .roomify-badge-chip.active");
-            var selectedAmenities = [];
-            activeAmenityEls.forEach(function(el) {
-                var a = el.getAttribute("data-amenity");
-                if (a) selectedAmenities.push(a.toLowerCase());
-            });
-
             var sourceRooms = (window.roomifyMasterRooms && window.roomifyMasterRooms.length > 0)
                 ? window.roomifyMasterRooms
                 : window.roomifyAllRooms;
@@ -3794,17 +3410,6 @@
                         var searchable = [room.title, room.address, room.city, room.areaName, room.location, neighStr].filter(Boolean).join(" ").toLowerCase();
                         if (!searchable.includes(locVal.toLowerCase())) return false;
                     }
-                    if (selectedAmenities.length > 0) {
-                        var roomAmenities = (room.amenities || []).map(function(item) { return String(item).toLowerCase(); });
-                        var desc = (room.description || "").toLowerCase();
-                        var title = (room.title || "").toLowerCase();
-                        var matchesAll = selectedAmenities.every(function(sel) {
-                            return roomAmenities.some(function(ra) { return ra.includes(sel); }) ||
-                                   desc.includes(sel) ||
-                                   title.includes(sel);
-                        });
-                        if (!matchesAll) return false;
-                    }
                     return true;
                 });
             }
@@ -3822,7 +3427,7 @@
             } else {
                 if (noResultsEl) noResultsEl.style.display = "none";
 
-                if (locVal || parsedBudget || (type && type !== "ALL") || (status && status !== "ALL") || selectedAmenities.length > 0) {
+                if (locVal || parsedBudget || (type && type !== "ALL") || (status && status !== "ALL")) {
                     if (window.roomifyMap) {
                         var validRooms = matches.filter(function(r) {
                             var lat = Number(r.latitude !== undefined ? r.latitude : r.lat);
@@ -3850,36 +3455,6 @@
                 }
             }
 
-            // Update drop-header badges dynamically
-            var typeBadge = document.getElementById("drop-state-type");
-            if (typeBadge) {
-                var activeType = typeChipsEl ? typeChipsEl.querySelector(".active") : null;
-                typeBadge.textContent = activeType ? (activeType.querySelector("span:last-child") ? activeType.querySelector("span:last-child").textContent : type) : (window.roomifyLocalization.all || "All");
-            }
-
-            var statusBadge = document.getElementById("drop-state-status");
-            if (statusBadge) {
-                var activeStatus = statusChipsEl ? statusChipsEl.querySelector(".active") : null;
-                statusBadge.textContent = activeStatus ? (activeStatus.querySelector("span:last-child") ? activeStatus.querySelector("span:last-child").textContent : status) : (window.roomifyLocalization.all || "All");
-            }
-
-            var budgetBadge = document.getElementById("drop-state-budget");
-            if (budgetBadge) {
-                budgetBadge.textContent = parsedBudget ? (parsedBudget.toLocaleString() + " TZS") : (window.roomifyLocalization.all || "Any");
-            }
-
-            var locBadge = document.getElementById("drop-state-location");
-            if (locBadge) {
-                locBadge.textContent = locVal || (window.roomifyLocalization.all || "All");
-            }
-
-            var amenityBadge = document.getElementById("drop-state-amenities");
-            if (amenityBadge) {
-                amenityBadge.textContent = selectedAmenities.length > 0
-                    ? (selectedAmenities.length + " " + (window.roomifyLocalization.languageCode === "sw" ? "vifaa" : "selected"))
-                    : (window.roomifyLocalization.all || "All");
-            }
-
             var event = new CustomEvent("roomifySidebarFilter", {
                 detail: JSON.stringify({
                     area: locVal || null,
@@ -3892,8 +3467,6 @@
 
             return matches.length;
         }
-
-        window.roomifyApplyFilters = applySidebarFilters;
 
         // Location button listener
         const locationBtn = document.getElementById("use-my-location");
@@ -3942,87 +3515,48 @@
         if (!dynamicBody || !footerContent) return;
 
         var loc = window.roomifyLocalization || {};
+        var isSw = (loc.languageCode === "sw");
         var bodyHtml = "";
 
         const upperRole = (role || "").toUpperCase();
 
         if (upperRole === "TENANT") {
             bodyHtml += `
-                <div class="roomify-drop-card open" style="margin-top: 14px;">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #FDF2F8; color: #DB2777;">📋</span>
-                            <span class="roomify-drop-title">\${loc.myDashboard || "My Dashboard"}</span>
-                        </div>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div class="roomify-chip-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <div class="roomify-badge-chip" data-roomify-menu="tenant"><span>📊 \${loc.overview || "Overview"}</span></div>
-                            <div class="roomify-badge-chip" data-roomify-menu="saved"><span>❤️ \${loc.savedRooms || "Favourites"}</span></div>
-                            <div class="roomify-badge-chip" data-roomify-menu="bookings"><span>📑 \${loc.myBookings || "My Bookings"}</span></div>
-                            <div class="roomify-badge-chip" data-roomify-menu="messages"><span>💬 \${loc.messages || "Messages"}</span></div>
-                        </div>
+                <div class="roomify-sidebar-section">
+                    <div class="roomify-sidebar-label">${loc.myDashboard || (isSw ? "Dashibodi Yangu" : "My Dashboard")}</div>
+                    <div class="roomify-chip-group">
+                        <div class="roomify-chip" data-roomify-menu="tenant">${loc.overview || (isSw ? "Muhtasari" : "Overview")}</div>
+                        <div class="roomify-chip" data-roomify-menu="saved">${loc.savedRooms || (isSw ? "Vipendwa" : "Favourites")}</div>
+                        <div class="roomify-chip" data-roomify-menu="bookings">${loc.myBookings || (isSw ? "Maombi Yangu" : "My Bookings")}</div>
+                        <div class="roomify-chip" data-roomify-menu="messages">${loc.messages || (isSw ? "Ujumbe" : "Messages")}</div>
                     </div>
                 </div>
             `;
         } else if (upperRole === "OWNER") {
             bodyHtml += `
-                <div class="roomify-drop-card open" style="margin-top: 14px;">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #FEF3C7; color: #D97706;">🔑</span>
-                            <span class="roomify-drop-title">\${loc.management || "Management"}</span>
-                        </div>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div class="roomify-chip-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <div class="roomify-badge-chip" data-roomify-menu="ownerdashboard"><span>📊 \${loc.dashboard || "Dashboard"}</span></div>
-                            <div class="roomify-badge-chip" data-roomify-menu="postroom"><span>➕ \${loc.postARoom || "Post a Room"}</span></div>
-                        </div>
+                <div class="roomify-sidebar-section">
+                    <div class="roomify-sidebar-label">${loc.management || (isSw ? "Usimamizi" : "Management")}</div>
+                    <div class="roomify-chip-group">
+                        <div class="roomify-chip" data-roomify-menu="ownerdashboard">${loc.dashboard || (isSw ? "Dashibodi" : "Dashboard")}</div>
+                        <div class="roomify-chip" data-roomify-menu="postroom">${loc.postARoom || (isSw ? "Weka Chumba" : "Post a Room")}</div>
                     </div>
                 </div>
             `;
         } else if (upperRole === "DALALI") {
             bodyHtml += `
-                <div class="roomify-drop-card open" style="margin-top: 14px;">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #E0E7FF; color: #4338CA;">🤝</span>
-                            <span class="roomify-drop-title">\${loc.dalaliTools || "Dalali Tools"}</span>
-                        </div>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div class="roomify-chip-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <div class="roomify-badge-chip" data-roomify-menu="dalalidashboard"><span>📊 \${loc.dashboard || "Dashboard"}</span></div>
-                        </div>
+                <div class="roomify-sidebar-section">
+                    <div class="roomify-sidebar-label">${loc.dalaliTools || (isSw ? "Zana za Dalali" : "Dalali Tools")}</div>
+                    <div class="roomify-chip-group">
+                        <div class="roomify-chip" data-roomify-menu="dalalidashboard">${loc.dashboard || (isSw ? "Dashibodi" : "Dashboard")}</div>
                     </div>
                 </div>
             `;
         } else if (upperRole === "ADMIN" || upperRole === "SUPER_ADMIN") {
              bodyHtml += `
-                <div class="roomify-drop-card open" style="margin-top: 14px;">
-                    <div class="roomify-drop-header" onclick="window.toggleDropCard(this)">
-                        <div class="roomify-drop-title-wrap">
-                            <span class="roomify-drop-icon-badge" style="background: #FEE2E2; color: #DC2626;">🛡️</span>
-                            <span class="roomify-drop-title">\${loc.administration || "Administration"}</span>
-                        </div>
-                        <span class="roomify-drop-chevron">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                        </span>
-                    </div>
-                    <div class="roomify-drop-body">
-                        <div class="roomify-chip-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                            <div class="roomify-badge-chip" data-roomify-menu="admindashboard"><span>⚙️ \${loc.adminPanel || "Admin Panel"}</span></div>
-                        </div>
+                <div class="roomify-sidebar-section">
+                    <div class="roomify-sidebar-label">${loc.administration || (isSw ? "Utawala" : "Administration")}</div>
+                    <div class="roomify-chip-group">
+                        <div class="roomify-chip" data-roomify-menu="admindashboard">${loc.adminPanel || (isSw ? "Dashibodi ya Admin" : "Admin Panel")}</div>
                     </div>
                 </div>
             `;
@@ -4037,30 +3571,30 @@
                     <span class="roomify-footer-icon">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
                     </span>
-                    <span>\${loc.loginRegister || "Login / Register"}</span>
+                    <span>${loc.loginRegister || (isSw ? "Ingia / Jisajili" : "Login / Register")}</span>
                 </div>
             `;
         } else {
             var avatarImg = "";
             if (profileImage && profileImage.indexOf("profile/image") === -1) {
-                avatarImg = `<img src="\${profileImage}" style="width:32px; height:32px; border-radius:8px; object-fit:cover; margin-right:12px;" />`;
+                avatarImg = `<img src="${profileImage}" style="width:32px; height:32px; border-radius:8px; object-fit:cover; margin-right:12px;" />`;
             } else {
-                avatarImg = `<div style="width:32px; height:32px; border-radius:8px; background:#E8EAF6; color:#1A237E; display:flex; align-items:center; justify-content:center; font-weight:800; margin-right:12px;">\${initials || 'U'}</div>`;
+                avatarImg = `<div style="width:32px; height:32px; border-radius:8px; background:#E8EAF6; color:#1A237E; display:flex; align-items:center; justify-content:center; font-weight:800; margin-right:12px;">${initials || 'U'}</div>`;
             }
 
             footerContent.innerHTML = `
                 <div class="roomify-footer-item" data-roomify-menu="profile">
-                    \${avatarImg}
+                    ${avatarImg}
                     <div style="flex:1; min-width:0;">
-                        <div style="font-size:14px; color:#1A1A1A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">\${name}</div>
-                        <div style="font-size:11px; color:#666;">\${loc.accountSettings || "Account Settings"}</div>
+                        <div style="font-size:14px; color:#1A1A1A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${name}</div>
+                        <div style="font-size:11px; color:#666;">${loc.accountSettings || (isSw ? "Mipangilio ya Akaunti" : "Account Settings")}</div>
                     </div>
                 </div>
                 <div class="roomify-footer-item" data-roomify-menu="logout" style="margin-top:12px; color:#D32F2F;">
                     <span class="roomify-footer-icon">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
                     </span>
-                    <span>\${loc.logout || "Logout"}</span>
+                    <span>${loc.logout || (isSw ? "Ondoka" : "Logout")}</span>
                 </div>
             `;
         }
