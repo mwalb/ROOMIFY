@@ -2364,82 +2364,137 @@ private fun SectionTitleDetails(text: String) {
 
 @Composable
 private fun NeighborhoodInsights(room: Room? = null) {
+    val infiniteTransition = rememberInfiniteTransition(label = "badgePulse")
+    val badgeScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "scale"
+    )
+
+    val badgeGlow by infiniteTransition.animateFloat(
+        initialValue = 0.2f,
+        targetValue = 0.7f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow"
+    )
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(6.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
         color = Color(0xFFF8FAFC),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        border = BorderStroke(1.5.dp, Color(0xFFC7D2FE).copy(alpha = 0.6f))
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "NEIGHBORHOOD & LIVING INSIGHTS (MAZINGIRA NA HUDUMA)",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF475569),
-                    letterSpacing = 0.6.sp
-                )
-                Surface(
-                    color = Color(0xFFECFDF5),
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(0.8.dp, Color(0xFFA7F3D0))
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(Color(0xFF059669), CircleShape)
+                    )
                     Text(
-                        "Verified by Roomify Agent",
-                        color = Color(0xFF047857),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        "NEIGHBORHOOD & LIVING INSIGHTS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFF1E293B),
+                        letterSpacing = 0.8.sp
                     )
+                }
+
+                // Highly attractive animated verified badge with pulsing glow & scale
+                Surface(
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = badgeScale
+                        scaleY = badgeScale
+                    },
+                    color = Color(0xFFECFDF5),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.2.dp, Color(0xFF10B981).copy(alpha = badgeGlow + 0.3f)),
+                    shadowElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Verified,
+                            contentDescription = null,
+                            tint = Color(0xFF059669),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            "Verified by Roomify Agent",
+                            color = Color(0xFF047857),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.3.sp
+                        )
+                    }
                 }
             }
 
-            // Key Local Living Details: Water, Electricity, Transport, Flood-Free
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    InsightItem(
-                        icon = Icons.Default.WaterDrop,
-                        title = "Maji (DAWASA)",
-                        subtitle = "Water tank & 24/7 Flow",
-                        color = Color(0xFF0284C7)
-                    )
+            // Key Local Living Details with animated interactive insight cards
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        InsightCard(
+                            icon = Icons.Default.WaterDrop,
+                            title = "Maji (DAWASA)",
+                            subtitle = "Water tank & 24/7 Flow",
+                            color = Color(0xFF0284C7),
+                            gradient = listOf(Color(0xFFE0F2FE), Color(0xFFBAE6FD))
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        InsightCard(
+                            icon = Icons.Default.ElectricBolt,
+                            title = "Umeme (LUKU)",
+                            subtitle = "Independent Private Meter",
+                            color = Color(0xFFD97706),
+                            gradient = listOf(Color(0xFFFEF3C7), Color(0xFFFDE68A))
+                        )
+                    }
                 }
-                Box(modifier = Modifier.weight(1f)) {
-                    InsightItem(
-                        icon = Icons.Default.ElectricBolt,
-                        title = "Umeme (LUKU)",
-                        subtitle = "Independent Private Meter",
-                        color = Color(0xFFD97706)
-                    )
-                }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    InsightItem(
-                        icon = Icons.Default.DirectionsBus,
-                        title = "Usafiri & Mwendokasi",
-                        subtitle = "4 min walk to main road / DART",
-                        color = Color(0xFF0D9488)
-                    )
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    InsightItem(
-                        icon = Icons.Default.Shield,
-                        title = "Mvua & Mafuriko",
-                        subtitle = "Flood-Free Elevated Area",
-                        color = Color(0xFF059669)
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        InsightCard(
+                            icon = Icons.Default.DirectionsBus,
+                            title = "Usafiri & Mwendokasi",
+                            subtitle = "4 min walk to main road / DART",
+                            color = Color(0xFF0D9488),
+                            gradient = listOf(Color(0xFFCCFBF1), Color(0xFF99F6E4))
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        InsightCard(
+                            icon = Icons.Default.Shield,
+                            title = "Mvua & Mafuriko",
+                            subtitle = "Flood-Free Elevated Area",
+                            color = Color(0xFF059669),
+                            gradient = listOf(Color(0xFFD1FAE5), Color(0xFFA7F3D0))
+                        )
+                    }
                 }
             }
         }
@@ -2447,15 +2502,51 @@ private fun NeighborhoodInsights(room: Room? = null) {
 }
 
 @Composable
-private fun InsightItem(icon: ImageVector, title: String, subtitle: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(32.dp).background(color.copy(alpha = 0.1f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
-        }
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
-            Text(subtitle, fontSize = 10.sp, color = Color(0xFF64748B))
+private fun InsightCard(icon: ImageVector, title: String, subtitle: String, color: Color, gradient: List<Color>) {
+    var isPressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "cardScale"
+    )
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) { isPressed = !isPressed },
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, color.copy(alpha = 0.25f)),
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(
+                        brush = Brush.linearGradient(gradient),
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                Spacer(Modifier.height(1.dp))
+                Text(subtitle, fontSize = 10.sp, color = Color(0xFF64748B), lineHeight = 13.sp)
+            }
         }
     }
 }
