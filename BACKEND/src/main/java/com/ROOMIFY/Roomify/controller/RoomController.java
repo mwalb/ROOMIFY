@@ -1083,7 +1083,11 @@ public class RoomController {
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Room>>> getRoomsByProperty(@PathVariable Long propertyId) {
         try {
-            List<Room> rooms = repo.findByPropertyId(propertyId);
+            List<Room> rooms = new ArrayList<>(repo.findByPropertyId(propertyId));
+            rooms.sort(Comparator
+                    .comparing((Room r) -> r.getFloorNumber() != null ? r.getFloorNumber() : Integer.MAX_VALUE)
+                    .thenComparing(r -> r.getUnitNumber() != null ? r.getUnitNumber() : "")
+                    .thenComparing(r -> r.getId() != null ? r.getId() : 0L));
             return ResponseEntity.ok(new ApiResponse<>(true, rooms, "Rooms for property retrieved"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

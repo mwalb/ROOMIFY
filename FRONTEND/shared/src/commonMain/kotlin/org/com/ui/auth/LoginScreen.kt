@@ -658,7 +658,7 @@ private fun DesktopLoginLayout(
                         .height(60.dp),
                     label = {
                         Text(
-                            strings.emailAddress,
+                            "Email or Phone Number",
                             fontSize = 13.sp
                         )
                     },
@@ -1239,7 +1239,7 @@ private fun LoginFormCard(
                     .height(60.dp),
                 label = {
                     Text(
-                        strings.email,
+                        "Email or Phone Number",
                         fontSize = 13.sp
                     )
                 },

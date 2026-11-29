@@ -155,6 +155,7 @@ fun OwnerDashboardScreen(
                                     onViewFinances()
                                 }
                                 OwnerSidebarNavItem("Notified & Broadcast", Icons.Default.Notifications, selectedTab == 6) { selectedTab = 6 }
+                                OwnerSidebarNavItem("Supportive Agent", Icons.Default.Handshake, selectedTab == 7) { selectedTab = 7 }
                             }
                         }
 
@@ -244,6 +245,8 @@ fun OwnerDashboardScreen(
                                     3 -> "Messages & Inquiries"
                                     4 -> "Analytics Dashboard"
                                     5 -> "Finances & Earnings"
+                                    6 -> "Notified Users & Broadcast"
+                                    7 -> "Supportive Agent (Dalali)"
                                     else -> "Owner Portal"
                                 }
                                 val currentSub = when (selectedTab) {
@@ -253,6 +256,8 @@ fun OwnerDashboardScreen(
                                     3 -> "Conversations with prospective tenants"
                                     4 -> "Real-time property and revenue metrics"
                                     5 -> "Earnings summary and transaction history"
+                                    6 -> "Reach tenants waiting for availability"
+                                    7 -> "Add or manage your supportive agent who logs in via phone number"
                                     else -> "Manage your property business"
                                 }
                                 Text(
@@ -320,6 +325,9 @@ fun OwnerDashboardScreen(
                             onViewFinances = {
                                 selectedTab = 5
                                 onViewFinances()
+                            },
+                            onManageSupportiveAgent = {
+                                selectedTab = 7
                             }
                         )
                         1 -> PropertiesTabView(
@@ -344,6 +352,7 @@ fun OwnerDashboardScreen(
                         4 -> AnalyticsContent()
                         5 -> FinancesContent(currentUser = user)
                         6 -> NotifiedUsersBroadcastTabView(currentUser = user)
+                        7 -> SupportiveAgentTabView(currentUser = user, ownerProperties = properties)
                     }
                 }
 
@@ -421,6 +430,26 @@ fun OwnerDashboardScreen(
                         Icon(Icons.Default.Payments, null, tint = PrimaryColor, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
                         Text("Finances & Earnings", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showMoreSheet = false
+                            selectedTab = 7
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF8FAFC)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Handshake, null, tint = PrimaryColor, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Supportive Agent (Dalali)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                            Text("Suggest your agent & enable phone login", fontSize = 11.sp, color = SubtitleColor)
+                        }
                     }
                 }
 
@@ -543,7 +572,8 @@ private fun DashboardTabView(
     isCompact: Boolean,
     onAddProperty: () -> Unit,
     onViewAnalytics: () -> Unit,
-    onViewFinances: () -> Unit
+    onViewFinances: () -> Unit,
+    onManageSupportiveAgent: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
 
@@ -595,12 +625,14 @@ private fun DashboardTabView(
             if (isExpanded || isMedium) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     QuickActionCard("Add Property", Icons.Default.Add, PrimaryColor, Modifier.weight(1f), onAddProperty)
+                    QuickActionCard("Supportive Agent", Icons.Default.Handshake, Color(0xFF7C3AED), Modifier.weight(1f), onManageSupportiveAgent)
                     QuickActionCard("Analytics", Icons.AutoMirrored.Filled.TrendingUp, Color(0xFF00897B), Modifier.weight(1f), onViewAnalytics)
                     QuickActionCard("Finances", Icons.Default.Payments, Color(0xFFD97706), Modifier.weight(1f), onViewFinances)
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     QuickActionCard("Add Property", Icons.Default.Add, PrimaryColor, Modifier.fillMaxWidth(), onAddProperty)
+                    QuickActionCard("Supportive Agent (Dalali)", Icons.Default.Handshake, Color(0xFF7C3AED), Modifier.fillMaxWidth(), onManageSupportiveAgent)
                     QuickActionCard("Analytics", Icons.AutoMirrored.Filled.TrendingUp, Color(0xFF00897B), Modifier.fillMaxWidth(), onViewAnalytics)
                     QuickActionCard("Finances", Icons.Default.Payments, Color(0xFFD97706), Modifier.fillMaxWidth(), onViewFinances)
                 }
@@ -953,6 +985,18 @@ private fun PropertiesTabView(
                 }
             }
         } else {
+            // Group units belonging to the same bulky building (propertyId != null) into a single building entry
+            // so clicking "View Details" opens the building details screen showing all rooms inside.
+            val groupedBuildingUnits = remember(filteredProperties) {
+                filteredProperties.filter { it.propertyId != null }.groupBy { it.propertyId!! }
+            }
+            val displayItems = remember(filteredProperties, groupedBuildingUnits) {
+                val seenBuildings = mutableSetOf<Long>()
+                filteredProperties.filter { r ->
+                    val pid = r.propertyId
+                    if (pid == null) true else seenBuildings.add(pid)
+                }
+            }
             val columns = if (isExpanded) 3 else if (isMedium) 2 else 1
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
@@ -960,8 +1004,14 @@ private fun PropertiesTabView(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(filteredProperties, key = { it.id ?: it.hashCode() }) { room ->
-                    OwnerPropertyCardItem(room = room, onClick = { onViewProperty(room) })
+                items(displayItems, key = { it.id ?: it.hashCode() }) { room ->
+                    val siblingUnits = room.propertyId?.let { groupedBuildingUnits[it] } ?: listOf(room)
+                    OwnerPropertyCardItem(
+                        room = room,
+                        buildingUnitsCount = siblingUnits.size,
+                        buildingAvailableCount = siblingUnits.count { it.isAvailable && it.status.equals("AVAILABLE", ignoreCase = true) },
+                        onClick = { onViewProperty(room) }
+                    )
                 }
             }
         }
@@ -969,14 +1019,25 @@ private fun PropertiesTabView(
 }
 
 @Composable
-private fun OwnerPropertyCardItem(room: Room, onClick: () -> Unit) {
+private fun OwnerPropertyCardItem(
+    room: Room,
+    buildingUnitsCount: Int = 1,
+    buildingAvailableCount: Int = 1,
+    onClick: () -> Unit
+) {
+    val isBuilding = buildingUnitsCount > 1 || room.propertyId != null
+    val displayTitle = if (isBuilding && room.title?.contains(" - ") == true) {
+        room.title.substringBeforeLast(" - ").trim()
+    } else {
+        room.title ?: "Property"
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, CardBorderColor),
+        border = BorderStroke(1.dp, if (isBuilding) PrimaryColor.copy(alpha = 0.35f) else CardBorderColor),
         shadowElevation = 1.dp
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1000,7 +1061,22 @@ private fun OwnerPropertyCardItem(room: Room, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(room.title ?: "Property", fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = Color(0xFF0F172A))
+                if (isBuilding) {
+                    Surface(
+                        color = Color(0xFFEEF2FF),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = "BULK BUILDING • $buildingUnitsCount ROOMS ($buildingAvailableCount AVAILABLE)",
+                            color = PrimaryColor,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(3.dp))
+                }
+                Text(displayTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = Color(0xFF0F172A))
                 Spacer(Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.LocationOn, null, tint = Color.Gray, modifier = Modifier.size(12.dp))
@@ -1009,7 +1085,12 @@ private fun OwnerPropertyCardItem(room: Room, onClick: () -> Unit) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(room.formattedPrice, fontSize = 13.sp, color = PrimaryColor, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (isBuilding) "From ${room.formattedPrice}" else room.formattedPrice,
+                        fontSize = 13.sp,
+                        color = PrimaryColor,
+                        fontWeight = FontWeight.Bold
+                    )
                     Spacer(Modifier.width(8.dp))
                     val vStatus = room.verificationStatus.uppercase()
                     Surface(
@@ -1565,5 +1646,364 @@ private fun NotifiedUsersBroadcastTabView(currentUser: User) {
                 }
             }
         )
+    }
+}
+
+// TAB 7: Supportive Agent (Dalali) Management View
+@Composable
+private fun SupportiveAgentTabView(
+    currentUser: User,
+    ownerProperties: List<Room>
+) {
+    val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+
+    var agents by remember { mutableStateOf<List<User>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    var agentName by remember { mutableStateOf("") }
+    var agentPhone by remember { mutableStateOf("") }
+    var agentArea by remember { mutableStateOf("") }
+    var agentPassword by remember { mutableStateOf("") }
+    var assignToAllProperties by remember { mutableStateOf(true) }
+
+    var feedbackMessage by remember { mutableStateOf<String?>(null) }
+    var isErrorFeedback by remember { mutableStateOf(false) }
+
+    fun loadAgents() {
+        scope.launch {
+            isLoading = true
+            try {
+                val res = org.com.network.RoomifyApi.getOwnerSupportiveAgents()
+                if (res.success && res.data != null) {
+                    agents = res.data!!
+                }
+            } catch (e: Exception) {
+                println("SupportiveAgentTabView: Failed to load agents: ${e.message}")
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(currentUser.id) {
+        loadAgents()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        // Explanation Banner
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = PrimaryColor,
+            shadowElevation = 2.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Handshake, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Suggest Your Supportive Agent (Dalali)",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Fill in a few quick details below to authorize your supportive agent. Your agent can immediately log in using their Phone Number and password to assist with property viewings and bookings.",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+            }
+        }
+
+        // Feedback Banner
+        if (feedbackMessage != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = if (isErrorFeedback) Color(0xFFFEF2F2) else Color(0xFFECFDF5),
+                border = BorderStroke(1.dp, if (isErrorFeedback) Color(0xFFFECACA) else Color(0xFFA7F3D0))
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (isErrorFeedback) Icons.Default.Error else Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = if (isErrorFeedback) Color(0xFFDC2626) else Color(0xFF059669),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = feedbackMessage!!,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isErrorFeedback) Color(0xFF991B1B) else Color(0xFF065F46),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Quick Add / Suggest Supportive Agent Form (Few Details Only)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, CardBorderColor),
+            shadowElevation = 1.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    "Add Supportive Agent Details",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A)
+                )
+                Text(
+                    "Only 4 quick fields are required. Your agent will use their phone number and this password on the Login screen.",
+                    fontSize = 12.sp,
+                    color = SubtitleColor
+                )
+
+                OutlinedTextField(
+                    value = agentName,
+                    onValueChange = { agentName = it },
+                    label = { Text("1. Agent Full Name (Jina Kamili la Dalali)") },
+                    placeholder = { Text("e.g. Juma Bakari") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                OutlinedTextField(
+                    value = agentPhone,
+                    onValueChange = { agentPhone = it },
+                    label = { Text("2. Agent Phone Number (Used for Login)") },
+                    placeholder = { Text("e.g. 0712345678 or +255712345678") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                OutlinedTextField(
+                    value = agentArea,
+                    onValueChange = { agentArea = it },
+                    label = { Text("3. Operating Area / Mtaa") },
+                    placeholder = { Text("e.g. Sinza, Kinondoni") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                OutlinedTextField(
+                    value = agentPassword,
+                    onValueChange = { agentPassword = it },
+                    label = { Text("4. Agent Login Password (min 6 characters)") },
+                    placeholder = { Text("Set a password to share with your agent") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { assignToAllProperties = !assignToAllProperties },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF8FAFC),
+                    border = BorderStroke(1.dp, CardBorderColor)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = assignToAllProperties,
+                            onCheckedChange = { assignToAllProperties = it }
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                "Assign to my listed properties (${ownerProperties.size})",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F172A)
+                            )
+                            Text(
+                                "Allows this agent to assist with tenant viewings and booking requests for your properties",
+                                fontSize = 11.sp,
+                                color = SubtitleColor
+                            )
+                        }
+                    }
+                }
+
+                val canSubmit = agentName.isNotBlank() &&
+                    agentPhone.replace(Regex("[^0-9]"), "").length >= 9 &&
+                    agentPassword.length >= 6 &&
+                    !isSaving
+
+                Button(
+                    onClick = {
+                        isSaving = true
+                        feedbackMessage = null
+                        scope.launch {
+                            try {
+                                val res = org.com.network.RoomifyApi.createOwnerSupportiveAgent(
+                                    name = agentName.trim(),
+                                    phone = agentPhone.trim(),
+                                    password = agentPassword,
+                                    locationArea = agentArea.trim(),
+                                    assignToMyProperties = assignToAllProperties
+                                )
+                                if (res.success) {
+                                    isErrorFeedback = false
+                                    feedbackMessage = res.message.ifBlank {
+                                        "Supportive agent ${agentName.trim()} added! They can now log in with phone ${agentPhone.trim()}."
+                                    }
+                                    agentName = ""
+                                    agentPhone = ""
+                                    agentArea = ""
+                                    agentPassword = ""
+                                    loadAgents()
+                                } else {
+                                    isErrorFeedback = true
+                                    feedbackMessage = res.message.ifBlank { "Could not save supportive agent" }
+                                }
+                            } catch (e: Exception) {
+                                isErrorFeedback = true
+                                feedbackMessage = e.message ?: "Error saving supportive agent"
+                            } finally {
+                                isSaving = false
+                            }
+                        }
+                    },
+                    enabled = canSubmit,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text("SAVE & AUTHORIZE SUPPORTIVE AGENT", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+
+        // Existing Supportive Agents List
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, CardBorderColor),
+            shadowElevation = 1.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "Your Authorized Supportive Agents (${agents.size})",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F172A)
+                )
+
+                if (isLoading) {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = PrimaryColor, modifier = Modifier.size(24.dp))
+                    }
+                } else if (agents.isEmpty()) {
+                    Text(
+                        "You have not added a supportive agent yet. Use the form above to add one.",
+                        fontSize = 13.sp,
+                        color = SubtitleColor
+                    )
+                } else {
+                    agents.forEach { agent ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF8FAFC),
+                            border = BorderStroke(1.dp, CardBorderColor)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .background(PrimaryColor.copy(alpha = 0.12f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        agent.name.take(1).uppercase(),
+                                        color = PrimaryColor,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(agent.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                                    Text(
+                                        "Login Phone: ${agent.phone ?: "N/A"}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = PrimaryColor
+                                    )
+                                    if (!agent.locationArea.isNullOrBlank()) {
+                                        Text("Area: ${agent.locationArea}", fontSize = 11.sp, color = SubtitleColor)
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val res = org.com.network.RoomifyApi.removeOwnerSupportiveAgent(agent.id)
+                                            if (res.success) {
+                                                isErrorFeedback = false
+                                                feedbackMessage = "Unlinked ${agent.name} from your properties."
+                                                loadAgents()
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Unlink", fontSize = 12.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

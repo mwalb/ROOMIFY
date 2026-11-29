@@ -116,10 +116,6 @@ class PostRoomViewModel(
             errors["ownerAuthorized"] = "Lazima uthibitishe kuwa una idhini ya kutangaza mali hii."
         }
 
-        if (state.contactPhone.trim().isBlank()) {
-            errors["contactPhone"] = "Namba ya simu ya mawasiliano inahitajika."
-        }
-
         _uiState.value = _uiState.value.copy(step1Errors = errors)
         return errors.isEmpty()
     }
@@ -1017,11 +1013,11 @@ class PostRoomViewModel(
     fun deleteRoom(roomId: Long, onSuccess: () -> Unit, onError: (String) -> Unit) {
         scope.launch {
             try {
-                val response = roomApi.deleteRoom(roomId)
-                if (response != null && response.success) {
+                val deleted = roomApi.deleteRoom(roomId)
+                if (deleted) {
                     onSuccess()
                 } else {
-                    onError(response?.message ?: "Failed to delete property")
+                    onError("Failed to delete property")
                 }
             } catch (e: Exception) {
                 onError(e.message ?: "Failed to delete property")
@@ -1110,7 +1106,7 @@ class PostRoomViewModel(
                         longitude = state.longitude.toDoubleOrNull() ?: 39.2083,
                         postedBy = auth.user.id,
                         ownerName = state.ownerName.ifBlank { auth.user.name },
-                        contactPhone = state.contactPhone.ifBlank { auth.user.phone ?: "" },
+                        contactPhone = state.contactPhone.ifBlank { auth.user.phone?.takeIf { it.isNotBlank() } ?: "0700000000" },
                         contactEmail = state.contactEmail.ifBlank { auth.user.email ?: "" },
                         roomsCount = derivedRoomsCount,
                         bathroomsCount = derivedBathroomsCount,
@@ -1144,37 +1140,59 @@ class PostRoomViewModel(
                         throw Exception("Kushindwa kuchapisha tangazo. Tafadhali hakikisha mtandao upo na ujaribu tena.")
                     }
                 } else {
-                    // Building mode
+                    // Building mode (bulky multi-room property)
+                    val resolvedLat = state.latitude.toDoubleOrNull() ?: -6.7924
+                    val resolvedLng = state.longitude.toDoubleOrNull() ?: 39.2083
+                    val resolvedOwnerName = state.ownerName.ifBlank { auth.user.name }
+                    val resolvedPhone = state.contactPhone.ifBlank { auth.user.phone?.takeIf { it.isNotBlank() } ?: "0700000000" }
+                    val resolvedEmail = state.contactEmail.ifBlank { auth.user.email ?: "" }
+                    val resolvedFee = if (state.hasViewingFee == true) {
+                        state.viewingFee.trim().replace(",", "").toDoubleOrNull() ?: 0.0
+                    } else 0.0
+                    val resolvedDistance = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0
+                    val buildingAmenities = state.selectedAmenities.toList()
+                    val buildingRules = if (state.rules.isNotBlank()) listOf(state.rules) else emptyList()
+
                     val property = Property(
                         title = resolvedTitle,
                         description = state.description,
                         address = resolvedAddress,
-                        latitude = state.latitude.toDoubleOrNull() ?: -6.7924,
-                        longitude = state.longitude.toDoubleOrNull() ?: 39.2083,
+                        latitude = resolvedLat,
+                        longitude = resolvedLng,
                         ownerId = auth.user.id,
-                        ownerName = state.ownerName,
-                        contactPhone = state.contactPhone,
-                        contactEmail = state.contactEmail,
+                        ownerName = resolvedOwnerName,
+                        contactPhone = resolvedPhone,
+                        contactEmail = resolvedEmail,
                         propertyType = "BUILDING",
                         hasVideo = state.videoSelected,
                         hasContract = state.contractSelected,
                         units = state.generatedUnits.map { u ->
+                            val unitCategory = u.category?.takeIf { it.isNotBlank() }
+                                ?: u.propertyType?.takeIf { it.isNotBlank() }
+                                ?: state.category
                             u.copy(
+                                description = u.description?.takeIf { it.isNotBlank() } ?: state.description,
                                 postedBy = auth.user.id,
-                                ownerName = state.ownerName,
-                                contactPhone = state.contactPhone,
-                                contactEmail = state.contactEmail,
+                                ownerName = resolvedOwnerName,
+                                contactPhone = resolvedPhone,
+                                contactEmail = resolvedEmail,
                                 address = resolvedAddress,
-                                category = state.category,
-                                propertyType = state.category,
+                                latitude = resolvedLat,
+                                longitude = resolvedLng,
+                                distanceFromRoad = resolvedDistance,
+                                category = unitCategory,
+                                propertyType = unitCategory,
                                 region = state.region,
                                 district = state.district,
                                 mtaa = state.mtaa,
                                 rentAdvanceMonths = state.advanceMonths,
                                 hasViewingFee = state.hasViewingFee == true,
-                                facilitationFee = if (state.hasViewingFee == true) (state.viewingFee.toDoubleOrNull() ?: 0.0) else 0.0,
+                                facilitationFee = resolvedFee,
                                 ownerAuthorized = state.ownerAuthorized,
-                                constraints = constraintsMap
+                                amenities = if (u.amenities.isNotEmpty()) u.amenities else buildingAmenities,
+                                rules = if (u.rules.isNotEmpty()) u.rules else buildingRules,
+                                constraints = constraintsMap,
+                                isAvailable = u.status.equals("AVAILABLE", ignoreCase = true)
                             )
                         }
                     )
@@ -1185,19 +1203,48 @@ class PostRoomViewModel(
                         val savedUnits = savedProperty.units
 
                         val firstUnitId = savedUnits.firstOrNull { it.id != null }?.id
-                        if (firstUnitId != null && state.images.isNotEmpty()) {
-                            try {
-                                val sharedBytes = state.images.map { it.readByteArray(context) }
-                                roomApi.uploadImages(firstUnitId, sharedBytes)
-                            } catch (e: Exception) {
-                                println("PostRoomViewModel: Warning uploading building images: ${e.message}")
+                        if (firstUnitId != null) {
+                            if (state.images.isNotEmpty()) {
+                                try {
+                                    val sharedBytes = state.images.map { it.readByteArray(context) }
+                                    roomApi.uploadImages(firstUnitId, sharedBytes)
+                                } catch (e: Exception) {
+                                    println("PostRoomViewModel: Warning uploading building images: ${e.message}")
+                                }
+                            }
+                            state.video?.let {
+                                try {
+                                    roomApi.uploadVideo(firstUnitId, it.readByteArray(context))
+                                } catch (e: Exception) {
+                                    println("PostRoomViewModel: Warning uploading building video: ${e.message}")
+                                }
+                            }
+                            if (savedProperty.id != null && (state.images.isNotEmpty() || state.video != null)) {
+                                try {
+                                    RoomifyApi.syncSharedPropertyMedia(savedProperty.id, firstUnitId)
+                                } catch (e: Exception) {
+                                    println("PostRoomViewModel: Warning syncing building media: ${e.message}")
+                                }
+                            }
+                        }
+
+                        // Upload any unit-specific images selected for individual rooms
+                        state.unitImages.forEach { (unitIndex, files) ->
+                            val targetUnitId = savedUnits.getOrNull(unitIndex)?.id
+                            if (targetUnitId != null && files.isNotEmpty()) {
+                                try {
+                                    val unitBytes = files.map { it.readByteArray(context) }
+                                    roomApi.uploadImages(targetUnitId, unitBytes)
+                                } catch (e: Exception) {
+                                    println("PostRoomViewModel: Warning uploading unit $unitIndex images: ${e.message}")
+                                }
                             }
                         }
 
                         val unitCount = savedUnits.size
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
-                            successMessage = "$unitCount units published successfully"
+                            successMessage = "$unitCount rooms published in ${resolvedTitle}!"
                         )
                         onSuccess()
                     } else {

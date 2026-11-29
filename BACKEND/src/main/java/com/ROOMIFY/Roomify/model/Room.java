@@ -456,6 +456,17 @@ public class Room {
         }
     }
 
+    public Long getPropertyId() {
+        if (propertyId != null) {
+            return propertyId;
+        }
+        try {
+            return property != null ? property.getId() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public Map<String, Object> getConstraints() {
         return constraints != null ? constraints : new HashMap<>();
     }

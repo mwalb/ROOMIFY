@@ -992,7 +992,7 @@ fun App() {
                         // ================================================
                         // USER IS LOGGED IN - Main App logic
                         // ================================================
-                        val user = (authState as? AuthState.Authenticated)?.user ?: return@Scaffold
+                        val user = (authState as? AuthState.Authenticated)?.user ?: return@Surface
                         when (activeRoute) {
                                 "login", "register" -> {
                                     LaunchedEffect(activeRoute, postLoginDestination) {

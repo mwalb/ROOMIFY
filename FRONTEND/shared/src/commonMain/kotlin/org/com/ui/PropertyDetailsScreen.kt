@@ -158,7 +158,7 @@ fun PropertyDetailsScreen(
         }
     }
 
-    LaunchedEffect(room.propertyId) {
+    LaunchedEffect(room.propertyId, room.id) {
         if (room.propertyId != null) {
             isLoadingComplex = true
             try {
@@ -168,16 +168,43 @@ fun PropertyDetailsScreen(
                 }
 
                 val unitsResponse = RoomifyApi.getRoomsByProperty(room.propertyId)
-                if (unitsResponse.success) {
-                    otherUnitsInComplex = unitsResponse.data?.filter { it.id != room.id } ?: emptyList()
+                if (unitsResponse.success && !unitsResponse.data.isNullOrEmpty()) {
+                    otherUnitsInComplex = unitsResponse.data!!.filter { it.id != room.id }
+                } else if (propResponse.success && !propResponse.data?.units.isNullOrEmpty()) {
+                    otherUnitsInComplex = propResponse.data!!.units.filter { it.id != room.id }
                 }
             } catch (e: Exception) {
                 println("PropertyDetails: Error loading complex info: ${e.message}")
             } finally {
                 isLoadingComplex = false
             }
+        } else {
+            parentProperty = null
+            otherUnitsInComplex = emptyList()
         }
     }
+
+    // Combine fetched building units with any already-loaded sibling units from otherProperties
+    val allBuildingUnits = remember(room, otherUnitsInComplex, otherProperties) {
+        val localSiblings = when {
+            room.propertyId != null -> otherProperties.filter { it.propertyId == room.propertyId }
+            !room.unitNumber.isNullOrBlank() && room.title?.contains(" - ") == true -> {
+                val buildingPrefix = room.title.substringBeforeLast(" - ").trim()
+                otherProperties.filter {
+                    it.postedBy == room.postedBy &&
+                        !it.unitNumber.isNullOrBlank() &&
+                        it.title?.substringBeforeLast(" - ")?.trim().equals(buildingPrefix, ignoreCase = true)
+                }
+            }
+            else -> emptyList()
+        }
+        (otherUnitsInComplex + localSiblings + listOf(room))
+            .distinctBy { it.id ?: "${it.floorNumber}_${it.unitNumber}_${it.title}" }
+            .sortedWith(
+                compareBy<Room>({ it.floorNumber ?: Int.MAX_VALUE }, { it.unitNumber?.toIntOrNull() ?: Int.MAX_VALUE }, { it.unitNumber ?: "" }, { it.id ?: 0L })
+            )
+    }
+    val isBulkyBuilding = allBuildingUnits.size > 1 || room.propertyId != null
 
     val isMyProperty = currentUser?.id == room.postedBy
     val isOwnerView = isMyProperty && !previewAsTenant
@@ -370,6 +397,26 @@ fun PropertyDetailsScreen(
                             // Specs & Features
                             PropertySpecsRow(room = room)
 
+                            // Bulky Building: All Rooms Directory with Independent Booking per Room
+                            if (isBulkyBuilding) {
+                                if (parentProperty != null) {
+                                    ComplexOverviewCard(parentProperty!!)
+                                }
+                                BuildingInventoryList(
+                                    currentRoomId = room.id ?: 0L,
+                                    buildingTitle = parentProperty?.title
+                                        ?: room.title?.substringBeforeLast(" - ")?.trim()
+                                        ?: "Building Rooms",
+                                    units = allBuildingUnits,
+                                    isOwnerView = isOwnerView,
+                                    onViewUnit = { onViewProperty(it) },
+                                    onBookUnit = { targetUnit ->
+                                        if (currentUser == null) onLoginRequired()
+                                        else onBookNow(targetUnit)
+                                    }
+                                )
+                            }
+
                             // Description
                             SectionTitleDetails(strings.description)
                             Text(
@@ -403,20 +450,6 @@ fun PropertyDetailsScreen(
 
                             // Neighborhood Insights
                             NeighborhoodInsights()
-
-                            // Building Complex Inventory
-                            if (room.propertyId != null && parentProperty != null) {
-                                SectionTitleDetails("Building Inventory")
-                                BuildingInventoryList(
-                                    currentRoomId = room.id ?: 0,
-                                    units = otherUnitsInComplex + listOf(room),
-                                    onViewUnit = { onViewProperty(it) }
-                                )
-
-                                Spacer(Modifier.height(8.dp))
-                                SectionTitleDetails("Complex Details")
-                                ComplexOverviewCard(parentProperty!!)
-                            }
 
                             // Reviews & Ratings Section
                             ReviewsSection(
@@ -836,6 +869,26 @@ fun PropertyDetailsScreen(
                                 }
                             }
 
+                            // Bulky Building: All Rooms Directory with Independent Booking per Room
+                            if (isBulkyBuilding) {
+                                if (parentProperty != null) {
+                                    ComplexOverviewCard(parentProperty!!)
+                                }
+                                BuildingInventoryList(
+                                    currentRoomId = room.id ?: 0L,
+                                    buildingTitle = parentProperty?.title
+                                        ?: room.title?.substringBeforeLast(" - ")?.trim()
+                                        ?: "Building Rooms",
+                                    units = allBuildingUnits,
+                                    isOwnerView = isOwnerView,
+                                    onViewUnit = { onViewProperty(it) },
+                                    onBookUnit = { targetUnit ->
+                                        if (currentUser == null) onLoginRequired()
+                                        else onBookNow(targetUnit)
+                                    }
+                                )
+                            }
+
                             // Description
                             SectionTitleDetails(strings.description)
                             Text(
@@ -863,20 +916,6 @@ fun PropertyDetailsScreen(
 
                             // Neighborhood Insights
                             NeighborhoodInsights()
-
-                            // Building Complex Inventory
-                            if (room.propertyId != null && parentProperty != null) {
-                                SectionTitleDetails("Building Inventory")
-                                BuildingInventoryList(
-                                    currentRoomId = room.id ?: 0,
-                                    units = otherUnitsInComplex + listOf(room),
-                                    onViewUnit = { onViewProperty(it) }
-                                )
-
-                                Spacer(Modifier.height(8.dp))
-                                SectionTitleDetails("Complex Details")
-                                ComplexOverviewCard(parentProperty!!)
-                            }
 
                             // Owner Management controls if owner
                             if (isOwnerView) {
@@ -2553,21 +2592,261 @@ private fun InsightCard(icon: ImageVector, title: String, subtitle: String, colo
 }
 
 @Composable
-private fun BuildingInventoryList(currentRoomId: Long, units: List<Room>, onViewUnit: (Room) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(units) { unit ->
-            val isCurrent = unit.id == currentRoomId
-            Surface(
-                modifier = Modifier
-                    .width(140.dp)
-                    .clickable { onViewUnit(unit) },
-                shape = RoundedCornerShape(12.dp),
-                color = if (isCurrent) PrimaryColor.copy(alpha = 0.08f) else Color.White,
-                border = BorderStroke(1.dp, if (isCurrent) PrimaryColor else Color(0xFFE2E8F0))
+private fun BuildingInventoryList(
+    currentRoomId: Long,
+    buildingTitle: String = "Building Rooms",
+    units: List<Room>,
+    isOwnerView: Boolean = false,
+    onViewUnit: (Room) -> Unit,
+    onBookUnit: (Room) -> Unit = {}
+) {
+    var selectedFloor by remember { mutableStateOf<Int?>(null) }
+    var showAvailableOnly by remember { mutableStateOf(false) }
+
+    val floors = remember(units) {
+        units.mapNotNull { it.floorNumber }.distinct().sorted()
+    }
+    val availableCount = remember(units) {
+        units.count { unit ->
+            val st = unit.status.uppercase().trim()
+            unit.isAvailable && st != "RENTED" && st != "BOOKED" && st != "OCCUPIED"
+        }
+    }
+    val filteredUnits = remember(units, selectedFloor, showAvailableOnly) {
+        units.filter { unit ->
+            val floorMatch = selectedFloor == null || unit.floorNumber == selectedFloor
+            val st = unit.status.uppercase().trim()
+            val isUnitAvailable = unit.isAvailable && st != "RENTED" && st != "BOOKED" && st != "OCCUPIED"
+            val availMatch = !showAvailableOnly || isUnitAvailable
+            floorMatch && availMatch
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.5.dp, PrimaryColor.copy(alpha = 0.22f)),
+        shadowElevation = 3.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header + Summary Counts
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.padding(10.dp)) {
-                    Text("Unit ${unit.unitNumber ?: unit.title}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF0F172A))
-                    Text(unit.formattedPrice, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = PrimaryColor)
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Apartment,
+                            contentDescription = null,
+                            tint = PrimaryColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "All Rooms in $buildingTitle",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF0F172A)
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "Choose any available room below to inspect or book independently",
+                        fontSize = 11.sp,
+                        color = Color(0xFF64748B)
+                    )
+                }
+                Surface(
+                    color = Color(0xFFECFDF5),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFFA7F3D0))
+                ) {
+                    Text(
+                        "$availableCount / ${units.size} Available",
+                        color = Color(0xFF065F46),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            // Floor & Availability Filters
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    FilterChip(
+                        selected = selectedFloor == null,
+                        onClick = { selectedFloor = null },
+                        label = { Text("All Floors (${units.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    )
+                }
+                items(floors) { floor ->
+                    val floorCount = units.count { it.floorNumber == floor }
+                    FilterChip(
+                        selected = selectedFloor == floor,
+                        onClick = { selectedFloor = if (selectedFloor == floor) null else floor },
+                        label = { Text("Floor $floor ($floorCount)", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = showAvailableOnly,
+                        onClick = { showAvailableOnly = !showAvailableOnly },
+                        label = { Text("Available Only ($availableCount)", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    )
+                }
+            }
+
+            // Every Room in the Building with Independent Book Button
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                filteredUnits.forEach { unit ->
+                    val isCurrent = unit.id != null && unit.id == currentRoomId
+                    val unitStatusUpper = unit.status.uppercase().trim()
+                    val isUnitAvailable = unit.isAvailable &&
+                        unitStatusUpper != "RENTED" &&
+                        unitStatusUpper != "BOOKED" &&
+                        unitStatusUpper != "OCCUPIED"
+                    val unitLabel = when {
+                        !unit.unitNumber.isNullOrBlank() -> "Room ${unit.unitNumber}"
+                        !unit.title.isNullOrBlank() -> unit.title
+                        else -> "Room #${unit.id ?: ""}"
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onViewUnit(unit) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isCurrent) PrimaryColor.copy(alpha = 0.06f) else Color(0xFFF8FAFC),
+                        border = BorderStroke(
+                            width = if (isCurrent) 1.5.dp else 1.dp,
+                            color = if (isCurrent) PrimaryColor else Color(0xFFE2E8F0)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        unitLabel,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.sp,
+                                        color = Color(0xFF0F172A)
+                                    )
+                                    if (unit.floorNumber != null) {
+                                        Surface(
+                                            color = Color(0xFFE0E7FF),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                "Floor ${unit.floorNumber}",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = PrimaryColor,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        color = if (isUnitAvailable) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            if (isUnitAvailable) "AVAILABLE" else "BOOKED",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isUnitAvailable) Color(0xFF166534) else Color(0xFF991B1B),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    if (isCurrent) {
+                                        Surface(
+                                            color = PrimaryColor,
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                "VIEWING",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    buildString {
+                                        append(unit.effectiveCategory)
+                                        if (unit.roomsCount > 0) append(" • ${unit.roomsCount} Bed")
+                                        if (unit.bathroomsCount > 0) append(" • ${unit.bathroomsCount} Bath")
+                                    },
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B),
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "${unit.formattedPrice} / month",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = PrimaryColor
+                                )
+                            }
+
+                            Spacer(Modifier.width(10.dp))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (!isCurrent) {
+                                    OutlinedButton(
+                                        onClick = { onViewUnit(unit) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(36.dp)
+                                    ) {
+                                        Text("Inspect", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PrimaryColor)
+                                    }
+                                }
+                                if (!isOwnerView) {
+                                    Button(
+                                        onClick = { onBookUnit(unit) },
+                                        enabled = isUnitAvailable,
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = SuccessColor,
+                                            disabledContainerColor = Color(0xFFE2E8F0)
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(36.dp)
+                                    ) {
+                                        Text(
+                                            if (isUnitAvailable) "Book Room" else "Booked",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isUnitAvailable) Color.White else Color(0xFF64748B)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -95,12 +95,39 @@ public class PropertyController {
                 if (unit.getPostedBy() == null || unit.getPostedBy() == 0L) {
                     unit.setPostedBy(property.getOwnerId());
                 }
+                if (unit.getOwnerName() == null || unit.getOwnerName().isBlank()) {
+                    unit.setOwnerName(property.getOwnerName());
+                }
+                if (unit.getContactPhone() == null || unit.getContactPhone().isBlank()) {
+                    unit.setContactPhone(property.getContactPhone());
+                }
+                if (unit.getContactEmail() == null || unit.getContactEmail().isBlank()) {
+                    unit.setContactEmail(property.getContactEmail());
+                }
+                if (unit.getAddress() == null || unit.getAddress().isBlank()) {
+                    unit.setAddress(property.getAddress());
+                }
+                if (unit.getLatitude() == 0.0 && property.getLatitude() != 0.0) {
+                    unit.setLatitude(property.getLatitude());
+                }
+                if (unit.getLongitude() == 0.0 && property.getLongitude() != 0.0) {
+                    unit.setLongitude(property.getLongitude());
+                }
+                if (unit.getStatus() == null || unit.getStatus().isBlank()) {
+                    unit.setStatus("AVAILABLE");
+                }
+                unit.setAvailable("AVAILABLE".equalsIgnoreCase(unit.getStatus()));
                 if (unit.getCreatedAt() == null) unit.setCreatedAt(now);
                 if (unit.getUpdatedAt() == null) unit.setUpdatedAt(now);
             }
         }
 
         Property saved = repository.save(property);
+        if (saved.getUnits() != null) {
+            for (Room unit : saved.getUnits()) {
+                unit.setPropertyId(saved.getId());
+            }
+        }
         return ResponseEntity.ok(new ApiResponse<>(true, PropertyResponseDTO.fromEntity(saved, owner), "Property created"));
     }
 

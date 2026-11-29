@@ -148,7 +148,7 @@ object ApiClient {
         return client
             .get {
                 url(endpoint)
-                val jwt = token
+                val jwt = getToken()
                 if (!jwt.isNullOrBlank()) {
                     header(HttpHeaders.Authorization, "Bearer $jwt")
                 }
@@ -173,7 +173,7 @@ object ApiClient {
         return client
             .post {
                 url(endpoint)
-                val jwt = token
+                val jwt = getToken()
                 if (!jwt.isNullOrBlank()) {
                     header(HttpHeaders.Authorization, "Bearer $jwt")
                 }
@@ -203,7 +203,7 @@ object ApiClient {
         return client
             .put {
                 url(endpoint)
-                val jwt = token
+                val jwt = getToken()
                 if (!jwt.isNullOrBlank()) {
                     header(HttpHeaders.Authorization, "Bearer $jwt")
                 }
@@ -232,7 +232,7 @@ object ApiClient {
         return client
             .delete {
                 url(endpoint)
-                val jwt = token
+                val jwt = getToken()
                 if (!jwt.isNullOrBlank()) {
                     header(HttpHeaders.Authorization, "Bearer $jwt")
                 }

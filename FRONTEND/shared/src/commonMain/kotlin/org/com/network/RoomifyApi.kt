@@ -756,6 +756,43 @@ object RoomifyApi {
         }
     }
 
+    suspend fun getOwnerSupportiveAgents(): ApiResponse<List<User>> {
+        return try {
+            ApiClient.get("dalali/owner-agents")
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to load supportive agents")
+        }
+    }
+
+    suspend fun createOwnerSupportiveAgent(
+        name: String,
+        phone: String,
+        password: String,
+        locationArea: String,
+        assignToMyProperties: Boolean = true
+    ): ApiResponse<User> {
+        return try {
+            val payload = mapOf(
+                "name" to name,
+                "phone" to phone,
+                "password" to password,
+                "locationArea" to locationArea,
+                "assignToMyProperties" to assignToMyProperties
+            )
+            ApiClient.post("dalali/owner-agents", payload)
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to save supportive agent")
+        }
+    }
+
+    suspend fun removeOwnerSupportiveAgent(agentId: Long): ApiResponse<Unit> {
+        return try {
+            ApiClient.delete("dalali/owner-agents/$agentId")
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to unlink supportive agent")
+        }
+    }
+
     suspend fun confirmCashPayment(paymentId: Long): ApiResponse<Payment> {
         return try {
             ApiClient.put("payments/$paymentId/confirm-cash", Unit)

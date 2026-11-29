@@ -96,18 +96,6 @@ fun RoleSelectionScreen(
             )
 
             Spacer(
-                modifier = Modifier.height(14.dp)
-            )
-
-            RoleButton(
-                title = strings.dalaliAgent,
-                selected = selectedRole == "dalali",
-                onClick = {
-                    onRoleSelected("dalali")
-                }
-            )
-
-            Spacer(
                 modifier = Modifier.height(24.dp)
             )
 

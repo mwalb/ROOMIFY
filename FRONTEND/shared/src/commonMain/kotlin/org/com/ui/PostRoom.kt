@@ -976,50 +976,20 @@ private fun Step1GeneralInfo(
 
         Spacer(Modifier.height(28.dp))
 
-        // 6. CONTACT & BASIC MEDIA
+        // 6. PROPERTY PHOTOS & OPTIONAL TITLE
         SectionTitle(
-            title = "6. Mawasiliano na Picha (Contact & Media)",
-            subtitle = "Weka namba ya simu na picha za chumba/nyumba ili wateja waone muonekano halisi",
-            icon = Icons.Rounded.Phone
+            title = "6. Picha za Mali (Property Photos)",
+            subtitle = "Weka picha za chumba/nyumba ili wateja waone muonekano halisi",
+            icon = Icons.Rounded.AddPhotoAlternate
         )
 
         Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = state.contactPhone,
-            onValueChange = onContactPhoneChange,
-            label = { Text("Namba ya Simu ya Mawasiliano") },
-            placeholder = { Text("Mfano: 0712345678 au 0754123456") },
-            leadingIcon = { Icon(Icons.Rounded.Phone, null, tint = PrimaryNavy) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            isError = state.showValidationErrors && state.step1Errors.containsKey("contactPhone"),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        if (state.showValidationErrors && state.step1Errors.containsKey("contactPhone")) {
-            ValidationErrorText(state.step1Errors["contactPhone"]!!)
-        }
-
-        Spacer(Modifier.height(14.dp))
 
         OutlinedTextField(
             value = state.title,
             onValueChange = onTitleChange,
             label = { Text("Kichwa cha Tangazo (Title - Hiari/Optional)") },
             placeholder = { Text("Mfano: ${state.category} Nzuri ya Kisasa...") },
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(14.dp))
-
-        OutlinedTextField(
-            value = state.description,
-            onValueChange = onDescriptionChange,
-            label = { Text("Maelezo ya Ziada (Description - Hiari/Optional)") },
-            placeholder = { Text("Eleza sifa za ziada, mazingira au masharti mengine ya nyumba...") },
-            minLines = 3,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
         )
@@ -1732,8 +1702,6 @@ private fun PropertySummaryCard(state: PropertyFormState) {
                 if (f > 0) "${f.toLong().toString().reversed().chunked(3).joinToString(",").reversed()} TZS" else "Inalipiwa"
             } else "Bure (Direct by Owner)"
             SummaryRow(label = "Ada ya Kuona (Viewing):", value = feeText)
-
-            SummaryRow(label = "Simu ya Poster:", value = state.contactPhone.ifBlank { "Haijawekwa" })
             SummaryRow(label = "Idhini ya Mmiliki:", value = if (state.ownerAuthorized) "✓ Imethibitishwa Halali" else "✗ Haijathibitishwa", valueColor = if (state.ownerAuthorized) SuccessGreen else Color(0xFFDC2626))
         }
     }

@@ -119,7 +119,12 @@ public class AuthController {
                     Map.of("success", false, "message", "Choose a valid account role")
             );
         }
-        if (role != UserRole.TENANT && role != UserRole.OWNER && role != UserRole.DALALI) {
+        if (role == UserRole.DALALI) {
+            return ResponseEntity.badRequest().body(
+                    Map.of("success", false, "message", "Supportive agents (Dalali) are added by Property Owners from the Owner Dashboard and log in with their phone number.")
+            );
+        }
+        if (role != UserRole.TENANT && role != UserRole.OWNER) {
             return ResponseEntity.badRequest().body(
                     Map.of("success", false, "message", "This role cannot be registered with Google")
             );
@@ -393,6 +398,12 @@ public class AuthController {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
 
             UserRole userRole = UserRole.valueOf(request.getRole().toUpperCase());
+            if (userRole == UserRole.DALALI) {
+                return ResponseEntity
+                        .status(HttpStatus.BAD_REQUEST)
+                        .body(new AuthResponse(false, null, null,
+                                "Supportive agents (Dalali) cannot self-register. A Property Owner can add their supportive agent from the Owner Dashboard."));
+            }
             user.setRole(userRole);
 
             user.setPhone(request.getPhone());
@@ -409,14 +420,6 @@ public class AuthController {
                 user.setLocalAuthorityWard(request.getLocalAuthorityWard() != null ? request.getLocalAuthorityWard() : request.getBaloziWard());
                 user.setLocalAuthorityDistrict(request.getLocalAuthorityDistrict() != null ? request.getLocalAuthorityDistrict() : request.getBaloziDistrict());
                 user.setLocalAuthorityRegion(request.getLocalAuthorityRegion() != null ? request.getLocalAuthorityRegion() : request.getBaloziRegion());
-            }
-
-            if ("dalali".equalsIgnoreCase(request.getRole())) {
-                if (request.getBusinessName() != null && !request.getBusinessName().isEmpty()) {
-                    user.setBusinessName(request.getBusinessName());
-                }
-                user.setLicenseNumber(request.getLicenseNumber());
-                user.setLocationArea(request.getLocationArea());
             }
 
             user.setEmailVerified(false);
@@ -458,16 +461,19 @@ public class AuthController {
         Map<String, Object> response = new HashMap<>();
 
         try {
-            String email = request.get("email");
+            String identifier = request.get("email");
+            if (identifier == null || identifier.isBlank()) {
+                identifier = request.getOrDefault("phone", request.get("identifier"));
+            }
             String password = request.get("password");
             String role = request.get("role");
 
-            // Find user
-            Optional<User> userOptional = userRepository.findByEmail(email);
+            // Find user by email OR phone number (supports supportive agents logging in via phone)
+            Optional<User> userOptional = findUserByEmailOrPhone(identifier);
 
             if (userOptional.isEmpty()) {
                 response.put("success", false);
-                response.put("message", "User not found with this email");
+                response.put("message", "No account found with this email or phone number");
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
             }
 
@@ -641,6 +647,50 @@ public class AuthController {
                     .filter(u -> u.getEmail() != null && u.getEmail().trim().equalsIgnoreCase(trimmed))
                     .findFirst();
         }
+    }
+
+    /**
+     * Resolves a user by either email address or Tanzanian/international phone number.
+     * Supports formats like 0712345678, +255712345678, 255712345678 by matching the trailing 9 digits.
+     */
+    private Optional<User> findUserByEmailOrPhone(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            return Optional.empty();
+        }
+        String trimmed = identifier.trim();
+        if (trimmed.contains("@")) {
+            return findUserByEmail(trimmed);
+        }
+
+        // First try exact phone lookup or email fallback
+        Optional<User> byExactPhone = userRepository.findByPhone(trimmed);
+        if (byExactPhone.isPresent()) {
+            return byExactPhone;
+        }
+        Optional<User> byEmail = findUserByEmail(trimmed);
+        if (byEmail.isPresent()) {
+            return byEmail;
+        }
+
+        String digits = trimmed.replaceAll("[^0-9]", "");
+        if (digits.length() >= 9) {
+            String tail9 = digits.substring(digits.length() - 9);
+            return userRepository.findAll().stream()
+                    .filter(u -> {
+                        if (u.getPhone() == null || u.getPhone().isBlank()) return false;
+                        String uDigits = u.getPhone().replaceAll("[^0-9]", "");
+                        return uDigits.equals(digits)
+                                || (uDigits.length() >= 9 && uDigits.substring(uDigits.length() - 9).equals(tail9));
+                    })
+                    // Prefer DALALI / active accounts if multiple accounts share a phone number
+                    .sorted((a, b) -> {
+                        boolean aDalali = UserRole.DALALI.equals(a.getRole());
+                        boolean bDalali = UserRole.DALALI.equals(b.getRole());
+                        return Boolean.compare(bDalali, aDalali);
+                    })
+                    .findFirst();
+        }
+        return Optional.empty();
     }
 
     private String maskEmail(String email) {

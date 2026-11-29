@@ -170,13 +170,6 @@ fun RegisterScreen(
                 localAuthorityPhone.isNotBlank() &&
                 localAuthorityArea.isNotBlank() &&
                 localAuthorityVillage.isNotBlank()
-        "dalali" -> businessName.isNotBlank() &&
-                nidaNumber.isNotBlank() &&
-                locationArea.isNotBlank() &&
-                localAuthorityName.isNotBlank() &&
-                localAuthorityPhone.isNotBlank() &&
-                localAuthorityArea.isNotBlank() &&
-                localAuthorityVillage.isNotBlank()
         else -> false
     }
 
@@ -402,7 +395,7 @@ fun RegisterScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // ROLE CHIPS
+                // ROLE CHIPS (Tenant & Property Owner only; Supportive Agents are added by Owners)
                 Row(
                     modifier = Modifier.width(contentWidth),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -420,14 +413,6 @@ fun RegisterScreen(
                         icon = Icons.Default.Storefront,
                         isSelected = selectedRole == "owner",
                         onClick = { selectedRole = "owner" },
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    RegisterRoleChip(
-                        label = "Dalali",
-                        icon = Icons.Default.Work,
-                        isSelected = selectedRole == "dalali",
-                        onClick = { selectedRole = "dalali" },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -481,41 +466,6 @@ fun RegisterScreen(
                     )
                 }
 
-                AnimatedVisibility(
-                    visible = selectedRole == "dalali",
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 3 }),
-                    exit = fadeOut()
-                ) {
-                    DalaliDetailsSection(
-                        businessName = businessName,
-                        onBusinessNameChange = { businessName = it },
-                        phone = phone,
-                        onPhoneChange = { phone = it },
-                        nidaNumber = nidaNumber,
-                        onNidaNumberChange = { nidaNumber = it },
-                        locationArea = locationArea,
-                        onLocationAreaChange = { locationArea = it },
-                        licenseNumber = licenseNumber,
-                        onLicenseNumberChange = { licenseNumber = it },
-                        localAuthorityName = localAuthorityName,
-                        onLocalAuthorityNameChange = { localAuthorityName = it },
-                        localAuthorityPhone = localAuthorityPhone,
-                        onLocalAuthorityPhoneChange = { localAuthorityPhone = it },
-                        localAuthorityArea = localAuthorityArea,
-                        onLocalAuthorityAreaChange = { localAuthorityArea = it },
-                        localAuthorityVillage = localAuthorityVillage,
-                        onLocalAuthorityVillageChange = { localAuthorityVillage = it },
-                        localAuthorityWard = localAuthorityWard,
-                        onLocalAuthorityWardChange = { localAuthorityWard = it },
-                        localAuthorityDistrict = localAuthorityDistrict,
-                        onLocalAuthorityDistrictChange = { localAuthorityDistrict = it },
-                        localAuthorityRegion = localAuthorityRegion,
-                        onLocalAuthorityRegionChange = { localAuthorityRegion = it },
-                        loading = loading,
-                        contentWidth = contentWidth
-                    )
-                }
-
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Error Message
@@ -544,23 +494,6 @@ fun RegisterScreen(
                                 businessName = businessName.trim(),
                                 phone = phone.trim(),
                                 nidaNumber = nidaNumber.trim(),
-                                localAuthorityName = localAuthorityName.trim(),
-                                localAuthorityPhone = localAuthorityPhone.trim(),
-                                localAuthorityArea = localAuthorityArea.trim(),
-                                localAuthorityVillage = localAuthorityVillage.trim(),
-                                localAuthorityWard = localAuthorityWard.trim(),
-                                localAuthorityDistrict = localAuthorityDistrict.trim(),
-                                localAuthorityRegion = localAuthorityRegion.trim(),
-                                licenseNumber = licenseNumber.trim()
-                            )
-                            "dalali" -> RegisterRequest.createDalali(
-                                name = name.trim(),
-                                email = email.trim(),
-                                password = password,
-                                businessName = businessName.trim(),
-                                phone = phone.trim(),
-                                nidaNumber = nidaNumber.trim(),
-                                locationArea = locationArea.trim(),
                                 localAuthorityName = localAuthorityName.trim(),
                                 localAuthorityPhone = localAuthorityPhone.trim(),
                                 localAuthorityArea = localAuthorityArea.trim(),

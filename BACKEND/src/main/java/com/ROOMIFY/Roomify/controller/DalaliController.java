@@ -157,6 +157,197 @@ public class DalaliController {
         }
     }
 
+    @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    /**
+     * Lists all supportive agents (Dalalis) suggested by or assigned to the authenticated Property Owner.
+     */
+    @GetMapping("/owner-agents")
+    public ResponseEntity<ApiResponse<List<User>>> getOwnerSupportiveAgents(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        try {
+            Long ownerId = resolveUserId(authHeader);
+            if (ownerId == null) {
+                return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+
+            java.util.Set<Long> agentIds = new java.util.LinkedHashSet<>();
+            List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
+            for (Room room : ownerRooms) {
+                if (room.getDalaliId() != null && room.getDalaliId() > 0) {
+                    agentIds.add(room.getDalaliId());
+                }
+            }
+
+            String ownerTag = "OWNER:" + ownerId;
+            for (User u : userRepository.findAll()) {
+                if (com.ROOMIFY.Roomify.model.UserRole.DALALI.equals(u.getRole())) {
+                    if (ownerTag.equals(u.getLocalAuthorityName())
+                            || (u.getId() != null && agentIds.contains(u.getId()))) {
+                        agentIds.add(u.getId());
+                    }
+                }
+            }
+
+            List<User> agents = agentIds.isEmpty()
+                    ? java.util.Collections.emptyList()
+                    : userRepository.findAllById(agentIds);
+            return ResponseEntity.ok(new ApiResponse<>(true, agents, "Supportive agents retrieved"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
+        }
+    }
+
+    /**
+     * Allows a Property Owner to suggest/register their supportive agent (Dalali) with a few essential details
+     * (Full Name, Phone Number for login, Operating Area/Mtaa, and Login Password/PIN) and optionally link
+     * the agent to the owner's properties.
+     */
+    @PostMapping("/owner-agents")
+    public ResponseEntity<ApiResponse<User>> createOrAssignSupportiveAgent(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestBody java.util.Map<String, Object> payload) {
+        try {
+            Long ownerId = resolveUserId(authHeader);
+            if (ownerId == null) {
+                return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            User owner = userRepository.findById(ownerId).orElse(null);
+            if (owner == null || (!com.ROOMIFY.Roomify.model.UserRole.OWNER.equals(owner.getRole())
+                    && !com.ROOMIFY.Roomify.model.UserRole.ADMIN.equals(owner.getRole())
+                    && !com.ROOMIFY.Roomify.model.UserRole.SUPER_ADMIN.equals(owner.getRole()))) {
+                return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Only Property Owners can add a supportive agent"));
+            }
+
+            String name = payload.get("name") != null ? payload.get("name").toString().trim() : "";
+            String phone = payload.get("phone") != null ? payload.get("phone").toString().trim() : "";
+            String password = payload.get("password") != null ? payload.get("password").toString() : "";
+            String locationArea = payload.get("locationArea") != null ? payload.get("locationArea").toString().trim() : "";
+            boolean assignToProperties = !Boolean.FALSE.equals(payload.get("assignToMyProperties"));
+
+            if (name.isBlank() || phone.isBlank()) {
+                return ResponseEntity.badRequest()
+                        .body(new ApiResponse<>(false, null, "Agent full name and phone number are required"));
+            }
+            String digits = phone.replaceAll("[^0-9]", "");
+            if (digits.length() < 9) {
+                return ResponseEntity.badRequest()
+                        .body(new ApiResponse<>(false, null, "Enter a valid phone number (at least 9 digits)"));
+            }
+            if (password == null || password.length() < 6) {
+                return ResponseEntity.badRequest()
+                        .body(new ApiResponse<>(false, null, "Set a login password of at least 6 characters for your agent"));
+            }
+
+            String tail9 = digits.substring(digits.length() - 9);
+            User existingByPhone = userRepository.findAll().stream()
+                    .filter(u -> {
+                        if (u.getPhone() == null) return false;
+                        String d = u.getPhone().replaceAll("[^0-9]", "");
+                        return d.equals(digits) || (d.length() >= 9 && d.substring(d.length() - 9).equals(tail9));
+                    })
+                    .findFirst()
+                    .orElse(null);
+
+            User agent;
+            if (existingByPhone != null) {
+                if (!com.ROOMIFY.Roomify.model.UserRole.DALALI.equals(existingByPhone.getRole())) {
+                    return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT)
+                            .body(new ApiResponse<>(false, null, "This phone number is already used by another account role"));
+                }
+                agent = existingByPhone;
+                agent.setName(name);
+                agent.setPhone(phone);
+                if (!locationArea.isBlank()) {
+                    agent.setLocationArea(locationArea);
+                }
+                agent.setPassword(passwordEncoder.encode(password));
+                if (agent.getLocalAuthorityName() == null || agent.getLocalAuthorityName().isBlank()) {
+                    agent.setLocalAuthorityName("OWNER:" + ownerId);
+                }
+                agent = userRepository.save(agent);
+            } else {
+                String syntheticEmail = "agent." + digits + "@roomify.tz";
+                if (userRepository.existsByEmail(syntheticEmail)) {
+                    syntheticEmail = "agent." + digits + "." + System.currentTimeMillis() + "@roomify.tz";
+                }
+                agent = new User();
+                agent.setName(name);
+                agent.setPhone(phone);
+                agent.setEmail(syntheticEmail);
+                agent.setPassword(passwordEncoder.encode(password));
+                agent.setRole(com.ROOMIFY.Roomify.model.UserRole.DALALI);
+                agent.setStatus("ACTIVE");
+                agent.setEmailVerified(true);
+                agent.setVerificationStatus(com.ROOMIFY.Roomify.model.VerificationStatus.VERIFIED);
+                agent.setBusinessName("Supportive Agent (" + owner.getName() + ")");
+                agent.setLocationArea(locationArea.isBlank() ? (owner.getLocationArea() != null ? owner.getLocationArea() : "Tanzania") : locationArea);
+                agent.setLocalAuthorityName("OWNER:" + ownerId);
+                agent.setCreatedAt(java.time.LocalDateTime.now());
+                agent.setLastLoginAt(java.time.LocalDateTime.now());
+                agent = userRepository.save(agent);
+            }
+
+            if (assignToProperties && agent.getId() != null) {
+                List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
+                for (Room r : ownerRooms) {
+                    r.setDalaliId(agent.getId());
+                    r.setDalaliName(agent.getName());
+                }
+                if (!ownerRooms.isEmpty()) {
+                    roomRepository.saveAll(ownerRooms);
+                }
+            }
+
+            return ResponseEntity.ok(new ApiResponse<>(
+                    true,
+                    agent,
+                    "Supportive agent saved! They can now log in using phone number " + phone
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
+        }
+    }
+
+    /**
+     * Unlinks a supportive agent from the authenticated owner's properties.
+     */
+    @DeleteMapping("/owner-agents/{agentId}")
+    public ResponseEntity<ApiResponse<Void>> removeOwnerSupportiveAgent(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @PathVariable Long agentId) {
+        try {
+            Long ownerId = resolveUserId(authHeader);
+            if (ownerId == null) {
+                return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
+            for (Room r : ownerRooms) {
+                if (agentId.equals(r.getDalaliId())) {
+                    r.setDalaliId(null);
+                    r.setDalaliName(null);
+                }
+            }
+            if (!ownerRooms.isEmpty()) {
+                roomRepository.saveAll(ownerRooms);
+            }
+            userRepository.findById(agentId).ifPresent(u -> {
+                if (("OWNER:" + ownerId).equals(u.getLocalAuthorityName())) {
+                    u.setLocalAuthorityName(null);
+                    userRepository.save(u);
+                }
+            });
+            return ResponseEntity.ok(new ApiResponse<>(true, null, "Supportive agent unlinked from your properties"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
+        }
+    }
+
     private Long resolveUserId(String authHeader) {
         try {
             // 1. Try SecurityContextHolder first
