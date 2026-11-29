@@ -17,14 +17,14 @@ data class Room(
     val ownerName: String? = null,
     val contactPhone: String? = null,
     val contactEmail: String? = null,
-    val roomsCount: Int? = 0,
-    val bathroomsCount: Int? = 0,
-    val area: Double? = 0.0,
-    val status: String? = "AVAILABLE",
-    val isAvailable: Boolean? = true,
-    val maxGuests: Int? = 1,
-    val bookingsCount: Int? = 0,
-    val viewCount: Int? = 0,
+    val roomsCount: Int = 0,
+    val bathroomsCount: Int = 0,
+    val area: Double = 0.0,
+    val status: String = "AVAILABLE",
+    val isAvailable: Boolean = true,
+    val maxGuests: Int = 1,
+    val bookingsCount: Int = 0,
+    val viewCount: Int = 0,
     val images: List<String> = emptyList(),
     val amenities: List<String> = emptyList(),
     val rules: List<String> = emptyList(),
@@ -32,7 +32,7 @@ data class Room(
     val dalaliName: String? = null,
     val commission: Double? = null,
     val listingType: String = "DIRECT_BY_OWNER",
-    val facilitationFee: Double? = 0.0,
+    val facilitationFee: Double = 0.0,
     val featured: Boolean = false,
     val promoted: Boolean = false,
     val hasVideo: Boolean = false,
@@ -45,7 +45,7 @@ data class Room(
     val verificationStatus: String = "PENDING",
     val rejectionReason: String? = null,
     val neighbourhoodPlaces: List<String> = emptyList(),
-    val rentAdvanceMonths: Int? = 6,
+    val rentAdvanceMonths: Int = 6,
     val roadCondition: String = "LAMI",
     val isFloodSafe: Boolean = true,
     val nearestCampus: String? = null,
@@ -55,8 +55,8 @@ data class Room(
     val district: String? = null,
     val mtaa: String? = null,
     val distanceFromRoad: Double? = null,
-    val hasViewingFee: Boolean? = false,
-    val ownerAuthorized: Boolean? = false,
+    val hasViewingFee: Boolean = false,
+    val ownerAuthorized: Boolean = false,
     val constraints: Map<String, kotlinx.serialization.json.JsonElement> = emptyMap()
 ) {
     val effectiveCategory: String
@@ -64,14 +64,13 @@ data class Room(
 
     val formattedAdvanceRent: String
         get() {
-            val months = rentAdvanceMonths ?: 6
-            val total = price * (if (months > 0) months else 1)
+            val total = price * (if (rentAdvanceMonths > 0) rentAdvanceMonths else 1)
             val formatted = total.toLong().toString()
                 .reversed()
                 .chunked(3)
                 .joinToString(",")
                 .reversed()
-            return "$formatted TZS (Miezi $months Mbele)"
+            return "$formatted TZS (Miezi $rentAdvanceMonths Mbele)"
         }
 
     val roadConditionLabel: String
@@ -85,7 +84,7 @@ data class Room(
         get() = dalaliId == null || dalaliId <= 0L || listingType.equals("DIRECT_BY_OWNER", ignoreCase = true)
 
     val effectiveFacilitationFee: Double
-        get() = if (isDirectByOwner) 0.0 else (if ((facilitationFee ?: 0.0) > 0.0) (facilitationFee ?: 0.0) else 10000.0)
+        get() = if (isDirectByOwner) 0.0 else (if (facilitationFee > 0.0) facilitationFee else 10000.0)
 
     val formattedFacilitationFee: String
         get() = if (effectiveFacilitationFee > 0) {
@@ -109,17 +108,14 @@ data class Room(
 
     val propertySummary: String
         get() = buildString {
-            val beds = roomsCount ?: 0
-            val baths = bathroomsCount ?: 0
-            val a = area ?: 0.0
-            if (beds > 0) append("$beds bed")
-            if (baths > 0) {
+            if (roomsCount > 0) append("$roomsCount bed")
+            if (bathroomsCount > 0) {
                 if (isNotEmpty()) append(" • ")
-                append("$baths bath")
+                append("$bathroomsCount bath")
             }
-            if (a > 0) {
+            if (area > 0) {
                 if (isNotEmpty()) append(" • ")
-                append("${a.toInt()} m²")
+                append("${area.toInt()} m²")
             }
         }
 

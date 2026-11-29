@@ -48,27 +48,36 @@ class PostRoomViewModel(
     }
 
     // =========================================================================
-    // WIZARD STEP NAVIGATION & VALIDATION
+    // WIZARD STEP NAVIGATION & VALIDATION (4 STEPS)
     // =========================================================================
 
     fun onStepChange(step: Int) {
-        if (step == 2) {
-            if (validateStep1()) {
-                _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = false)
-            } else {
-                _uiState.value = _uiState.value.copy(showValidationErrors = true)
+        val current = _uiState.value.currentStep
+        if (step > current) {
+            if (current >= 1 && !validateStep1()) {
+                _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
+                return
             }
-        } else {
-            _uiState.value = _uiState.value.copy(currentStep = step, showValidationErrors = false)
+            if (step > 2 && current >= 2 && !validateStep2()) {
+                _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
+                return
+            }
+            if (step > 3 && current >= 3 && !validateStep3()) {
+                _uiState.value = _uiState.value.copy(currentStep = 3, showValidationErrors = true)
+                return
+            }
         }
+        _uiState.value = _uiState.value.copy(currentStep = step, showValidationErrors = false)
     }
 
     fun goToNextStep() {
-        onStepChange(2)
+        val current = _uiState.value.currentStep
+        if (current < 4) onStepChange(current + 1)
     }
 
     fun goToPreviousStep() {
-        _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = false)
+        val current = _uiState.value.currentStep
+        if (current > 1) onStepChange(current - 1)
     }
 
     fun validateStep1(): Boolean {
@@ -77,23 +86,6 @@ class PostRoomViewModel(
 
         if (state.category.isBlank()) {
             errors["category"] = "Tafadhali chagua aina ya nyumba (Please select a property category)."
-        }
-
-        if (state.region.isBlank()) {
-            errors["region"] = "Mkoa unahitajika (Region is required)."
-        }
-
-        if (state.district.isBlank()) {
-            errors["district"] = "Wilaya inahitajika (District is required)."
-        }
-
-        if (state.mtaa.trim().isBlank()) {
-            errors["mtaa"] = "Mtaa unahitajika (Mtaa / Neighborhood is required)."
-        }
-
-        val distance = state.distanceFromRoad.trim().toDoubleOrNull()
-        if (distance == null || distance < 0) {
-            errors["distanceFromRoad"] = "Weka umbali sahihi kutoka barabara kuu (mita 0 au zaidi)."
         }
 
         val priceVal = state.price.trim().replace(",", "").toDoubleOrNull()
@@ -121,6 +113,31 @@ class PostRoomViewModel(
     }
 
     fun validateStep2(): Boolean {
+        val state = _uiState.value
+        val errors = mutableMapOf<String, String>()
+
+        if (state.region.isBlank()) {
+            errors["region"] = "Mkoa unahitajika (Region is required)."
+        }
+
+        if (state.district.isBlank()) {
+            errors["district"] = "Wilaya inahitajika (District is required)."
+        }
+
+        if (state.mtaa.trim().isBlank()) {
+            errors["mtaa"] = "Mtaa unahitajika (Mtaa / Neighborhood is required)."
+        }
+
+        val distance = state.distanceFromRoad.trim().toDoubleOrNull()
+        if (distance == null || distance < 0) {
+            errors["distanceFromRoad"] = "Weka umbali sahihi kutoka barabara kuu (mita 0 au zaidi)."
+        }
+
+        _uiState.value = _uiState.value.copy(step1Errors = state.step1Errors + errors)
+        return errors.isEmpty()
+    }
+
+    fun validateStep3(): Boolean {
         val state = _uiState.value
         val errors = mutableMapOf<String, String>()
 
@@ -1043,7 +1060,14 @@ class PostRoomViewModel(
         // Validate Step 2
         if (!validateStep2()) {
             _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
-            onError("Tafadhali jaza sifa zote za lazima za nyumba kwenye Hatua ya 2.")
+            onError("Tafadhali jaza mahali mali ilipo kwenye Hatua ya 2.")
+            return
+        }
+
+        // Validate Step 3
+        if (!validateStep3()) {
+            _uiState.value = _uiState.value.copy(currentStep = 3, showValidationErrors = true)
+            onError("Tafadhali jaza sifa zote za lazima za nyumba kwenye Hatua ya 3.")
             return
         }
 

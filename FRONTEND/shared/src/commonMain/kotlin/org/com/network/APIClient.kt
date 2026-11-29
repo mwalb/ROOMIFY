@@ -81,9 +81,9 @@ object ApiClient {
     val client = HttpClient {
 
         install(io.ktor.client.plugins.HttpTimeout) {
-            requestTimeoutMillis = 15000
-            connectTimeoutMillis = 10000
-            socketTimeoutMillis = 15000
+            requestTimeoutMillis = 60000
+            connectTimeoutMillis = 30000
+            socketTimeoutMillis = 60000
         }
 
         install(ContentNegotiation) {
@@ -94,6 +94,7 @@ object ApiClient {
                     isLenient = true
                     encodeDefaults = true
                     explicitNulls = false
+                    coerceInputValues = true
                 }
             )
         }

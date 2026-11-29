@@ -100,15 +100,13 @@ data class PropertyFormState(
     val viewingFee: String = "", // in TZS
     val ownerAuthorized: Boolean = false,
 
-    // Step 2: Dynamic Category Constraints
-    // A. Single Room
+    // Step 3: Dynamic Category Constraints
     val singleRoomSharedToiletRatio: String? = null,
     val singleRoomElectricity: String? = null,
     val singleRoomWaterSource: String? = null,
     val singleRoomGateCurfew: String? = null,
     val singleRoomLandlordOnPremises: Boolean? = null,
 
-    // B. Self-Contained
     val selfContainedIndependentLuku: Boolean? = null,
     val selfContainedTilesAndGypsum: Boolean? = null,
     val selfContainedWardrobe: Boolean? = null,
@@ -116,14 +114,12 @@ data class PropertyFormState(
     val selfContainedIsFenced: Boolean? = null,
     val selfContainedParking: Boolean? = null,
 
-    // C. Room & Sitting Room
     val roomSittingIndependentLuku: Boolean? = null,
     val roomSittingSeparateKitchen: Boolean? = null,
     val roomSittingToiletsCount: String = "1",
     val roomSittingIsFenced: Boolean? = null,
     val roomSittingParking: Boolean? = null,
 
-    // D. Apartment
     val apartmentBedrooms: String = "2",
     val apartmentBathrooms: String = "1",
     val apartmentFurnishing: String? = null,
@@ -132,7 +128,6 @@ data class PropertyFormState(
     val apartmentSecurity: Boolean? = null,
     val apartmentAirConditioning: Boolean? = null,
 
-    // E. House
     val houseBedrooms: String = "3",
     val houseMasterBedrooms: String = "1",
     val houseIsStandalone: Boolean? = null,
@@ -140,7 +135,6 @@ data class PropertyFormState(
     val houseParkingCapacity: String = "2",
     val houseIndependentLuku: Boolean? = null,
 
-    // F. Office / Frame
     val officeSpaceType: String? = null,
     val officeElectricityPhase: String? = null,
     val officeFacesMainRoad: Boolean? = null,
@@ -173,7 +167,7 @@ data class PropertyFormState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
 
-    // Building Mode (Preserved)
+    // Building Mode
     val numFloors: String = "1",
     val floorConfigs: List<FloorConfig> = listOf(FloorConfig(floorNumber = 1, numRooms = 10, startRoomNumber = 101)),
     val roomTemplates: List<RoomTemplate> = listOf(
@@ -261,7 +255,7 @@ fun PostRoom(
     onOwnerAuthorizedChanged: (Boolean) -> Unit = {},
     onStepChanged: (Int) -> Unit = {},
 
-    // Dynamic Step 2 Actions
+    // Dynamic Actions
     onSingleRoomSharedToiletRatio: (String) -> Unit = {},
     onSingleRoomElectricity: (String) -> Unit = {},
     onSingleRoomWaterSource: (String) -> Unit = {},
@@ -311,6 +305,18 @@ fun PostRoom(
         onResult = { onImagesSelected(it) }
     )
 
+    val videoPicker = rememberFilePickerLauncher(
+        type = FilePickerFileType.Video,
+        selectionMode = FilePickerSelectionMode.Single,
+        onResult = { files -> files.firstOrNull()?.let { onVideoSelected(it) } }
+    )
+
+    val contractPicker = rememberFilePickerLauncher(
+        type = FilePickerFileType.All,
+        selectionMode = FilePickerSelectionMode.Single,
+        onResult = { files -> files.firstOrNull()?.let { onContractSelected(it) } }
+    )
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -336,11 +342,11 @@ fun PostRoom(
             // Header
             WizardHeader(
                 currentStep = state.currentStep,
-                totalSteps = 2,
+                totalSteps = 4,
                 category = state.category,
                 onBack = {
                     if (state.currentStep > 1) {
-                        onStepChanged(1)
+                        onStepChanged(state.currentStep - 1)
                     } else {
                         onBack()
                     }
@@ -348,7 +354,7 @@ fun PostRoom(
             )
 
             // Step Progress Bar
-            WizardProgressBar(currentStep = state.currentStep)
+            WizardProgressBar(currentStep = state.currentStep, totalSteps = 4)
 
             // Content Area
             Column(
@@ -389,27 +395,33 @@ fun PostRoom(
                     }
                 }
 
-                if (state.currentStep == 1) {
-                    Step1GeneralInfo(
+                when (state.currentStep) {
+                    1 -> Step1BasicInfo(
                         state = state,
                         isExpanded = isExpanded,
                         onCategorySelected = onCategorySelected,
-                        onRegionSelected = onRegionSelected,
-                        onDistrictSelected = onDistrictSelected,
-                        onMtaaSelected = onMtaaSelected,
-                        onDistanceFromRoadChanged = onDistanceFromRoadChanged,
                         onPriceChange = onPriceChange,
                         onAdvanceMonthsSelected = onAdvanceMonthsSelected,
                         onHasViewingFeeChanged = onHasViewingFeeChanged,
                         onViewingFeeChanged = onViewingFeeChanged,
-                        onContactPhoneChange = onContactPhoneChange,
                         onTitleChange = onTitleChange,
-                        onDescriptionChange = onDescriptionChange,
-                        onAddImages = { imagesPicker.launch() },
                         onOwnerAuthorizedChanged = onOwnerAuthorizedChanged
                     )
-                } else {
-                    Step2DynamicDetails(
+
+                    2 -> Step2LocationInfo(
+                        state = state,
+                        isExpanded = isExpanded,
+                        onRegionSelected = onRegionSelected,
+                        onDistrictSelected = onDistrictSelected,
+                        onMtaaSelected = onMtaaSelected,
+                        onDistanceFromRoadChanged = onDistanceFromRoadChanged,
+                        onLocationSelected = onLocationSelected,
+                        onLatitudeChange = onLatitudeChange,
+                        onLongitudeChange = onLongitudeChange,
+                        onManualAddressChange = onManualAddressChange
+                    )
+
+                    3 -> Step3DynamicDetails(
                         state = state,
                         isExpanded = isExpanded,
                         onChangeCategory = { onStepChanged(1) },
@@ -448,6 +460,15 @@ fun PostRoom(
                         onOfficePrivateToilet = onOfficePrivateToilet,
                         onOfficePriceIncludesTax = onOfficePriceIncludesTax
                     )
+
+                    else -> Step4MediaAndRules(
+                        state = state,
+                        isExpanded = isExpanded,
+                        onAddImages = { imagesPicker.launch() },
+                        onAddVideo = { videoPicker.launch() },
+                        onAddContract = { contractPicker.launch() },
+                        onRulesChange = onRulesChange
+                    )
                 }
 
                 Spacer(Modifier.height(32.dp))
@@ -456,16 +477,19 @@ fun PostRoom(
             // Footer Navigation Bar
             WizardFooter(
                 currentStep = state.currentStep,
+                totalSteps = 4,
                 isSubmitting = state.isSubmitting,
                 onPrevious = {
                     if (state.currentStep > 1) {
-                        onStepChanged(1)
+                        onStepChanged(state.currentStep - 1)
                     } else {
                         onBack()
                     }
                 },
                 onNext = {
-                    onStepChanged(2)
+                    if (state.currentStep < 4) {
+                        onStepChanged(state.currentStep + 1)
+                    }
                 },
                 onSubmit = onSubmit
             )
@@ -520,10 +544,24 @@ fun PostRoom(
 @Composable
 private fun WizardHeader(
     currentStep: Int,
-    totalSteps: Int,
+    totalSteps: Int = 4,
     category: String,
     onBack: () -> Unit
 ) {
+    val stepTitle = when (currentStep) {
+        1 -> "Chapisha Mali (Post Property)"
+        2 -> "Mahali Ilipo Nyumba (Location)"
+        3 -> "Sifa za $category"
+        else -> "Picha & Masharti (Media & Rules)"
+    }
+
+    val stepSubtitle = when (currentStep) {
+        1 -> "Hatua ya 1 kati ya 4: Taarifa za Msingi & Kodi"
+        2 -> "Hatua ya 2 kati ya 4: Mahali Ilipo & Ramani"
+        3 -> "Hatua ya 3 kati ya 4: Sifa Maalum & Muhtasari"
+        else -> "Hatua ya 4 kati ya 4: Picha za Mali & Masharti"
+    }
+
     Surface(
         color = PrimaryNavy,
         modifier = Modifier.fillMaxWidth()
@@ -547,13 +585,13 @@ private fun WizardHeader(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (currentStep == 1) "Chapisha Mali (Post Property)" else "Sifa za $category",
+                    text = stepTitle,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
                 Text(
-                    text = if (currentStep == 1) "Hatua ya 1 kati ya 2: Taarifa za Msingi" else "Hatua ya 2 kati ya 2: Sifa Maalum & Muhtasari",
+                    text = stepSubtitle,
                     fontSize = 12.sp,
                     color = Color.White.copy(alpha = 0.8f)
                 )
@@ -576,9 +614,10 @@ private fun WizardHeader(
 }
 
 @Composable
-private fun WizardProgressBar(currentStep: Int) {
+private fun WizardProgressBar(currentStep: Int, totalSteps: Int = 4) {
+    val targetProgress = (currentStep.coerceIn(1, totalSteps)) / totalSteps.toFloat()
     val progress by animateFloatAsState(
-        targetValue = if (currentStep == 1) 0.5f else 1.0f,
+        targetValue = targetProgress,
         animationSpec = tween(400)
     )
 
@@ -591,26 +630,19 @@ private fun WizardProgressBar(currentStep: Int) {
 }
 
 // =============================================================================
-// STEP 1: GENERAL PROPERTY INFORMATION
+// STEP 1: BASIC INFORMATION & PRICING
 // =============================================================================
 
 @Composable
-private fun Step1GeneralInfo(
+private fun Step1BasicInfo(
     state: PropertyFormState,
     isExpanded: Boolean,
     onCategorySelected: (String) -> Unit,
-    onRegionSelected: (String) -> Unit,
-    onDistrictSelected: (String) -> Unit,
-    onMtaaSelected: (String) -> Unit,
-    onDistanceFromRoadChanged: (String) -> Unit,
     onPriceChange: (String) -> Unit,
     onAdvanceMonthsSelected: (Int) -> Unit,
     onHasViewingFeeChanged: (Boolean) -> Unit,
     onViewingFeeChanged: (String) -> Unit,
-    onContactPhoneChange: (String) -> Unit,
     onTitleChange: (String) -> Unit,
-    onDescriptionChange: (String) -> Unit,
-    onAddImages: () -> Unit,
     onOwnerAuthorizedChanged: (Boolean) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -623,7 +655,6 @@ private fun Step1GeneralInfo(
 
         Spacer(Modifier.height(12.dp))
 
-        // Grid of 6 Categories
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val rows = categoryList.chunked(if (isExpanded) 3 else 2)
             rows.forEach { rowCategories ->
@@ -653,9 +684,263 @@ private fun Step1GeneralInfo(
 
         Spacer(Modifier.height(28.dp))
 
-        // 2. LOCATION HIERARCHY
+        // 2. RENTAL INFORMATION (KODI YA MWEZI & ADVANCE)
         SectionTitle(
-            title = "2. Mahali Ilipo (Location Information)",
+            title = "2. Kodi na Muda wa Malipo (Rental Information)",
+            subtitle = "Weka kodi ya mwezi kwa Shilingi za Kitanzania (TZS) na miezi inayotakiwa mbele",
+            icon = Icons.Rounded.Payments
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = state.price,
+            onValueChange = onPriceChange,
+            label = { Text("Kodi ya Mwezi (Monthly Rent in TZS)") },
+            placeholder = { Text("Mfano: 150000, 250000, 500000...") },
+            leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            isError = state.showValidationErrors && state.step1Errors.containsKey("price"),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = PrimaryNavy,
+                focusedLabelColor = PrimaryNavy
+            )
+        )
+
+        val numericPrice = state.price.toDoubleOrNull() ?: 0.0
+        if (numericPrice > 0) {
+            Spacer(Modifier.height(6.dp))
+            val formatted = numericPrice.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
+            Text(
+                text = "Kodi: $formatted TZS / mwezi",
+                color = SuccessGreen,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+        }
+
+        if (state.showValidationErrors && state.step1Errors.containsKey("price")) {
+            ValidationErrorText(state.step1Errors["price"]!!)
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = "Muda wa Advance Unaotakiwa (Advance Payment Duration):",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextDark
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            listOf(1 to "Mwezi 1", 3 to "Miezi 3", 6 to "Miezi 6", 12 to "Miezi 12").forEach { (months, label) ->
+                val isSelected = state.advanceMonths == months
+                Surface(
+                    onClick = { onAdvanceMonthsSelected(months) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isSelected) PrimaryNavy else Color(0xFFF1F5F9),
+                    border = BorderStroke(1.5.dp, if (isSelected) PrimaryNavy else BorderMuted),
+                    modifier = Modifier.weight(1f).height(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = label,
+                            color = if (isSelected) Color.White else TextDark,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+
+        // 3. DALALI VIEWING FEE
+        SectionTitle(
+            title = "3. Ada ya Kuona Nyumba (Dalali Viewing Fee)",
+            subtitle = "Je, mpangaji anapaswa kulipa ada ya kumuwezesha kuona nyumba hii?",
+            icon = Icons.Rounded.MonetizationOn
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                onClick = { onHasViewingFeeChanged(true) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (state.hasViewingFee == true) PrimaryNavy else Color(0xFFF1F5F9),
+                border = BorderStroke(1.5.dp, if (state.hasViewingFee == true) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(46.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        null,
+                        tint = if (state.hasViewingFee == true) Color.White else TextMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Ndiyo (Inalipiwa)",
+                        color = if (state.hasViewingFee == true) Color.White else TextDark,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+
+            Surface(
+                onClick = { onHasViewingFeeChanged(false) },
+                shape = RoundedCornerShape(10.dp),
+                color = if (state.hasViewingFee == false) PrimaryNavy else Color(0xFFF1F5F9),
+                border = BorderStroke(1.5.dp, if (state.hasViewingFee == false) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(46.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        null,
+                        tint = if (state.hasViewingFee == false) Color.White else TextMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Hapana (Bure / Direct)",
+                        color = if (state.hasViewingFee == false) Color.White else TextDark,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = state.hasViewingFee == true,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                OutlinedTextField(
+                    value = state.viewingFee,
+                    onValueChange = onViewingFeeChanged,
+                    label = { Text("Kiasi cha Ada ya Kuona (Viewing Fee in TZS)") },
+                    placeholder = { Text("Mfano: 10000, 15000, 20000...") },
+                    leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = state.showValidationErrors && state.step1Errors.containsKey("viewingFee"),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (state.showValidationErrors && state.step1Errors.containsKey("viewingFee")) {
+                    ValidationErrorText(state.step1Errors["viewingFee"]!!)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+
+        // 4. TITLE & AUTHORIZATION
+        SectionTitle(
+            title = "4. Kichwa & Idhini (Title & Declaration)",
+            subtitle = "Weka kichwa cha tangazo na thibitisha idhini ya kutangaza nyumba",
+            icon = Icons.Rounded.VerifiedUser
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = state.title,
+            onValueChange = onTitleChange,
+            label = { Text("Kichwa cha Tangazo (Title - Hiari/Optional)") },
+            placeholder = { Text("Mfano: ${state.category} Nzuri ya Kisasa...") },
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (state.ownerAuthorized) Color(0xFFF0FDF4) else Color(0xFFFFFBEB),
+            border = BorderStroke(
+                1.5.dp,
+                if (state.ownerAuthorized) SuccessGreen else if (state.showValidationErrors && state.step1Errors.containsKey("ownerAuthorized")) Color(0xFFDC2626) else AccentGold
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOwnerAuthorizedChanged(!state.ownerAuthorized) }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Checkbox(
+                    checked = state.ownerAuthorized,
+                    onCheckedChange = { onOwnerAuthorizedChanged(it) },
+                    colors = CheckboxDefaults.colors(checkedColor = PrimaryNavy)
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Tamko la Idhini ya Mmiliki (Owner Authorization Declaration)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDark
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Nathibitisha na kutamka kuwa nina idhini halali kutoka kwa mmiliki wa nyumba au mimi ni mmiliki halali wa mali hii kuitangaza na kuipangisha kupitia mfumo wa ROOMIFY.",
+                        fontSize = 12.sp,
+                        color = TextMuted,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        }
+
+        if (state.showValidationErrors && state.step1Errors.containsKey("ownerAuthorized")) {
+            ValidationErrorText(state.step1Errors["ownerAuthorized"]!!)
+        }
+    }
+}
+
+// =============================================================================
+// STEP 2: LOCATION & MAP PICKER
+// =============================================================================
+
+@Composable
+private fun Step2LocationInfo(
+    state: PropertyFormState,
+    isExpanded: Boolean,
+    onRegionSelected: (String) -> Unit,
+    onDistrictSelected: (String) -> Unit,
+    onMtaaSelected: (String) -> Unit,
+    onDistanceFromRoadChanged: (String) -> Unit,
+    onLocationSelected: (AddressResult) -> Unit,
+    onLatitudeChange: (String) -> Unit,
+    onLongitudeChange: (String) -> Unit,
+    onManualAddressChange: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionTitle(
+            title = "1. Mahali Ilipo (Location Hierarchy)",
             subtitle = "Muundo wa kijiografia: Mkoa → Wilaya → Mtaa / Eneo",
             icon = Icons.Rounded.LocationOn
         )
@@ -681,7 +966,7 @@ private fun Step1GeneralInfo(
 
         Spacer(Modifier.height(14.dp))
 
-        // District (Wilaya) Dropdown - dependent on Region
+        // District (Wilaya) Dropdown
         val districts = remember(state.region) {
             if (state.region.isNotBlank()) TanzaniaLocations.getDistricts(state.region) else emptyList()
         }
@@ -703,7 +988,7 @@ private fun Step1GeneralInfo(
 
         Spacer(Modifier.height(14.dp))
 
-        // Mtaa / Neighborhood Selection / Input
+        // Mtaa / Neighborhood
         val suggestedMtaa = remember(state.district) {
             if (state.district.isNotBlank()) TanzaniaLocations.getMtaaList(state.district) else emptyList()
         }
@@ -723,7 +1008,6 @@ private fun Step1GeneralInfo(
             )
         )
 
-        // Mtaa suggestions chips
         if (suggestedMtaa.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -755,9 +1039,17 @@ private fun Step1GeneralInfo(
             ValidationErrorText(state.step1Errors["mtaa"]!!)
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(28.dp))
 
-        // MAP LOCATION SELECTION
+        // 2. MAP LOCATION SELECTION
+        SectionTitle(
+            title = "2. Teua Eneo Kwenye Ramani (Select Location on Map)",
+            subtitle = "Bofya kwenye ramani au tumia GPS kuteua mahali halisi nyumba ilipo",
+            icon = Icons.Rounded.Map
+        )
+
+        Spacer(Modifier.height(12.dp))
+
         var showMapModal by remember { mutableStateOf(false) }
 
         Surface(
@@ -767,13 +1059,6 @@ private fun Step1GeneralInfo(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Teua Eneo Kwenye Ramani (Select Location on Map)",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryNavy
-                )
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -891,7 +1176,6 @@ private fun Step1GeneralInfo(
             )
         )
 
-        // Quick distance helper chips
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("0 (Barabarani)", "50m", "100m", "200m", "500m").forEach { chip ->
@@ -908,279 +1192,15 @@ private fun Step1GeneralInfo(
         if (state.showValidationErrors && state.step1Errors.containsKey("distanceFromRoad")) {
             ValidationErrorText(state.step1Errors["distanceFromRoad"]!!)
         }
-
-        Spacer(Modifier.height(28.dp))
-
-        // 4. RENTAL INFORMATION (KODI YA MWEZI & ADVANCE)
-        SectionTitle(
-            title = "4. Kodi na Muda wa Malipo (Rental Information)",
-            subtitle = "Weka kodi ya mwezi kwa Shilingi za Kitanzania (TZS) na miezi inayotakiwa mbele",
-            icon = Icons.Rounded.Payments
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = state.price,
-            onValueChange = onPriceChange,
-            label = { Text("Kodi ya Mwezi (Monthly Rent in TZS)") },
-            placeholder = { Text("Mfano: 150000, 250000, 500000...") },
-            leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            isError = state.showValidationErrors && state.step1Errors.containsKey("price"),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = PrimaryNavy,
-                focusedLabelColor = PrimaryNavy
-            )
-        )
-
-        // Formatted Preview
-        val numericPrice = state.price.toDoubleOrNull() ?: 0.0
-        if (numericPrice > 0) {
-            Spacer(Modifier.height(6.dp))
-            val formatted = numericPrice.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
-            Text(
-                text = "Kodi: $formatted TZS / mwezi",
-                color = SuccessGreen,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            )
-        }
-
-        if (state.showValidationErrors && state.step1Errors.containsKey("price")) {
-            ValidationErrorText(state.step1Errors["price"]!!)
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Advance Payment Duration
-        Text(
-            text = "Muda wa Advance Unaotakiwa (Advance Payment Duration):",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextDark
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            listOf(1 to "Mwezi 1", 3 to "Miezi 3", 6 to "Miezi 6", 12 to "Miezi 12").forEach { (months, label) ->
-                val isSelected = state.advanceMonths == months
-                Surface(
-                    onClick = { onAdvanceMonthsSelected(months) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) PrimaryNavy else Color(0xFFF1F5F9),
-                    border = BorderStroke(1.5.dp, if (isSelected) PrimaryNavy else BorderMuted),
-                    modifier = Modifier.weight(1f).height(44.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = label,
-                            color = if (isSelected) Color.White else TextDark,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(28.dp))
-
-        // 5. DALALI VIEWING FEE
-        SectionTitle(
-            title = "5. Ada ya Kuona Nyumba (Dalali Viewing Fee)",
-            subtitle = "Je, mpangaji anapaswa kulipa ada ya kumuwezesha kuona nyumba hii?",
-            icon = Icons.Rounded.MonetizationOn
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Yes option
-            Surface(
-                onClick = { onHasViewingFeeChanged(true) },
-                shape = RoundedCornerShape(10.dp),
-                color = if (state.hasViewingFee == true) PrimaryNavy else Color(0xFFF1F5F9),
-                border = BorderStroke(1.5.dp, if (state.hasViewingFee == true) PrimaryNavy else BorderMuted),
-                modifier = Modifier.weight(1f).height(46.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.Check,
-                        null,
-                        tint = if (state.hasViewingFee == true) Color.White else TextMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Ndiyo (Inalipiwa)",
-                        color = if (state.hasViewingFee == true) Color.White else TextDark,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-
-            // No option
-            Surface(
-                onClick = { onHasViewingFeeChanged(false) },
-                shape = RoundedCornerShape(10.dp),
-                color = if (state.hasViewingFee == false) PrimaryNavy else Color(0xFFF1F5F9),
-                border = BorderStroke(1.5.dp, if (state.hasViewingFee == false) PrimaryNavy else BorderMuted),
-                modifier = Modifier.weight(1f).height(46.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        null,
-                        tint = if (state.hasViewingFee == false) Color.White else TextMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Hapana (Bure / Direct)",
-                        color = if (state.hasViewingFee == false) Color.White else TextDark,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
-                }
-            }
-        }
-
-        // Conditional Viewing Fee Amount Field
-        AnimatedVisibility(
-            visible = state.hasViewingFee == true,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
-                OutlinedTextField(
-                    value = state.viewingFee,
-                    onValueChange = onViewingFeeChanged,
-                    label = { Text("Kiasi cha Ada ya Kuona (Viewing Fee in TZS)") },
-                    placeholder = { Text("Mfano: 10000, 15000, 20000...") },
-                    leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = state.showValidationErrors && state.step1Errors.containsKey("viewingFee"),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (state.showValidationErrors && state.step1Errors.containsKey("viewingFee")) {
-                    ValidationErrorText(state.step1Errors["viewingFee"]!!)
-                }
-            }
-        }
-
-        Spacer(Modifier.height(28.dp))
-
-        // 6. PROPERTY PHOTOS & OPTIONAL TITLE
-        SectionTitle(
-            title = "6. Picha za Mali (Property Photos)",
-            subtitle = "Weka picha za chumba/nyumba ili wateja waone muonekano halisi",
-            icon = Icons.Rounded.AddPhotoAlternate
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = state.title,
-            onValueChange = onTitleChange,
-            label = { Text("Kichwa cha Tangazo (Title - Hiari/Optional)") },
-            placeholder = { Text("Mfano: ${state.category} Nzuri ya Kisasa...") },
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        // Photo Picker Button
-        Button(
-            onClick = onAddImages,
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F9), contentColor = PrimaryNavy),
-            border = BorderStroke(1.dp, BorderMuted),
-            modifier = Modifier.fillMaxWidth().height(48.dp)
-        ) {
-            Icon(Icons.Rounded.AddPhotoAlternate, null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = if (state.images.isNotEmpty() || state.existingImages.isNotEmpty())
-                    "Picha Zilizochaguliwa (${state.images.size + state.existingImages.size}) - Bofya kuongeza"
-                else "Chagua Picha za Mali (Select Photos)",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp
-            )
-        }
-
-        Spacer(Modifier.height(28.dp))
-
-        // 7. OWNER AUTHORIZATION CONFIRMATION
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (state.ownerAuthorized) Color(0xFFF0FDF4) else Color(0xFFFFFBEB),
-            border = BorderStroke(
-                1.5.dp,
-                if (state.ownerAuthorized) SuccessGreen else if (state.showValidationErrors && state.step1Errors.containsKey("ownerAuthorized")) Color(0xFFDC2626) else AccentGold
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOwnerAuthorizedChanged(!state.ownerAuthorized) }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Checkbox(
-                    checked = state.ownerAuthorized,
-                    onCheckedChange = { onOwnerAuthorizedChanged(it) },
-                    colors = CheckboxDefaults.colors(checkedColor = PrimaryNavy)
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Tamko la Idhini ya Mmiliki (Owner Authorization Declaration)",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextDark
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Nathibitisha na kutamka kuwa nina idhini halali kutoka kwa mmiliki wa nyumba au mimi ni mmiliki halali wa mali hii kuitangaza na kuipangisha kupitia mfumo wa ROOMIFY.",
-                        fontSize = 12.sp,
-                        color = TextMuted,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-        }
-
-        if (state.showValidationErrors && state.step1Errors.containsKey("ownerAuthorized")) {
-            ValidationErrorText(state.step1Errors["ownerAuthorized"]!!)
-        }
     }
 }
 
 // =============================================================================
-// STEP 2: DYNAMIC CATEGORY-SPECIFIC INFORMATION
+// STEP 3: DYNAMIC CATEGORY-SPECIFIC DETAILS
 // =============================================================================
 
 @Composable
-private fun Step2DynamicDetails(
+private fun Step3DynamicDetails(
     state: PropertyFormState,
     isExpanded: Boolean,
     onChangeCategory: () -> Unit,
@@ -1220,7 +1240,6 @@ private fun Step2DynamicDetails(
     onOfficePriceIncludesTax: (Boolean) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Active Category Banner
         Surface(
             color = Color(0xFFEEF2FF),
             shape = RoundedCornerShape(14.dp),
@@ -1270,7 +1289,6 @@ private fun Step2DynamicDetails(
 
         Spacer(Modifier.height(24.dp))
 
-        // DYNAMIC FIELDS BY CATEGORY
         when (state.category) {
             "Single Room" -> {
                 SingleRoomFields(
@@ -1345,8 +1363,116 @@ private fun Step2DynamicDetails(
 
         Spacer(Modifier.height(32.dp))
 
-        // PROPERTY SUMMARY CARD
         PropertySummaryCard(state = state)
+    }
+}
+
+// =============================================================================
+// STEP 4: MEDIA & HOUSE RULES
+// =============================================================================
+
+@Composable
+private fun Step4MediaAndRules(
+    state: PropertyFormState,
+    isExpanded: Boolean,
+    onAddImages: () -> Unit,
+    onAddVideo: () -> Unit,
+    onAddContract: () -> Unit,
+    onRulesChange: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionTitle(
+            title = "1. Picha za Mali (Property Photos)",
+            subtitle = "Weka picha za chumba/nyumba ili wateja waone muonekano halisi",
+            icon = Icons.Rounded.AddPhotoAlternate
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Button(
+            onClick = onAddImages,
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F9), contentColor = PrimaryNavy),
+            border = BorderStroke(1.dp, BorderMuted),
+            modifier = Modifier.fillMaxWidth().height(48.dp)
+        ) {
+            Icon(Icons.Rounded.AddPhotoAlternate, null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (state.images.isNotEmpty() || state.existingImages.isNotEmpty())
+                    "Picha Zilizochaguliwa (${state.images.size + state.existingImages.size}) - Bofya kuongeza"
+                else "Chagua Picha za Mali (Select Photos)",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp
+            )
+        }
+
+        Spacer(Modifier.height(28.dp))
+
+        SectionTitle(
+            title = "2. Video & Mkataba wa Ziada (Optional Video & Lease Contract)",
+            subtitle = "Weka video fupi ya mazingira au mkataba wa mfano kama upo",
+            icon = Icons.Rounded.Videocam
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = onAddVideo,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, BorderMuted),
+                modifier = Modifier.weight(1f).height(46.dp)
+            ) {
+                Icon(Icons.Rounded.Videocam, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (state.videoSelected || !state.existingVideo.isNullOrBlank()) "Video Imechaguliwa ✓" else "+ Ongeza Video",
+                    fontSize = 12.sp,
+                    color = PrimaryNavy,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            OutlinedButton(
+                onClick = onAddContract,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, BorderMuted),
+                modifier = Modifier.weight(1f).height(46.dp)
+            ) {
+                Icon(Icons.Rounded.Description, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (state.contractSelected || !state.existingContract.isNullOrBlank()) "Mkataba Umechaguliwa ✓" else "+ Ongeza Mkataba",
+                    fontSize = 12.sp,
+                    color = PrimaryNavy,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+
+        SectionTitle(
+            title = "3. Masharti & Mwongozo (House Rules & Guidelines)",
+            subtitle = "Weka masharti ya nyumba kama muda wa usiku, wanyama, au kelele",
+            icon = Icons.Rounded.Rule
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = state.rules,
+            onValueChange = onRulesChange,
+            label = { Text("Masharti ya Nyumba (House Rules - Hiari/Optional)") },
+            placeholder = { Text("Mfano: Hakuna wanyama wa kufugwa, geti linafungwa saa 5 usiku...") },
+            minLines = 3,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -1364,7 +1490,6 @@ private fun SingleRoomFields(
     onLandlordOnPremises: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        // Shared toilet ratio
         ChipSelectionGroup(
             title = "Uwiano wa Choo cha Pamoja (Shared Toilet Ratio)",
             subtitle = "Idadi ya vyumba vinavyotumia choo kimoja",
@@ -1375,7 +1500,6 @@ private fun SingleRoomFields(
             errorMessage = state.step2Errors["singleRoomSharedToiletRatio"]
         )
 
-        // Electricity arrangement
         ChipSelectionGroup(
             title = "Mpangilio wa Umeme (Electricity Arrangement)",
             subtitle = "Shared LUKU (kuchangia) au Sabumita ya ndani",
@@ -1386,7 +1510,6 @@ private fun SingleRoomFields(
             errorMessage = state.step2Errors["singleRoomElectricity"]
         )
 
-        // Water source
         ChipSelectionGroup(
             title = "Chanzo cha Maji (Water Source)",
             subtitle = "Maji yanayopatikana eneo hili",
@@ -1397,7 +1520,6 @@ private fun SingleRoomFields(
             errorMessage = state.step2Errors["singleRoomWaterSource"]
         )
 
-        // Gate curfew
         ChipSelectionGroup(
             title = "Muda wa Kufunga Geti (Gate Curfew)",
             subtitle = "Muda wa mwisho wa kuingia au kama hakuna curfew",
@@ -1408,10 +1530,9 @@ private fun SingleRoomFields(
             errorMessage = state.step2Errors["singleRoomGateCurfew"]
         )
 
-        // Landlord resides on premises
         BooleanChoiceField(
-            title = "Je, Mwenye Nyumba anaishi hapa? (Landlord on-site)",
-            subtitle = "Kama mwenye nyumba anakaa katika compound moja",
+            title = "Mwenye Nyumba Anaishi Hapo (Landlord Resides on Premises)",
+            subtitle = "Kama mwenye nyumba anaishi kwenye uwanja huo huo",
             value = state.singleRoomLandlordOnPremises,
             onChange = onLandlordOnPremises,
             isError = state.showValidationErrors && state.step2Errors.containsKey("singleRoomLandlordOnPremises"),
@@ -1432,8 +1553,8 @@ private fun SelfContainedFields(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         BooleanChoiceField(
-            title = "LUKU ya Kujitegemea (Independent LUKU)",
-            subtitle = "Mita ya umeme ya pekee kwa chumba hiki",
+            title = "LUKU ya Kujitegemea (Independent Meter)",
+            subtitle = "Mpangaji ana mita yake pekee ya umeme",
             value = state.selfContainedIndependentLuku,
             onChange = onIndependentLuku,
             isError = state.showValidationErrors && state.step2Errors.containsKey("selfContainedIndependentLuku"),
@@ -1441,8 +1562,8 @@ private fun SelfContainedFields(
         )
 
         BooleanChoiceField(
-            title = "Tiles na Gypsum (Tiles & Gypsum Finishing)",
-            subtitle = "Sakafu ina tiles safi na daraja la gypsum",
+            title = "Sakata la Tiles na Gypsum Ceiling",
+            subtitle = "Chumba kina tiles chini na ceiling ya gypsum",
             value = state.selfContainedTilesAndGypsum,
             onChange = onTilesAndGypsum,
             isError = state.showValidationErrors && state.step2Errors.containsKey("selfContainedTilesAndGypsum"),
@@ -1450,8 +1571,8 @@ private fun SelfContainedFields(
         )
 
         BooleanChoiceField(
-            title = "Kabati la Nguo (Wardrobe Available)",
-            subtitle = "Kuna kabati la ukutani la nguo ndani ya chumba",
+            title = "Kabati la Nguo la Ndani (Built-in Wardrobe)",
+            subtitle = "Kuna kabati lililowekwa ukutani la kuhifadhia nguo",
             value = state.selfContainedWardrobe,
             onChange = onWardrobe,
             isError = state.showValidationErrors && state.step2Errors.containsKey("selfContainedWardrobe"),
@@ -1459,8 +1580,8 @@ private fun SelfContainedFields(
         )
 
         BooleanChoiceField(
-            title = "Akiba ya Maji (Water Backup / Simtank)",
-            subtitle = "Kuna tenki la kuhifadhia maji dharura",
+            title = "Akiba ya Maji / Simtank (Water Backup)",
+            subtitle = "Kuna tanki la akiba ya maji linapokata",
             value = state.selfContainedWaterBackup,
             onChange = onWaterBackup,
             isError = state.showValidationErrors && state.step2Errors.containsKey("selfContainedWaterBackup"),
@@ -1468,8 +1589,8 @@ private fun SelfContainedFields(
         )
 
         BooleanChoiceField(
-            title = "Uzio / Fensi (Property Fenced)",
-            subtitle = "Nyumba imezungushiwa ukuta na geti salama",
+            title = "Nyumba Ina Uzio / Fensi (Fenced Compound)",
+            subtitle = "Eneo lote limezungukwa na ukuta au fensi yenye geti",
             value = state.selfContainedIsFenced,
             onChange = onIsFenced,
             isError = state.showValidationErrors && state.step2Errors.containsKey("selfContainedIsFenced"),
@@ -1477,8 +1598,8 @@ private fun SelfContainedFields(
         )
 
         BooleanChoiceField(
-            title = "Eneo la Maegesho (Parking Available)",
-            subtitle = "Nafasi ya kupaki gari ndani ya uzio",
+            title = "Eneo la Maegesho ya Gari (Car Parking)",
+            subtitle = "Kuna nafasi salama ya kuegesha gari ndani ya uwanja",
             value = state.selfContainedParking,
             onChange = onParking,
             isError = state.showValidationErrors && state.step2Errors.containsKey("selfContainedParking"),
@@ -1498,8 +1619,8 @@ private fun RoomSittingFields(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         BooleanChoiceField(
-            title = "LUKU ya Kujitegemea (Independent LUKU)",
-            subtitle = "Mita binafsi ya umeme",
+            title = "LUKU ya Kujitegemea (Independent Meter)",
+            subtitle = "Mpangaji ana mita yake binafsi ya umeme",
             value = state.roomSittingIndependentLuku,
             onChange = onIndependentLuku,
             isError = state.showValidationErrors && state.step2Errors.containsKey("roomSittingIndependentLuku"),
@@ -1508,7 +1629,7 @@ private fun RoomSittingFields(
 
         BooleanChoiceField(
             title = "Jiko Lililojitegemea (Separate Kitchen)",
-            subtitle = "Chumba maalum cha jiko la kupikia",
+            subtitle = "Sebule na chumba vina jiko la pekee la ndani",
             value = state.roomSittingSeparateKitchen,
             onChange = onSeparateKitchen,
             isError = state.showValidationErrors && state.step2Errors.containsKey("roomSittingSeparateKitchen"),
@@ -1516,8 +1637,8 @@ private fun RoomSittingFields(
         )
 
         NumericCounterField(
-            title = "Idadi ya Vyoo (Number of Toilets)",
-            subtitle = "Jumla ya vyoo vilivyopo ndani ya nyumba",
+            title = "Idadi ya Vyoo / Bafu (Toilets / Bathrooms Count)",
+            subtitle = "Vyoo vilivyopo ndani ya sehemu hii ya mpangaji",
             value = state.roomSittingToiletsCount,
             minValue = 1,
             onChange = onToiletsCount,
@@ -1526,8 +1647,8 @@ private fun RoomSittingFields(
         )
 
         BooleanChoiceField(
-            title = "Uzio / Fensi (Property Fenced)",
-            subtitle = "Nyumba imezungushiwa ukuta na geti",
+            title = "Nyumba Ina Uzio / Fensi (Fenced Compound)",
+            subtitle = "Ukuta na geti la usalama kuzunguka uwanja",
             value = state.roomSittingIsFenced,
             onChange = onIsFenced,
             isError = state.showValidationErrors && state.step2Errors.containsKey("roomSittingIsFenced"),
@@ -1535,8 +1656,8 @@ private fun RoomSittingFields(
         )
 
         BooleanChoiceField(
-            title = "Eneo la Maegesho (Parking Available)",
-            subtitle = "Nafasi ya kupaki gari",
+            title = "Maegesho ya Gari (Car Parking Space)",
+            subtitle = "Eneo salama la kuegesha gari",
             value = state.roomSittingParking,
             onChange = onParking,
             isError = state.showValidationErrors && state.step2Errors.containsKey("roomSittingParking"),
@@ -1557,30 +1678,38 @@ private fun ApartmentFields(
     onAirConditioning: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        NumericCounterField(
-            title = "Idadi ya Vyumba vya Kulala (Bedrooms)",
-            subtitle = "Angalau chumba 1 cha kulala",
-            value = state.apartmentBedrooms,
-            minValue = 1,
-            onChange = onBedrooms,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentBedrooms"),
-            errorMessage = state.step2Errors["apartmentBedrooms"]
-        )
-
-        NumericCounterField(
-            title = "Idadi ya Bafu / Vyoo (Bathrooms)",
-            subtitle = "Angalau bafu 1",
-            value = state.apartmentBathrooms,
-            minValue = 1,
-            onChange = onBathrooms,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentBathrooms"),
-            errorMessage = state.step2Errors["apartmentBathrooms"]
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                NumericCounterField(
+                    title = "Vyumba vya Kulala (Bedrooms)",
+                    subtitle = "Jumla ya vyumba",
+                    value = state.apartmentBedrooms,
+                    minValue = 1,
+                    onChange = onBedrooms,
+                    isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentBedrooms"),
+                    errorMessage = state.step2Errors["apartmentBedrooms"]
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                NumericCounterField(
+                    title = "Vyoo na Bafu (Bathrooms)",
+                    subtitle = "Jumla ya vyoo/bafu",
+                    value = state.apartmentBathrooms,
+                    minValue = 1,
+                    onChange = onBathrooms,
+                    isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentBathrooms"),
+                    errorMessage = state.step2Errors["apartmentBathrooms"]
+                )
+            }
+        }
 
         ChipSelectionGroup(
             title = "Hali ya Samani (Furnishing Status)",
-            subtitle = "Kiwango cha samani zilizopo",
-            options = listOf("Furnished", "Semi-Furnished", "Unfurnished"),
+            subtitle = "Chagua kama fleti ina samani ndani au la",
+            options = listOf("Unfurnished (Bila Samani)", "Semi-Furnished (Kiasi)", "Fully Furnished (Kamilifu)"),
             selected = state.apartmentFurnishing,
             onSelect = onFurnishing,
             isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentFurnishing"),
@@ -1588,8 +1717,8 @@ private fun ApartmentFields(
         )
 
         BooleanChoiceField(
-            title = "Gharama za Huduma Zimejumuishwa (Service Charges Included)",
-            subtitle = "Ulinzi, usafi wa maeneo ya pamoja n.k.",
+            title = "Kodi Inajumuisha Service Charges (Service Charge Included)",
+            subtitle = "Gharama za usafi, ulinzi na taka zimejumuishwa",
             value = state.apartmentServiceCharges,
             onChange = onServiceCharges,
             isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentServiceCharges"),
@@ -1598,7 +1727,7 @@ private fun ApartmentFields(
 
         BooleanChoiceField(
             title = "Jenereta ya Dharura (Standby Generator)",
-            subtitle = "Umeme mbadala wakati wa kukatika",
+            subtitle = "Umeme unapokata kuna jenereta inayowaka kiotomatiki",
             value = state.apartmentGenerator,
             onChange = onGenerator,
             isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentGenerator"),
@@ -1606,8 +1735,8 @@ private fun ApartmentFields(
         )
 
         BooleanChoiceField(
-            title = "Ulinzi wa Saa 24 (Security Available)",
-            subtitle = "Walinzi / CCTV ulinzi kamili",
+            title = "Ulinzi wa Masaa 24 (24/7 Security Guard)",
+            subtitle = "Kuna mlinzi maalum na mfumo wa usalama wa mageti",
             value = state.apartmentSecurity,
             onChange = onSecurity,
             isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentSecurity"),
@@ -1616,7 +1745,7 @@ private fun ApartmentFields(
 
         BooleanChoiceField(
             title = "Viyoyozi (Air Conditioning - AC)",
-            subtitle = "Uwepo wa AC vyumbani na sebuleni",
+            subtitle = "Fleti ina viyoyozi vilivyofungwa vyumbani/sebuleni",
             value = state.apartmentAirConditioning,
             onChange = onAirConditioning,
             isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentAirConditioning"),
@@ -1636,29 +1765,37 @@ private fun HouseFields(
     onIndependentLuku: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        NumericCounterField(
-            title = "Idadi ya Vyumba vya Kulala (Total Bedrooms)",
-            subtitle = "Jumla ya vyumba vya kulala",
-            value = state.houseBedrooms,
-            minValue = 1,
-            onChange = onBedrooms,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("houseBedrooms"),
-            errorMessage = state.step2Errors["houseBedrooms"]
-        )
-
-        NumericCounterField(
-            title = "Vyumba vya Master (Master Bedrooms)",
-            subtitle = "Vyumba vyenye choo na bafu ndani",
-            value = state.houseMasterBedrooms,
-            minValue = 0,
-            onChange = onMasterBedrooms,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("houseMasterBedrooms"),
-            errorMessage = state.step2Errors["houseMasterBedrooms"]
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                NumericCounterField(
+                    title = "Jumla ya Vyumba (Total Bedrooms)",
+                    subtitle = "Vyumba vyote vya kulala",
+                    value = state.houseBedrooms,
+                    minValue = 1,
+                    onChange = onBedrooms,
+                    isError = state.showValidationErrors && state.step2Errors.containsKey("houseBedrooms"),
+                    errorMessage = state.step2Errors["houseBedrooms"]
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                NumericCounterField(
+                    title = "Vyumba vya Master (Master Bedrooms)",
+                    subtitle = "Vyumba vyenye choo ndani",
+                    value = state.houseMasterBedrooms,
+                    minValue = 0,
+                    onChange = onMasterBedrooms,
+                    isError = state.showValidationErrors && state.step2Errors.containsKey("houseMasterBedrooms"),
+                    errorMessage = state.step2Errors["houseMasterBedrooms"]
+                )
+            }
+        }
 
         BooleanChoiceField(
-            title = "Nyumba Inajitegemea Uani (Standalone House)",
-            subtitle = "Inajitegemea compound nzima bila majirani uani",
+            title = "Nyumba Inajitegemea Uani (Standalone Compound)",
+            subtitle = "Nyumba ya pekee kwenye uwanja bila wapangaji wengine",
             value = state.houseIsStandalone,
             onChange = onIsStandalone,
             isError = state.showValidationErrors && state.step2Errors.containsKey("houseIsStandalone"),
@@ -1666,8 +1803,8 @@ private fun HouseFields(
         )
 
         BooleanChoiceField(
-            title = "Chumba cha Mtumishi (Servant Quarter - SQ)",
-            subtitle = "Uwepo wa chumba cha ziada nje/pembeni",
+            title = "Nyumba ya Mtumishi /SQ (Servant Quarter)",
+            subtitle = "Kuna kibanda/nyumba ndogo ya pembeni ya mtumishi",
             value = state.houseServantQuarter,
             onChange = onServantQuarter,
             isError = state.showValidationErrors && state.step2Errors.containsKey("houseServantQuarter"),
@@ -1676,17 +1813,17 @@ private fun HouseFields(
 
         NumericCounterField(
             title = "Uwezo wa Maegesho ya Magari (Parking Capacity)",
-            subtitle = "Idadi ya magari yanayotoshea kwenye yadi",
+            subtitle = "Idadi ya mageti/magari yanayotosha uwanjani",
             value = state.houseParkingCapacity,
-            minValue = 0,
+            minValue = 1,
             onChange = onParkingCapacity,
             isError = state.showValidationErrors && state.step2Errors.containsKey("houseParkingCapacity"),
             errorMessage = state.step2Errors["houseParkingCapacity"]
         )
 
         BooleanChoiceField(
-            title = "LUKU ya Kujitegemea (Independent LUKU)",
-            subtitle = "Mita binafsi ya umeme ya nyumba nzima",
+            title = "LUKU ya Kujitegemea (Independent Meter)",
+            subtitle = "Mita ya umeme ya pekee kwa nyumba hii",
             value = state.houseIndependentLuku,
             onChange = onIndependentLuku,
             isError = state.showValidationErrors && state.step2Errors.containsKey("houseIndependentLuku"),
@@ -1796,7 +1933,6 @@ private fun PropertySummaryCard(state: PropertyFormState) {
             HorizontalDivider(color = BorderMuted)
             Spacer(Modifier.height(14.dp))
 
-            // Details rows
             SummaryRow(label = "Eneo / Mahali:", value = "${state.mtaa.ifBlank { "..." }}, ${state.district}, ${state.region}")
             SummaryRow(label = "Umbali Barabarani:", value = "${state.distanceFromRoad} mita kutoka barabara kuu")
 
@@ -1841,6 +1977,7 @@ private fun SummaryRow(
 @Composable
 private fun WizardFooter(
     currentStep: Int,
+    totalSteps: Int = 4,
     isSubmitting: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -1871,14 +2008,14 @@ private fun WizardFooter(
                 Spacer(Modifier.width(16.dp))
             }
 
-            if (currentStep == 1) {
+            if (currentStep < totalSteps) {
                 Button(
                     onClick = onNext,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
                     modifier = Modifier.height(48.dp).weight(1f)
                 ) {
-                    Text("ENDELEA (CONTINUE)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("ENDELEA (HATUA $currentStep/$totalSteps)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.Rounded.ArrowForward, null, modifier = Modifier.size(16.dp), tint = Color.White)
                 }
@@ -1951,16 +2088,13 @@ private fun CategoryCard(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) Color(0xFFEFF6FF) else Color(0xFFF8FAFC),
-        border = BorderStroke(
-            if (isSelected) 2.dp else 1.dp,
-            if (isSelected) PrimaryNavy else BorderMuted
-        ),
-        modifier = modifier.height(115.dp)
+        shape = RoundedCornerShape(12.dp),
+        color = if (isSelected) PrimaryNavy else Color(0xFFF8FAFC),
+        border = BorderStroke(1.5.dp, if (isSelected) PrimaryNavy else BorderMuted),
+        modifier = modifier.height(90.dp)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -1968,52 +2102,35 @@ private fun CategoryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isSelected) PrimaryNavy else Color(0xFFE2E8F0),
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            item.icon,
-                            null,
-                            tint = if (isSelected) Color.White else TextDark,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
+                Icon(
+                    item.icon,
+                    null,
+                    tint = if (isSelected) AccentGold else PrimaryNavy,
+                    modifier = Modifier.size(22.dp)
+                )
                 if (isSelected) {
                     Icon(
                         Icons.Rounded.CheckCircle,
                         null,
-                        tint = PrimaryNavy,
-                        modifier = Modifier.size(18.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
 
             Column {
                 Text(
-                    text = item.swahiliTitle,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    color = if (isSelected) PrimaryNavy else TextDark,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
                     text = item.title,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 11.sp,
-                    color = if (isSelected) PrimaryNavy else TextMuted,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = if (isSelected) Color.White else TextDark,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = item.subtitle,
-                    fontSize = 9.5.sp,
-                    color = TextMuted,
+                    text = item.swahiliTitle,
+                    fontSize = 10.sp,
+                    color = if (isSelected) Color.White.copy(alpha = 0.8f) else TextMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2034,33 +2151,31 @@ private fun DropdownSelector(
     isError: Boolean = false
 ) {
     Column {
-        Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextDark)
+        Text(text = label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
         Spacer(Modifier.height(6.dp))
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Box {
             Surface(
-                onClick = { if (enabled) onExpandChange(true) },
+                onClick = { if (enabled) onExpandChange(!isExpanded) },
                 shape = RoundedCornerShape(12.dp),
                 color = if (enabled) Color.White else Color(0xFFF1F5F9),
-                border = BorderStroke(
-                    1.dp,
-                    if (isError) Color(0xFFEF4444) else if (isExpanded) PrimaryNavy else BorderMuted
-                ),
+                border = BorderStroke(1.dp, if (isError) Color(0xFFEF4444) else BorderMuted),
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = selectedText,
-                        fontSize = 14.sp,
-                        color = if (enabled && selectedText != label && !selectedText.startsWith("Chagua")) TextDark else TextMuted
+                        color = if (enabled) TextDark else TextMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
                     )
                     Icon(
-                        Icons.Rounded.ArrowDropDown,
+                        if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                         null,
-                        tint = if (enabled) PrimaryNavy else TextMuted
+                        tint = TextMuted
                     )
                 }
             }
@@ -2068,11 +2183,11 @@ private fun DropdownSelector(
             DropdownMenu(
                 expanded = isExpanded,
                 onDismissRequest = { onExpandChange(false) },
-                modifier = Modifier.fillMaxWidth(0.85f).heightIn(max = 280.dp)
+                modifier = Modifier.fillMaxWidth(0.9f).background(Color.White)
             ) {
                 items.forEach { item ->
                     DropdownMenuItem(
-                        text = { Text(item, fontSize = 13.sp) },
+                        text = { Text(item, fontSize = 13.sp, color = TextDark) },
                         onClick = { onItemSelected(item) }
                     )
                 }
@@ -2095,11 +2210,8 @@ private fun ChipSelectionGroup(
         Text(text = title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDark)
         Text(text = subtitle, fontSize = 11.sp, color = TextMuted)
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            options.forEach { opt ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(options) { opt ->
                 val isSelected = selected == opt
                 Surface(
                     onClick = { onSelect(opt) },
@@ -2108,10 +2220,7 @@ private fun ChipSelectionGroup(
                     border = BorderStroke(1.dp, if (isSelected) PrimaryNavy else BorderMuted),
                     modifier = Modifier.height(40.dp)
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(horizontal = 14.dp)
-                    ) {
+                    Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                         Text(
                             text = opt,
                             fontSize = 12.sp,
@@ -2145,7 +2254,6 @@ private fun BooleanChoiceField(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Yes button
             val isYes = value == true
             Surface(
                 onClick = { onChange(true) },
@@ -2175,7 +2283,6 @@ private fun BooleanChoiceField(
                 }
             }
 
-            // No button
             val isNo = value == false
             Surface(
                 onClick = { onChange(false) },

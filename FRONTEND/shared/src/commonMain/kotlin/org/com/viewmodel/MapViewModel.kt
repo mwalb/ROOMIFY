@@ -190,13 +190,21 @@ class MapViewModel(
 
             } catch (e: Exception) {
                 if (e is CancellationException) {
-                    println("MapViewModel: loadRooms() CANCELLED [req #$requestId]")
-                    throw e
-                }
-
-                if (requestId == currentRequestId) {
-                    println("MapViewModel: FAILED [req #$requestId]: ${e.message}")
-                    error = e.message ?: "Failed to load rooms"
+                    val msg = e.message ?: ""
+                    if (msg.contains("timeout", ignoreCase = true)) {
+                        println("MapViewModel: Request TIMEOUT [req #$requestId]: $msg")
+                        if (requestId == currentRequestId) {
+                            error = "Connection timeout. Please check network connection and try again."
+                        }
+                    } else {
+                        println("MapViewModel: loadRooms() CANCELLED [req #$requestId]")
+                        throw e
+                    }
+                } else {
+                    if (requestId == currentRequestId) {
+                        println("MapViewModel: FAILED [req #$requestId]: ${e.message}")
+                        error = e.message ?: "Failed to load rooms"
+                    }
                 }
 
             } finally {
