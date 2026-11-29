@@ -153,7 +153,7 @@ fun OwnerDashboardScreen(
                                     selectedTab = 5
                                     onViewFinances()
                                 }
-                                OwnerSidebarNavItem("Notified & Broadcast", Icons.Default.Campaign, selectedTab == 6) { selectedTab = 6 }
+                                OwnerSidebarNavItem("Notified & Broadcast", Icons.Default.Notifications, selectedTab == 6) { selectedTab = 6 }
                             }
                         }
 
@@ -1381,7 +1381,7 @@ private fun NotifiedUsersBroadcastTabView(currentUser: User) {
                                 .background(PrimaryColor.copy(alpha = 0.1f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Campaign, null, tint = PrimaryColor, modifier = Modifier.size(24.dp))
+                            Icon(Icons.Default.Notifications, null, tint = PrimaryColor, modifier = Modifier.size(24.dp))
                         }
                         Column {
                             Text("Notified & Interested Users", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
@@ -1397,7 +1397,7 @@ private fun NotifiedUsersBroadcastTabView(currentUser: User) {
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Save, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Save All Users", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
