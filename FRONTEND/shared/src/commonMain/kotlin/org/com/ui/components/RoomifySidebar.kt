@@ -28,6 +28,11 @@ import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.launch
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.User
+import org.com.model.isTenant
+import org.com.model.isOwner
+import org.com.model.isDalali
+import org.com.model.isAdmin
+import org.com.model.isSuperAdmin
 import org.com.model.initials
 import org.com.network.ApiClient
 import org.com.network.RoomifyApi
@@ -127,6 +132,67 @@ fun RoomifySidebar(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // 0. Dashboard Quick Action (for authenticated users)
+                if (user != null) {
+                    val (dashboardTitle, dashboardRoute) = when {
+                        user.isOwner() -> "Owner Dashboard" to "ownerdashboard"
+                        user.isDalali() -> "Dalali Dashboard" to "dalalidashboard"
+                        user.isAdmin() || user.isSuperAdmin() -> "Admin Dashboard" to "admindashboard"
+                        else -> "Dashboard" to "tenant"
+                    }
+
+                    Surface(
+                        onClick = { onNavigate(dashboardRoute); onClose() },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = PrimaryColor,
+                        shadowElevation = 4.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color.White.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Dashboard,
+                                    contentDescription = dashboardTitle,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    dashboardTitle,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = Color.White
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "Account Overview & Management",
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp,
+                                    color = Color.White.copy(alpha = 0.8f)
+                                )
+                            }
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = Color.White
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                }
+
                 // 1. Nearby Me Button
                 OutlinedButton(
                     onClick = {

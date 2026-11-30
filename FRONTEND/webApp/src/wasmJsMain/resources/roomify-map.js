@@ -3665,7 +3665,39 @@
 
         var loc = window.roomifyLocalization || {};
         var isSw = (loc.languageCode === "sw");
+        var dashboardTitle = loc.dashboard || (isSw ? "Dashboard" : "Dashboard");
+        var dashboardRoute = "tenant";
+        if (role === "OWNER") {
+            dashboardTitle = loc.ownerDashboard || (isSw ? "Dashboard ya Mmiliki" : "Owner Dashboard");
+            dashboardRoute = "ownerdashboard";
+        } else if (role === "DALALI") {
+            dashboardTitle = loc.dalaliDashboard || (isSw ? "Dashboard ya Dalali" : "Dalali Dashboard");
+            dashboardRoute = "dalalidashboard";
+        } else if (role === "ADMIN" || role === "SUPER_ADMIN") {
+            dashboardTitle = loc.adminDashboard || (isSw ? "Dashboard ya Admin" : "Admin Dashboard");
+            dashboardRoute = "admindashboard";
+        }
+
         var bodyHtml = "";
+        if (role) {
+            bodyHtml = `
+                <div class="roomify-sidebar-section" style="margin-bottom: 20px;">
+                    <div class="roomify-sidebar-label" style="font-size: 11px; font-weight: bold; color: #374151; letter-spacing: 1px; margin-bottom: 8px;">
+                        ${(isSw ? "AKUANTI YAKO" : "YOUR ACCOUNT").toUpperCase()}
+                    </div>
+                    <div class="roomify-dashboard-card" data-roomify-menu="${dashboardRoute}" style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: linear-gradient(135deg, #1A237E, #283593); color: white; border-radius: 16px; cursor: pointer; box-shadow: 0 4px 14px rgba(26, 35, 126, 0.25);">
+                        <span style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,0.2); color: white;">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+                        </span>
+                        <div style="flex:1;">
+                            <div style="font-weight: 800; color: #ffffff; font-size: 15px;">${dashboardTitle}</div>
+                            <div style="font-size: 12px; color: rgba(255,255,255,0.8); font-weight: 600;">${isSw ? "Bofya kufungua akaunti" : "Click to view overview"}</div>
+                        </div>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </div>
+                </div>
+            `;
+        }
 
         dynamicBody.innerHTML = bodyHtml;
 
@@ -3714,6 +3746,10 @@
                 `;
             } else {
                 collapsedActions.innerHTML = `
+                    <button type="button" class="roomify-collapsed-btn roomify-btn-dashboard" data-roomify-menu="${dashboardRoute}" style="background:#1A237E; color:#ffffff; font-weight:bold; border-radius:10px; padding:6px 14px; border:none; display:flex; align-items:center; gap:6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+                        <span>${loc.dashboard || (isSw ? "Dashboard" : "Dashboard")}</span>
+                    </button>
                     <button type="button" class="roomify-collapsed-btn roomify-btn-profile" data-roomify-menu="profile">${name || "Account"}</button>
                 `;
             }

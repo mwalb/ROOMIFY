@@ -1351,6 +1351,7 @@ fun App() {
                                         allRooms = viewModel.rooms,
                                         recentlyViewed = recentlyViewedRooms,
                                         savedRooms = tenantFavorites,
+                                        conversations = tenantConversations,
                                         isRefreshing = viewModel.isLoading,
                                         onExploreRooms = {
                                             navigateTo("map")
@@ -1698,6 +1699,22 @@ fun RoomifyBottomPanelShell(
                                                     Text(LocalRoomifyStrings.current.loginRegister, color = Color(0xFF1A237E), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                                 }
                                             } else {
+                                                val dashboardRoute = when {
+                                                    user.isOwner() -> "ownerdashboard"
+                                                    user.isDalali() -> "dalalidashboard"
+                                                    user.isAdmin() || user.isSuperAdmin() -> "admindashboard"
+                                                    else -> "tenant"
+                                                }
+                                                Button(
+                                                    onClick = { onNavigate(dashboardRoute) },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Dashboard, contentDescription = null, tint = Color(0xFF1A237E), modifier = Modifier.size(16.dp))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text("Dashboard", color = Color(0xFF1A237E), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
                                                 Button(
                                                     onClick = { onNavigate("profile") },
                                                     colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.25f)),
