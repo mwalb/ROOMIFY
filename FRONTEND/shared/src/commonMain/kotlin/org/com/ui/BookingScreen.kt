@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,10 +39,79 @@ private val SuccessColor = Color(0xFF2E7D32)
 private val PendingYellow = Color(0xFFF59E0B)
 
 enum class BookingStep {
-    DETAILS,
-    PAYMENT,
+    RENT_BREAKDOWN,
+    MOVEIN_TERMS,
+    PAYMENT_SELECTION,
     CONFIRMATION
 }
+
+data class PaymentOptionConfig(
+    val id: String,
+    val title: String,
+    val helperText: String,
+    val badgeText: String,
+    val badgeBgColor: Color,
+    val badgeTextColor: Color = Color.White
+)
+
+val TanzanianPaymentOptions = listOf(
+    PaymentOptionConfig(
+        id = "M-Pesa",
+        title = "M-Pesa",
+        helperText = "Pay using Vodacom M-Pesa.",
+        badgeText = "M-PESA",
+        badgeBgColor = Color(0xFFE50914)
+    ),
+    PaymentOptionConfig(
+        id = "Airtel Money",
+        title = "Airtel Money",
+        helperText = "Pay using Airtel Money.",
+        badgeText = "AIRTEL",
+        badgeBgColor = Color(0xFFE2001A)
+    ),
+    PaymentOptionConfig(
+        id = "Mixx by Yas",
+        title = "Mixx by Yas",
+        helperText = "Pay using Mixx mobile money.",
+        badgeText = "MIXX",
+        badgeBgColor = Color(0xFF8B5CF6)
+    ),
+    PaymentOptionConfig(
+        id = "HaloPesa",
+        title = "HaloPesa",
+        helperText = "Pay using HaloPesa.",
+        badgeText = "HALO",
+        badgeBgColor = Color(0xFFF97316)
+    ),
+    PaymentOptionConfig(
+        id = "AzamPesa",
+        title = "AzamPesa",
+        helperText = "Pay using AzamPesa.",
+        badgeText = "AZAM",
+        badgeBgColor = Color(0xFF0284C7)
+    ),
+    PaymentOptionConfig(
+        id = "Bank Transfer",
+        title = "Bank Transfer",
+        helperText = "Pay directly from your bank account.",
+        badgeText = "BANK",
+        badgeBgColor = Color(0xFF1E3A8A)
+    ),
+    PaymentOptionConfig(
+        id = "Debit / Credit Card",
+        title = "Debit / Credit Card",
+        helperText = "Pay securely using your bank card.",
+        badgeText = "CARD",
+        badgeBgColor = Color(0xFF334155)
+    ),
+    PaymentOptionConfig(
+        id = "Escrow / Pay After Viewing",
+        title = "Escrow / Pay After Viewing",
+        helperText = "Payment protection until agreed verification.",
+        badgeText = "ESCROW",
+        badgeBgColor = Color(0xFFD97706)
+    )
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +128,7 @@ fun BookingScreen(
         LocalDate(2026, 11, 30)
     }
 
-    var currentStep by remember { mutableStateOf(BookingStep.DETAILS) }
+    var currentStep by remember { mutableStateOf(BookingStep.RENT_BREAKDOWN) }
 
     var startDate by remember { mutableStateOf(today.plus(1, DateTimeUnit.DAY)) }
     var selectedDuration by remember { mutableStateOf(if (room.rentAdvanceMonths > 1) "${room.rentAdvanceMonths} Months" else "1 Month") }
@@ -69,14 +138,17 @@ fun BookingScreen(
     var guests by remember { mutableStateOf(1) }
     var specialRequests by remember { mutableStateOf("") }
 
-    var selectedPaymentMethod by remember { mutableStateOf("Pay in Hand (Cash)") }
+    var selectedPaymentMethod by remember { mutableStateOf("M-Pesa") }
     var paymentPhoneNumber by remember { mutableStateOf("") }
+    var cardNumber by remember { mutableStateOf("") }
+    var cardExpiry by remember { mutableStateOf("") }
+    var cardCvv by remember { mutableStateOf("") }
 
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var submittedBookingRef by remember { mutableStateOf<String?>(null) }
+    var copyNoticeMessage by remember { mutableStateOf<String?>(null) }
 
-    var showStartDatePicker by remember { mutableStateOf(false) }
     var showGuestDropdown by remember { mutableStateOf(false) }
 
     val maxGuests = if (room.maxGuests > 0) room.maxGuests else 1
@@ -107,6 +179,8 @@ fun BookingScreen(
             .reversed() + " TZS"
     }
 
+    val isMobileMoney = selectedPaymentMethod in listOf("M-Pesa", "Airtel Money", "Mixx by Yas", "HaloPesa", "AzamPesa")
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -120,7 +194,7 @@ fun BookingScreen(
         Card(
             modifier = Modifier
                 .padding(horizontal = if (isCompact) 16.dp else 24.dp, vertical = 24.dp)
-                .widthIn(max = if (isExpanded) 800.dp else 560.dp)
+                .widthIn(max = if (isExpanded) 800.dp else 580.dp)
                 .fillMaxWidth(),
             shape = RoundedCornerShape(if (isExpanded) 20.dp else 16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -140,10 +214,11 @@ fun BookingScreen(
                 ) {
                     IconButton(
                         onClick = {
-                            if (currentStep == BookingStep.PAYMENT) {
-                                currentStep = BookingStep.DETAILS
-                            } else {
-                                onBack()
+                            when (currentStep) {
+                                BookingStep.RENT_BREAKDOWN -> onBack()
+                                BookingStep.MOVEIN_TERMS -> currentStep = BookingStep.RENT_BREAKDOWN
+                                BookingStep.PAYMENT_SELECTION -> currentStep = BookingStep.MOVEIN_TERMS
+                                BookingStep.CONFIRMATION -> onBack()
                             }
                         },
                         modifier = Modifier.size(36.dp)
@@ -152,13 +227,14 @@ fun BookingScreen(
                     }
                     Text(
                         text = when (currentStep) {
-                            BookingStep.DETAILS -> "1. Rent & Upfront Breakdown"
-                            BookingStep.PAYMENT -> "2. Move-in & Payment Terms"
-                            BookingStep.CONFIRMATION -> "3. Booking Confirmation"
+                            BookingStep.RENT_BREAKDOWN -> "1. Rent & Upfront Breakdown"
+                            BookingStep.MOVEIN_TERMS -> "2. Move-in & Terms Review"
+                            BookingStep.PAYMENT_SELECTION -> "3. Payment Method Selection"
+                            BookingStep.CONFIRMATION -> "4. Booking Confirmation"
                         },
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
-                        fontSize = if (isCompact) 15.sp else 17.sp,
+                        fontSize = if (isCompact) 14.sp else 16.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = PrimaryColor
                     )
@@ -167,28 +243,34 @@ fun BookingScreen(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Progress Stepper Bar
+                // Progress Stepper Bar (4 Steps)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StepChip("1. Rent Breakdown", active = currentStep == BookingStep.DETAILS, completed = currentStep != BookingStep.DETAILS)
-                    Spacer(Modifier.width(8.dp))
+                    StepChip("1. Rent", active = currentStep == BookingStep.RENT_BREAKDOWN, completed = currentStep != BookingStep.RENT_BREAKDOWN)
+                    Spacer(Modifier.width(4.dp))
                     Text("•", color = Color(0xFF94A3B8))
-                    Spacer(Modifier.width(8.dp))
-                    StepChip("2. Move-in & Terms", active = currentStep == BookingStep.PAYMENT, completed = currentStep == BookingStep.CONFIRMATION)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(4.dp))
+                    StepChip("2. Terms", active = currentStep == BookingStep.MOVEIN_TERMS, completed = currentStep == BookingStep.PAYMENT_SELECTION || currentStep == BookingStep.CONFIRMATION)
+                    Spacer(Modifier.width(4.dp))
                     Text("•", color = Color(0xFF94A3B8))
-                    Spacer(Modifier.width(8.dp))
-                    StepChip("3. Confirmation", active = currentStep == BookingStep.CONFIRMATION, completed = currentStep == BookingStep.CONFIRMATION)
+                    Spacer(Modifier.width(4.dp))
+                    StepChip("3. Payment", active = currentStep == BookingStep.PAYMENT_SELECTION, completed = currentStep == BookingStep.CONFIRMATION)
+                    Spacer(Modifier.width(4.dp))
+                    Text("•", color = Color(0xFF94A3B8))
+                    Spacer(Modifier.width(4.dp))
+                    StepChip("4. Confirm", active = currentStep == BookingStep.CONFIRMATION, completed = currentStep == BookingStep.CONFIRMATION)
                 }
 
                 Spacer(Modifier.height(18.dp))
 
                 when (currentStep) {
-                    BookingStep.DETAILS -> {
-                        // STAGE 1: Rent and Upfront Payment Breakdown
+                    // ============================================================
+                    // STEP 1: RENT AND UPFRONT PAYMENT BREAKDOWN
+                    // ============================================================
+                    BookingStep.RENT_BREAKDOWN -> {
                         PropertySummaryHeader(room)
 
                         Spacer(Modifier.height(16.dp))
@@ -231,7 +313,7 @@ fun BookingScreen(
 
                         Spacer(Modifier.height(16.dp))
 
-                        // Upfront Payment Detailed Financial Breakdown Card
+                        // Upfront Payment Breakdown Card
                         Surface(
                             color = Color(0xFFF8FAFC),
                             shape = RoundedCornerShape(14.dp),
@@ -315,27 +397,29 @@ fun BookingScreen(
                         Spacer(Modifier.height(24.dp))
 
                         Button(
-                            onClick = { currentStep = BookingStep.PAYMENT },
+                            onClick = { currentStep = BookingStep.MOVEIN_TERMS },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
                         ) {
-                            Text("PROCEED TO MOVE-IN & PAYMENT TERMS", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                            Text("PROCEED TO MOVE-IN & TERMS REVIEW", fontWeight = FontWeight.Black, fontSize = 13.sp)
                         }
                     }
 
-                    BookingStep.PAYMENT -> {
-                        // STAGE 2: Move-in Details and Terms Review
+                    // ============================================================
+                    // STEP 2: MOVE-IN DETAILS AND TERMS REVIEW
+                    // ============================================================
+                    BookingStep.MOVEIN_TERMS -> {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            // Check-in / Intended Move-in Date
+                            // Check-in Date Display
                             Column(Modifier.fillMaxWidth()) {
-                                Text("Intended Move-in Date (Tarehe ya Kuhamia) *", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF64748B))
+                                Text("Intended Move-in Date (Tarehe ya Kuhamia)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF64748B))
                                 Spacer(Modifier.height(8.dp))
                                 OutlinedButton(
-                                    onClick = { showStartDatePicker = true },
+                                    onClick = { },
                                     modifier = Modifier.fillMaxWidth().height(52.dp),
                                     shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
@@ -423,64 +507,11 @@ fun BookingScreen(
                                     Text("PROPERTY RENTAL TERMS", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF92400E))
                                     Text("• Advance rent required: ${room.rentAdvanceMonths} month(s)", fontSize = 11.5.sp, color = Color(0xFF78350F))
                                     Text("• Notice period for cancellation: 30 days", fontSize = 11.5.sp, color = Color(0xFF78350F))
-                                    Text("• Water & LUKU (Electricity): Metered / shared per tenant agreement", fontSize = 11.5.sp, color = Color(0xFF78350F))
+                                    Text("• Water & LUKU (Electricity): Shared or metered per tenant agreement", fontSize = 11.5.sp, color = Color(0xFF78350F))
                                 }
                             }
 
-                            // Payment Method Selection
-                            Text("Select Payment Condition / Method", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF64748B))
-
-                            val paymentMethods = listOf(
-                                "Pay in Hand (Cash)",
-                                "M-Pesa",
-                                "Tigo Pesa",
-                                "Airtel Money",
-                                "Bank Transfer"
-                            )
-
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                paymentMethods.forEach { method ->
-                                    val isSelected = selectedPaymentMethod == method
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { selectedPaymentMethod = method },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isSelected) Color(0xFFEEF2FF) else Color(0xFFF8FAFC),
-                                        border = BorderStroke(1.dp, if (isSelected) PrimaryColor else Color(0xFFE2E8F0))
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            RadioButton(
-                                                selected = isSelected,
-                                                onClick = { selectedPaymentMethod = method },
-                                                colors = RadioButtonDefaults.colors(selectedColor = PrimaryColor)
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                text = method,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                fontSize = 13.sp,
-                                                color = if (isSelected) PrimaryColor else Color(0xFF0F172A)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (selectedPaymentMethod in listOf("M-Pesa", "Tigo Pesa", "Airtel Money")) {
-                                BookingTextField(
-                                    value = paymentPhoneNumber,
-                                    onValueChange = { paymentPhoneNumber = it },
-                                    label = "$selectedPaymentMethod Phone Number",
-                                    placeholder = "e.g. 0712345678",
-                                    singleLine = true
-                                )
-                            }
-
-                            // Special Requests Note Box
+                            // Special Requests Note
                             BookingTextField(
                                 value = specialRequests,
                                 onValueChange = { specialRequests = it },
@@ -489,6 +520,257 @@ fun BookingScreen(
                                 singleLine = false,
                                 modifier = Modifier.height(80.dp)
                             )
+
+                            Spacer(Modifier.height(12.dp))
+
+                            Button(
+                                onClick = { currentStep = BookingStep.PAYMENT_SELECTION },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                            ) {
+                                Text("PROCEED TO PAYMENT METHOD SELECTION", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    // ============================================================
+                    // STEP 3: PAYMENT METHOD SELECTION (TANZANIAN MOBILE MONEY & BANK/CARD)
+                    // ============================================================
+                    BookingStep.PAYMENT_SELECTION -> {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // Section Header
+                            Column {
+                                Text(
+                                    "How would you like to pay?",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 17.sp,
+                                    color = Color(0xFF0F172A)
+                                )
+                                Text(
+                                    "Choose your preferred payment method. / Chagua njia yako ya malipo.",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+
+                            // Amount Total Banner
+                            Surface(
+                                color = Color(0xFFEEF2FF),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFFC7D2FE)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Total to Pay:", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = PrimaryColor)
+                                    Text(formatTzs(totalUpfrontTzs), fontWeight = FontWeight.Black, fontSize = 17.sp, color = PrimaryColor)
+                                }
+                            }
+
+                            // Payment Options List (Horizontal Rows with Radio, Title/Helper, Badge)
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                TanzanianPaymentOptions.forEach { option ->
+                                    val isSelected = selectedPaymentMethod == option.id
+
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedPaymentMethod = option.id
+                                                errorMessage = null
+                                            },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isSelected) Color(0xFFF8FAFC) else Color.White,
+                                        border = BorderStroke(
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) PrimaryColor else Color(0xFFE2E8F0)
+                                        )
+                                    ) {
+                                        Column {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                // Left: Radio Selection
+                                                RadioButton(
+                                                    selected = isSelected,
+                                                    onClick = {
+                                                        selectedPaymentMethod = option.id
+                                                        errorMessage = null
+                                                    },
+                                                    colors = RadioButtonDefaults.colors(selectedColor = PrimaryColor)
+                                                )
+
+                                                Spacer(Modifier.width(8.dp))
+
+                                                // Center: Name & Helper Description
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = option.title,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 14.sp,
+                                                        color = Color(0xFF0F172A)
+                                                    )
+                                                    Text(
+                                                        text = option.helperText,
+                                                        fontSize = 11.5.sp,
+                                                        color = Color(0xFF64748B)
+                                                    )
+                                                }
+
+                                                Spacer(Modifier.width(8.dp))
+
+                                                // Right: Large Fallback Brand Badge Container
+                                                Surface(
+                                                    color = option.badgeBgColor,
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier.padding(start = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = option.badgeText,
+                                                        color = option.badgeTextColor,
+                                                        fontWeight = FontWeight.Black,
+                                                        fontSize = 11.sp,
+                                                        letterSpacing = 0.5.sp,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            // Conditional Inline Expanded Content
+                                            if (isSelected) {
+                                                HorizontalDivider(color = Color(0xFFE2E8F0))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(Color(0xFFF1F5F9).copy(alpha = 0.5f))
+                                                        .padding(14.dp)
+                                                ) {
+                                                    when {
+                                                        isMobileMoney -> {
+                                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                Text(
+                                                                    "Enter $selectedPaymentMethod Phone Number (+255)",
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    fontSize = 12.sp,
+                                                                    color = Color(0xFF334155)
+                                                                )
+                                                                OutlinedTextField(
+                                                                    value = paymentPhoneNumber,
+                                                                    onValueChange = { paymentPhoneNumber = it },
+                                                                    placeholder = { Text("0712345678 au +255...", fontSize = 12.5.sp) },
+                                                                    leadingIcon = {
+                                                                        Text("+255", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PrimaryColor, modifier = Modifier.padding(start = 12.dp, end = 4.dp))
+                                                                    },
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    shape = RoundedCornerShape(10.dp),
+                                                                    singleLine = true,
+                                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                                        focusedContainerColor = Color.White,
+                                                                        unfocusedContainerColor = Color.White
+                                                                    )
+                                                                )
+                                                                Text(
+                                                                    "Utaipokea ombi la malipo (STK Push prompt) kwenye simu yako kuthibitisha TZS ${totalUpfrontTzs.toLong()}.",
+                                                                    fontSize = 11.sp,
+                                                                    color = Color(0xFF475569)
+                                                                )
+                                                            }
+                                                        }
+
+                                                        selectedPaymentMethod == "Bank Transfer" -> {
+                                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                Text("Local Bank Transfer Details (NMB / CRDB)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF1E3A8A))
+                                                                Surface(
+                                                                    color = Color.White,
+                                                                    shape = RoundedCornerShape(8.dp),
+                                                                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                                                                    modifier = Modifier.fillMaxWidth()
+                                                                ) {
+                                                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                                        Text("Bank Name: NMB Bank / CRDB Bank", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                                        Text("Account Name: ROOMIFY TANZANIA LTD", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                                                        Text("Account Number: 20110048291", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = PrimaryColor)
+                                                                        Text("Payment Reference: BM-${room.id ?: 101}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFD97706))
+                                                                    }
+                                                                }
+                                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                    OutlinedButton(
+                                                                        onClick = { copyNoticeMessage = "Account Details Copied!" },
+                                                                        shape = RoundedCornerShape(8.dp),
+                                                                        modifier = Modifier.height(36.dp)
+                                                                    ) {
+                                                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                                        Spacer(Modifier.width(4.dp))
+                                                                        Text("Copy Account", fontSize = 11.5.sp)
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+
+                                                        selectedPaymentMethod == "Debit / Credit Card" -> {
+                                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                Text("Card Payment Details (Visa / Mastercard)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
+                                                                OutlinedTextField(
+                                                                    value = cardNumber,
+                                                                    onValueChange = { cardNumber = it },
+                                                                    placeholder = { Text("4000 1234 5678 9010", fontSize = 12.sp) },
+                                                                    label = { Text("Card Number") },
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    singleLine = true
+                                                                )
+                                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                    OutlinedTextField(
+                                                                        value = cardExpiry,
+                                                                        onValueChange = { cardExpiry = it },
+                                                                        placeholder = { Text("MM/YY", fontSize = 12.sp) },
+                                                                        label = { Text("Expiry") },
+                                                                        modifier = Modifier.weight(1f),
+                                                                        singleLine = true
+                                                                    )
+                                                                    OutlinedTextField(
+                                                                        value = cardCvv,
+                                                                        onValueChange = { cardCvv = it },
+                                                                        placeholder = { Text("123", fontSize = 12.sp) },
+                                                                        label = { Text("CVV") },
+                                                                        modifier = Modifier.weight(1f),
+                                                                        singleLine = true
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+
+                                                        selectedPaymentMethod == "Escrow / Pay After Viewing" -> {
+                                                            Surface(
+                                                                color = Color(0xFFFEF3C7),
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                                                                modifier = Modifier.fillMaxWidth()
+                                                            ) {
+                                                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                                    Text("ROOMIFY ESCROW PROTECTION", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color(0xFF92400E))
+                                                                    Text("Malipo yako yanahifadhiwa salama na Roomify hadi utakapotembelea na kuthibitisha chumba hiki kabla ya fedha kutolewa kwa mwenye nyumba.", fontSize = 11.sp, color = Color(0xFF78350F))
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (copyNoticeMessage != null) {
+                                Text(copyNoticeMessage!!, color = SuccessColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
 
                             if (errorMessage != null) {
                                 Surface(
@@ -507,11 +789,17 @@ fun BookingScreen(
                                 }
                             }
 
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(8.dp))
 
+                            // Primary Action Button
                             Button(
                                 onClick = {
                                     scope.launch {
+                                        if (isMobileMoney && paymentPhoneNumber.isBlank()) {
+                                            errorMessage = "Tafadhali ingiza namba ya simu ya $selectedPaymentMethod."
+                                            return@launch
+                                        }
+
                                         isSubmitting = true
                                         errorMessage = null
 
@@ -549,20 +837,27 @@ fun BookingScreen(
                                 if (isSubmitting) {
                                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Submitting Reservation...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Processing Payment...", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 } else {
                                     Text(
-                                        "CONFIRM & SUBMIT BOOKING (${formatTzs(totalUpfrontTzs)})",
+                                        text = when {
+                                            isMobileMoney -> "PAY ${formatTzs(totalUpfrontTzs)} VIA $selectedPaymentMethod"
+                                            selectedPaymentMethod == "Bank Transfer" -> "CONFIRM BANK TRANSFER (${formatTzs(totalUpfrontTzs)})"
+                                            selectedPaymentMethod == "Debit / Credit Card" -> "PAY ${formatTzs(totalUpfrontTzs)} WITH CARD"
+                                            else -> "SUBMIT ESCROW RESERVATION (${formatTzs(totalUpfrontTzs)})"
+                                        },
                                         fontWeight = FontWeight.Black,
-                                        fontSize = 13.sp
+                                        fontSize = 12.5.sp
                                     )
                                 }
                             }
                         }
                     }
 
+                    // ============================================================
+                    // STEP 4: DEDICATED BOOKING / PAYMENT CONFIRMATION
+                    // ============================================================
                     BookingStep.CONFIRMATION -> {
-                        // STAGE 3: Dedicated Booking Confirmation Screen
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -590,7 +885,7 @@ fun BookingScreen(
                                 color = Color(0xFF0F172A)
                             )
 
-                            // Pending Status Badge
+                            // Status Badge
                             Surface(
                                 color = PendingYellow.copy(alpha = 0.12f),
                                 shape = RoundedCornerShape(20.dp),
@@ -613,7 +908,7 @@ fun BookingScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = "Ombi lako la pango limetumwa kwa mwenye nyumba. Chumba kitathibitishwa rasmi punde tu mwenye nyumba atakapoidhinisha ombi hili.",
+                                    text = "Ombi lako la pango na malipo ya $selectedPaymentMethod limetumwa kikamilifu. Chumba kitathibitishwa rasmi punde tu mwenye nyumba atakapoidhinisha ombi hili.",
                                     modifier = Modifier.padding(14.dp),
                                     fontSize = 12.5.sp,
                                     color = Color(0xFF1E40AF),
@@ -671,7 +966,7 @@ fun BookingScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Payment Condition", fontSize = 12.5.sp, color = Color(0xFF64748B))
+                                        Text("Payment Method", fontSize = 12.5.sp, color = Color(0xFF64748B))
                                         Text(selectedPaymentMethod, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = PrimaryColor)
                                     }
 
@@ -680,7 +975,7 @@ fun BookingScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Total Upfront Amount", fontSize = 12.5.sp, color = Color(0xFF64748B))
+                                        Text("Total Amount", fontSize = 12.5.sp, color = Color(0xFF64748B))
                                         Text(formatTzs(totalUpfrontTzs), fontSize = 14.sp, fontWeight = FontWeight.Black, color = PrimaryColor)
                                     }
                                 }
@@ -702,18 +997,51 @@ fun BookingScreen(
             }
         }
     }
+}
 
-    if (showStartDatePicker) {
-        BookingDatePickerDialog(
-            initialDate = startDate,
-            minDate = today,
-            onDismiss = { showStartDatePicker = false },
-            onDateSelected = {
-                startDate = it
-                endDate = startDate.plus(durationMonths, DateTimeUnit.MONTH)
-                showStartDatePicker = false
+@Composable
+private fun PropertySummaryHeader(room: Room) {
+    Surface(
+        color = Color(0xFFF1F5F9),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFCBD5E1))
+            ) {
+                Icon(
+                    Icons.Default.Home,
+                    contentDescription = null,
+                    tint = PrimaryColor,
+                    modifier = Modifier.size(28.dp).align(Alignment.Center)
+                )
             }
-        )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = room.title ?: "Roomify Property",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = Color(0xFF0F172A),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = room.displayLocation,
+                    fontSize = 12.sp,
+                    color = Color(0xFF64748B),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -722,114 +1050,34 @@ private fun StepChip(label: String, active: Boolean, completed: Boolean) {
     Surface(
         color = when {
             active -> PrimaryColor
-            completed -> SuccessColor
+            completed -> Color(0xFFDCFCE7)
             else -> Color(0xFFF1F5F9)
         },
-        shape = RoundedCornerShape(20.dp)
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (active || completed) Color.White else Color(0xFF64748B),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
-    }
-}
-
-@Composable
-private fun PropertySummaryHeader(room: Room) {
-    Surface(
-        color = Color(0xFFF8FAFC),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-        modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(16.dp)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                modifier = Modifier.size(54.dp),
-                shape = RoundedCornerShape(10.dp),
-                color = PrimaryColor.copy(alpha = 0.08f)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.HomeWork, null, tint = PrimaryColor, modifier = Modifier.size(28.dp))
+            if (completed) {
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = SuccessColor, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = when {
+                    active -> Color.White
+                    completed -> SuccessColor
+                    else -> Color(0xFF64748B)
                 }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = room.title ?: "Property Details",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = room.locationSummary,
-                    fontSize = 12.sp,
-                    color = Color(0xFF64748B),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "${room.formattedPrice} / month",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = PrimaryColor
-                )
-            }
+            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BookingDatePickerDialog(
-    initialDate: LocalDate,
-    minDate: LocalDate,
-    onDismiss: () -> Unit,
-    onDateSelected: (LocalDate) -> Unit
-) {
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialDate.toEpochDays() * 86400000L,
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                val day = Instant.fromEpochMilliseconds(utcTimeMillis)
-                    .toLocalDateTime(TimeZone.UTC).date
-                return day >= minDate
-            }
-        }
-    )
-
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                val selectedMillis = datePickerState.selectedDateMillis
-                if (selectedMillis != null) {
-                    val date = Instant.fromEpochMilliseconds(selectedMillis)
-                        .toLocalDateTime(TimeZone.UTC).date
-                    onDateSelected(date)
-                }
-            }) {
-                Text("Select Date", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    ) {
-        DatePicker(state = datePickerState)
-    }
-}
-
 @Composable
 private fun BookingTextField(
     value: String,
@@ -839,8 +1087,8 @@ private fun BookingTextField(
     singleLine: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(text = label, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF64748B))
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF64748B))
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
             value = value,
@@ -848,7 +1096,11 @@ private fun BookingTextField(
             placeholder = { Text(placeholder, fontSize = 13.sp, color = Color(0xFF94A3B8)) },
             modifier = modifier.fillMaxWidth(),
             singleLine = singleLine,
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = PrimaryColor,
+                unfocusedBorderColor = Color(0xFFCBD5E1)
+            )
         )
     }
 }
