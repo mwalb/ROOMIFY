@@ -845,6 +845,7 @@ fun App() {
 
                     activeRoute == "market_map" -> {
                         org.com.ui.MarketMapScreen(
+                            authState = authState,
                             onBackToMarketDashboard = { currentRoute = "furniture_dashboard" },
                             onViewShop = { shopId ->
                                 val shop = shopList.find { it.id == shopId }
@@ -859,7 +860,8 @@ fun App() {
                                     pendingFurniture = item
                                     currentRoute = "furniture_detail"
                                 }
-                            }
+                            },
+                            onNavigate = ::navigateTo
                         )
                     }
 

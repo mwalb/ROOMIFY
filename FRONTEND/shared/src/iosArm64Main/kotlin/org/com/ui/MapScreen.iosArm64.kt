@@ -1,6 +1,7 @@
 package org.com.ui
 
 import androidx.compose.runtime.Composable
+import org.com.model.MarketMapMarker
 
 @Composable
 actual fun MapContent(
@@ -13,6 +14,13 @@ actual fun MapContent(
     shouldFitBounds: Boolean,
     viewedRoomIds: Set<Long>,
     savedRoomIds: Set<Long>,
+    mode: String,
+    marketMarkers: List<MarketMapMarker>,
+    selectedMarketMarker: MarketMapMarker?,
+    userLocationLat: Double?,
+    userLocationLng: Double?,
+    activeRadiusKm: Double?,
+    onMarketMarkerSelected: (MarketMapMarker) -> Unit,
     onStatusFilterChange: (String) -> Unit,
     onFiltersChange: (type: String?, area: String?, maxPrice: Double?, status: String?) -> Unit,
     onFitBoundsHandled: () -> Unit,

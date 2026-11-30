@@ -352,6 +352,34 @@ private external fun updateSavedRooms(idsJson: String)
 @JsFun("(area, maxPrice, status, propertyType) => { if (typeof window.roomifySyncSidebarState === 'function') { window.roomifySyncSidebarState(area, maxPrice, status, propertyType); } }")
 private external fun syncSidebarState(area: String?, maxPrice: Double?, status: String?, propertyType: String?)
 
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(mode) => { if (typeof window.roomifySetMapMode === 'function') { window.roomifySetMapMode(mode); } }")
+private external fun setMapMode(mode: String)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(markersJson) => { if (typeof window.roomifyUpdateMarketMarkers === 'function') { window.roomifyUpdateMarketMarkers(markersJson); } }")
+private external fun updateMarketMarkers(markersJson: String)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(lat, lng) => { if (typeof window.roomifySetUserLocation === 'function') { window.roomifySetUserLocation(lat, lng); } }")
+private external fun setUserLocation(lat: Double, lng: Double)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => { if (typeof window.roomifyClearUserLocation === 'function') { window.roomifyClearUserLocation(); } }")
+private external fun clearUserLocation()
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(lat, lng, count) => { if (typeof window.roomifyApplyAdaptiveZoom === 'function') { window.roomifyApplyAdaptiveZoom(lat, lng, count); } }")
+private external fun applyAdaptiveZoom(lat: Double, lng: Double, count: Int)
+
+private fun List<org.com.model.MarketMapMarker>.toMarketJsonString(): String {
+    val items = joinToString(",") { m ->
+        val img = m.imageUrl?.let { "\"${it.replace("\"", "\\\"")}\"" } ?: "null"
+        "{\"id\":\"${m.id}\",\"type\":\"${m.type}\",\"name\":\"${m.name.replace("\"", "\\\"")}\",\"category\":\"${m.category.replace("\"", "\\\"")}\",\"area\":\"${m.area.replace("\"", "\\\"")}\",\"latitude\":${m.latitude},\"longitude\":${m.longitude},\"price\":${m.price},\"verified\":${m.verified},\"boosted\":${m.boosted},\"imageUrl\":$img,\"shopId\":${m.shopId ?: "null"}}"
+    }
+    return "[$items]"
+}
+
 @Composable
 actual fun MapContent(
     rooms: List<Room>,
@@ -363,6 +391,13 @@ actual fun MapContent(
     shouldFitBounds: Boolean,
     viewedRoomIds: Set<Long>,
     savedRoomIds: Set<Long>,
+    mode: String,
+    marketMarkers: List<org.com.model.MarketMapMarker>,
+    selectedMarketMarker: org.com.model.MarketMapMarker?,
+    userLocationLat: Double?,
+    userLocationLng: Double?,
+    activeRadiusKm: Double?,
+    onMarketMarkerSelected: (org.com.model.MarketMapMarker) -> Unit,
     onStatusFilterChange: (String) -> Unit,
     onFiltersChange: (type: String?, area: String?, maxPrice: Double?, status: String?) -> Unit,
     onFitBoundsHandled: () -> Unit,
@@ -375,6 +410,26 @@ actual fun MapContent(
 ) {
     val strings = LocalRoomifyStrings.current
     val localizationManager = LocalLocalizationManager.current
+
+    LaunchedEffect(mode) {
+        setMapMode(mode)
+    }
+
+    LaunchedEffect(mode, marketMarkers) {
+        if (mode == "market") {
+            updateMarketMarkers(marketMarkers.toMarketJsonString())
+        }
+    }
+
+    LaunchedEffect(userLocationLat, userLocationLng, mode, rooms.size, marketMarkers.size) {
+        if (userLocationLat != null && userLocationLng != null) {
+            setUserLocation(userLocationLat, userLocationLng)
+            val count = if (mode == "market") marketMarkers.size else rooms.size
+            applyAdaptiveZoom(userLocationLat, userLocationLng, count)
+        } else {
+            clearUserLocation()
+        }
+    }
 
     /*
      * ========================================================

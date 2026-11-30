@@ -584,8 +584,36 @@ private fun MarketOverviewView(
             }
 
             if (displayFeatured.isEmpty()) {
-                Surface(color = SurfaceLight, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Hakuna bidhaa za kuonyesha kwa sasa.", textAlign = TextAlign.Center, modifier = Modifier.padding(16.dp), color = Color.Gray)
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BorderColor),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(BrandNavy.copy(alpha = 0.08f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(24.dp))
+                        }
+                        Text("Hakuna Bidhaa Zilizoangaziwa", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
+                        Text("Hakuna bidhaa zilizodhaminiwa kwa sasa. Unataka kukuza bidhaa yako?", fontSize = 12.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                        Button(
+                            onClick = onPostProductClick,
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("+ Posta Bidhaa Sasa", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -655,8 +683,35 @@ private fun MarketProductsView(
         }
 
         if (filtered.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Hakuna bidhaa zinazolingana na utafutaji wako.", color = Color.Gray)
+            Surface(
+                color = Color.White,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, BorderColor),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(BrandNavy.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
+                    }
+                    Text("Hakuna Bidhaa Zilizopatikana", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
+                    Text("Jaribu kubadilisha vichungi au kutafuta kwa jina tofauti la bidhaa.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                    OutlinedButton(
+                        onClick = onClearFilters,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Futa Vichungi Vyote", fontWeight = FontWeight.Bold, color = BrandNavy)
+                    }
+                }
             }
         } else {
             LazyVerticalGrid(
@@ -686,35 +741,69 @@ private fun MarketShopsView(
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Maduka & Mafundi Tanzania (${shops.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
-            Button(onClick = onOpenMarketMap, colors = ButtonDefaults.buttonColors(containerColor = BrandAmber), shape = RoundedCornerShape(10.dp)) {
+            Button(onClick = onOpenMarketMap, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy), shape = RoundedCornerShape(10.dp)) {
                 Icon(Icons.Rounded.Map, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Ramani ya Maduka", fontWeight = FontWeight.Bold)
             }
         }
 
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 280.dp),
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(shops) { shop ->
-                Card(
-                    onClick = { onViewShop(shop) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, BorderColor)
+        if (shops.isEmpty()) {
+            Surface(
+                color = Color.White,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, BorderColor),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(BrandNavy.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(24.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(shop.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1)
-                                Text("📍 ${shop.address ?: "Dar es Salaam"}", fontSize = 11.5.sp, color = Color(0xFF64748B))
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(BrandNavy.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
+                    }
+                    Text("Hakuna Maduka au Mafundi Waliopatikana", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
+                    Text("Bado hakuna maduka au mafundi waliosajiliwa kwenye sehemu hii.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                    Button(
+                        onClick = onOpenMarketMap,
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Fungua Ramani ya Maduka", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 280.dp),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(shops) { shop ->
+                    Card(
+                        onClick = { onViewShop(shop) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, BorderColor)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(BrandNavy.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(24.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(shop.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1)
+                                    Text("📍 ${shop.address ?: "Dar es Salaam"}", fontSize = 11.5.sp, color = Color(0xFF64748B))
+                                }
                             }
                         }
                     }
@@ -743,7 +832,7 @@ private fun MarketAIArrangerView(
                     Text("AI Panga Chumba (Room Visualizer)", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
                 }
                 Text("Tumia akili mnemba kupanga chumba chako na kuona mwonekano wa samani kabla ya kununua.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
-                Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = BrandAmber, contentColor = BrandNavy), shape = RoundedCornerShape(10.dp)) {
+                Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy, contentColor = Color.White), shape = RoundedCornerShape(10.dp)) {
                     Text("Anza Kupanga Chumba Sasa", fontWeight = FontWeight.Bold)
                 }
             }

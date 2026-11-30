@@ -65,6 +65,17 @@ public class ShopController {
         return ResponseEntity.status(404).body(new ApiResponse<>(false, null, "Seller profile not found"));
     }
 
+    private static double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        double R = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+
     /**
      * Dedicated Market Map Viewport & Filter Marker Endpoint.
      * Strictly isolated from Rooms Map queries.
@@ -80,7 +91,10 @@ public class ShopController {
             @RequestParam(required = false) Double maxBudget,
             @RequestParam(required = false, defaultValue = "false") Boolean verifiedOnly,
             @RequestParam(required = false, defaultValue = "false") Boolean boostedOnly,
-            @RequestParam(required = false) String area
+            @RequestParam(required = false) String area,
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam(required = false) Double radiusKm
     ) {
         List<MarketMapMarkerDTO> markers = new ArrayList<>();
 
@@ -94,6 +108,11 @@ public class ShopController {
             if (maxLat != null && s.getLatitude() > maxLat) continue;
             if (minLng != null && s.getLongitude() < minLng) continue;
             if (maxLng != null && s.getLongitude() > maxLng) continue;
+
+            // Radius filter (Nearby Me)
+            if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
+                if (haversineKm(latitude, longitude, s.getLatitude(), s.getLongitude()) > radiusKm) continue;
+            }
 
             // Filters
             if (verifiedOnly && !s.isVerified()) continue;
@@ -143,6 +162,10 @@ public class ShopController {
                 if (maxLat != null && f.getLatitude() > maxLat) continue;
                 if (minLng != null && f.getLongitude() < minLng) continue;
                 if (maxLng != null && f.getLongitude() > maxLng) continue;
+
+                if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
+                    if (haversineKm(latitude, longitude, f.getLatitude(), f.getLongitude()) > radiusKm) continue;
+                }
 
                 if (maxBudget != null && maxBudget > 0 && f.getPrice() > maxBudget) continue;
 

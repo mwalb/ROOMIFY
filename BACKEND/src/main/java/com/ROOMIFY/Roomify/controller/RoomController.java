@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 import com.ROOMIFY.Roomify.model.Property;
 import com.ROOMIFY.Roomify.model.VerificationStatus;
 import com.ROOMIFY.Roomify.repository.PropertyRepository;
@@ -758,6 +759,17 @@ public class RoomController {
     // ============================================================
     // SPATIAL VIEWPORT DISCOVERY ENDPOINT
     // ============================================================
+    private static double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        double R = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+    }
+
     @GetMapping("/map")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getMapMarkers(
@@ -768,7 +780,10 @@ public class RoomController {
             @RequestParam(required = false, defaultValue = "12") Integer zoom,
             @RequestParam(required = false) String category,
             @RequestParam(required = false) Double maxBudget,
-            @RequestParam(required = false) String status
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Double latitude,
+            @RequestParam(required = false) Double longitude,
+            @RequestParam(required = false) Double radiusKm
     ) {
         try {
             double actualMinLat = Math.min(minLat != null ? minLat : -90.0, maxLat != null ? maxLat : 90.0);
@@ -786,31 +801,135 @@ public class RoomController {
                     cleanCategory, cleanBudget, cleanStatus
             );
 
+            // Geographic radius filter for Nearby Me
+            if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
+                matchingRooms = matchingRooms.stream()
+                        .filter(r -> r.getLatitude() != 0.0 && r.getLongitude() != 0.0 &&
+                                haversineKm(latitude, longitude, r.getLatitude(), r.getLongitude()) <= radiusKm)
+                        .collect(Collectors.toList());
+            }
+
             List<RoomMapMarkerDto> markers = new ArrayList<>();
 
             if (matchingRooms.isEmpty()) {
                 return ResponseEntity.ok(markers);
             }
 
-            if (currentZoom >= 14) {
-                // High Zoom: Group by Property/Building ID or exact coordinates
+            // STRICT ZOOM THRESHOLDS:
+            // Zoom <= 12: Count clusters only. Never render individual price pills.
+            // Zoom 13-14: Count clusters and building/complex summary markers. No individual price pills.
+            // Zoom >= 15: Individual room/unit price markers and building summary markers.
+            if (currentZoom <= 12) {
+                // Low / City zoom (<= 12): Count clusters only
+                double gridStep = currentZoom <= 9 ? 0.1 : 0.05;
+                Map<String, List<Room>> gridMap = new LinkedHashMap<>();
+
+                for (Room r : matchingRooms) {
+                    int cellX = (int) Math.floor(r.getLatitude() / gridStep);
+                    int cellY = (int) Math.floor(r.getLongitude() / gridStep);
+                    String cellKey = "cluster_cell_" + cellX + "_" + cellY;
+                    gridMap.computeIfAbsent(cellKey, k -> new ArrayList<>()).add(r);
+                }
+
+                for (Map.Entry<String, List<Room>> entry : gridMap.entrySet()) {
+                    List<Room> cellRooms = entry.getValue();
+                    double avgLat = cellRooms.stream().mapToDouble(Room::getLatitude).average().orElse(0.0);
+                    double avgLng = cellRooms.stream().mapToDouble(Room::getLongitude).average().orElse(0.0);
+                    double minRent = cellRooms.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
+                    List<Long> ids = cellRooms.stream().map(Room::getId).toList();
+
+                    markers.add(RoomMapMarkerDto.builder()
+                            .id("cluster_" + entry.getKey())
+                            .latitude(avgLat)
+                            .longitude(avgLng)
+                            .startingRent(minRent)
+                            .category("Cluster")
+                            .availableUnitCount(cellRooms.size())
+                            .markerType("CLUSTER")
+                            .title(cellRooms.size() + " Units Available")
+                            .address("Area Cluster")
+                            .roomIds(ids)
+                            .build());
+                }
+            } else if (currentZoom >= 13 && currentZoom <= 14) {
+                // Medium / Area zoom (13-14): Count clusters & building summary markers ONLY. No individual price pills.
+                Map<String, List<Room>> groupMap = new LinkedHashMap<>();
+                List<Room> looseRooms = new ArrayList<>();
+
+                for (Room r : matchingRooms) {
+                    if (r.getPropertyId() != null && r.getPropertyId() > 0) {
+                        groupMap.computeIfAbsent("prop_" + r.getPropertyId(), k -> new ArrayList<>()).add(r);
+                    } else {
+                        looseRooms.add(r);
+                    }
+                }
+
+                // Add Building summary markers
+                for (Map.Entry<String, List<Room>> entry : groupMap.entrySet()) {
+                    List<Room> group = entry.getValue();
+                    Room first = group.get(0);
+                    double minRent = group.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
+                    List<Long> ids = group.stream().map(Room::getId).toList();
+                    int availCount = (int) group.stream().filter(Room::isAvailable).count();
+                    if (availCount == 0) availCount = group.size();
+
+                    markers.add(RoomMapMarkerDto.builder()
+                            .id("building_" + (first.getPropertyId() != null ? first.getPropertyId() : entry.getKey()))
+                            .latitude(first.getLatitude())
+                            .longitude(first.getLongitude())
+                            .startingRent(minRent)
+                            .category(first.getPropertyType() != null ? first.getPropertyType() : "Building")
+                            .availableUnitCount(availCount)
+                            .markerType("BUILDING")
+                            .title(first.getTitle() != null ? first.getTitle() : "Building Complex")
+                            .address(first.getAddress())
+                            .buildingId(first.getPropertyId())
+                            .roomIds(ids)
+                            .build());
+                }
+
+                // Group remaining loose rooms into area clusters
+                if (!looseRooms.isEmpty()) {
+                    double looseStep = 0.015;
+                    Map<String, List<Room>> looseGrid = new LinkedHashMap<>();
+                    for (Room r : looseRooms) {
+                        int cellX = (int) Math.floor(r.getLatitude() / looseStep);
+                        int cellY = (int) Math.floor(r.getLongitude() / looseStep);
+                        looseGrid.computeIfAbsent("loose_" + cellX + "_" + cellY, k -> new ArrayList<>()).add(r);
+                    }
+                    for (Map.Entry<String, List<Room>> entry : looseGrid.entrySet()) {
+                        List<Room> cellRooms = entry.getValue();
+                        double avgLat = cellRooms.stream().mapToDouble(Room::getLatitude).average().orElse(0.0);
+                        double avgLng = cellRooms.stream().mapToDouble(Room::getLongitude).average().orElse(0.0);
+                        double minRent = cellRooms.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
+                        List<Long> ids = cellRooms.stream().map(Room::getId).toList();
+
+                        markers.add(RoomMapMarkerDto.builder()
+                                .id("cluster_" + entry.getKey())
+                                .latitude(avgLat)
+                                .longitude(avgLng)
+                                .startingRent(minRent)
+                                .category("Cluster")
+                                .availableUnitCount(cellRooms.size())
+                                .markerType("CLUSTER")
+                                .title(cellRooms.size() + " Units Available")
+                                .address("Area Cluster")
+                                .roomIds(ids)
+                                .build());
+                    }
+                }
+            } else {
+                // High / Street zoom (>= 15): Individual unit price markers & building markers
                 Map<String, List<Room>> groupMap = new LinkedHashMap<>();
                 for (Room r : matchingRooms) {
-                    String groupKey;
-                    if (r.getPropertyId() != null) {
-                        groupKey = "prop_" + r.getPropertyId();
-                    } else {
-                        double roundLat = Math.round(r.getLatitude() * 2000.0) / 2000.0;
-                        double roundLng = Math.round(r.getLongitude() * 2000.0) / 2000.0;
-                        groupKey = "coord_" + roundLat + "_" + roundLng;
-                    }
+                    String groupKey = r.getPropertyId() != null ? "prop_" + r.getPropertyId() : "room_" + r.getId();
                     groupMap.computeIfAbsent(groupKey, k -> new ArrayList<>()).add(r);
                 }
 
                 for (Map.Entry<String, List<Room>> entry : groupMap.entrySet()) {
                     List<Room> group = entry.getValue();
                     Room first = group.get(0);
-                    if (group.size() > 1 || first.getPropertyId() != null) {
+                    if (group.size() > 1) {
                         double minRent = group.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
                         List<Long> ids = group.stream().map(Room::getId).toList();
                         int availCount = (int) group.stream().filter(Room::isAvailable).count();
@@ -830,56 +949,6 @@ public class RoomController {
                                 .roomIds(ids)
                                 .build());
                     } else {
-                        markers.add(RoomMapMarkerDto.builder()
-                                .id("room_" + first.getId())
-                                .latitude(first.getLatitude())
-                                .longitude(first.getLongitude())
-                                .startingRent(first.getPrice())
-                                .category(first.getPropertyType() != null ? first.getPropertyType() : "Room")
-                                .availableUnitCount(1)
-                                .markerType("SINGLE")
-                                .title(first.getTitle())
-                                .address(first.getAddress())
-                                .roomId(first.getId())
-                                .buildingId(first.getPropertyId())
-                                .roomIds(List.of(first.getId()))
-                                .build());
-                    }
-                }
-            } else {
-                // Low/Medium Zoom: Grid cell spatial aggregation
-                double gridStep = currentZoom < 11 ? 0.05 : 0.01;
-                Map<String, List<Room>> gridMap = new LinkedHashMap<>();
-
-                for (Room r : matchingRooms) {
-                    int cellX = (int) Math.floor(r.getLatitude() / gridStep);
-                    int cellY = (int) Math.floor(r.getLongitude() / gridStep);
-                    String cellKey = "cell_" + cellX + "_" + cellY;
-                    gridMap.computeIfAbsent(cellKey, k -> new ArrayList<>()).add(r);
-                }
-
-                for (Map.Entry<String, List<Room>> entry : gridMap.entrySet()) {
-                    List<Room> cellRooms = entry.getValue();
-                    double avgLat = cellRooms.stream().mapToDouble(Room::getLatitude).average().orElse(0.0);
-                    double avgLng = cellRooms.stream().mapToDouble(Room::getLongitude).average().orElse(0.0);
-                    double minRent = cellRooms.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
-                    List<Long> ids = cellRooms.stream().map(Room::getId).toList();
-
-                    if (cellRooms.size() > 1) {
-                        markers.add(RoomMapMarkerDto.builder()
-                                .id("cluster_" + entry.getKey())
-                                .latitude(avgLat)
-                                .longitude(avgLng)
-                                .startingRent(minRent)
-                                .category("Cluster")
-                                .availableUnitCount(cellRooms.size())
-                                .markerType("CLUSTER")
-                                .title(cellRooms.size() + " Properties")
-                                .address("Area Cluster")
-                                .roomIds(ids)
-                                .build());
-                    } else {
-                        Room first = cellRooms.get(0);
                         markers.add(RoomMapMarkerDto.builder()
                                 .id("room_" + first.getId())
                                 .latitude(first.getLatitude())

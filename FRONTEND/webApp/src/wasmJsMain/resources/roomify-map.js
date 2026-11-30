@@ -7210,6 +7210,93 @@
         document.dispatchEvent(customEvent);
     };
 
+    /*
+     * ============================================================
+     * MAP MODE SWITCHING & DATA ISOLATION
+     * ============================================================
+     */
+    window.roomifyMapMode = "rooms";
+
+    window.roomifySetMapMode = function(mode) {
+        var newMode = (mode || "rooms").toLowerCase();
+        if (window.roomifyMapMode === newMode) return;
+        window.roomifyMapMode = newMode;
+        console.log("[ROOMIFY MAP] Switched mode to:", newMode);
+
+        if (newMode === "market") {
+            window.roomifyClearMarkers();
+            if (typeof window.roomifyMarkerRegistry !== "undefined" && window.roomifyMarkerRegistry) {
+                window.roomifyMarkerRegistry.forEach(function(entry) {
+                    if (entry && entry.marker) entry.marker.setMap(null);
+                });
+                window.roomifyMarkerRegistry.clear();
+            }
+        } else {
+            window.roomifyClearMarketMarkers();
+        }
+    };
+
+    /*
+     * ============================================================
+     * USER CURRENT LOCATION MARKER & ADAPTIVE CAMERA FRAMING
+     * ============================================================
+     */
+    window.roomifyUserLocationMarker = null;
+
+    window.roomifySetUserLocation = function(lat, lng) {
+        if (!window.roomifyMap || !isFinite(lat) || !isFinite(lng)) return;
+
+        var pos = { lat: Number(lat), lng: Number(lng) };
+
+        if (window.roomifyUserLocationMarker) {
+            window.roomifyUserLocationMarker.setPosition(pos);
+            window.roomifyUserLocationMarker.setMap(window.roomifyMap);
+        } else {
+            var svg =
+                '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
+                '<circle cx="24" cy="24" r="18" fill="rgba(37, 99, 235, 0.2)"/>' +
+                '<circle cx="24" cy="24" r="10" fill="#2563EB" stroke="#FFFFFF" stroke-width="3"/>' +
+                '</svg>';
+
+            window.roomifyUserLocationMarker = new google.maps.Marker({
+                position: pos,
+                map: window.roomifyMap,
+                title: "My Current Location",
+                icon: {
+                    url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+                    scaledSize: new google.maps.Size(48, 48),
+                    anchor: new google.maps.Point(24, 24)
+                },
+                zIndex: 9999
+            });
+        }
+    };
+
+    window.roomifyClearUserLocation = function() {
+        if (window.roomifyUserLocationMarker) {
+            window.roomifyUserLocationMarker.setMap(null);
+            window.roomifyUserLocationMarker = null;
+        }
+    };
+
+    window.roomifyApplyAdaptiveZoom = function(userLat, userLng, resultCount) {
+        if (!window.roomifyMap || !isFinite(userLat) || !isFinite(userLng)) return;
+
+        var userPos = new google.maps.LatLng(Number(userLat), Number(userLng));
+        window.roomifyMap.setCenter(userPos);
+
+        if (resultCount >= 15) {
+            // High density: zoom ~14 for broader local overview
+            window.roomifyMap.setZoom(14);
+        } else if (resultCount >= 5) {
+            // Moderate density: zoom ~15
+            window.roomifyMap.setZoom(15);
+        } else {
+            // Low density or zero results: zoom ~16
+            window.roomifyMap.setZoom(16);
+        }
+    };
+
     window.roomifyUpdateMarketMarkers = function(markersJson) {
         window.roomifyClearMarketMarkers();
         if (!window.roomifyMap) return;

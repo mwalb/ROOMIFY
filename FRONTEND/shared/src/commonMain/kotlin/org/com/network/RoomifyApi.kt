@@ -239,26 +239,78 @@ object RoomifyApi {
     }
 
     suspend fun getMarketMapMarkers(
+        minLat: Double? = null,
+        maxLat: Double? = null,
+        minLng: Double? = null,
+        maxLng: Double? = null,
         listingType: String? = null,
         category: String? = null,
         maxBudget: Double? = null,
         verifiedOnly: Boolean = false,
         boostedOnly: Boolean = false,
-        area: String? = null
+        area: String? = null,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        radiusKm: Double? = null
     ): ApiResponse<List<org.com.model.MarketMapMarker>> {
         return try {
             val params = mutableListOf<String>()
+            if (minLat != null) params.add("minLat=$minLat")
+            if (maxLat != null) params.add("maxLat=$maxLat")
+            if (minLng != null) params.add("minLng=$minLng")
+            if (maxLng != null) params.add("maxLng=$maxLng")
             if (!listingType.isNullOrBlank()) params.add("listingType=$listingType")
             if (!category.isNullOrBlank()) params.add("category=$category")
             if (maxBudget != null && maxBudget > 0) params.add("maxBudget=$maxBudget")
             if (verifiedOnly) params.add("verifiedOnly=true")
             if (boostedOnly) params.add("boostedOnly=true")
             if (!area.isNullOrBlank()) params.add("area=$area")
+            if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
+                params.add("latitude=$latitude")
+                params.add("longitude=$longitude")
+                params.add("radiusKm=$radiusKm")
+            }
 
             val query = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
             ApiClient.get("shops/map-markers$query")
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch market map markers")
+        }
+    }
+
+    suspend fun getRoomMapMarkers(
+        minLat: Double? = null,
+        maxLat: Double? = null,
+        minLng: Double? = null,
+        maxLng: Double? = null,
+        zoom: Int? = null,
+        category: String? = null,
+        maxBudget: Double? = null,
+        status: String? = null,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        radiusKm: Double? = null
+    ): ApiResponse<List<org.com.model.RoomMapMarker>> {
+        return try {
+            val params = mutableListOf<String>()
+            if (minLat != null) params.add("minLat=$minLat")
+            if (maxLat != null) params.add("maxLat=$maxLat")
+            if (minLng != null) params.add("minLng=$minLng")
+            if (maxLng != null) params.add("maxLng=$maxLng")
+            if (zoom != null) params.add("zoom=$zoom")
+            if (!category.isNullOrBlank() && !"ALL".equals(category, ignoreCase = true)) params.add("category=$category")
+            if (maxBudget != null && maxBudget > 0) params.add("maxBudget=$maxBudget")
+            if (!status.isNullOrBlank() && !"ALL".equals(status, ignoreCase = true)) params.add("status=$status")
+            if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
+                params.add("latitude=$latitude")
+                params.add("longitude=$longitude")
+                params.add("radiusKm=$radiusKm")
+            }
+
+            val query = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
+            ApiClient.get("rooms/map$query")
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to fetch room map markers")
         }
     }
 
