@@ -224,15 +224,21 @@ public class FurnitureController {
             Furniture furniture = repository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Furniture not found"));
 
-            String fileName = "video_" + UUID.randomUUID().toString() + ".mp4";
+            String originalFileName = file.getOriginalFilename();
+            String fileExtension = "";
+            if (originalFileName != null && originalFileName.contains(".")) {
+                fileExtension = originalFileName.substring(originalFileName.lastIndexOf("."));
+            }
+            String fileName = "furniture_video" + (fileExtension.isEmpty() ? ".mp4" : fileExtension);
             String videoUrl = "/uploads/furniture/" + id + "/" + fileName;
-            mediaStorageService.storeMedia(videoUrl, file.getContentType(), file.getBytes());
+            mediaStorageService.storeMediaStream(videoUrl, file.getContentType(), file.getInputStream());
             furniture.setVideoUrl(videoUrl);
             furniture.setHasVideo(true);
             repository.save(furniture);
 
             return ResponseEntity.ok(new ApiResponse<>(true, videoUrl, "Video uploaded"));
         } catch (Exception e) {
+            System.err.println("FurnitureController: Failed to upload video for furniture " + id + ": " + e.getMessage());
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }

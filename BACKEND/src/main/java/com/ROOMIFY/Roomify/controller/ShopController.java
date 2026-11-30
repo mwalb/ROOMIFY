@@ -143,15 +143,21 @@ public class ShopController {
             Shop shop = repository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Shop not found"));
 
-            String fileName = UUID.randomUUID().toString() + ".mp4";
+            String originalFileName = file.getOriginalFilename();
+            String fileExtension = "";
+            if (originalFileName != null && originalFileName.contains(".")) {
+                fileExtension = originalFileName.substring(originalFileName.lastIndexOf("."));
+            }
+            String fileName = "shop_video" + (fileExtension.isEmpty() ? ".mp4" : fileExtension);
             String videoUrl = "/uploads/shops/" + id + "/videos/" + fileName;
-            mediaStorageService.storeMedia(videoUrl, file.getContentType(), file.getBytes());
+            mediaStorageService.storeMediaStream(videoUrl, file.getContentType(), file.getInputStream());
             shop.setVideoUrl(videoUrl);
             shop.setHasVideo(true);
             repository.save(shop);
 
             return ResponseEntity.ok(new ApiResponse<>(true, videoUrl, "Video uploaded"));
         } catch (Exception e) {
+            System.err.println("ShopController: Failed to upload video for shop " + id + ": " + e.getMessage());
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }

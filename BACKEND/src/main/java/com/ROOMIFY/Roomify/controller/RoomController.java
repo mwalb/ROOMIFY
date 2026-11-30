@@ -1481,7 +1481,6 @@ public class RoomController {
 
     // Upload video for a room
     @PostMapping("/{roomId}/video")
-    @Transactional
     public ResponseEntity<ApiResponse<String>> uploadRoomVideo(
             @PathVariable Long roomId,
             @RequestParam("video") MultipartFile file) {
@@ -1497,9 +1496,9 @@ public class RoomController {
                         .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to upload video to this property."));
             }
 
-            if (file.getSize() > 50 * 1024 * 1024) {
+            if (file.getSize() > 100 * 1024 * 1024) {
                 return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
-                        .body(new ApiResponse<>(false, null, "Video file too large. Max size is 50MB"));
+                        .body(new ApiResponse<>(false, null, "Video file too large. Max size is 100MB"));
             }
 
             Path uploadPath = getUploadBasePath().resolve("rooms").resolve(String.valueOf(roomId)).resolve("videos");
@@ -1512,9 +1511,9 @@ public class RoomController {
             if (originalFileName != null && originalFileName.contains(".")) {
                 fileExtension = originalFileName.substring(originalFileName.lastIndexOf("."));
             }
-            String fileName = UUID.randomUUID().toString() + (fileExtension.isEmpty() ? ".mp4" : fileExtension);
+            String fileName = "room_video" + (fileExtension.isEmpty() ? ".mp4" : fileExtension);
             String videoUrl = "/uploads/rooms/" + roomId + "/videos/" + fileName;
-            mediaStorageService.storeMedia(videoUrl, file.getContentType(), file.getBytes());
+            mediaStorageService.storeMediaStream(videoUrl, file.getContentType(), file.getInputStream());
 
             room.setVideoUrl(videoUrl);
             room.setHasVideo(true);
@@ -1524,7 +1523,7 @@ public class RoomController {
             return ResponseEntity.ok(new ApiResponse<>(true, videoUrl, "Video uploaded successfully"));
 
         } catch (Exception e) {
-            e.printStackTrace();
+            System.err.println("RoomController: Failed to upload video for room " + roomId + ": " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Failed to upload video: " + e.getMessage()));
         }

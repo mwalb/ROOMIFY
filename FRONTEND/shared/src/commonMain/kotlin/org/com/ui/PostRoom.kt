@@ -167,6 +167,11 @@ data class PropertyFormState(
     val existingContract: String? = null,
     val videoSelected: Boolean = false,
     val contractSelected: Boolean = false,
+    val uploadProgress: Float = 0f,
+    val uploadStatusMessage: String? = null,
+    val imagesUploaded: Boolean = false,
+    val videoUploaded: Boolean = false,
+    val contractUploaded: Boolean = false,
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
@@ -506,6 +511,8 @@ fun PostRoom(
                 currentStep = state.currentStep,
                 totalSteps = 4,
                 isSubmitting = state.isSubmitting,
+                uploadProgress = state.uploadProgress,
+                uploadStatusMessage = state.uploadStatusMessage,
                 onPrevious = {
                     if (state.currentStep > 1) {
                         onStepChanged(state.currentStep - 1)
@@ -1993,6 +2000,8 @@ private fun WizardFooter(
     currentStep: Int,
     totalSteps: Int = 4,
     isSubmitting: Boolean,
+    uploadProgress: Float = 0f,
+    uploadStatusMessage: String? = null,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onSaveDraft: () -> Unit,
@@ -2003,13 +2012,49 @@ private fun WizardFooter(
         shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (!uploadStatusMessage.isNullOrBlank() || (isSubmitting && uploadProgress > 0f)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFEFF6FF))
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = uploadStatusMessage ?: "Uploading media...",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryNavy
+                        )
+                        Text(
+                            text = "${(uploadProgress * 100).toInt()}%",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryNavy
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = uploadProgress,
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = PrimaryNavy,
+                        trackColor = Color(0xFFDBEAFE)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
             if (currentStep > 1) {
                 OutlinedButton(
                     onClick = onPrevious,

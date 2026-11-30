@@ -316,10 +316,26 @@ class RoomApi {
         }
     }
 
-    suspend fun uploadVideo(roomId: Long, videoBytes: ByteArray): UploadResult {
+    suspend fun uploadVideo(
+        roomId: Long,
+        videoBytes: ByteArray,
+        onProgress: ((Float) -> Unit)? = null
+    ): UploadResult {
         return try {
             val token = ApiClient.getToken()
             val response = client.post("rooms/$roomId/video") {
+                io.ktor.client.plugins.timeout {
+                    requestTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
+                    socketTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
+                }
+                if (onProgress != null) {
+                    io.ktor.client.plugins.onUpload { bytesSentTotal, contentLength ->
+                        if (contentLength != null && contentLength > 0) {
+                            val progress = (bytesSentTotal.toDouble() / contentLength.toDouble()).toFloat()
+                            onProgress(progress.coerceIn(0f, 1f))
+                        }
+                    }
+                }
                 if (!token.isNullOrBlank()) {
                     header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
                 }

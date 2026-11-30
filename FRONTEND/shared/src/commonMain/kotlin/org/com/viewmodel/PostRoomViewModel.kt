@@ -1475,9 +1475,20 @@ class PostRoomViewModel(
                             }
                             state.video?.let {
                                 try {
-                                    val vidRes = roomApi.uploadVideo(firstUnitId, it.readByteArray(context))
+                                    _uiState.value = _uiState.value.copy(
+                                        uploadProgress = 0f,
+                                        uploadStatusMessage = "Inapakia video ya jengo... 0%"
+                                    )
+                                    val vidRes = roomApi.uploadVideo(firstUnitId, it.readByteArray(context)) { progress ->
+                                        _uiState.value = _uiState.value.copy(
+                                            uploadProgress = progress,
+                                            uploadStatusMessage = "Inapakia video ya jengo... ${(progress * 100).toInt()}%"
+                                        )
+                                    }
                                     if (!vidRes.success) {
                                         mediaErrors.add("Video ya jengo: ${vidRes.message}")
+                                    } else {
+                                        _uiState.value = _uiState.value.copy(videoUploaded = true)
                                     }
                                 } catch (e: Exception) {
                                     mediaErrors.add("Video ya jengo: ${e.message}")
@@ -1516,6 +1527,7 @@ class PostRoomViewModel(
                             val fullError = "Jengo limehifadhiwa, lakini vyombo vya habari (media) vimeshindwa kupakiwa: $errorSummary"
                             _uiState.value = _uiState.value.copy(
                                 isSubmitting = false,
+                                uploadStatusMessage = null,
                                 errorMessage = fullError
                             )
                             onError(fullError)
@@ -1525,6 +1537,7 @@ class PostRoomViewModel(
                         val unitCount = savedUnits.size
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
+                            uploadStatusMessage = null,
                             successMessage = "$unitCount rooms published in ${resolvedTitle}!"
                         )
                         onSuccess()
@@ -1536,12 +1549,14 @@ class PostRoomViewModel(
             } catch (e: org.com.network.ApiException) {
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
+                    uploadStatusMessage = null,
                     errorMessage = e.message
                 )
                 onError(e.message)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
+                    uploadStatusMessage = null,
                     errorMessage = e.message ?: "An unexpected error occurred"
                 )
                 onError(e.message ?: "An unexpected error occurred")
@@ -1551,40 +1566,106 @@ class PostRoomViewModel(
 
     private suspend fun handleMediaUploads(roomId: Long, context: PlatformContext): List<String> {
         val errors = mutableListOf<String>()
-        val state = _uiState.value
-        if (state.images.isNotEmpty()) {
+
+        // Check on server if video / images / contract are already stored
+        try {
+            val serverRoom = roomApi.getRoomById(roomId)
+            if (serverRoom != null) {
+                if (serverRoom.hasVideo && !serverRoom.videoUrl.isNullOrBlank()) {
+                    _uiState.value = _uiState.value.copy(
+                        videoUploaded = true,
+                        existingVideo = serverRoom.videoUrl
+                    )
+                }
+                if (serverRoom.images.isNotEmpty()) {
+                    _uiState.value = _uiState.value.copy(
+                        imagesUploaded = true,
+                        existingImages = serverRoom.images
+                    )
+                }
+                if (!serverRoom.contractUrl.isNullOrBlank()) {
+                    _uiState.value = _uiState.value.copy(
+                        contractUploaded = true,
+                        existingContract = serverRoom.contractUrl
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            println("PostRoomViewModel: Could not check existing room media status: ${e.message}")
+        }
+
+        val currentState = _uiState.value
+
+        // 1. Upload Images (if not already uploaded)
+        if (currentState.images.isNotEmpty() && !currentState.imagesUploaded) {
             try {
-                val imageBytes = state.images.map { it.readByteArray(context) }
+                _uiState.value = _uiState.value.copy(
+                    uploadProgress = 0.1f,
+                    uploadStatusMessage = "Inapakia picha... (Uploading images...)"
+                )
+                val imageBytes = currentState.images.map { it.readByteArray(context) }
                 val result = roomApi.uploadImages(roomId, imageBytes)
-                if (!result.success) {
+                if (result.success) {
+                    _uiState.value = _uiState.value.copy(imagesUploaded = true)
+                } else {
                     errors.add("Picha (Images): ${result.message.ifBlank { "Upload failed" }}")
                 }
             } catch (e: Exception) {
                 errors.add("Picha (Images): ${e.message ?: "Failed to read image files"}")
             }
         }
-        state.video?.let {
+
+        // 2. Upload Video (if selected and not already uploaded/saved)
+        val activeStateAfterImages = _uiState.value
+        if (currentState.video != null && !activeStateAfterImages.videoUploaded && activeStateAfterImages.existingVideo.isNullOrBlank()) {
             try {
-                val videoBytes = it.readByteArray(context)
-                val result = roomApi.uploadVideo(roomId, videoBytes)
-                if (!result.success) {
+                _uiState.value = _uiState.value.copy(
+                    uploadProgress = 0.05f,
+                    uploadStatusMessage = "Inapakia video... 0%"
+                )
+                val videoBytes = currentState.video.readByteArray(context)
+                val result = roomApi.uploadVideo(roomId, videoBytes) { progress ->
+                    val percentage = (progress * 100).toInt()
+                    _uiState.value = _uiState.value.copy(
+                        uploadProgress = progress,
+                        uploadStatusMessage = "Inapakia video... $percentage%"
+                    )
+                }
+                if (result.success) {
+                    _uiState.value = _uiState.value.copy(
+                        videoUploaded = true,
+                        uploadProgress = 1.0f,
+                        uploadStatusMessage = "Video imepakiwa kikamilifu!"
+                    )
+                } else {
                     errors.add("Video: ${result.message.ifBlank { "Upload failed" }}")
                 }
             } catch (e: Exception) {
                 errors.add("Video: ${e.message ?: "Failed to read video file"}")
             }
         }
-        state.contract?.let {
+
+        // 3. Upload Contract (if selected and not already uploaded)
+        val activeStateAfterVideo = _uiState.value
+        if (currentState.contract != null && !activeStateAfterVideo.contractUploaded) {
             try {
-                val contractBytes = it.readByteArray(context)
+                _uiState.value = _uiState.value.copy(
+                    uploadProgress = 0.9f,
+                    uploadStatusMessage = "Inapakia mkataba... (Uploading contract...)"
+                )
+                val contractBytes = currentState.contract.readByteArray(context)
                 val result = roomApi.uploadContract(roomId, contractBytes)
-                if (!result.success) {
+                if (result.success) {
+                    _uiState.value = _uiState.value.copy(contractUploaded = true)
+                } else {
                     errors.add("Mkataba (Contract): ${result.message.ifBlank { "Upload failed" }}")
                 }
             } catch (e: Exception) {
                 errors.add("Mkataba (Contract): ${e.message ?: "Failed to read contract file"}")
             }
         }
+
+        _uiState.value = _uiState.value.copy(uploadStatusMessage = null)
         return errors
     }
 }

@@ -265,10 +265,26 @@ object RoomifyApi {
         }
     }
 
-    suspend fun uploadShopVideo(shopId: Long, videoBytes: ByteArray): ApiResponse<String> {
+    suspend fun uploadShopVideo(
+        shopId: Long,
+        videoBytes: ByteArray,
+        onProgress: ((Float) -> Unit)? = null
+    ): ApiResponse<String> {
         return try {
             val token = ApiClient.getToken()
             val response = ApiClient.client.post("shops/$shopId/video") {
+                io.ktor.client.plugins.timeout {
+                    requestTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
+                    socketTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
+                }
+                if (onProgress != null) {
+                    io.ktor.client.plugins.onUpload { bytesSentTotal, contentLength ->
+                        if (contentLength != null && contentLength > 0) {
+                            val progress = (bytesSentTotal.toDouble() / contentLength.toDouble()).toFloat()
+                            onProgress(progress.coerceIn(0f, 1f))
+                        }
+                    }
+                }
                 if (!token.isNullOrBlank()) {
                     header(HttpHeaders.Authorization, "Bearer $token")
                 }
@@ -327,10 +343,26 @@ object RoomifyApi {
         }
     }
 
-    suspend fun uploadFurnitureVideo(furnitureId: Long, videoBytes: ByteArray): ApiResponse<String> {
+    suspend fun uploadFurnitureVideo(
+        furnitureId: Long,
+        videoBytes: ByteArray,
+        onProgress: ((Float) -> Unit)? = null
+    ): ApiResponse<String> {
         return try {
             val token = ApiClient.getToken()
             val response = ApiClient.client.post("furniture/$furnitureId/video") {
+                io.ktor.client.plugins.timeout {
+                    requestTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
+                    socketTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
+                }
+                if (onProgress != null) {
+                    io.ktor.client.plugins.onUpload { bytesSentTotal, contentLength ->
+                        if (contentLength != null && contentLength > 0) {
+                            val progress = (bytesSentTotal.toDouble() / contentLength.toDouble()).toFloat()
+                            onProgress(progress.coerceIn(0f, 1f))
+                        }
+                    }
+                }
                 if (!token.isNullOrBlank()) {
                     header(HttpHeaders.Authorization, "Bearer $token")
                 }
