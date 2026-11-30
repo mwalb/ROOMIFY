@@ -31,8 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.com.auth.AuthState
+import org.com.i18n.LocalRoomifyStrings
 import org.com.model.MarketMapMarker
 import org.com.network.RoomifyApi
+import org.com.Platform
+import org.com.getPlatform
 
 private val PrimaryNavy = Color(0xFF1E298B)
 private val DeepNavyDark = Color(0xFF142170)
@@ -50,11 +53,13 @@ fun MarketMapScreen(
     onNavigate: (String) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
+    val strings = LocalRoomifyStrings.current
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedListingType by remember { mutableStateOf("ALL") }
-    var selectedCategory by remember { mutableStateOf("Zote") }
+    var selectedCategory by remember { mutableStateOf(strings.catAll) }
     var selectedArea by remember { mutableStateOf("All Areas") }
+    var minBudgetInput by remember { mutableStateOf("") }
     var maxBudgetInput by remember { mutableStateOf("") }
     var verifiedOnly by remember { mutableStateOf(false) }
     var boostedOnly by remember { mutableStateOf(false) }
@@ -70,7 +75,6 @@ fun MarketMapScreen(
     var isLoading by remember { mutableStateOf(true) }
     var selectedMarker by remember { mutableStateOf<MarketMapMarker?>(null) }
     var isFilterSidebarOpen by remember { mutableStateOf(true) }
-    var showMobileListSheet by remember { mutableStateOf(false) }
 
     fun loadMarkers() {
         scope.launch {
@@ -78,9 +82,10 @@ fun MarketMapScreen(
             try {
                 val budget = maxBudgetInput.toDoubleOrNull()
                 val areaFilter = if (selectedArea == "All Areas") searchQuery.ifBlank { null } else selectedArea
+                val catFilter = if (selectedCategory == strings.catAll || selectedCategory == "Zote") null else selectedCategory
                 val res = RoomifyApi.getMarketMapMarkers(
                     listingType = selectedListingType,
-                    category = if (selectedCategory == "Zote") null else selectedCategory,
+                    category = catFilter,
                     maxBudget = budget,
                     verifiedOnly = verifiedOnly,
                     boostedOnly = boostedOnly,
@@ -117,7 +122,7 @@ fun MarketMapScreen(
                 activeRadiusKm = 5.0
                 loadMarkers()
             } catch (e: Exception) {
-                locationError = "Eneo lako halipatikani. Tafadhali hakikisha GPS imewashwa."
+                locationError = "Location unavailable. Please check GPS permissions."
             }
         }
     }
@@ -125,8 +130,9 @@ fun MarketMapScreen(
     fun clearFilters() {
         searchQuery = ""
         selectedListingType = "ALL"
-        selectedCategory = "Zote"
+        selectedCategory = strings.catAll
         selectedArea = "All Areas"
+        minBudgetInput = ""
         maxBudgetInput = ""
         verifiedOnly = false
         boostedOnly = false
@@ -167,13 +173,13 @@ fun MarketMapScreen(
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                "Ramani ya Maduka & Bidhaa",
+                                strings.marketMapTitle,
                                 fontSize = if (isMobile) 16.sp else 18.sp,
                                 fontWeight = FontWeight.Black,
                                 color = DeepNavyDark
                             )
                             Text(
-                                "Market Map • Maduka, Mafundi & Bidhaa Tanzania",
+                                strings.marketMapSubtitle,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MarketAmber
@@ -189,7 +195,7 @@ fun MarketMapScreen(
                                     .size(38.dp)
                                     .background(PrimaryNavy.copy(alpha = 0.08f), CircleShape)
                             ) {
-                                Icon(Icons.Default.FilterList, "Filter List", tint = PrimaryNavy)
+                                Icon(Icons.Default.FilterList, strings.filters, tint = PrimaryNavy)
                             }
                         }
 
@@ -208,7 +214,7 @@ fun MarketMapScreen(
             }
 
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Persistent Left Filter Drawer
+                // Dedicated Left Filter Sidebar for Market
                 if (!isMobile || isFilterSidebarOpen) {
                     Surface(
                         modifier = Modifier
@@ -230,7 +236,7 @@ fun MarketMapScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Market Map Filters", fontWeight = FontWeight.Black, fontSize = 16.sp, color = DeepNavyDark)
+                                Text(strings.marketMapFilters, fontWeight = FontWeight.Black, fontSize = 16.sp, color = DeepNavyDark)
                                 if (isMobile) {
                                     IconButton(onClick = { isFilterSidebarOpen = false }) {
                                         Icon(Icons.Default.Close, "Close Filters", tint = Color.Gray)
@@ -238,7 +244,7 @@ fun MarketMapScreen(
                                 }
                             }
 
-                            // Current Location / Nearby Me Action Trigger
+                            // Nearby Me Action Trigger
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -255,13 +261,13 @@ fun MarketMapScreen(
                                     Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            if (isNearbyActive) "Karibu Na Mimi (Nearby Active)" else "Tafuta Karibu Na Mimi (Nearby Me)",
+                                            strings.nearbyMe,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
                                             color = if (isNearbyActive) MarketAmberDark else DeepNavyDark
                                         )
                                         Text(
-                                            if (isNearbyActive) "Mzingo wa Radius: ${activeRadiusKm.toInt()} km • ${markers.size} matokeo" else "Onyesha maduka na bidhaa karibu nawe",
+                                            if (isNearbyActive) "${activeRadiusKm.toInt()} km • ${markers.size} results" else "Discover furniture & shops nearby",
                                             fontSize = 11.sp,
                                             color = Color(0xFF64748B)
                                         )
@@ -276,12 +282,12 @@ fun MarketMapScreen(
                             HorizontalDivider(color = Color(0xFFF1F5F9))
 
                             // 1. Listing Type Filter
-                            Text("Aina ya Tangazo (Listing Type)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
+                            Text(strings.listingType, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
                             val listingTypes = listOf(
-                                "ALL" to "Zote",
-                                "SHOPS" to "Maduka",
-                                "FUNDI" to "Mafundi & Huduma",
-                                "ITEMS" to "Bidhaa"
+                                "ALL" to strings.catAll,
+                                "ITEMS" to strings.products,
+                                "SHOPS" to strings.shops,
+                                "FUNDI" to strings.craftsmenAndServices
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listingTypes.forEach { (typeKey, typeLabel) ->
@@ -290,7 +296,10 @@ fun MarketMapScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable { selectedListingType = typeKey },
+                                            .clickable {
+                                                selectedListingType = typeKey
+                                                selectedCategory = strings.catAll
+                                            },
                                         color = if (isSelected) PrimaryNavy.copy(alpha = 0.1f) else Color.Transparent,
                                         border = if (isSelected) BorderStroke(1.dp, PrimaryNavy) else null
                                     ) {
@@ -307,24 +316,51 @@ fun MarketMapScreen(
 
                             HorizontalDivider(color = Color(0xFFF1F5F9))
 
-                            // 2. Category Filter
-                            Text("Aina ya Bidhaa/Huduma", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
-                            val categories = listOf(
-                                "Zote",
-                                "Samani",
-                                "Mapambo",
-                                "Maua na Mimea",
-                                "Taa na Mwanga",
-                                "Vifaa vya Nyumbani",
-                                "Vitanda na Magodoro",
-                                "Makabati, Meza na Dawati",
-                                "Pazia na Mazulia",
-                                "Vifaa vya Jikoni",
-                                "Vifaa vya Bafuni na Usafi",
-                                "Vifaa vya Umeme vya Ndani",
-                                "Vifaa vya Ofisi na Fremu",
-                                "Huduma"
-                            )
+                            // 2. Context-Sensitive Category Filter
+                            Text(strings.categoryProductService, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
+                            val categories = when (selectedListingType.uppercase()) {
+                                "ITEMS" -> listOf(
+                                    strings.catAll,
+                                    strings.catBedsMattresses,
+                                    strings.catSofasSeating,
+                                    strings.catTablesDesks,
+                                    strings.catWardrobesStorage,
+                                    strings.catCurtainsCarpets,
+                                    strings.catKitchenware,
+                                    strings.catBathroomSanitary,
+                                    strings.catLighting,
+                                    strings.catElectronicsAppliances,
+                                    strings.catOfficeWorkspace
+                                )
+                                "SHOPS" -> listOf(
+                                    strings.catAll,
+                                    strings.catBedsMattresses,
+                                    strings.catSofasSeating,
+                                    strings.catKitchenware,
+                                    strings.catLighting,
+                                    strings.catOfficeWorkspace
+                                )
+                                "FUNDI" -> listOf(
+                                    strings.catAll,
+                                    strings.catCraftsmenServices,
+                                    strings.catLighting,
+                                    strings.catCurtainsCarpets
+                                )
+                                else -> listOf(
+                                    strings.catAll,
+                                    strings.catBedsMattresses,
+                                    strings.catSofasSeating,
+                                    strings.catTablesDesks,
+                                    strings.catWardrobesStorage,
+                                    strings.catCurtainsCarpets,
+                                    strings.catKitchenware,
+                                    strings.catBathroomSanitary,
+                                    strings.catLighting,
+                                    strings.catElectronicsAppliances,
+                                    strings.catOfficeWorkspace,
+                                    strings.catCraftsmenServices
+                                )
+                            }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 categories.forEach { cat ->
                                     val isSelected = selectedCategory.equals(cat, ignoreCase = true)
@@ -350,7 +386,7 @@ fun MarketMapScreen(
                             HorizontalDivider(color = Color(0xFFF1F5F9))
 
                             // 3. Eneo / Area Filter
-                            Text("Eneo (Tanzanian Area)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
+                            Text(strings.areaLocation, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
                             val areas = listOf("All Areas", "Kariakoo", "Mwenge", "Sinza", "Mikocheni", "Kinondoni", "UDSM", "Masaki", "Mbezi Beach", "Arusha", "Mwanza")
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 areas.forEach { areaItem ->
@@ -376,16 +412,29 @@ fun MarketMapScreen(
 
                             HorizontalDivider(color = Color(0xFFF1F5F9))
 
-                            // 4. Max Budget Filter
-                            Text("Bajeti ya Juu (Max Budget TZS)", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
-                            OutlinedTextField(
-                                value = maxBudgetInput,
-                                onValueChange = { maxBudgetInput = it },
-                                placeholder = { Text("mfano: 500000", fontSize = 12.sp) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            // 4. Budget Range Filter
+                            Text(strings.maxBudget, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = minBudgetInput,
+                                    onValueChange = { minBudgetInput = it },
+                                    placeholder = { Text("Min TZS", fontSize = 11.5.sp) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = maxBudgetInput,
+                                    onValueChange = { maxBudgetInput = it },
+                                    placeholder = { Text("Max TZS", fontSize = 11.5.sp) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
 
                             HorizontalDivider(color = Color(0xFFF1F5F9))
 
@@ -399,7 +448,7 @@ fun MarketMapScreen(
                                     onCheckedChange = { verifiedOnly = it },
                                     colors = CheckboxDefaults.colors(checkedColor = PrimaryNavy)
                                 )
-                                Text("Verified Sellers Only", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E293B))
+                                Text(strings.verifiedSellersOnly, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E293B))
                             }
 
                             Row(
@@ -411,7 +460,7 @@ fun MarketMapScreen(
                                     onCheckedChange = { boostedOnly = it },
                                     colors = CheckboxDefaults.colors(checkedColor = PrimaryNavy)
                                 )
-                                Text("Sponsored / Boosted Only", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E293B))
+                                Text(strings.sponsoredOnly, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF1E293B))
                             }
 
                             Spacer(Modifier.height(8.dp))
@@ -425,7 +474,7 @@ fun MarketMapScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Apply Market Filters", fontWeight = FontWeight.Bold)
+                                Text(strings.applyMarketFilters, fontWeight = FontWeight.Bold)
                             }
 
                             OutlinedButton(
@@ -433,7 +482,7 @@ fun MarketMapScreen(
                                 modifier = Modifier.fillMaxWidth().height(42.dp),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text("Clear Filters", fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
+                                Text(strings.clearFilter, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
                             }
                         }
                     }
@@ -441,7 +490,6 @@ fun MarketMapScreen(
 
                 // Main Native Google Maps Workspace View
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    // Shared Google Map Canvas (mode = "market")
                     MapContent(
                         rooms = emptyList(),
                         allRooms = emptyList(),
@@ -493,7 +541,7 @@ fun MarketMapScreen(
                             ) {
                                 Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = MarketAmber, modifier = Modifier.size(16.dp))
                                 Text(
-                                    "Nearby · ${activeRadiusKm.toInt()} km · ${markers.size} matokeo",
+                                    "Nearby • ${activeRadiusKm.toInt()} km • ${markers.size} results",
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp
@@ -514,7 +562,7 @@ fun MarketMapScreen(
                         }
                     }
 
-                    // Zero Results Radius Expansion Feedback Card
+                    // Zero Results Feedback Card
                     if (!isLoading && markers.isEmpty()) {
                         Surface(
                             modifier = Modifier
@@ -542,7 +590,7 @@ fun MarketMapScreen(
                                 }
 
                                 Text(
-                                    if (isNearbyActive) "Hakuna maduka au bidhaa ndani ya km ${activeRadiusKm.toInt()}" else "Hakuna Matokeo Yaliyopatikana",
+                                    strings.noMarketResults,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp,
                                     color = DeepNavyDark,
@@ -550,59 +598,19 @@ fun MarketMapScreen(
                                 )
 
                                 Text(
-                                    if (isNearbyActive) "Jaribu kupanua eneo la utafutaji au kubadilisha vichungi ili kupata bidhaa zaidi karibu nawe." else "Hakuna maduka, mafundi au bidhaa zinazolingana na utafutaji wako kwa sasa.",
+                                    strings.tryChangingMarketFilters,
                                     fontSize = 12.5.sp,
                                     color = Color(0xFF64748B),
                                     textAlign = TextAlign.Center
                                 )
 
-                                if (isNearbyActive) {
-                                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        if (activeRadiusKm < 10.0) {
-                                            Button(
-                                                onClick = {
-                                                    activeRadiusKm = 10.0
-                                                    loadMarkers()
-                                                },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
-                                                shape = RoundedCornerShape(10.dp)
-                                            ) {
-                                                Text("Tafuta ndani ya 10 km", fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-
-                                        if (activeRadiusKm < 20.0) {
-                                            Button(
-                                                onClick = {
-                                                    activeRadiusKm = 20.0
-                                                    loadMarkers()
-                                                },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
-                                                shape = RoundedCornerShape(10.dp)
-                                            ) {
-                                                Text("Tafuta ndani ya 20 km", fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = { clearFilters() },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = RoundedCornerShape(10.dp)
-                                        ) {
-                                            Text("Futa Vichungi (Clear Filters)", fontWeight = FontWeight.Bold, color = DeepNavyDark)
-                                        }
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = { clearFilters() },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text("Futa Vichungi vyote", fontWeight = FontWeight.Bold)
-                                    }
+                                Button(
+                                    onClick = { clearFilters() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(strings.clearFilter, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

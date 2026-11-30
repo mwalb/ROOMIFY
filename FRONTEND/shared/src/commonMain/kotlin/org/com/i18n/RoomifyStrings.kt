@@ -133,6 +133,24 @@ interface RoomifyStrings {
     val accountSettings: String
     val yourLivingSpacePartner: String
 
+    // Market Map Strings
+    val marketMapTitle: String
+    val marketMapSubtitle: String
+    val marketMapFilters: String
+    val listingType: String
+    val products: String
+    val shops: String
+    val craftsmenAndServices: String
+    val categoryProductService: String
+    val areaLocation: String
+    val minBudget: String
+    val verifiedSellersOnly: String
+    val sponsoredOnly: String
+    val applyMarketFilters: String
+    val noMarketResults: String
+    val tryChangingMarketFilters: String
+    val upfrontRentLabel: String
+
     // Profile & Settings
     val accountDetails: String
     val editProfileInfo: String
@@ -184,12 +202,17 @@ interface RoomifyStrings {
     val catLighting: String
     val catHomeAppliances: String
     val catBedsMattresses: String
+    val catSofasSeating: String
+    val catTablesDesks: String
+    val catWardrobesStorage: String
     val catWardrobesTablesDesks: String
     val catCurtainsCarpets: String
     val catKitchenware: String
     val catBathroomSanitary: String
     val catElectronicsAppliances: String
+    val catOfficeWorkspace: String
     val catOfficeFrameSetup: String
+    val catCraftsmenServices: String
 
     // Dashboard & Analytics & Actions
     val totalRevenue: String
@@ -339,6 +362,24 @@ object EnStrings : RoomifyStrings {
     override val accountSettings = "Account Settings"
     override val yourLivingSpacePartner = "Your living space partner"
 
+    // Market Map Strings
+    override val marketMapTitle = "Shops & Products Map"
+    override val marketMapSubtitle = "Shops, Craftsmen & Home Goods in Tanzania"
+    override val marketMapFilters = "Market Map Filters"
+    override val listingType = "Listing Type"
+    override val products = "Products"
+    override val shops = "Shops"
+    override val craftsmenAndServices = "Craftsmen & Services"
+    override val categoryProductService = "Product & Service Category"
+    override val areaLocation = "Area / Neighborhood"
+    override val minBudget = "Min Budget (TZS)"
+    override val verifiedSellersOnly = "Verified Sellers Only"
+    override val sponsoredOnly = "Sponsored Listings Only"
+    override val applyMarketFilters = "Apply Market Filters"
+    override val noMarketResults = "No Shops or Products Found"
+    override val tryChangingMarketFilters = "Try changing your area, category, or budget filters."
+    override val upfrontRentLabel = "Upfront Rent"
+
     // Profile & Settings
     override val accountDetails = "Account Details"
     override val editProfileInfo = "Edit Profile Info"
@@ -382,19 +423,24 @@ object EnStrings : RoomifyStrings {
     override val itemTitle = "Item Title"
     override val category = "Category"
 
-    override val catAll = "All Products"
+    override val catAll = "All"
     override val catFurniture = "Furniture"
     override val catDecor = "Home Decor"
     override val catPlants = "Flowers & Plants"
     override val catLighting = "Lighting"
     override val catHomeAppliances = "Home Appliances"
     override val catBedsMattresses = "Beds & Mattresses"
+    override val catSofasSeating = "Sofas & Seating"
+    override val catTablesDesks = "Tables & Desks"
+    override val catWardrobesStorage = "Wardrobes & Storage"
     override val catWardrobesTablesDesks = "Wardrobes, Tables & Desks"
     override val catCurtainsCarpets = "Curtains & Carpets"
     override val catKitchenware = "Kitchenware"
     override val catBathroomSanitary = "Bathroom & Sanitary"
     override val catElectronicsAppliances = "Electronics & Appliances"
+    override val catOfficeWorkspace = "Office & Workspace"
     override val catOfficeFrameSetup = "Office & Frame Setup"
+    override val catCraftsmenServices = "Craftsmen & Services"
 
     // Dashboard & Analytics & Actions
     override val totalRevenue = "Total Revenue"
@@ -544,6 +590,23 @@ object SwStrings : RoomifyStrings {
     override val accountSettings = "Mipangilio ya Akaunti"
     override val yourLivingSpacePartner = "Mshirika wako wa nafasi ya kuishi"
 
+    // Market Map Strings
+    override val marketMapTitle = "Ramani ya Maduka & Bidhaa"
+    override val marketMapSubtitle = "Maduka, Mafundi & Bidhaa Tanzania"
+    override val marketMapFilters = "Vichujio vya Market"
+    override val listingType = "Aina ya Tangazo"
+    override val products = "Bidhaa"
+    override val shops = "Maduka"
+    override val craftsmenAndServices = "Mafundi & Huduma"
+    override val categoryProductService = "Aina ya Bidhaa/Huduma"
+    override val areaLocation = "Eneo"
+    override val minBudget = "Bajeti ya Chini (TZS)"
+    override val verifiedSellersOnly = "Wauzaji Waliothibitishwa Tu"
+    override val sponsoredOnly = "Matangazo Yaliyodhaminiwa Tu"
+    override val applyMarketFilters = "Tumia Vichujio vya Market"
+    override val noMarketResults = "Hakuna Maduka au Bidhaa Zilizopatikana"
+    override val tryChangingMarketFilters = "Jaribu kubadilisha eneo, aina ya bidhaa, au bajeti."
+    override val upfrontRentLabel = "Kodi ya Mbele"
     // Profile & Settings
     override val accountDetails = "Maelezo ya Akaunti"
     override val editProfileInfo = "Hariri Wasifu"
@@ -594,12 +657,17 @@ object SwStrings : RoomifyStrings {
     override val catLighting = "Taa na Mwanga"
     override val catHomeAppliances = "Vifaa vya Nyumbani"
     override val catBedsMattresses = "Vitanda na Magodoro"
+    override val catSofasSeating = "Sofa na Viti"
+    override val catTablesDesks = "Meza na Madawati"
+    override val catWardrobesStorage = "Kabati na Hifadhi"
     override val catWardrobesTablesDesks = "Makabati, Meza na Dawati"
     override val catCurtainsCarpets = "Pazia na Mazulia"
     override val catKitchenware = "Vifaa vya Jikoni"
     override val catBathroomSanitary = "Vifaa vya Bafuni na Usafi"
     override val catElectronicsAppliances = "Vifaa vya Umeme vya Ndani"
+    override val catOfficeWorkspace = "Ofisi na Fremu"
     override val catOfficeFrameSetup = "Vifaa vya Ofisi na Fremu"
+    override val catCraftsmenServices = "Mafundi na Huduma"
 
     // Dashboard & Analytics & Actions
     override val totalRevenue = "Mapato Yote"

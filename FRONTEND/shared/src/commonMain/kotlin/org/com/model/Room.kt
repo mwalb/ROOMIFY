@@ -62,16 +62,22 @@ data class Room(
     val effectiveCategory: String
         get() = category ?: propertyType ?: "Single Room"
 
-    val formattedAdvanceRent: String
-        get() {
-            val total = price * (if (rentAdvanceMonths > 0) rentAdvanceMonths else 1)
-            val formatted = total.toLong().toString()
-                .reversed()
-                .chunked(3)
-                .joinToString(",")
-                .reversed()
-            return "$formatted TZS (Miezi $rentAdvanceMonths Mbele)"
+    fun getFormattedAdvanceRent(isSwahili: Boolean = false): String {
+        val total = price * (if (rentAdvanceMonths > 0) rentAdvanceMonths else 1)
+        val formatted = total.toLong().toString()
+            .reversed()
+            .chunked(3)
+            .joinToString(",")
+            .reversed()
+        return if (isSwahili) {
+            "$formatted TZS (Miezi $rentAdvanceMonths Mbele)"
+        } else {
+            "$formatted TZS ($rentAdvanceMonths months upfront)"
         }
+    }
+
+    val formattedAdvanceRent: String
+        get() = getFormattedAdvanceRent(isSwahili = false)
 
     val roadConditionLabel: String
         get() = when (roadCondition.uppercase()) {

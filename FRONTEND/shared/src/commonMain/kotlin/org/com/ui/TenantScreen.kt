@@ -343,11 +343,18 @@ fun TenantScreen(
                                 onClick = onExploreRooms,
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
                                 shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.wrapContentWidth()
                             ) {
                                 Icon(Icons.Rounded.Explore, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (isMobile) "Explore" else "Explore Properties", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (isMobile) "Explore" else "Explore Properties",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }
@@ -484,37 +491,80 @@ private fun CustomerDashboardPane(
             conversations.sumOf { it.unreadCount }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (isMobile) 10.dp else 16.dp)
-        ) {
-            TenantMetricCard(
-                title = "My Bookings",
-                value = "${bookings.size}",
-                subtitle = if (bookings.isNotEmpty()) "${bookings.size} Active & Past" else "No active bookings",
-                icon = Icons.AutoMirrored.Filled.ListAlt,
-                iconColor = PrimaryColor,
-                modifier = Modifier.weight(1f),
-                onClick = { onNavigateToSection("bookings") }
-            )
-            TenantMetricCard(
-                title = "Saved Places",
-                value = "${savedRooms.size}",
-                subtitle = if (savedRooms.isNotEmpty()) "${savedRooms.size} Saved Properties" else "No saved places",
-                icon = Icons.Default.Favorite,
-                iconColor = Color(0xFFE11D48),
-                modifier = Modifier.weight(1f),
-                onClick = { onNavigateToSection("saved") }
-            )
-            TenantMetricCard(
-                title = "Messages",
-                value = if (unreadMessagesCount > 0) "$unreadMessagesCount New" else "${conversations.size}",
-                subtitle = if (unreadMessagesCount > 0) "$unreadMessagesCount unread messages" else "${conversations.size} conversations",
-                icon = Icons.Default.Email,
-                iconColor = Color(0xFF0284C7),
-                modifier = Modifier.weight(1f),
-                onClick = { onNavigateToSection("messages") }
-            )
+        if (isMobile) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TenantMetricCard(
+                        title = "My Bookings",
+                        value = "${bookings.size}",
+                        subtitle = if (bookings.isNotEmpty()) "${bookings.size} Active & Past" else "No active bookings",
+                        icon = Icons.AutoMirrored.Filled.ListAlt,
+                        iconColor = PrimaryColor,
+                        isMobile = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onNavigateToSection("bookings") }
+                    )
+                    TenantMetricCard(
+                        title = "Saved Places",
+                        value = "${savedRooms.size}",
+                        subtitle = if (savedRooms.isNotEmpty()) "${savedRooms.size} Saved Properties" else "No saved places",
+                        icon = Icons.Default.Favorite,
+                        iconColor = Color(0xFFE11D48),
+                        isMobile = true,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onNavigateToSection("saved") }
+                    )
+                }
+                TenantMetricCard(
+                    title = "Messages",
+                    value = if (unreadMessagesCount > 0) "$unreadMessagesCount New" else "${conversations.size}",
+                    subtitle = if (unreadMessagesCount > 0) "$unreadMessagesCount unread messages" else "${conversations.size} conversations",
+                    icon = Icons.Default.Email,
+                    iconColor = Color(0xFF0284C7),
+                    isMobile = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onNavigateToSection("messages") }
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                TenantMetricCard(
+                    title = "My Bookings",
+                    value = "${bookings.size}",
+                    subtitle = if (bookings.isNotEmpty()) "${bookings.size} Active & Past" else "No active bookings",
+                    icon = Icons.AutoMirrored.Filled.ListAlt,
+                    iconColor = PrimaryColor,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigateToSection("bookings") }
+                )
+                TenantMetricCard(
+                    title = "Saved Places",
+                    value = "${savedRooms.size}",
+                    subtitle = if (savedRooms.isNotEmpty()) "${savedRooms.size} Saved Properties" else "No saved places",
+                    icon = Icons.Default.Favorite,
+                    iconColor = Color(0xFFE11D48),
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigateToSection("saved") }
+                )
+                TenantMetricCard(
+                    title = "Messages",
+                    value = if (unreadMessagesCount > 0) "$unreadMessagesCount New" else "${conversations.size}",
+                    subtitle = if (unreadMessagesCount > 0) "$unreadMessagesCount unread messages" else "${conversations.size} conversations",
+                    icon = Icons.Default.Email,
+                    iconColor = Color(0xFF0284C7),
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigateToSection("messages") }
+                )
+            }
         }
 
         // B. MY BOOKINGS SECTION
@@ -1045,6 +1095,7 @@ private fun TenantMetricCard(
     subtitle: String,
     icon: ImageVector,
     iconColor: Color,
+    isMobile: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -1058,8 +1109,8 @@ private fun TenantMetricCard(
         shadowElevation = 2.dp
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(if (isMobile) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1068,11 +1119,11 @@ private fun TenantMetricCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(34.dp)
                         .background(iconColor.copy(alpha = 0.12f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = title, tint = iconColor, modifier = Modifier.size(20.dp))
+                    Icon(icon, contentDescription = title, tint = iconColor, modifier = Modifier.size(18.dp))
                 }
                 Icon(
                     Icons.Default.ChevronRight,
@@ -1081,10 +1132,17 @@ private fun TenantMetricCard(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Text(value, fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+            Text(value, fontSize = if (isMobile) 20.sp else 22.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
             Column {
-                Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
-                Text(subtitle, fontSize = 11.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF334155))
+                Text(
+                    subtitle,
+                    fontSize = 11.sp,
+                    color = Color(0xFF64748B),
+                    maxLines = 2,
+                    softWrap = true,
+                    overflow = TextOverflow.Clip
+                )
             }
         }
     }

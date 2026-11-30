@@ -349,16 +349,24 @@ private external fun updateViewedRooms(idsJson: String)
 private external fun updateSavedRooms(idsJson: String)
 
 @OptIn(ExperimentalWasmJsInterop::class)
-@JsFun("(area, maxPrice, status, propertyType) => { if (typeof window.roomifySyncSidebarState === 'function') { window.roomifySyncSidebarState(area, maxPrice, status, propertyType); } }")
-private external fun syncSidebarState(area: String?, maxPrice: Double?, status: String?, propertyType: String?)
+@JsFun("() => { if (typeof window.marketShowMap === 'function') { window.marketShowMap(); } }")
+private external fun marketShowMap()
 
 @OptIn(ExperimentalWasmJsInterop::class)
-@JsFun("(mode) => { if (typeof window.roomifySetMapMode === 'function') { window.roomifySetMapMode(mode); } }")
-private external fun setMapMode(mode: String)
+@JsFun("() => { if (typeof window.marketHideMap === 'function') { window.marketHideMap(); } }")
+private external fun marketHideMap()
 
 @OptIn(ExperimentalWasmJsInterop::class)
-@JsFun("(markersJson) => { if (typeof window.roomifyUpdateMarketMarkers === 'function') { window.roomifyUpdateMarketMarkers(markersJson); } }")
-private external fun updateMarketMarkers(markersJson: String)
+@JsFun("(markersJson) => { if (typeof window.marketUpdateMarkers === 'function') { window.marketUpdateMarkers(markersJson); } }")
+private external fun marketUpdateMarkers(markersJson: String)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(lat, lng) => { if (typeof window.marketSetUserLocation === 'function') { window.marketSetUserLocation(lat, lng); } }")
+private external fun marketSetUserLocation(lat: Double, lng: Double)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => { if (typeof window.marketClearUserLocation === 'function') { window.marketClearUserLocation(); } }")
+private external fun marketClearUserLocation()
 
 @OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("(lat, lng) => { if (typeof window.roomifySetUserLocation === 'function') { window.roomifySetUserLocation(lat, lng); } }")
@@ -412,22 +420,35 @@ actual fun MapContent(
     val localizationManager = LocalLocalizationManager.current
 
     LaunchedEffect(mode) {
-        setMapMode(mode)
+        if (mode == "market") {
+            hideMapLayer()
+            marketShowMap()
+        } else {
+            marketHideMap()
+            showMapLayerDirect()
+        }
     }
 
     LaunchedEffect(mode, marketMarkers) {
         if (mode == "market") {
-            updateMarketMarkers(marketMarkers.toMarketJsonString())
+            marketUpdateMarkers(marketMarkers.toMarketJsonString())
         }
     }
 
     LaunchedEffect(userLocationLat, userLocationLng, mode, rooms.size, marketMarkers.size) {
         if (userLocationLat != null && userLocationLng != null) {
-            setUserLocation(userLocationLat, userLocationLng)
-            val count = if (mode == "market") marketMarkers.size else rooms.size
-            applyAdaptiveZoom(userLocationLat, userLocationLng, count)
+            if (mode == "market") {
+                marketSetUserLocation(userLocationLat, userLocationLng)
+            } else {
+                setUserLocation(userLocationLat, userLocationLng)
+                applyAdaptiveZoom(userLocationLat, userLocationLng, rooms.size)
+            }
         } else {
-            clearUserLocation()
+            if (mode == "market") {
+                marketClearUserLocation()
+            } else {
+                clearUserLocation()
+            }
         }
     }
 

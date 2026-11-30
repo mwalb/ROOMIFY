@@ -701,12 +701,15 @@ fun PropertyDetailsScreen(
                                 ) {
                                     if (isBooked) {
                                         OutlinedButton(
-                                            onClick = onViewSimilarUnits,
+                                            onClick = {
+                                                if (currentUser == null) onLoginRequired()
+                                                else onRequestViewing(room)
+                                            },
                                             modifier = Modifier.height(42.dp),
                                             shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.dp, PrimaryColor)
+                                            border = BorderStroke(1.5.dp, PrimaryColor)
                                         ) {
-                                            Text("View Similar", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
+                                            Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
                                         }
 
                                         Button(
@@ -989,8 +992,9 @@ private fun RentAndAvailabilityCard(room: Room) {
                         fontWeight = FontWeight.Black,
                         color = PrimaryColor
                     )
+                    val isSwahili = org.com.i18n.LocalLocalizationManager.current.currentLanguage == org.com.i18n.Language.SWAHILI
                     Text(
-                        text = "Upfront Rent: ${room.formattedAdvanceRent} (${room.rentAdvanceMonths} mo)",
+                        text = if (isSwahili) "Kodi ya Mbele: ${room.getFormattedAdvanceRent(true)}" else "Upfront Rent: ${room.getFormattedAdvanceRent(false)}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0284C7)
@@ -1367,19 +1371,22 @@ private fun TenantActionButtons(
                 }
             }
 
-            // RENTED Secondary Action: View Similar Units
+            // RENTED Secondary Action: View Requests / Request Viewing
             OutlinedButton(
-                onClick = onViewSimilarUnits,
+                onClick = {
+                    if (currentUser == null) onLoginRequired()
+                    else onRequestViewing(room)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp),
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, PrimaryColor),
+                border = BorderStroke(1.5.dp, PrimaryColor),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryColor)
             ) {
-                Icon(Icons.Default.Roofing, null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Visibility, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("View Similar Units", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         } else {
             // AVAILABLE State Primary Action Flow
@@ -1932,6 +1939,17 @@ private fun BuildingInventoryList(
                                                 Icon(Icons.Default.EventAvailable, null, modifier = Modifier.size(14.dp), tint = Color.White)
                                                 Spacer(Modifier.width(4.dp))
                                                 Text("Book Now", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color.White)
+                                            }
+                                        } else {
+                                            Button(
+                                                onClick = { onRequestViewingUnit(unit) },
+                                                modifier = Modifier.weight(1f).height(36.dp),
+                                                shape = RoundedCornerShape(8.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                                            ) {
+                                                Icon(Icons.Default.NotificationsActive, null, modifier = Modifier.size(14.dp), tint = Color.White)
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Notify Me", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color.White)
                                             }
                                         }
                                     }
