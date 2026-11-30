@@ -207,6 +207,15 @@ class AuthManager {
         }
     }
 
+    /**
+     * Directly set authenticated state (useful for tests or token restore).
+     */
+    fun setAuthenticatedUser(user: User, token: String = "mock_test_token") {
+        ApiClient.setToken(token)
+        currentSession = UserSession(user = user, token = token)
+        _authState.value = AuthState.Authenticated(user = user, token = token)
+    }
+
     // ============================================================
     // HELPERS
     // ============================================================

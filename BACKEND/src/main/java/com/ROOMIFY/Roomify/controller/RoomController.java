@@ -49,6 +49,9 @@ public class RoomController {
     private UserRepository userRepository;
 
     @Autowired
+    private com.ROOMIFY.Roomify.service.CurrentUserService currentUserService;
+
+    @Autowired
     private PropertyRepository propertyRepository;
 
     @Autowired
@@ -124,61 +127,46 @@ public class RoomController {
     public ResponseEntity<?> addRoom(@RequestBody Room room) {
         try {
             System.out.println("Received room: " + room);
-            System.out.println("PostedBy: " + room.getPostedBy());
 
             if (room == null) {
-                return ResponseEntity.badRequest().body("Room is null");
+                return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Room request payload cannot be null"));
             }
 
-            // Set default values
-            if (room.getCreatedAt() == null) {
-                room.setCreatedAt(LocalDateTime.now());
-            }
-            if (room.getUpdatedAt() == null) {
-                room.setUpdatedAt(LocalDateTime.now());
-            }
-            if (room.getStatus() == null || room.getStatus().isEmpty()) {
-                room.setStatus("PENDING");
-            }
-            if (room.getRoomsCount() <= 0) {
-                room.setRoomsCount(1);
-            }
-            if (room.getBathroomsCount() <= 0) {
-                room.setBathroomsCount(1);
-            }
-            if (room.getAmenities() == null) {
-                room.setAmenities(new ArrayList<>());
-            }
-            if (room.getRules() == null) {
-                room.setRules(new ArrayList<>());
-            }
-            if (room.getImages() == null) {
-                room.setImages(new ArrayList<>());
+            // Verify authentication & postedBy
+            User currentUser = getAuthenticatedUser();
+            if (room.getPostedBy() == null || room.getPostedBy() == 0L) {
+                if (currentUser != null) {
+                    room.setPostedBy(currentUser.getId());
+                } else {
+                    System.err.println("Room creation rejected: Authentication required / postedBy is missing");
+                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                            .body(new ApiResponse<>(false, null, "Authentication required to publish property."));
+                }
+            } else if (currentUser != null && !currentUser.getId().equals(room.getPostedBy()) && !currentUserService.isAdmin(currentUser)) {
+                System.err.println("Room creation rejected: User " + currentUser.getId() + " attempted to post for user " + room.getPostedBy());
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You cannot publish properties on behalf of another user."));
             }
 
-            room.setAvailable(true);
-            if (room.getBookingsCount() == 0) {
-                room.setBookingsCount(0);
-            }
-            if (room.getViewCount() == null) {
-                room.setViewCount(0);
-            }
-            if (room.getInterestedCount() == null) {
-                room.setInterestedCount(0);
-            }
+            // Set default values & timestamps
+            LocalDateTime now = LocalDateTime.now();
+            if (room.getCreatedAt() == null) room.setCreatedAt(now);
+            if (room.getUpdatedAt() == null) room.setUpdatedAt(now);
+            if (room.getStatus() == null || room.getStatus().isBlank()) room.setStatus("AVAILABLE");
+            room.setAvailable("AVAILABLE".equalsIgnoreCase(room.getStatus()));
+
+            if (room.getRoomsCount() <= 0) room.setRoomsCount(1);
+            if (room.getBathroomsCount() <= 0) room.setBathroomsCount(1);
+            if (room.getAmenities() == null) room.setAmenities(new ArrayList<>());
+            if (room.getRules() == null) room.setRules(new ArrayList<>());
+            if (room.getImages() == null) room.setImages(new ArrayList<>());
+
             if (room.getImageCount() == 0 && room.getImages() != null) {
                 room.setImageCount(room.getImages().size());
             }
-            room.setHasVideo(room.isHasVideo());
-            room.setHasContract(room.isHasContract());
-
-            // Calculate commission if dalali is involved
-            if (room.getDalaliId() != null && room.getDalaliId() > 0 && room.getCommissionRate() > 0) {
-                room.calculateCommission();
-            }
 
             // Obey 3NF: Synchronize poster contact details from User entity
-            if (room.getPostedBy() != null) {
+            if (room.getPostedBy() != null && userRepository != null) {
                 userRepository.findById(room.getPostedBy()).ifPresent(user -> {
                     if (room.getOwnerName() == null || room.getOwnerName().isBlank()) {
                         room.setOwnerName(user.getName());
@@ -192,44 +180,42 @@ public class RoomController {
                 });
             }
 
-            // Validate required fields
-            if (room.getPostedBy() == null || room.getPostedBy() == 0L) {
-                User currentUser = getAuthenticatedUser();
-                if (currentUser != null) {
-                    room.setPostedBy(currentUser.getId());
-                } else {
-                    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("postedBy is required");
-                }
-            }
-
             // Perform complete validation and sanitization for Wizard fields
             String validationError = validateAndSanitizeWizardSubmission(room);
             if (validationError != null) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(validationError);
+                System.err.println("Room validation failed for user " + room.getPostedBy() + ": " + validationError);
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiResponse<>(false, null, validationError));
             }
 
-            if (room.getTitle() == null || room.getTitle().isEmpty()) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("title is required");
+            if (room.getTitle() == null || room.getTitle().isBlank()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiResponse<>(false, null, "Property title is required."));
             }
-            if (room.getContactPhone() == null || room.getContactPhone().isEmpty()) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("contactPhone is required");
+            if (room.getContactPhone() == null || room.getContactPhone().isBlank()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiResponse<>(false, null, "Contact phone number is required."));
             }
 
             System.out.println("Attempting to save room with postedBy: " + room.getPostedBy());
             Room saved = repo.saveAndFlush(room);
-            System.out.println("Room saved successfully with ID: " + saved.getId());
 
+            if (saved == null || saved.getId() == null) {
+                System.err.println("Room save failed: Database flush returned null ID for postedBy=" + room.getPostedBy());
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(new ApiResponse<>(false, null, "Database failed to generate ID for saved property."));
+            }
+
+            System.out.println("Room saved and committed successfully with ID: " + saved.getId());
             return ResponseEntity.ok(saved);
 
         } catch (Exception e) {
-            System.err.println("ERROR SAVING ROOM: " + e.getMessage());
-            e.printStackTrace();
             Throwable rootCause = e;
             while (rootCause.getCause() != null && rootCause.getCause() != rootCause) {
                 rootCause = rootCause.getCause();
             }
-            System.err.println("Root cause: " + rootCause.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error: " + rootCause.getMessage());
+            System.err.println("ERROR SAVING ROOM (User ID: " + (room != null ? room.getPostedBy() : "null") + ", Title: '" + (room != null ? room.getTitle() : "null") + "'): " + e.getClass().getName() + " - " + e.getMessage());
+            System.err.println("Root cause: " + rootCause.getClass().getName() + " - " + rootCause.getMessage());
+            e.printStackTrace();
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, null, "Error saving property: " + rootCause.getMessage()));
         }
     }
 
@@ -1406,8 +1392,23 @@ public class RoomController {
             @RequestParam("images") MultipartFile[] files) {
 
         try {
-            Room room = repo.findById(roomId)
-                    .orElseThrow(() -> new RuntimeException("Room not found with id: " + roomId));
+            if (files == null || files.length == 0) {
+                return ResponseEntity.badRequest()
+                        .body(new ApiResponse<>(false, null, "No image files provided for upload."));
+            }
+
+            for (MultipartFile file : files) {
+                if (file.getSize() > 10 * 1024 * 1024) {
+                    return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                            .body(new ApiResponse<>(false, null, "Image file too large: " + file.getOriginalFilename() + ". Max size is 10MB per image."));
+                }
+            }
+
+            Room room = repo.findById(roomId).orElse(null);
+            if (room == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(new ApiResponse<>(false, null, "Property not found with id: " + roomId));
+            }
 
             // Verify Ownership for media upload
             User currentUser = getAuthenticatedUser();

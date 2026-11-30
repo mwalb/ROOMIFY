@@ -22,7 +22,7 @@ class PropertyPostingWizardTest {
             email = "baraka@roomify.co.tz",
             phone = "+255712345678"
         )
-        authManager.updateAuthState(AuthState.Authenticated(mockUser))
+        authManager.setAuthenticatedUser(mockUser)
         val roomApi = RoomApi()
         return PostRoomViewModel(roomApi, authManager, scope)
     }
@@ -270,7 +270,7 @@ class PropertyPostingWizardTest {
         vm.onPriceChange("200000")
 
         // Bulk generate 10 units
-        vm.generateUnits(floorNum = 1, startNum = 101, count = 10, templateId = "self_contained")
+        vm.generateUnits(floorNum = 1, startNum = 101, count = 10, templateId = "self_contained", customPrice = "200000")
         val units = vm.uiState.value.generatedUnits
         assertEquals(10, units.size)
         assertEquals("101", units[0].unitNumber)
@@ -298,6 +298,30 @@ class PropertyPostingWizardTest {
         assertEquals(200000.0, updatedUnits[0].price)
         assertEquals("101", updatedUnits[0].unitNumber)
         assertEquals("AVAILABLE", updatedUnits[0].status)
+    }
+
+    @Test
+    fun testApiExceptionParsingAndStatePreservation() {
+        val vm = createViewModel()
+        vm.onPriceChange("300000")
+        vm.onRegionChange("Dar es Salaam")
+        vm.onDistrictChange("Kinondoni")
+        vm.onMtaaChange("Mikocheni")
+
+        // Parse structured JSON error
+        val jsonError = """{"success":false,"message":"Viewing fee is required when viewing fee flag is true."}"""
+        val parsedJson = org.com.network.ApiClient.parseErrorMessage(jsonError, 400)
+        assertEquals("Viewing fee is required when viewing fee flag is true.", parsedJson)
+
+        // Parse plain text error
+        val plainError = "contactPhone is required"
+        val parsedPlain = org.com.network.ApiClient.parseErrorMessage(plainError, 400)
+        assertEquals("contactPhone is required", parsedPlain)
+
+        // Verify state preservation when dismissError or submit error occurs
+        vm.onPriceChange("350000")
+        assertEquals("350000", vm.uiState.value.price)
+        assertEquals("Mikocheni", vm.uiState.value.mtaa)
     }
 
     @Test

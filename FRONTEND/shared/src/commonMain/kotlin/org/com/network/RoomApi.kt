@@ -8,10 +8,16 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import org.com.currentTimeMillis
 import org.com.model.Room
+
+data class UploadResult(
+    val success: Boolean,
+    val message: String = ""
+)
 
 class RoomApi {
 
@@ -186,31 +192,27 @@ class RoomApi {
     suspend fun createRoom(
         room: Room
     ): Room? {
+        println("RoomApi: POST /api/rooms")
+        val token = ApiClient.getToken()
+        val response = client.post("rooms") {
+            if (!token.isNullOrBlank()) {
+                header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+            }
+            setBody(room)
+            contentType(ContentType.Application.Json)
+        }
 
-        println(
-            "RoomApi: POST /api/rooms"
-        )
-
-        return try {
-            val token = ApiClient.getToken()
-            val response =
-                client.post("rooms") {
-                    if (!token.isNullOrBlank()) {
-                        header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
-                    }
-                    setBody(room)
-                    contentType(ContentType.Application.Json)
-                }
-
-            response.body<Room>()
-
-        } catch (e: Exception) {
-
-            println(
-                "RoomApi: failed to create room: ${e.message}"
-            )
-
-            null
+        if (response.status.value in 200..299) {
+            return try {
+                response.body<Room>()
+            } catch (e: Exception) {
+                val apiResp = response.body<org.com.model.ApiResponse<Room>>()
+                apiResp.data
+            }
+        } else {
+            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+            val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+            throw ApiException(response.status.value, errorMsg)
         }
     }
 
@@ -224,31 +226,27 @@ class RoomApi {
         id: Long,
         room: Room
     ): Room? {
+        println("RoomApi: PUT /api/rooms/$id")
+        val token = ApiClient.getToken()
+        val response = client.put("rooms/$id") {
+            if (!token.isNullOrBlank()) {
+                header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+            }
+            setBody(room)
+            contentType(ContentType.Application.Json)
+        }
 
-        println(
-            "RoomApi: PUT /api/rooms/$id"
-        )
-
-        return try {
-            val token = ApiClient.getToken()
-            val response =
-                client.put("rooms/$id") {
-                    if (!token.isNullOrBlank()) {
-                        header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
-                    }
-                    setBody(room)
-                    contentType(ContentType.Application.Json)
-                }
-
-            response.body<Room>()
-
-        } catch (e: Exception) {
-
-            println(
-                "RoomApi: failed to update room $id: ${e.message}"
-            )
-
-            null
+        if (response.status.value in 200..299) {
+            return try {
+                response.body<Room>()
+            } catch (e: Exception) {
+                val apiResp = response.body<org.com.model.ApiResponse<Room>>()
+                apiResp.data
+            }
+        } else {
+            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+            val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+            throw ApiException(response.status.value, errorMsg)
         }
     }
 
@@ -261,22 +259,20 @@ class RoomApi {
     suspend fun deleteRoom(
         id: Long
     ): Boolean {
-
-        println(
-            "RoomApi: DELETE /api/rooms/$id"
-        )
-
+        println("RoomApi: DELETE /api/rooms/$id")
         return try {
-
             val response = client.delete("rooms/$id")
-            response.status.value in 200..299
-
+            if (response.status.value in 200..299) {
+                true
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                throw ApiException(response.status.value, errorMsg)
+            }
+        } catch (e: ApiException) {
+            throw e
         } catch (e: Exception) {
-
-            println(
-                "RoomApi: failed to delete room $id: ${e.message}"
-            )
-
+            println("RoomApi: failed to delete room $id: ${e.message}")
             false
         }
     }
@@ -287,7 +283,7 @@ class RoomApi {
      * =========================================================
      */
 
-    suspend fun uploadImages(roomId: Long, imageBytes: List<ByteArray>): Boolean {
+    suspend fun uploadImages(roomId: Long, imageBytes: List<ByteArray>): UploadResult {
         return try {
             val token = ApiClient.getToken()
             val response = client.post("rooms/$roomId/images") {
@@ -307,14 +303,20 @@ class RoomApi {
                     )
                 )
             }
-            response.status.value in 200..299
+            if (response.status.value in 200..299) {
+                UploadResult(true, "Images uploaded successfully")
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                UploadResult(false, errorMsg)
+            }
         } catch (e: Exception) {
             println("RoomApi: Image upload failed: ${e.message}")
-            false
+            UploadResult(false, e.message ?: "Image upload failed")
         }
     }
 
-    suspend fun uploadVideo(roomId: Long, videoBytes: ByteArray): Boolean {
+    suspend fun uploadVideo(roomId: Long, videoBytes: ByteArray): UploadResult {
         return try {
             val token = ApiClient.getToken()
             val response = client.post("rooms/$roomId/video") {
@@ -332,14 +334,20 @@ class RoomApi {
                     )
                 )
             }
-            response.status.value in 200..299
+            if (response.status.value in 200..299) {
+                UploadResult(true, "Video uploaded successfully")
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                UploadResult(false, errorMsg)
+            }
         } catch (e: Exception) {
             println("RoomApi: Video upload failed: ${e.message}")
-            false
+            UploadResult(false, e.message ?: "Video upload failed")
         }
     }
 
-    suspend fun uploadContract(roomId: Long, contractBytes: ByteArray): Boolean {
+    suspend fun uploadContract(roomId: Long, contractBytes: ByteArray): UploadResult {
         return try {
             val token = ApiClient.getToken()
             val response = client.post("rooms/$roomId/contract") {
@@ -357,10 +365,16 @@ class RoomApi {
                     )
                 )
             }
-            response.status.value in 200..299
+            if (response.status.value in 200..299) {
+                UploadResult(true, "Contract uploaded successfully")
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                UploadResult(false, errorMsg)
+            }
         } catch (e: Exception) {
             println("RoomApi: Contract upload failed: ${e.message}")
-            false
+            UploadResult(false, e.message ?: "Contract upload failed")
         }
     }
 

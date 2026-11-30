@@ -1182,7 +1182,19 @@ class PostRoomViewModel(
                     }
 
                     if (result != null && result.id != null) {
-                        handleMediaUploads(result.id!!, context)
+                        _uiState.value = _uiState.value.copy(roomId = result.id, isEditing = true)
+                        val mediaErrors = handleMediaUploads(result.id!!, context)
+                        if (mediaErrors.isNotEmpty()) {
+                            val errorSummary = mediaErrors.joinToString("; ")
+                            val fullError = "Draft saved (ID: ${result.id}), but media upload failed: $errorSummary"
+                            _uiState.value = _uiState.value.copy(
+                                isSubmitting = false,
+                                errorMessage = fullError
+                            )
+                            onError(fullError)
+                            return@launch
+                        }
+
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
                             successMessage = "Draft saved successfully!"
@@ -1235,6 +1247,12 @@ class PostRoomViewModel(
                         throw Exception(result.message ?: "Failed to save building draft")
                     }
                 }
+            } catch (e: org.com.network.ApiException) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    errorMessage = e.message
+                )
+                onError(e.message)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
@@ -1357,14 +1375,26 @@ class PostRoomViewModel(
                     }
 
                     if (result != null && result.id != null) {
-                        handleMediaUploads(result.id!!, context)
+                        _uiState.value = _uiState.value.copy(roomId = result.id, isEditing = true)
+                        val mediaErrors = handleMediaUploads(result.id!!, context)
+                        if (mediaErrors.isNotEmpty()) {
+                            val errorSummary = mediaErrors.joinToString("; ")
+                            val fullError = "Mali imehifadhiwa (ID: ${result.id}), lakini picha/video zimeshindwa kupakiwa: $errorSummary"
+                            _uiState.value = _uiState.value.copy(
+                                isSubmitting = false,
+                                errorMessage = fullError
+                            )
+                            onError(fullError)
+                            return@launch
+                        }
+
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
                             successMessage = "Tangazo limechapishwa kikamilifu! (Property published successfully!)"
                         )
                         onSuccess()
                     } else {
-                        throw Exception("Kushindwa kuchapisha tangazo. Tafadhali hakikisha mtandao upo na ujaribu tena.")
+                        throw Exception("Kushindwa kuchapisha tangazo: Server haikurudisha mali iliyohifadhiwa.")
                     }
                 } else {
                     // Building mode (bulky multi-room property)
@@ -1425,32 +1455,42 @@ class PostRoomViewModel(
                     )
 
                     val result = RoomifyApi.createProperty(property)
-                    if (result.success && result.data != null) {
+                    if (result.success && result.data != null && result.data.id != null) {
                         val savedProperty = result.data!!
                         val savedUnits = savedProperty.units
+                        val mediaErrors = mutableListOf<String>()
 
                         val firstUnitId = savedUnits.firstOrNull { it.id != null }?.id
                         if (firstUnitId != null) {
                             if (state.images.isNotEmpty()) {
                                 try {
                                     val sharedBytes = state.images.map { it.readByteArray(context) }
-                                    roomApi.uploadImages(firstUnitId, sharedBytes)
+                                    val imgRes = roomApi.uploadImages(firstUnitId, sharedBytes)
+                                    if (!imgRes.success) {
+                                        mediaErrors.add("Picha za jengo (Building images): ${imgRes.message}")
+                                    }
                                 } catch (e: Exception) {
-                                    println("PostRoomViewModel: Warning uploading building images: ${e.message}")
+                                    mediaErrors.add("Picha za jengo: ${e.message}")
                                 }
                             }
                             state.video?.let {
                                 try {
-                                    roomApi.uploadVideo(firstUnitId, it.readByteArray(context))
+                                    val vidRes = roomApi.uploadVideo(firstUnitId, it.readByteArray(context))
+                                    if (!vidRes.success) {
+                                        mediaErrors.add("Video ya jengo: ${vidRes.message}")
+                                    }
                                 } catch (e: Exception) {
-                                    println("PostRoomViewModel: Warning uploading building video: ${e.message}")
+                                    mediaErrors.add("Video ya jengo: ${e.message}")
                                 }
                             }
                             if (savedProperty.id != null && (state.images.isNotEmpty() || state.video != null)) {
                                 try {
-                                    RoomifyApi.syncSharedPropertyMedia(savedProperty.id, firstUnitId)
+                                    val syncRes = RoomifyApi.syncSharedPropertyMedia(savedProperty.id, firstUnitId)
+                                    if (!syncRes.success) {
+                                        mediaErrors.add("Media sync: ${syncRes.message}")
+                                    }
                                 } catch (e: Exception) {
-                                    println("PostRoomViewModel: Warning syncing building media: ${e.message}")
+                                    mediaErrors.add("Media sync: ${e.message}")
                                 }
                             }
                         }
@@ -1461,11 +1501,25 @@ class PostRoomViewModel(
                             if (targetUnitId != null && files.isNotEmpty()) {
                                 try {
                                     val unitBytes = files.map { it.readByteArray(context) }
-                                    roomApi.uploadImages(targetUnitId, unitBytes)
+                                    val uRes = roomApi.uploadImages(targetUnitId, unitBytes)
+                                    if (!uRes.success) {
+                                        mediaErrors.add("Picha za chumba ${unitIndex + 1}: ${uRes.message}")
+                                    }
                                 } catch (e: Exception) {
-                                    println("PostRoomViewModel: Warning uploading unit $unitIndex images: ${e.message}")
+                                    mediaErrors.add("Picha za chumba ${unitIndex + 1}: ${e.message}")
                                 }
                             }
+                        }
+
+                        if (mediaErrors.isNotEmpty()) {
+                            val errorSummary = mediaErrors.joinToString("; ")
+                            val fullError = "Jengo limehifadhiwa, lakini vyombo vya habari (media) vimeshindwa kupakiwa: $errorSummary"
+                            _uiState.value = _uiState.value.copy(
+                                isSubmitting = false,
+                                errorMessage = fullError
+                            )
+                            onError(fullError)
+                            return@launch
                         }
 
                         val unitCount = savedUnits.size
@@ -1475,9 +1529,16 @@ class PostRoomViewModel(
                         )
                         onSuccess()
                     } else {
-                        throw Exception(result.message ?: "Failed to publish building property")
+                        val errorMsg = result.message.ifBlank { "Kushindwa kuchapisha jengo." }
+                        throw Exception(errorMsg)
                     }
                 }
+            } catch (e: org.com.network.ApiException) {
+                _uiState.value = _uiState.value.copy(
+                    isSubmitting = false,
+                    errorMessage = e.message
+                )
+                onError(e.message)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
@@ -1488,29 +1549,42 @@ class PostRoomViewModel(
         }
     }
 
-    private suspend fun handleMediaUploads(roomId: Long, context: PlatformContext) {
+    private suspend fun handleMediaUploads(roomId: Long, context: PlatformContext): List<String> {
+        val errors = mutableListOf<String>()
         val state = _uiState.value
         if (state.images.isNotEmpty()) {
             try {
                 val imageBytes = state.images.map { it.readByteArray(context) }
-                roomApi.uploadImages(roomId, imageBytes)
+                val result = roomApi.uploadImages(roomId, imageBytes)
+                if (!result.success) {
+                    errors.add("Picha (Images): ${result.message.ifBlank { "Upload failed" }}")
+                }
             } catch (e: Exception) {
-                println("PostRoomViewModel: Warning uploading images: ${e.message}")
+                errors.add("Picha (Images): ${e.message ?: "Failed to read image files"}")
             }
         }
         state.video?.let {
             try {
-                roomApi.uploadVideo(roomId, it.readByteArray(context))
+                val videoBytes = it.readByteArray(context)
+                val result = roomApi.uploadVideo(roomId, videoBytes)
+                if (!result.success) {
+                    errors.add("Video: ${result.message.ifBlank { "Upload failed" }}")
+                }
             } catch (e: Exception) {
-                println("PostRoomViewModel: Warning uploading video: ${e.message}")
+                errors.add("Video: ${e.message ?: "Failed to read video file"}")
             }
         }
         state.contract?.let {
             try {
-                roomApi.uploadContract(roomId, it.readByteArray(context))
+                val contractBytes = it.readByteArray(context)
+                val result = roomApi.uploadContract(roomId, contractBytes)
+                if (!result.success) {
+                    errors.add("Mkataba (Contract): ${result.message.ifBlank { "Upload failed" }}")
+                }
             } catch (e: Exception) {
-                println("PostRoomViewModel: Warning uploading contract: ${e.message}")
+                errors.add("Mkataba (Contract): ${e.message ?: "Failed to read contract file"}")
             }
         }
+        return errors
     }
 }

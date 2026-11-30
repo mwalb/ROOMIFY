@@ -190,6 +190,8 @@ object RoomifyApi {
     suspend fun createProperty(property: Property): ApiResponse<Property> {
         return try {
             ApiClient.post("properties", property)
+        } catch (e: ApiException) {
+            ApiResponse(success = false, message = e.message)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to create property")
         }
@@ -198,6 +200,8 @@ object RoomifyApi {
     suspend fun syncSharedPropertyMedia(propertyId: Long, sourceUnitId: Long): ApiResponse<Unit> {
         return try {
             ApiClient.post("properties/$propertyId/sync-shared-media?sourceUnitId=$sourceUnitId", Unit)
+        } catch (e: ApiException) {
+            ApiResponse(success = false, message = e.message)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to sync shared media")
         }

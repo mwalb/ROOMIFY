@@ -3,6 +3,7 @@ package org.com
 import platform.UIKit.UIDevice
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
+import org.com.config.AppConfig
 
 class IOSPlatform: Platform {
     override val name: String = UIDevice.currentDevice.systemName() + " " + UIDevice.currentDevice.systemVersion

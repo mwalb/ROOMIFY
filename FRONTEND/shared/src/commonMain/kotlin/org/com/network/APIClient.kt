@@ -19,8 +19,16 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.com.getPlatformBaseUrl
+
+class ApiException(
+    val statusCode: Int,
+    override val message: String
+) : Exception(message)
 
 object ApiClient {
 
@@ -134,6 +142,37 @@ object ApiClient {
     }
 
 
+    fun parseErrorMessage(errorText: String, statusCode: Int): String {
+        if (errorText.isNotBlank()) {
+            val trimmed = errorText.trim()
+            try {
+                val json = Json { ignoreUnknownKeys = true; isLenient = true }.parseToJsonElement(trimmed)
+                if (json is JsonObject) {
+                    val msg = (json["message"] as? JsonPrimitive)?.content
+                        ?: (json["error"] as? JsonPrimitive)?.content
+                        ?: (json["details"] as? JsonPrimitive)?.content
+                    if (!msg.isNullOrBlank()) {
+                        return msg
+                    }
+                }
+            } catch (_: Exception) {}
+
+            if (!trimmed.startsWith("<") && !trimmed.startsWith("{")) {
+                return trimmed
+            }
+        }
+
+        return when (statusCode) {
+            400 -> "Bad request: Please verify all required form fields."
+            401 -> "Authentication required: Please log in to perform this action."
+            403 -> "Access denied: You do not have permission to perform this action."
+            404 -> "Resource not found on server."
+            413 -> "Payload too large: Selected files exceed the maximum allowed upload size."
+            500 -> "Internal server error: A server issue occurred. Please try again."
+            else -> "Request failed with status code $statusCode"
+        }
+    }
+
     // ============================================================
     // GET
     // ============================================================
@@ -141,20 +180,21 @@ object ApiClient {
     suspend inline fun <reified T> get(
         endpoint: String
     ): T {
-
-        println(
-            "ApiClient: GET $endpoint"
-        )
-
-        return client
-            .get {
-                url(endpoint)
-                val jwt = getToken()
-                if (!jwt.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $jwt")
-                }
+        println("ApiClient: GET $endpoint")
+        val response = client.get {
+            url(endpoint)
+            val jwt = getToken()
+            if (!jwt.isNullOrBlank()) {
+                header(HttpHeaders.Authorization, "Bearer $jwt")
             }
-            .body()
+        }
+        if (response.status.value in 200..299) {
+            return response.body()
+        } else {
+            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+            val errorMsg = parseErrorMessage(errorText, response.status.value)
+            throw ApiException(response.status.value, errorMsg)
+        }
     }
 
 
@@ -166,25 +206,25 @@ object ApiClient {
         endpoint: String,
         body: Any?
     ): T {
-
-        println(
-            "ApiClient: POST $endpoint"
-        )
-
-        return client
-            .post {
-                url(endpoint)
-                val jwt = getToken()
-                if (!jwt.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $jwt")
-                }
-
-                if (body != null) {
-                    contentType(ContentType.Application.Json)
-                    setBody(body)
-                }
+        println("ApiClient: POST $endpoint")
+        val response = client.post {
+            url(endpoint)
+            val jwt = getToken()
+            if (!jwt.isNullOrBlank()) {
+                header(HttpHeaders.Authorization, "Bearer $jwt")
             }
-            .body()
+            if (body != null) {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }
+        if (response.status.value in 200..299) {
+            return response.body()
+        } else {
+            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+            val errorMsg = parseErrorMessage(errorText, response.status.value)
+            throw ApiException(response.status.value, errorMsg)
+        }
     }
 
 
@@ -196,25 +236,25 @@ object ApiClient {
         endpoint: String,
         body: Any?
     ): T {
-
-        println(
-            "ApiClient: PUT $endpoint"
-        )
-
-        return client
-            .put {
-                url(endpoint)
-                val jwt = getToken()
-                if (!jwt.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $jwt")
-                }
-
-                if (body != null) {
-                    contentType(ContentType.Application.Json)
-                    setBody(body)
-                }
+        println("ApiClient: PUT $endpoint")
+        val response = client.put {
+            url(endpoint)
+            val jwt = getToken()
+            if (!jwt.isNullOrBlank()) {
+                header(HttpHeaders.Authorization, "Bearer $jwt")
             }
-            .body()
+            if (body != null) {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        }
+        if (response.status.value in 200..299) {
+            return response.body()
+        } else {
+            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+            val errorMsg = parseErrorMessage(errorText, response.status.value)
+            throw ApiException(response.status.value, errorMsg)
+        }
     }
 
 
@@ -225,20 +265,21 @@ object ApiClient {
     suspend inline fun <reified T> delete(
         endpoint: String
     ): T {
-
-        println(
-            "ApiClient: DELETE $endpoint"
-        )
-
-        return client
-            .delete {
-                url(endpoint)
-                val jwt = getToken()
-                if (!jwt.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $jwt")
-                }
+        println("ApiClient: DELETE $endpoint")
+        val response = client.delete {
+            url(endpoint)
+            val jwt = getToken()
+            if (!jwt.isNullOrBlank()) {
+                header(HttpHeaders.Authorization, "Bearer $jwt")
             }
-            .body()
+        }
+        if (response.status.value in 200..299) {
+            return response.body()
+        } else {
+            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+            val errorMsg = parseErrorMessage(errorText, response.status.value)
+            throw ApiException(response.status.value, errorMsg)
+        }
     }
 
 

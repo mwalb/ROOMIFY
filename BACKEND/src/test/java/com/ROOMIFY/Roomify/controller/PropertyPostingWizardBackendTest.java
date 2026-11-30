@@ -23,6 +23,7 @@ public class PropertyPostingWizardBackendTest {
 
     private Room createBaseValidRoom() {
         Room room = new Room();
+        room.setPostedBy(101L);
         room.setCategory("Single Room");
         room.setRegion("Dar es Salaam");
         room.setDistrict("Kinondoni");
@@ -186,5 +187,41 @@ public class PropertyPostingWizardBackendTest {
         assertEquals(1, dto.getReservedUnitsCount());
         assertEquals(1, dto.getRentedUnitsCount());
         assertEquals(1, dto.getPendingUnitsCount());
+    }
+
+    @Test
+    public void testAddRoomMissingDistrict_ReturnsStructuredBadRequest() {
+        Room room = createBaseValidRoom();
+        room.setDistrict(""); // Invalid district
+
+        org.springframework.http.ResponseEntity<?> response = controller.addRoom(room);
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(response.getBody() instanceof com.ROOMIFY.Roomify.dto.ApiResponse<?>);
+        com.ROOMIFY.Roomify.dto.ApiResponse<?> apiResponse = (com.ROOMIFY.Roomify.dto.ApiResponse<?>) response.getBody();
+        assertFalse(apiResponse.isSuccess());
+        assertTrue(apiResponse.getMessage().contains("District"));
+    }
+
+    @Test
+    public void testUploadImagesEmptyFiles_ReturnsBadRequest() {
+        org.springframework.http.ResponseEntity<com.ROOMIFY.Roomify.dto.ApiResponse<java.util.List<String>>> response =
+                controller.uploadRoomImages(100L, new org.springframework.web.multipart.MultipartFile[0]);
+
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertFalse(response.getBody().isSuccess());
+        assertTrue(response.getBody().getMessage().contains("No image files"));
+    }
+
+    @Test
+    public void testAddRoomUnauthenticated_Returns401Unauthorized() {
+        Room room = createBaseValidRoom();
+        room.setPostedBy(null); // Unauthenticated / postedBy missing
+
+        org.springframework.http.ResponseEntity<?> response = controller.addRoom(room);
+        assertEquals(org.springframework.http.HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        assertTrue(response.getBody() instanceof com.ROOMIFY.Roomify.dto.ApiResponse<?>);
+        com.ROOMIFY.Roomify.dto.ApiResponse<?> apiResponse = (com.ROOMIFY.Roomify.dto.ApiResponse<?>) response.getBody();
+        assertFalse(apiResponse.isSuccess());
+        assertTrue(apiResponse.getMessage().contains("Authentication required"));
     }
 }

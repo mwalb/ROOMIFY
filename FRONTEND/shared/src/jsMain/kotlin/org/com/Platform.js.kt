@@ -2,6 +2,7 @@ package org.com
 
 import web.navigator.navigator
 import kotlin.js.Date
+import org.com.config.AppConfig
 
 class JsPlatform: Platform {
     private val userAgent = navigator.userAgent
