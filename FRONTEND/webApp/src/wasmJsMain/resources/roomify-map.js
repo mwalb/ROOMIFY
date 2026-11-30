@@ -4565,16 +4565,7 @@
             '<div class="roomify-popup-price-label" style="margin-top:6px;">SELECTABLE UNITS</div>' +
             chipsHtml +
 
-            '<div style="display:flex;gap:8px;margin-top:6px;">' +
-                '<button type="button" style="flex:1;height:36px;border-radius:10px;border:1px solid #C7D2FE;background:#EEF2FF;color:#142170;font-size:11px;font-weight:800;cursor:pointer;" onclick="event.stopPropagation(); window.roomifyStartRouteForRoomId(\'' + primaryRoomId + '\', \'inmap\');">' +
-                    '🗺️ In-Map Route' +
-                '</button>' +
-                '<button type="button" style="flex:1;height:36px;border-radius:10px;border:1px solid #BBF7D0;background:#ECFDF5;color:#047857;font-size:11px;font-weight:800;cursor:pointer;" onclick="event.stopPropagation(); window.roomifyStartRouteForRoomId(\'' + primaryRoomId + '\', \'google\');">' +
-                    '↗ Google Maps' +
-                '</button>' +
-            '</div>' +
-
-            '<button class="roomify-popup-button" style="cursor:pointer;" onclick="window.roomifyOnViewDetailsClick(\'' + primaryRoomId + '\', event);">' +
+            '<button class="roomify-popup-button" style="cursor:pointer;margin-top:10px;" onclick="window.roomifyOnViewDetailsClick(\'' + primaryRoomId + '\', event);">' +
             'View Units & Details' +
             '</button>' +
 
@@ -5352,15 +5343,6 @@
             '</div>' +
 
             featuresHtml +
-
-            '<div style="display:flex;gap:8px;margin-top:8px;">' +
-                '<button type="button" style="flex:1;height:36px;border-radius:10px;border:1px solid #C7D2FE;background:#EEF2FF;color:#142170;font-size:11px;font-weight:800;cursor:pointer;" onclick="event.stopPropagation(); window.roomifyStartRouteForRoomId(\'' + safeRoomId + '\', \'inmap\');">' +
-                    '🗺️ In-Map Route' +
-                '</button>' +
-                '<button type="button" style="flex:1;height:36px;border-radius:10px;border:1px solid #BBF7D0;background:#ECFDF5;color:#047857;font-size:11px;font-weight:800;cursor:pointer;" onclick="event.stopPropagation(); window.roomifyStartRouteForRoomId(\'' + safeRoomId + '\', \'google\');">' +
-                    '↗ Google Maps' +
-                '</button>' +
-            '</div>' +
 
             '<button class="roomify-popup-button" ' + buttonStyle +
             ' onclick="window.roomifyOnViewDetailsClick(\'' + safeRoomId + '\', event);"' +

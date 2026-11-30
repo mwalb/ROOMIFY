@@ -150,77 +150,226 @@ fun ProfileScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(NavyPrimary),
-        contentAlignment = Alignment.Center
+            .background(Color(0xFFF8FAFC)),
+        contentAlignment = Alignment.TopStart
     ) {
         val width = maxWidth
         val isExpanded = width >= 840.dp
-        val isMedium = width >= 600.dp && width < 840.dp
+        val isMobile = width < 600.dp
 
-        if (isExpanded) {
-            DesktopProfileLayout(
-                user = effectiveUser,
-                isUploading = isUploading,
-                uploadStatusMessage = uploadStatusMessage,
-                uploadIsError = uploadIsError,
-                onBack = onBack,
-                onLogout = onLogout,
-                onAvatarUpload = { imagePicker.launch() },
-                onEditProfileClick = { showEditDialog = true },
-                onLanguageClick = {
-                    val nextLang = if (localizationManager.currentLanguage.code == "en")
-                        Language.SWAHILI
-                    else
-                        Language.ENGLISH
-                    localizationManager.changeLanguage(nextLang)
-                },
-                onChangePasswordClick = { showChangePasswordDialog = true },
-                onHelpClick = { showHelpDialog = true },
-                onDeleteAccountClick = { showDeleteAccountDialog = true },
-                onNavigate = onNavigate
-            )
-        } else if (isMedium) {
-            MediumProfileLayout(
-                user = effectiveUser,
-                isUploading = isUploading,
-                uploadStatusMessage = uploadStatusMessage,
-                uploadIsError = uploadIsError,
-                onBack = onBack,
-                onLogout = onLogout,
-                onAvatarUpload = { imagePicker.launch() },
-                onEditProfileClick = { showEditDialog = true },
-                onLanguageClick = {
-                    val nextLang = if (localizationManager.currentLanguage.code == "en")
-                        Language.SWAHILI
-                    else
-                        Language.ENGLISH
-                    localizationManager.changeLanguage(nextLang)
-                },
-                onChangePasswordClick = { showChangePasswordDialog = true },
-                onHelpClick = { showHelpDialog = true },
-                onDeleteAccountClick = { showDeleteAccountDialog = true }
-            )
-        } else {
-            CompactProfileLayout(
-                user = effectiveUser,
-                isUploading = isUploading,
-                uploadStatusMessage = uploadStatusMessage,
-                uploadIsError = uploadIsError,
-                onBack = onBack,
-                onLogout = onLogout,
-                onAvatarUpload = { imagePicker.launch() },
-                onEditProfileClick = { showEditDialog = true },
-                onLanguageClick = {
-                    val nextLang = if (localizationManager.currentLanguage.code == "en")
-                        Language.SWAHILI
-                    else
-                        Language.ENGLISH
-                    localizationManager.changeLanguage(nextLang)
-                },
-                onChangePasswordClick = { showChangePasswordDialog = true },
-                onHelpClick = { showHelpDialog = true },
-                onDeleteAccountClick = { showDeleteAccountDialog = true }
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(if (isMobile) 16.dp else 24.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Column {
+                Text(
+                    text = "Profile Settings",
+                    fontSize = if (isMobile) 20.sp else 24.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF0F172A)
+                )
+                Text(
+                    text = "Manage your account, preferences, and personal details",
+                    fontSize = 13.sp,
+                    color = Color(0xFF64748B)
+                )
+            }
+
+            if (isExpanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp)
+                ) {
+                    // Left Column: Identity Summary Card
+                    Surface(
+                        modifier = Modifier
+                            .weight(0.38f)
+                            .widthIn(min = 300.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        shadowElevation = 2.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AvatarSummary(
+                                user = effectiveUser,
+                                isUploading = isUploading,
+                                uploadStatusMessage = uploadStatusMessage,
+                                uploadIsError = uploadIsError,
+                                onAvatarUpload = { imagePicker.launch() }
+                            )
+
+                            HorizontalDivider(
+                                color = Color(0xFFF1F5F9),
+                                thickness = 1.dp,
+                                modifier = Modifier.padding(vertical = 20.dp)
+                            )
+
+                            LogoutButton(onClick = onLogout, height = 46.dp)
+                        }
+                    }
+
+                    // Right Column: Settings Sections
+                    Column(
+                        modifier = Modifier.weight(0.62f),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        SettingsSectionCard(
+                            headerTitle = "ACCOUNT DETAILS",
+                            items = listOf(
+                                SettingRowData(
+                                    icon = Icons.Default.Edit,
+                                    title = "Edit Profile Info",
+                                    subtitle = "Name, Phone, Bio",
+                                    bgColor = Color(0xFFEEF2FF),
+                                    iconColor = NavyPrimary,
+                                    onClick = { showEditDialog = true }
+                                ),
+                                SettingRowData(
+                                    icon = Icons.Default.Language,
+                                    title = "Language",
+                                    subtitle = localizationManager.currentLanguage.displayName,
+                                    bgColor = Color(0xFFE6F4F1),
+                                    iconColor = Color(0xFF00897B),
+                                    onClick = {
+                                        val nextLang = if (localizationManager.currentLanguage.code == "en")
+                                            Language.SWAHILI
+                                        else
+                                            Language.ENGLISH
+                                        localizationManager.changeLanguage(nextLang)
+                                    }
+                                )
+                            )
+                        )
+
+                        SettingsSectionCard(
+                            headerTitle = "SECURITY & SETTINGS",
+                            items = listOf(
+                                SettingRowData(
+                                    icon = Icons.Default.Lock,
+                                    title = "Change Password",
+                                    subtitle = "Update your account password",
+                                    bgColor = Color(0xFFFEF3C7),
+                                    iconColor = Color(0xFFD97706),
+                                    onClick = { showChangePasswordDialog = true }
+                                ),
+                                SettingRowData(
+                                    icon = Icons.AutoMirrored.Filled.HelpCenter,
+                                    title = "Help & Support",
+                                    subtitle = "Contact support & FAQs",
+                                    bgColor = Color(0xFFF3E8FF),
+                                    iconColor = Color(0xFF7E57C2),
+                                    onClick = { showHelpDialog = true }
+                                ),
+                                SettingRowData(
+                                    icon = Icons.Default.DeleteForever,
+                                    title = "Delete Account",
+                                    subtitle = "Permanently deactivate your account & data",
+                                    bgColor = Color(0xFFFEE2E2),
+                                    iconColor = Color(0xFFDC2626),
+                                    onClick = { showDeleteAccountDialog = true }
+                                )
+                            )
+                        )
+
+                        AccountActivitySnapshotCard(user = effectiveUser, onNavigate = onNavigate)
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        shadowElevation = 2.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AvatarSummary(
+                                user = effectiveUser,
+                                isUploading = isUploading,
+                                uploadStatusMessage = uploadStatusMessage,
+                                uploadIsError = uploadIsError,
+                                onAvatarUpload = { imagePicker.launch() }
+                            )
+                        }
+                    }
+
+                    SettingsSectionCard(
+                        headerTitle = "ACCOUNT DETAILS",
+                        items = listOf(
+                            SettingRowData(
+                                icon = Icons.Default.Edit,
+                                title = "Edit Profile Info",
+                                subtitle = "Name, Phone, Bio",
+                                bgColor = Color(0xFFEEF2FF),
+                                iconColor = NavyPrimary,
+                                onClick = { showEditDialog = true }
+                            ),
+                            SettingRowData(
+                                icon = Icons.Default.Language,
+                                title = "Language",
+                                subtitle = localizationManager.currentLanguage.displayName,
+                                bgColor = Color(0xFFE6F4F1),
+                                iconColor = Color(0xFF00897B),
+                                onClick = {
+                                    val nextLang = if (localizationManager.currentLanguage.code == "en")
+                                        Language.SWAHILI
+                                    else
+                                        Language.ENGLISH
+                                    localizationManager.changeLanguage(nextLang)
+                                }
+                            )
+                        )
+                    )
+
+                    SettingsSectionCard(
+                        headerTitle = "SECURITY & SETTINGS",
+                        items = listOf(
+                            SettingRowData(
+                                icon = Icons.Default.Lock,
+                                title = "Change Password",
+                                subtitle = "Update your account password",
+                                bgColor = Color(0xFFFEF3C7),
+                                iconColor = Color(0xFFD97706),
+                                onClick = { showChangePasswordDialog = true }
+                            ),
+                            SettingRowData(
+                                icon = Icons.AutoMirrored.Filled.HelpCenter,
+                                title = "Help & Support",
+                                subtitle = "Contact support & FAQs",
+                                bgColor = Color(0xFFF3E8FF),
+                                iconColor = Color(0xFF7E57C2),
+                                onClick = { showHelpDialog = true }
+                            ),
+                            SettingRowData(
+                                icon = Icons.Default.DeleteForever,
+                                title = "Delete Account",
+                                subtitle = "Permanently deactivate your account & data",
+                                bgColor = Color(0xFFFEE2E2),
+                                iconColor = Color(0xFFDC2626),
+                                onClick = { showDeleteAccountDialog = true }
+                            )
+                        )
+                    )
+
+                    AccountActivitySnapshotCard(user = effectiveUser, onNavigate = onNavigate)
+
+                    LogoutButton(onClick = onLogout, height = 48.dp)
+                }
+            }
         }
     }
 
@@ -255,177 +404,6 @@ fun ProfileScreen(
                 onLogout()
             }
         )
-    }
-}
-
-@Composable
-private fun DesktopProfileLayout(
-    user: User,
-    isUploading: Boolean,
-    uploadStatusMessage: String? = null,
-    uploadIsError: Boolean = false,
-    onBack: () -> Unit,
-    onLogout: () -> Unit,
-    onAvatarUpload: () -> Unit,
-    onEditProfileClick: () -> Unit,
-    onLanguageClick: () -> Unit,
-    onChangePasswordClick: () -> Unit,
-    onHelpClick: () -> Unit,
-    onDeleteAccountClick: () -> Unit,
-    onNavigate: (String) -> Unit
-) {
-    val scrollState = rememberScrollState()
-
-    Surface(
-        modifier = Modifier
-            .widthIn(max = 1120.dp)
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp, vertical = 24.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = Color(0xFFF8FAFC),
-        shadowElevation = 12.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(28.dp)
-                .verticalScroll(scrollState)
-        ) {
-            // Clean Top Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable { onBack() },
-                    shape = CircleShape,
-                    color = Color(0xFFF1F5F9)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color(0xFF0F172A),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                Spacer(Modifier.width(16.dp))
-
-                Text(
-                    text = "My Profile",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A)
-                )
-            }
-
-            // 2-Column Split Layout
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                // Left Column: Identity Summary Card (weight = 0.40f, minWidth = 320.dp)
-                Surface(
-                    modifier = Modifier
-                        .weight(0.40f)
-                        .widthIn(min = 320.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        AvatarSummary(
-                            user = user,
-                            isUploading = isUploading,
-                            uploadStatusMessage = uploadStatusMessage,
-                            uploadIsError = uploadIsError,
-                            onAvatarUpload = onAvatarUpload
-                        )
-
-                        HorizontalDivider(
-                            color = Color(0xFFF1F5F9),
-                            thickness = 1.dp,
-                            modifier = Modifier.padding(vertical = 20.dp)
-                        )
-
-                        LogoutButton(onClick = onLogout, height = 46.dp)
-                    }
-                }
-
-                // Right Column: Settings & Snapshot Cards (weight = 0.60f)
-                Column(
-                    modifier = Modifier.weight(0.60f),
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
-                ) {
-                    // Section 1: ACCOUNT DETAILS
-                    SettingsSectionCard(
-                        headerTitle = "ACCOUNT DETAILS",
-                        items = listOf(
-                            SettingRowData(
-                                icon = Icons.Default.Edit,
-                                title = "Edit Profile Info",
-                                subtitle = "Name, Phone, Bio",
-                                bgColor = Color(0xFFEEF2FF),
-                                iconColor = NavyPrimary,
-                                onClick = onEditProfileClick
-                            ),
-                            SettingRowData(
-                                icon = Icons.Default.Language,
-                                title = "Language",
-                                subtitle = LocalLocalizationManager.current.currentLanguage.displayName,
-                                bgColor = Color(0xFFE6F4F1),
-                                iconColor = Color(0xFF00897B),
-                                onClick = onLanguageClick
-                            )
-                        )
-                    )
-
-                    // Section 2: SECURITY & SETTINGS
-                    SettingsSectionCard(
-                        headerTitle = "SECURITY & SETTINGS",
-                        items = listOf(
-                            SettingRowData(
-                                icon = Icons.Default.Lock,
-                                title = "Change Password",
-                                subtitle = "Update your account password",
-                                bgColor = Color(0xFFFEF3C7),
-                                iconColor = Color(0xFFD97706),
-                                onClick = onChangePasswordClick
-                            ),
-                            SettingRowData(
-                                icon = Icons.AutoMirrored.Filled.HelpCenter,
-                                title = "Help & Support",
-                                subtitle = "Contact support & FAQs",
-                                bgColor = Color(0xFFF3E8FF),
-                                iconColor = Color(0xFF7E57C2),
-                                onClick = onHelpClick
-                            ),
-                            SettingRowData(
-                                icon = Icons.Default.DeleteForever,
-                                title = "Delete Account",
-                                subtitle = "Permanently deactivate your account & data",
-                                bgColor = Color(0xFFFEE2E2),
-                                iconColor = Color(0xFFDC2626),
-                                onClick = onDeleteAccountClick
-                            )
-                        )
-                    )
-
-                    // Section 3: ACCOUNT & ACTIVITY SNAPSHOT
-                    AccountActivitySnapshotCard(user = user, onNavigate = onNavigate)
-                }
-            }
-        }
     }
 }
 
@@ -535,304 +513,6 @@ private fun AccountActivitySnapshotCard(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MediumProfileLayout(
-    user: User,
-    isUploading: Boolean,
-    uploadStatusMessage: String? = null,
-    uploadIsError: Boolean = false,
-    onBack: () -> Unit,
-    onLogout: () -> Unit,
-    onAvatarUpload: () -> Unit,
-    onEditProfileClick: () -> Unit,
-    onLanguageClick: () -> Unit,
-    onChangePasswordClick: () -> Unit,
-    onHelpClick: () -> Unit,
-    onDeleteAccountClick: () -> Unit
-) {
-    val scrollState = rememberScrollState()
-
-    Surface(
-        modifier = Modifier
-            .widthIn(max = 640.dp)
-            .fillMaxWidth()
-            .padding(vertical = 24.dp, horizontal = 20.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = Color.White,
-        shadowElevation = 12.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(scrollState)
-        ) {
-            // Header Banner
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(156.dp)
-                    .background(NavyPrimary)
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .padding(start = 16.dp, top = 16.dp)
-                        .size(40.dp)
-                        .pointerHoverIcon(PointerIcon.Hand)
-                        .clickable { onBack() },
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.2f)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    text = "My Profile",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-
-            // Avatar Header Overlay
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = (-48).dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                AvatarSummary(
-                    user = user,
-                    isUploading = isUploading,
-                    uploadStatusMessage = uploadStatusMessage,
-                    uploadIsError = uploadIsError,
-                    onAvatarUpload = onAvatarUpload
-                )
-            }
-
-            // Settings Sections Stack
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .offset(y = (-20).dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                SettingsSectionCard(
-                    headerTitle = "ACCOUNT DETAILS",
-                    items = listOf(
-                        SettingRowData(
-                            icon = Icons.Default.Edit,
-                            title = "Edit Profile Info",
-                            subtitle = "Name, Phone, Bio",
-                            bgColor = Color(0xFFEEF2FF),
-                            iconColor = NavyPrimary,
-                            onClick = onEditProfileClick
-                        ),
-                        SettingRowData(
-                            icon = Icons.Default.Language,
-                            title = "Language",
-                            subtitle = LocalLocalizationManager.current.currentLanguage.displayName,
-                            bgColor = Color(0xFFE6F4F1),
-                            iconColor = Color(0xFF00897B),
-                            onClick = onLanguageClick
-                        )
-                    )
-                )
-
-                SettingsSectionCard(
-                    headerTitle = "SECURITY & SETTINGS",
-                    items = listOf(
-                        SettingRowData(
-                            icon = Icons.Default.Lock,
-                            title = "Change Password",
-                            subtitle = "Update your account password",
-                            bgColor = Color(0xFFFEF3C7),
-                            iconColor = Color(0xFFD97706),
-                            onClick = onChangePasswordClick
-                        ),
-                        SettingRowData(
-                            icon = Icons.AutoMirrored.Filled.HelpCenter,
-                            title = "Help & Support",
-                            subtitle = "Contact support & FAQs",
-                            bgColor = Color(0xFFF3E8FF),
-                            iconColor = Color(0xFF7E57C2),
-                            onClick = onHelpClick
-                        ),
-                        SettingRowData(
-                            icon = Icons.Default.DeleteForever,
-                            title = "Delete Account",
-                            subtitle = "Permanently deactivate your account & data",
-                            bgColor = Color(0xFFFEE2E2),
-                            iconColor = Color(0xFFDC2626),
-                            onClick = onDeleteAccountClick
-                        )
-                    )
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                LogoutButton(onClick = onLogout, height = 48.dp)
-
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactProfileLayout(
-    user: User,
-    isUploading: Boolean,
-    uploadStatusMessage: String? = null,
-    uploadIsError: Boolean = false,
-    onBack: () -> Unit,
-    onLogout: () -> Unit,
-    onAvatarUpload: () -> Unit,
-    onEditProfileClick: () -> Unit,
-    onLanguageClick: () -> Unit,
-    onChangePasswordClick: () -> Unit,
-    onHelpClick: () -> Unit,
-    onDeleteAccountClick: () -> Unit
-) {
-    val scrollState = rememberScrollState()
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color.White
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-        ) {
-            // Curved Top Banner
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(156.dp)
-                    .background(NavyPrimary)
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .padding(start = 16.dp, top = 16.dp)
-                        .size(40.dp)
-                        .clickable { onBack() },
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.2f)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    text = "My Profile",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
-
-            // Identity Header Overlay
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = (-48).dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                AvatarSummary(
-                    user = user,
-                    isUploading = isUploading,
-                    uploadStatusMessage = uploadStatusMessage,
-                    uploadIsError = uploadIsError,
-                    onAvatarUpload = onAvatarUpload
-                )
-            }
-
-            // Settings Sections & Logout Button
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .offset(y = (-20).dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                SettingsSectionCard(
-                    headerTitle = "ACCOUNT DETAILS",
-                    items = listOf(
-                        SettingRowData(
-                            icon = Icons.Default.Edit,
-                            title = "Edit Profile Info",
-                            subtitle = "Name, Phone, Bio",
-                            bgColor = Color(0xFFEEF2FF),
-                            iconColor = NavyPrimary,
-                            onClick = onEditProfileClick
-                        ),
-                        SettingRowData(
-                            icon = Icons.Default.Language,
-                            title = "Language",
-                            subtitle = LocalLocalizationManager.current.currentLanguage.displayName,
-                            bgColor = Color(0xFFE6F4F1),
-                            iconColor = Color(0xFF00897B),
-                            onClick = onLanguageClick
-                        )
-                    )
-                )
-
-                SettingsSectionCard(
-                    headerTitle = "SECURITY & SETTINGS",
-                    items = listOf(
-                        SettingRowData(
-                            icon = Icons.Default.Lock,
-                            title = "Change Password",
-                            subtitle = "Update your account password",
-                            bgColor = Color(0xFFFEF3C7),
-                            iconColor = Color(0xFFD97706),
-                            onClick = onChangePasswordClick
-                        ),
-                        SettingRowData(
-                            icon = Icons.AutoMirrored.Filled.HelpCenter,
-                            title = "Help & Support",
-                            subtitle = "Contact support & FAQs",
-                            bgColor = Color(0xFFF3E8FF),
-                            iconColor = Color(0xFF7E57C2),
-                            onClick = onHelpClick
-                        ),
-                        SettingRowData(
-                            icon = Icons.Default.DeleteForever,
-                            title = "Delete Account",
-                            subtitle = "Permanently deactivate your account & data",
-                            bgColor = Color(0xFFFEE2E2),
-                            iconColor = Color(0xFFDC2626),
-                            onClick = onDeleteAccountClick
-                        )
-                    )
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                LogoutButton(onClick = onLogout, height = 48.dp)
-
-                Spacer(Modifier.height(24.dp))
             }
         }
     }

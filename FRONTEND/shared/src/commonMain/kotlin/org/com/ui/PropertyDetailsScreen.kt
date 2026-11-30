@@ -525,19 +525,6 @@ fun PropertyDetailsScreen(
                                             }
                                         }
 
-                                        Button(
-                                            onClick = triggerExternalRoute,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(42.dp),
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
-                                        ) {
-                                            Icon(Icons.Rounded.Directions, null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Show Route to Property", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                        }
-
                                         OutlinedButton(
                                             onClick = { showContractDialog = true },
                                             modifier = Modifier
@@ -624,60 +611,32 @@ fun PropertyDetailsScreen(
 
                             PropertySpecsCard(room = room, strings = strings)
 
-                            // Direct Route & AI Arrange
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            // AI Arrange & Location
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .clickable { onAIRoomArranger(room) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFF3E8FF),
+                                border = BorderStroke(1.dp, Color(0xFFE9D5FF))
                             ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp)
-                                        .clickable { onAIRoomArranger(room) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFFF3E8FF),
-                                    border = BorderStroke(1.dp, Color(0xFFE9D5FF))
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxSize(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF7C3AED), modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("AI Arrange", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6B21A8))
-                                    }
-                                }
-
-                                Button(
-                                    onClick = triggerExternalRoute,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(44.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
-                                ) {
-                                    Icon(Icons.Rounded.Directions, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Show Route", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF7C3AED), modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("AI Arrange My Room", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6B21A8))
                                 }
                             }
 
-                            if (routeErrorMessage != null) {
-                                Surface(
-                                    color = Color(0xFFFEF2F2),
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = routeErrorMessage!!,
-                                        fontSize = 12.sp,
-                                        color = Color(0xFFB91C1C),
-                                        modifier = Modifier.padding(10.dp)
-                                    )
-                                }
-                            }
+                            LocationAndAccessibilitySection(
+                                room = room,
+                                routeErrorMessage = routeErrorMessage,
+                                onShowRoute = triggerExternalRoute
+                            )
 
                             if (isBulkyBuilding) {
                                 if (parentProperty != null) {
@@ -1166,12 +1125,6 @@ private fun LocationAndAccessibilitySection(
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("LOCATION & NAVIGATION", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 0.6.sp)
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.LocationOn, null, tint = PrimaryColor, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(room.locationSummary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
-            }
-
             if (!room.nearestCampus.isNullOrBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.School, null, tint = Color(0xFF2563EB), modifier = Modifier.size(16.dp))
@@ -1192,7 +1145,7 @@ private fun LocationAndAccessibilitySection(
             ) {
                 Icon(Icons.Rounded.Directions, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Show Route to Property (Google Maps)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Show Route to Property", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1228,19 +1181,6 @@ private fun LandlordInfoCard(
                         Icon(Icons.Filled.Verified, null, tint = Color(0xFF0284C7), modifier = Modifier.size(16.dp))
                     }
                     Text(if (room.isDirectByOwner) "Property Owner" else "Certified Dalali Agent", fontSize = 12.sp, color = Color(0xFF64748B))
-                }
-                IconButton(
-                    onClick = onMessageOwner,
-                    modifier = Modifier.background(Color(0xFFEEF2FF), CircleShape)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Message, null, tint = PrimaryColor, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(6.dp))
-                IconButton(
-                    onClick = onCallOwner,
-                    modifier = Modifier.background(Color(0xFFECFDF5), CircleShape)
-                ) {
-                    Icon(Icons.Default.Call, null, tint = SuccessColor, modifier = Modifier.size(18.dp))
                 }
             }
 
@@ -1303,23 +1243,7 @@ private fun TenantActionButtons(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (isBooked) {
-            Button(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    disabledContainerColor = Color(0xFFE2E8F0),
-                    disabledContentColor = Color(0xFF64748B)
-                )
-            ) {
-                Icon(Icons.Default.Lock, null, modifier = Modifier.size(18.dp), tint = Color(0xFF64748B))
-                Spacer(Modifier.width(8.dp))
-                Text("Already Rented / Booked", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-
+            // Prominent Primary Action: Notify When Open
             if (isSubscribedToAlert) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -1328,7 +1252,7 @@ private fun TenantActionButtons(
                     border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.5f))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.NotificationsActive, null, tint = Color(0xFF059669), modifier = Modifier.size(20.dp))
@@ -1336,7 +1260,7 @@ private fun TenantActionButtons(
                         Text(
                             "✓ You will be notified when open",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 13.5.sp,
                             color = Color(0xFF065F46)
                         )
                     }
@@ -1347,21 +1271,47 @@ private fun TenantActionButtons(
                     enabled = !isSubscribingToAlert,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp),
+                        .height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
                 ) {
                     if (isSubscribingToAlert) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Subscribing...", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                        Text("Subscribing...", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                     } else {
                         Icon(Icons.Default.NotificationsActive, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Notify When Open", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                        Text("Notify When Open", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                     }
                 }
             }
+
+            if (!subscriptionAlertMsg.isNullOrBlank()) {
+                Surface(
+                    color = Color(0xFFEFF6FF),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = subscriptionAlertMsg,
+                        fontSize = 12.sp,
+                        color = Color(0xFF1E40AF),
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+
+            // Supporting explanation text
+            Text(
+                text = "Looking for something sooner? Contact the host to ask about upcoming availability or similar units.",
+                fontSize = 12.sp,
+                color = Color(0xFF64748B),
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(vertical = 2.dp)
+            )
         } else {
             // Independent Action 1: Request Physical Viewing
             OutlinedButton(
