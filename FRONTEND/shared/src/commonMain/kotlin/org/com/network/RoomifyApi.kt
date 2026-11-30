@@ -1,6 +1,9 @@
 package org.com.network
 
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
+import io.ktor.client.plugins.onUpload
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -273,12 +276,12 @@ object RoomifyApi {
         return try {
             val token = ApiClient.getToken()
             val response = ApiClient.client.post("shops/$shopId/video") {
-                io.ktor.client.plugins.timeout {
-                    requestTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
-                    socketTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
+                timeout {
+                    requestTimeoutMillis = Long.MAX_VALUE
+                    socketTimeoutMillis = Long.MAX_VALUE
                 }
                 if (onProgress != null) {
-                    io.ktor.client.plugins.onUpload { bytesSentTotal, contentLength ->
+                    onUpload { bytesSentTotal, contentLength ->
                         if (contentLength != null && contentLength > 0) {
                             val progress = (bytesSentTotal.toDouble() / contentLength.toDouble()).toFloat()
                             onProgress(progress.coerceIn(0f, 1f))
@@ -351,12 +354,12 @@ object RoomifyApi {
         return try {
             val token = ApiClient.getToken()
             val response = ApiClient.client.post("furniture/$furnitureId/video") {
-                io.ktor.client.plugins.timeout {
-                    requestTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
-                    socketTimeoutMillis = io.ktor.client.plugins.HttpTimeout.INFINITE_TIMEOUT_MS
+                timeout {
+                    requestTimeoutMillis = Long.MAX_VALUE
+                    socketTimeoutMillis = Long.MAX_VALUE
                 }
                 if (onProgress != null) {
-                    io.ktor.client.plugins.onUpload { bytesSentTotal, contentLength ->
+                    onUpload { bytesSentTotal, contentLength ->
                         if (contentLength != null && contentLength > 0) {
                             val progress = (bytesSentTotal.toDouble() / contentLength.toDouble()).toFloat()
                             onProgress(progress.coerceIn(0f, 1f))

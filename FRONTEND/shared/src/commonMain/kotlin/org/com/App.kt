@@ -1344,9 +1344,16 @@ fun App() {
                                         }
                                     )
                                 }
-                                "tenant" -> {
+                                "tenant", "messages", "bookings", "saved" -> {
+                                    val initialSec = when (activeRoute) {
+                                        "bookings" -> "bookings"
+                                        "saved" -> "saved"
+                                        "messages" -> "messages"
+                                        else -> "dashboard"
+                                    }
                                     TenantScreen(
                                         user = user,
+                                        initialSection = initialSec,
                                         bookings = tenantBookings,
                                         allRooms = viewModel.rooms,
                                         recentlyViewed = recentlyViewedRooms,
@@ -1359,10 +1366,10 @@ fun App() {
                                         onViewProperty = { room ->
                                             viewProperty(room)
                                         },
-                                        onViewAll = {
-                                            viewModel.clearFilters()
-                                            discoveryQuery = null
-                                            currentRoute = "map"
+                                        onConversationClick = { conv ->
+                                            previousRoute = activeRoute
+                                            activeConversation = conv
+                                            currentRoute = "chat"
                                         },
                                         onLogout = {
                                             scope.launch {
@@ -1370,38 +1377,28 @@ fun App() {
                                                 currentRoute = "map"
                                             }
                                         },
-                                        onSearch = { type, area, price, status ->
-                                            viewModel.setFilters(type, area, price, status)
-                                            currentRoute = "map"
+                                        onProfileImageUpdated = { newImageUrl ->
+                                            val current = (authState as? AuthState.Authenticated)?.user ?: user
+                                            authManager.updateCurrentUser(current.copy(profileImage = newImageUrl))
+                                        },
+                                        onUserRefreshed = { freshUser ->
+                                            authManager.updateCurrentUser(freshUser)
+                                        },
+                                        onUpdateUser = { updatedUser ->
+                                            scope.launch {
+                                                try {
+                                                    val response = RoomifyApi.updateUserProfile(updatedUser)
+                                                    if (response.success && response.data != null) {
+                                                        authManager.updateCurrentUser(response.data)
+                                                    } else {
+                                                        authManager.updateCurrentUser(updatedUser)
+                                                    }
+                                                } catch (e: Exception) {
+                                                    println("App: Profile update failed: ${e.message}")
+                                                }
+                                            }
                                         },
                                         onNavigate = { route -> navigateTo(route) }
-                                    )
-                                }
-                                "messages" -> {
-                                    MessagesScreen(
-                                        conversations = tenantConversations,
-                                        onBack = { navigateBack("tenant") },
-                                        onConversationClick = { conv -> 
-                                            previousRoute = "messages"
-                                            activeConversation = conv
-                                            currentRoute = "chat"
-                                        }
-                                    )
-                                }
-
-                                "bookings" -> {
-                                    MyBookingsScreen(
-                                        bookings = tenantBookings,
-                                        allRooms = viewModel.rooms,
-                                        onBack = { navigateBack("tenant") },
-                                        onViewProperty = { viewProperty(it) }
-                                    )
-                                }
-                                "saved" -> {
-                                    FavouriteScreen(
-                                        savedRooms = tenantFavorites,
-                                        onBack = { navigateBack("tenant") },
-                                        onViewProperty = { viewProperty(it) }
                                     )
                                 }
                                 "admindashboard" -> {

@@ -2112,6 +2112,7 @@ private fun WizardFooter(
         }
     }
 }
+}
 
 // =============================================================================
 // INDIVIDUAL UNIT EDIT DIALOG
