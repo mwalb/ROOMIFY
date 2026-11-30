@@ -163,132 +163,138 @@ class PostRoomViewModel(
         val state = _uiState.value
         val errors = mutableMapOf<String, String>()
 
-        when (state.category) {
-            "Single Room" -> {
-                if (state.singleRoomSharedToiletRatio.isNullOrBlank()) {
-                    errors["singleRoomSharedToiletRatio"] = "Chagua uwiano wa choo cha pamoja."
-                }
-                if (state.singleRoomElectricity.isNullOrBlank()) {
-                    errors["singleRoomElectricity"] = "Chagua mpangilio wa umeme (Shared LUKU au Sub-meter)."
-                }
-                if (state.singleRoomWaterSource.isNullOrBlank()) {
-                    errors["singleRoomWaterSource"] = "Chagua chanzo cha maji."
-                }
-                if (state.singleRoomGateCurfew.isNullOrBlank()) {
-                    errors["singleRoomGateCurfew"] = "Chagua muda wa kufunga geti."
-                }
-                if (state.singleRoomLandlordOnPremises == null) {
-                    errors["singleRoomLandlordOnPremises"] = "Chagua kama mwenye nyumba anaishi hapa au la."
-                }
+        if (state.postMode == org.com.ui.PostMode.BUILDING) {
+            if (state.generatedUnits.isEmpty()) {
+                errors["generatedUnits"] = "Tafadhali tengeneza vyumba angalau moja vya jengo (Please generate at least one building unit)."
             }
+        } else {
+            when (state.category) {
+                "Single Room" -> {
+                    if (state.singleRoomSharedToiletRatio.isNullOrBlank()) {
+                        errors["singleRoomSharedToiletRatio"] = "Chagua uwiano wa choo cha pamoja."
+                    }
+                    if (state.singleRoomElectricity.isNullOrBlank()) {
+                        errors["singleRoomElectricity"] = "Chagua mpangilio wa umeme (Shared LUKU au Sub-meter)."
+                    }
+                    if (state.singleRoomWaterSource.isNullOrBlank()) {
+                        errors["singleRoomWaterSource"] = "Chagua chanzo cha maji."
+                    }
+                    if (state.singleRoomGateCurfew.isNullOrBlank()) {
+                        errors["singleRoomGateCurfew"] = "Chagua muda wa kufunga geti."
+                    }
+                    if (state.singleRoomLandlordOnPremises == null) {
+                        errors["singleRoomLandlordOnPremises"] = "Chagua kama mwenye nyumba anaishi hapa au la."
+                    }
+                }
 
-            "Self-Contained" -> {
-                if (state.selfContainedIndependentLuku == null) {
-                    errors["selfContainedIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
+                "Self-Contained" -> {
+                    if (state.selfContainedIndependentLuku == null) {
+                        errors["selfContainedIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
+                    }
+                    if (state.selfContainedTilesAndGypsum == null) {
+                        errors["selfContainedTilesAndGypsum"] = "Chagua uwepo wa tiles na gypsum."
+                    }
+                    if (state.selfContainedWardrobe == null) {
+                        errors["selfContainedWardrobe"] = "Chagua uwepo wa kabati la nguo (wardrobe)."
+                    }
+                    if (state.selfContainedWaterBackup == null) {
+                        errors["selfContainedWaterBackup"] = "Chagua uwepo wa akiba ya maji (water backup)."
+                    }
+                    if (state.selfContainedIsFenced == null) {
+                        errors["selfContainedIsFenced"] = "Chagua kama nyumba ina fensi/uzio."
+                    }
+                    if (state.selfContainedParking == null) {
+                        errors["selfContainedParking"] = "Chagua uwepo wa eneo la maegesho (parking)."
+                    }
                 }
-                if (state.selfContainedTilesAndGypsum == null) {
-                    errors["selfContainedTilesAndGypsum"] = "Chagua uwepo wa tiles na gypsum."
-                }
-                if (state.selfContainedWardrobe == null) {
-                    errors["selfContainedWardrobe"] = "Chagua uwepo wa kabati la nguo (wardrobe)."
-                }
-                if (state.selfContainedWaterBackup == null) {
-                    errors["selfContainedWaterBackup"] = "Chagua uwepo wa akiba ya maji (water backup)."
-                }
-                if (state.selfContainedIsFenced == null) {
-                    errors["selfContainedIsFenced"] = "Chagua kama nyumba ina fensi/uzio."
-                }
-                if (state.selfContainedParking == null) {
-                    errors["selfContainedParking"] = "Chagua uwepo wa eneo la maegesho (parking)."
-                }
-            }
 
-            "Room & Sitting Room" -> {
-                if (state.roomSittingIndependentLuku == null) {
-                    errors["roomSittingIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
+                "Room & Sitting Room" -> {
+                    if (state.roomSittingIndependentLuku == null) {
+                        errors["roomSittingIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
+                    }
+                    if (state.roomSittingSeparateKitchen == null) {
+                        errors["roomSittingSeparateKitchen"] = "Chagua kama kuna jiko lililojitegemea."
+                    }
+                    val toilets = state.roomSittingToiletsCount.toIntOrNull()
+                    if (toilets == null || toilets < 1) {
+                        errors["roomSittingToiletsCount"] = "Idadi ya vyoo lazima iwe angalau 1."
+                    }
+                    if (state.roomSittingIsFenced == null) {
+                        errors["roomSittingIsFenced"] = "Chagua kama nyumba ina fensi/uzio."
+                    }
+                    if (state.roomSittingParking == null) {
+                        errors["roomSittingParking"] = "Chagua uwepo wa eneo la maegesho (parking)."
+                    }
                 }
-                if (state.roomSittingSeparateKitchen == null) {
-                    errors["roomSittingSeparateKitchen"] = "Chagua kama kuna jiko lililojitegemea."
-                }
-                val toilets = state.roomSittingToiletsCount.toIntOrNull()
-                if (toilets == null || toilets < 1) {
-                    errors["roomSittingToiletsCount"] = "Idadi ya vyoo lazima iwe angalau 1."
-                }
-                if (state.roomSittingIsFenced == null) {
-                    errors["roomSittingIsFenced"] = "Chagua kama nyumba ina fensi/uzio."
-                }
-                if (state.roomSittingParking == null) {
-                    errors["roomSittingParking"] = "Chagua uwepo wa eneo la maegesho (parking)."
-                }
-            }
 
-            "Apartment" -> {
-                val beds = state.apartmentBedrooms.toIntOrNull()
-                if (beds == null || beds < 1) {
-                    errors["apartmentBedrooms"] = "Idadi ya vyumba vya kulala lazima iwe angalau 1."
+                "Apartment" -> {
+                    val beds = state.apartmentBedrooms.toIntOrNull()
+                    if (beds == null || beds < 1) {
+                        errors["apartmentBedrooms"] = "Idadi ya vyumba vya kulala lazima iwe angalau 1."
+                    }
+                    val baths = state.apartmentBathrooms.toIntOrNull()
+                    if (baths == null || baths < 1) {
+                        errors["apartmentBathrooms"] = "Idadi ya bafu lazima iwe angalau 1."
+                    }
+                    if (state.apartmentFurnishing.isNullOrBlank()) {
+                        errors["apartmentFurnishing"] = "Chagua hali ya samani (Furnished status)."
+                    }
+                    if (state.apartmentServiceCharges == null) {
+                        errors["apartmentServiceCharges"] = "Chagua kama gharama za uendeshaji zimejumuishwa."
+                    }
+                    if (state.apartmentGenerator == null) {
+                        errors["apartmentGenerator"] = "Chagua uwepo wa jenereta ya dharura."
+                    }
+                    if (state.apartmentSecurity == null) {
+                        errors["apartmentSecurity"] = "Chagua uwepo wa ulinzi (security)."
+                    }
+                    if (state.apartmentAirConditioning == null) {
+                        errors["apartmentAirConditioning"] = "Chagua uwepo wa viyoyozi (air-conditioning)."
+                    }
                 }
-                val baths = state.apartmentBathrooms.toIntOrNull()
-                if (baths == null || baths < 1) {
-                    errors["apartmentBathrooms"] = "Idadi ya bafu lazima iwe angalau 1."
-                }
-                if (state.apartmentFurnishing.isNullOrBlank()) {
-                    errors["apartmentFurnishing"] = "Chagua hali ya samani (Furnished status)."
-                }
-                if (state.apartmentServiceCharges == null) {
-                    errors["apartmentServiceCharges"] = "Chagua kama gharama za uendeshaji zimejumuishwa."
-                }
-                if (state.apartmentGenerator == null) {
-                    errors["apartmentGenerator"] = "Chagua uwepo wa jenereta ya dharura."
-                }
-                if (state.apartmentSecurity == null) {
-                    errors["apartmentSecurity"] = "Chagua uwepo wa ulinzi (security)."
-                }
-                if (state.apartmentAirConditioning == null) {
-                    errors["apartmentAirConditioning"] = "Chagua uwepo wa viyoyozi (air-conditioning)."
-                }
-            }
 
-            "House" -> {
-                val beds = state.houseBedrooms.toIntOrNull()
-                if (beds == null || beds < 1) {
-                    errors["houseBedrooms"] = "Idadi ya vyumba vya kulala lazima iwe angalau 1."
+                "House" -> {
+                    val beds = state.houseBedrooms.toIntOrNull()
+                    if (beds == null || beds < 1) {
+                        errors["houseBedrooms"] = "Idadi ya vyumba vya kulala lazima iwe angalau 1."
+                    }
+                    val master = state.houseMasterBedrooms.toIntOrNull()
+                    if (master == null || master < 0) {
+                        errors["houseMasterBedrooms"] = "Vyumba vya master haviwezi kuwa hasi."
+                    } else if (beds != null && master > beds) {
+                        errors["houseMasterBedrooms"] = "Vyumba vya master haviwezi kuzidi jumla ya vyumba vya kulala."
+                    }
+                    if (state.houseIsStandalone == null) {
+                        errors["houseIsStandalone"] = "Chagua kama nyumba inajitegemea uani (standalone)."
+                    }
+                    if (state.houseServantQuarter == null) {
+                        errors["houseServantQuarter"] = "Chagua uwepo wa chumba cha mtumishi (servant quarter)."
+                    }
+                    val parking = state.houseParkingCapacity.toIntOrNull()
+                    if (parking == null || parking < 0) {
+                        errors["houseParkingCapacity"] = "Uwezo wa magari hauwezi kuwa hasi."
+                    }
+                    if (state.houseIndependentLuku == null) {
+                        errors["houseIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
+                    }
                 }
-                val master = state.houseMasterBedrooms.toIntOrNull()
-                if (master == null || master < 0) {
-                    errors["houseMasterBedrooms"] = "Vyumba vya master haviwezi kuwa hasi."
-                } else if (beds != null && master > beds) {
-                    errors["houseMasterBedrooms"] = "Vyumba vya master haviwezi kuzidi jumla ya vyumba vya kulala."
-                }
-                if (state.houseIsStandalone == null) {
-                    errors["houseIsStandalone"] = "Chagua kama nyumba inajitegemea uani (standalone)."
-                }
-                if (state.houseServantQuarter == null) {
-                    errors["houseServantQuarter"] = "Chagua uwepo wa chumba cha mtumishi (servant quarter)."
-                }
-                val parking = state.houseParkingCapacity.toIntOrNull()
-                if (parking == null || parking < 0) {
-                    errors["houseParkingCapacity"] = "Uwezo wa magari hauwezi kuwa hasi."
-                }
-                if (state.houseIndependentLuku == null) {
-                    errors["houseIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
-                }
-            }
 
-            "Office / Frame" -> {
-                if (state.officeSpaceType.isNullOrBlank()) {
-                    errors["officeSpaceType"] = "Chagua aina ya nafasi (Frame, Office, Godown)."
-                }
-                if (state.officeElectricityPhase.isNullOrBlank()) {
-                    errors["officeElectricityPhase"] = "Chagua awamu ya umeme (Single Phase au Three Phase)."
-                }
-                if (state.officeFacesMainRoad == null) {
-                    errors["officeFacesMainRoad"] = "Chagua kama inaangalia barabara kuu."
-                }
-                if (state.officePrivateToilet == null) {
-                    errors["officePrivateToilet"] = "Chagua uwepo wa choo binafsi cha ndani."
-                }
-                if (state.officePriceIncludesTax == null) {
-                    errors["officePriceIncludesTax"] = "Chagua kama kodi ya serikali imejumuishwa."
+                "Office / Frame" -> {
+                    if (state.officeSpaceType.isNullOrBlank()) {
+                        errors["officeSpaceType"] = "Chagua aina ya nafasi (Frame, Office, Godown)."
+                    }
+                    if (state.officeElectricityPhase.isNullOrBlank()) {
+                        errors["officeElectricityPhase"] = "Chagua awamu ya umeme (Single Phase au Three Phase)."
+                    }
+                    if (state.officeFacesMainRoad == null) {
+                        errors["officeFacesMainRoad"] = "Chagua kama inaangalia barabara kuu."
+                    }
+                    if (state.officePrivateToilet == null) {
+                        errors["officePrivateToilet"] = "Chagua uwepo wa choo binafsi cha ndani."
+                    }
+                    if (state.officePriceIncludesTax == null) {
+                        errors["officePriceIncludesTax"] = "Chagua kama kodi ya serikali imejumuishwa."
+                    }
                 }
             }
         }

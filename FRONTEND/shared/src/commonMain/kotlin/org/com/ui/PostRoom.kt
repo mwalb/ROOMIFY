@@ -3039,6 +3039,16 @@ private fun SingleRoomFields(
             errorMessage = state.step2Errors["singleRoomGateCurfew"]
         )
 
+        ChipSelectionGroup(
+            title = if (isSwahili) "Chanzo cha Maji" else "Water Source",
+            subtitle = if (isSwahili) "DAWASA, kisima au mamlaka" else "DAWASA, borehole or municipal water",
+            options = listOf("DAWASA / Mamlaka", "Visima / Borehole", "Maji ya Bomba", "Maji ya Kuvuna"),
+            selected = state.singleRoomWaterSource,
+            onSelect = onWaterSource,
+            isError = state.showValidationErrors && state.step2Errors.containsKey("singleRoomWaterSource"),
+            errorMessage = state.step2Errors["singleRoomWaterSource"]
+        )
+
         BooleanChoiceField(
             title = if (isSwahili) "Mwenye Nyumba Anaishi Hapo" else "Landlord Resides on Premises",
             subtitle = if (isSwahili) "Kama mwenye nyumba anaishi kwenye uwanja huo huo" else "Whether landlord lives on property premises",

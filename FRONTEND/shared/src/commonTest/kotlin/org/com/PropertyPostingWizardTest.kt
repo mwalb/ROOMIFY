@@ -500,4 +500,73 @@ class PropertyPostingWizardTest {
         assertFalse(vm.uiState.value.contractSelected)
         assertNull(vm.uiState.value.contract)
     }
+
+    @Test
+    fun testStep3ContinueAdvancesToStep4AndPreservesData() {
+        val vm = createViewModel()
+
+        // Complete Step 1
+        vm.onPriceChange("250000")
+        vm.onOwnerAuthorizedChange(true)
+        assertTrue(vm.validateStep1())
+        vm.onStepChange(2)
+        assertEquals(2, vm.uiState.value.currentStep)
+
+        // Complete Step 2
+        vm.onRegionChange("Dar es Salaam")
+        vm.onDistrictChange("Kinondoni")
+        vm.onMtaaChange("Sinza Mori")
+        vm.onDistanceFromRoadChange("50")
+        assertTrue(vm.validateStep2())
+        vm.onStepChange(3)
+        assertEquals(3, vm.uiState.value.currentStep)
+
+        // Complete Step 3 (Single Room)
+        vm.onCategoryChange("Single Room")
+        vm.onSingleRoomSharedToiletRatioChange("1:2")
+        vm.onSingleRoomElectricityChange("Shared LUKU")
+        vm.onSingleRoomWaterSourceChange("DAWASA / Mamlaka")
+        vm.onSingleRoomGateCurfewChange("24/7 Access")
+        vm.onSingleRoomLandlordOnPremisesChange(false)
+        vm.onToggleAmenity("Sakafu ya Tiles")
+        vm.onToggleAmenity("Feni ya Dari")
+        assertTrue(vm.validateStep3())
+
+        // Click Continue (advance to Step 4)
+        vm.onStepChange(4)
+        assertEquals(4, vm.uiState.value.currentStep)
+
+        // Verify all data from steps 1, 2, and 3 is fully preserved
+        val state = vm.uiState.value
+        assertEquals("250000", state.price)
+        assertTrue(state.ownerAuthorized)
+        assertEquals("Dar es Salaam", state.region)
+        assertEquals("Kinondoni", state.district)
+        assertEquals("Sinza Mori", state.mtaa)
+        assertEquals("1:2", state.singleRoomSharedToiletRatio)
+        assertEquals("Shared LUKU", state.singleRoomElectricity)
+        assertEquals("DAWASA / Mamlaka", state.singleRoomWaterSource)
+        assertEquals("24/7 Access", state.singleRoomGateCurfew)
+        assertFalse(state.singleRoomLandlordOnPremises == true)
+        assertTrue(state.selectedAmenities.contains("Sakafu ya Tiles"))
+        assertTrue(state.selectedAmenities.contains("Feni ya Dari"))
+
+        // Navigate back to Step 3 and confirm values remain intact
+        vm.onStepChange(3)
+        assertEquals(3, vm.uiState.value.currentStep)
+        assertEquals("1:2", vm.uiState.value.singleRoomSharedToiletRatio)
+        assertEquals("Shared LUKU", vm.uiState.value.singleRoomElectricity)
+        assertEquals("DAWASA / Mamlaka", vm.uiState.value.singleRoomWaterSource)
+        assertEquals("24/7 Access", vm.uiState.value.singleRoomGateCurfew)
+        assertFalse(vm.uiState.value.singleRoomLandlordOnPremises == true)
+
+        // Navigate back to Steps 1 and 2 and confirm their data remains intact
+        vm.onStepChange(2)
+        assertEquals(2, vm.uiState.value.currentStep)
+        assertEquals("Dar es Salaam", vm.uiState.value.region)
+
+        vm.onStepChange(1)
+        assertEquals(1, vm.uiState.value.currentStep)
+        assertEquals("250000", vm.uiState.value.price)
+    }
 }
