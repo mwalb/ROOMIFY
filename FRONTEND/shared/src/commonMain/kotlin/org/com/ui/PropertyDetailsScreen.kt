@@ -427,6 +427,8 @@ fun PropertyDetailsScreen(
                                         ?: "Building Rooms",
                                     units = allBuildingUnits,
                                     isOwnerView = isOwnerView,
+                                    currentUser = currentUser,
+                                    onLoginRequired = onLoginRequired,
                                     onViewUnit = { onViewProperty(it) },
                                     onRequestViewingUnit = { targetUnit ->
                                         if (currentUser == null) onLoginRequired()
@@ -638,6 +640,8 @@ fun PropertyDetailsScreen(
                                         ?: "Building Rooms",
                                     units = allBuildingUnits,
                                     isOwnerView = isOwnerView,
+                                    currentUser = currentUser,
+                                    onLoginRequired = onLoginRequired,
                                     onViewUnit = { onViewProperty(it) },
                                     onRequestViewingUnit = { targetUnit ->
                                         if (currentUser == null) onLoginRequired()
@@ -1022,60 +1026,6 @@ private fun RentAndAvailabilityCard(room: Room) {
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AvailabilityInfoCard(room: Room) {
-    val statusUpper = (room.status ?: "AVAILABLE").uppercase().trim()
-    val isBooked = !room.isAvailable || statusUpper == "RENTED" || statusUpper == "BOOKED" || statusUpper == "OCCUPIED"
-
-    val rawDate = room.constraints["availableFrom"]?.toString()?.replace("\"", "")
-        ?: room.constraints["availableDate"]?.toString()?.replace("\"", "")
-    val formattedAvailDate = formatDate(rawDate, fallback = "Availability date not provided.")
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFF8FAFC),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("AVAILABILITY & OCCUPANCY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 0.6.sp)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (isBooked) Icons.Default.EventBusy else Icons.Default.EventAvailable,
-                        contentDescription = null,
-                        tint = if (isBooked) Color(0xFFDC2626) else SuccessColor,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (isBooked) "Currently Rented / Occupied" else "Available for Immediate Occupancy",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
-                    )
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CalendarToday, null, tint = Color(0xFF64748B), modifier = Modifier.size(15.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "Availability: $formattedAvailDate",
-                    fontSize = 12.5.sp,
-                    color = Color(0xFF475569),
-                    fontWeight = FontWeight.Medium
-                )
             }
         }
     }
@@ -1782,11 +1732,14 @@ private fun BuildingInventoryList(
     buildingTitle: String,
     units: List<Room>,
     isOwnerView: Boolean,
+    currentUser: User?,
+    onLoginRequired: () -> Unit,
     onViewUnit: (Room) -> Unit,
     onRequestViewingUnit: (Room) -> Unit,
     onBookUnit: (Room) -> Unit
 ) {
     var selectedStatusFilter by remember { mutableStateOf("ALL") }
+    val scope = rememberCoroutineScope()
 
     val filteredUnits = remember(units, selectedStatusFilter) {
         units.filter { unit ->
@@ -1810,7 +1763,8 @@ private fun BuildingInventoryList(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("BUILDING DIRECTORY (${units.size} UNITS)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 0.6.sp)
+                val dirText = if (units.size == 1) "BUILDING DIRECTORY (1 UNIT)" else "BUILDING DIRECTORY (${units.size} UNITS)"
+                Text(dirText, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 0.6.sp)
                 Text("${units.count { it.isAvailable }} Available", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SuccessColor)
             }
 
@@ -1926,7 +1880,7 @@ private fun BuildingInventoryList(
                                         ) {
                                             Icon(Icons.Default.Visibility, null, modifier = Modifier.size(14.dp), tint = PrimaryColor)
                                             Spacer(Modifier.width(4.dp))
-                                            Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PrimaryColor)
+                                            Text("View Requests", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PrimaryColor)
                                         }
 
                                         if (unit.isAvailable) {
@@ -1938,11 +1892,20 @@ private fun BuildingInventoryList(
                                             ) {
                                                 Icon(Icons.Default.EventAvailable, null, modifier = Modifier.size(14.dp), tint = Color.White)
                                                 Spacer(Modifier.width(4.dp))
-                                                Text("Book Now", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color.White)
+                                                Text("Book", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color.White)
                                             }
                                         } else {
                                             Button(
-                                                onClick = { onRequestViewingUnit(unit) },
+                                                onClick = {
+                                                    if (currentUser == null) onLoginRequired()
+                                                    else if (unit.id != null) {
+                                                        scope.launch {
+                                                            try {
+                                                                RoomifyApi.subscribeToNotification(unit.id!!)
+                                                            } catch (_: Exception) {}
+                                                        }
+                                                    }
+                                                },
                                                 modifier = Modifier.weight(1f).height(36.dp),
                                                 shape = RoundedCornerShape(8.dp),
                                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
@@ -1965,6 +1928,7 @@ private fun BuildingInventoryList(
 
 @Composable
 private fun ComplexOverviewCard(property: Property) {
+    val unitText = if (property.totalUnits == 1) "1 Unit Complex" else "${property.totalUnits} Units Complex"
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -1976,7 +1940,7 @@ private fun ComplexOverviewCard(property: Property) {
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(property.title ?: "Building Complex", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF0F172A))
-                Text("${property.totalUnits} Units Complex • ${property.address ?: property.region ?: "Dar es Salaam"}", fontSize = 11.5.sp, color = Color(0xFF64748B))
+                Text("$unitText • ${property.address ?: property.region ?: "Dar es Salaam"}", fontSize = 11.5.sp, color = Color(0xFF64748B))
             }
         }
     }

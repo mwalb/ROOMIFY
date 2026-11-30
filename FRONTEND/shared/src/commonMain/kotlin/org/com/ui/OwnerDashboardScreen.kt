@@ -1507,6 +1507,53 @@ private fun NotifiedUsersBroadcastTabView(currentUser: User) {
                         }
                     }
                 }
+
+                if (lastBroadcastResult != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        color = if (lastBroadcastResult!!.status == "SUCCESS") Color(0xFFF0FDF4) else Color(0xFFFEF2F2),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (lastBroadcastResult!!.status == "SUCCESS") Color(0xFFBBF7D0) else Color(0xFFFECACA))
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    if (lastBroadcastResult!!.status == "SUCCESS") Icons.Default.CheckCircle else Icons.Default.Warning,
+                                    null,
+                                    tint = if (lastBroadcastResult!!.status == "SUCCESS") Color(0xFF16A34A) else Color(0xFFDC2626),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "Email Dispatch Result: ${lastBroadcastResult!!.status}",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (lastBroadcastResult!!.status == "SUCCESS") Color(0xFF166534) else Color(0xFF991B1B)
+                                )
+                            }
+                            Text(
+                                "Successfully Sent: ${lastBroadcastResult!!.emailsSentCount} | Failed Recipients: ${lastBroadcastResult!!.failedCount}",
+                                fontSize = 11.5.sp,
+                                color = Color(0xFF334155),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (!lastBroadcastResult!!.failedDetails.isNullOrBlank()) {
+                                Text(
+                                    "Failed Details / Errors: ${lastBroadcastResult!!.failedDetails}",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFB91C1C)
+                                )
+                            }
+                            if (!lastBroadcastResult!!.lastNotifiedTimestamp.isNullOrBlank()) {
+                                Text(
+                                    "Delivery Timestamp: ${org.com.util.formatDateTime(lastBroadcastResult!!.lastNotifiedTimestamp)}",
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
