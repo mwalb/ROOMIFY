@@ -490,15 +490,7 @@ fun MarketMapScreen(
 
                 // Main Native Google Maps Workspace View
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    MapContent(
-                        rooms = emptyList(),
-                        allRooms = emptyList(),
-                        selectedRoom = null,
-                        authState = authState,
-                        routingDestination = null,
-                        currentStatusFilter = "ALL",
-                        shouldFitBounds = false,
-                        mode = "market",
+                    MarketMapComponent(
                         marketMarkers = markers,
                         selectedMarketMarker = selectedMarker,
                         userLocationLat = userLocationLat,
@@ -512,11 +504,6 @@ fun MarketMapScreen(
                                 onViewShop(mm.shopId)
                             }
                         },
-                        onFitBoundsHandled = {},
-                        onClearRoute = {},
-                        onRoomSelected = {},
-                        onRoomCleared = {},
-                        onViewProperty = {},
                         onNavigate = onNavigate
                     )
 

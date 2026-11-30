@@ -406,7 +406,59 @@ fun RoomifySidebar(
 
                 Spacer(Modifier.height(24.dp))
 
-                // 5. Furniture Hub Banner at the Bottom
+                // 5. AI Panga Chumba Banner
+                Surface(
+                    onClick = { onNavigate("ai_arranger"); onClose() },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFFF3E8FF),
+                    border = BorderStroke(1.5.dp, Color(0xFF7E22CE).copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF7E22CE)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.AutoAwesome,
+                                contentDescription = strings.aiRoomArranger,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                strings.aiRoomArranger,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = Color(0xFF581C87)
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "Panga chumba na samani kwa AI",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                color = Color(0xFF6B21A8)
+                            )
+                        }
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = Color(0xFF7E22CE)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // 6. Furniture Hub Banner at the Bottom
                 Surface(
                     onClick = { onNavigate("furniture_choice"); onClose() },
                     modifier = Modifier.fillMaxWidth(),

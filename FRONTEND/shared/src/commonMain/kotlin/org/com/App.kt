@@ -791,6 +791,7 @@ fun App() {
                         org.com.ui.FurnitureDashboard(
                             furnitures = furnitureList,
                             shops = shopList,
+                            rooms = viewModel.rooms,
                             currentUser = authUser,
                             onBack = { navigateBack() },
                             onViewDetail = {

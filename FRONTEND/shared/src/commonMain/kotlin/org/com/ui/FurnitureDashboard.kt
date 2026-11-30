@@ -62,6 +62,7 @@ private data class CategoryChipItem(val name: String, val icon: ImageVector)
 fun FurnitureDashboard(
     furnitures: List<Furniture>,
     shops: List<Shop> = emptyList(),
+    rooms: List<org.com.model.Room> = emptyList(),
     currentUser: User? = null,
     onBack: () -> Unit,
     onViewDetail: (Furniture) -> Unit,
@@ -276,6 +277,7 @@ fun FurnitureDashboard(
                         MarketSection.AI_ARRANGER -> {
                             MarketAIArrangerView(
                                 furnitures = furnitures,
+                                availableRooms = rooms,
                                 onViewDetail = onViewDetail
                             )
                         }
@@ -1095,6 +1097,7 @@ private fun MarketShopsView(
 @Composable
 private fun MarketAIArrangerView(
     furnitures: List<Furniture>,
+    availableRooms: List<org.com.model.Room> = emptyList(),
     onViewDetail: (Furniture) -> Unit
 ) {
     var showDialog by remember { mutableStateOf(false) }
@@ -1114,7 +1117,10 @@ private fun MarketAIArrangerView(
         }
     }
     if (showDialog) {
-        AIRoomArrangerDialog(onDismiss = { showDialog = false })
+        AIRoomArrangerDialog(
+            availableRooms = availableRooms,
+            onDismiss = { showDialog = false }
+        )
     }
 }
 
