@@ -33,6 +33,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -1560,10 +1562,13 @@ fun RoomifyBottomPanelShell(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxHeight = this.maxHeight
-        val minHeight = 200.dp
+        val collapsedHeight = 68.dp
         val maxAllowedHeight = maxHeight * 0.80f
 
         var panelHeight by remember { mutableStateOf(maxHeight * 0.45f) }
+        var isExpanded by remember { mutableStateOf(true) }
+
+        val currentHeight = if (isExpanded) panelHeight.coerceIn(collapsedHeight, maxAllowedHeight) else collapsedHeight
 
         Box(modifier = Modifier.fillMaxSize()) {
             content()
@@ -1573,54 +1578,152 @@ fun RoomifyBottomPanelShell(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(panelHeight)
+                        .height(currentHeight)
                         .shadow(elevation = 16.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                     color = Color.White,
                     tonalElevation = 8.dp
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectVerticalDragGestures { _, dragAmount ->
-                                    val deltaDp = with(density) { dragAmount.toDp() }
-                                    val newHeight = panelHeight - deltaDp
-                                    panelHeight = newHeight.coerceIn(minHeight, maxAllowedHeight)
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        if (!isExpanded) {
+                            // Persistent Collapsed Bottom Bar
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(68.dp)
+                                    .clickable {
+                                        isExpanded = true
+                                        if (panelHeight <= collapsedHeight) {
+                                            panelHeight = maxHeight * 0.45f
+                                        }
+                                    }
+                                    .pointerInput(Unit) {
+                                        detectVerticalDragGestures { _, dragAmount ->
+                                            if (dragAmount < -15f) {
+                                                isExpanded = true
+                                                if (panelHeight <= collapsedHeight) {
+                                                    panelHeight = maxHeight * 0.45f
+                                                }
+                                            }
+                                        }
+                                    },
+                                color = Color(0xFF3F4494)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(40.dp)
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(Color.White.copy(alpha = 0.5f))
+                                    )
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.FilterList,
+                                                contentDescription = "Preferences",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text(
+                                                text = LocalRoomifyStrings.current.preferences,
+                                                color = Color.White,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            if (user == null) {
+                                                Button(
+                                                    onClick = { onNavigate("login") },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f)),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(LocalRoomifyStrings.current.login, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                                Button(
+                                                    onClick = { onNavigate("register") },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(LocalRoomifyStrings.current.loginRegister, color = Color(0xFF1A237E), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            } else {
+                                                Button(
+                                                    onClick = { onNavigate("profile") },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.25f)),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Text(user.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(24.dp)
-                                .pointerInput(Unit) {
-                                    detectVerticalDragGestures { _, dragAmount ->
-                                        val deltaDp = with(density) { dragAmount.toDp() }
-                                        val newHeight = panelHeight - deltaDp
-                                        panelHeight = newHeight.coerceIn(minHeight, maxAllowedHeight)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            BottomSheetDefaults.DragHandle()
-                        }
+                        } else {
+                            // Expanded Preferences Sheet
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(28.dp)
+                                    .pointerInput(Unit) {
+                                        detectVerticalDragGestures { _, dragAmount ->
+                                            val deltaDp = with(density) { dragAmount.toDp() }
+                                            val newHeight = panelHeight - deltaDp
+                                            if (newHeight < 100.dp) {
+                                                isExpanded = false
+                                            } else {
+                                                panelHeight = newHeight.coerceIn(collapsedHeight, maxAllowedHeight)
+                                            }
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                BottomSheetDefaults.DragHandle()
+                            }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        ) {
-                            org.com.ui.components.RoomifySidebar(
-                                user = user,
-                                onNavigate = onNavigate,
-                                onLogout = onLogout,
-                                onSearch = onSearch,
-                                onClose = {
-                                    panelHeight = minHeight
-                                },
-                                onMyLocationClick = onMyLocationClick
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            ) {
+                                org.com.ui.components.RoomifySidebar(
+                                    user = user,
+                                    onNavigate = onNavigate,
+                                    onLogout = onLogout,
+                                    onSearch = onSearch,
+                                    onClose = {
+                                        isExpanded = false
+                                    },
+                                    onMyLocationClick = onMyLocationClick
+                                )
+                            }
                         }
                     }
                 }

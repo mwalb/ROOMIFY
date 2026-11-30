@@ -176,20 +176,18 @@
             sidebar.classList.add("map-active");
             if (isSmall) {
                 sidebar.style.display = "flex";
+                sidebar.style.pointerEvents = "auto";
                 // Default to open on small screens so bottom sheet slides up automatically
                 if (!sidebar.classList.contains("user-closed")) {
                     sidebar.classList.add("open");
-                    sidebar.style.pointerEvents = "auto";
                     if (backdrop) {
                         backdrop.classList.add("open");
                     }
                 } else if (sidebar.classList.contains("open")) {
-                    sidebar.style.pointerEvents = "auto";
                     if (backdrop) {
                         backdrop.classList.add("open");
                     }
                 } else {
-                    sidebar.style.pointerEvents = "none";
                     if (backdrop) {
                         backdrop.classList.remove("open");
                     }
@@ -1143,7 +1141,79 @@
                 pointer-events: auto !important;
             }
 
+            .roomify-collapsed-bar {
+                display: none;
+            }
+
             @media (max-width: 899px) {
+                .roomify-collapsed-bar {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    justify-content: center !important;
+                    width: 100% !important;
+                    height: 64px !important;
+                    min-height: 64px !important;
+                    background: #3F4494 !important;
+                    color: white !important;
+                    padding: 6px 16px 8px 16px !important;
+                    box-sizing: border-box !important;
+                    cursor: pointer !important;
+                    user-select: none !important;
+                    flex-shrink: 0 !important;
+                    border-radius: 28px 28px 0 0 !important;
+                }
+                .roomify-drag-handle-pill {
+                    width: 42px !important;
+                    height: 5px !important;
+                    background: rgba(255, 255, 255, 0.5) !important;
+                    border-radius: 3px !important;
+                    margin: 0 auto 6px auto !important;
+                    flex-shrink: 0 !important;
+                }
+                .roomify-collapsed-bar-body {
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: space-between !important;
+                    width: 100% !important;
+                }
+                .roomify-collapsed-title-group {
+                    display: flex !important;
+                    align-items: center !important;
+                    gap: 8px !important;
+                    font-size: 15px !important;
+                    font-weight: 700 !important;
+                    color: #ffffff !important;
+                }
+                .roomify-collapsed-actions {
+                    display: flex !important;
+                    align-items: center !important;
+                    gap: 8px !important;
+                }
+                .roomify-collapsed-btn {
+                    padding: 6px 14px !important;
+                    border-radius: 12px !important;
+                    font-size: 12.5px !important;
+                    font-weight: 700 !important;
+                    cursor: pointer !important;
+                    border: none !important;
+                    outline: none !important;
+                    transition: all 0.2s ease !important;
+                }
+                .roomify-btn-login {
+                    background: rgba(255, 255, 255, 0.2) !important;
+                    color: #ffffff !important;
+                    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+                }
+                .roomify-btn-register {
+                    background: #ffffff !important;
+                    color: #1A237E !important;
+                }
+                .roomify-btn-profile {
+                    background: rgba(255, 255, 255, 0.25) !important;
+                    color: #ffffff !important;
+                    border: 1px solid rgba(255, 255, 255, 0.4) !important;
+                }
+
                 .roomify-sidebar {
                     position: fixed !important;
                     top: auto !important;
@@ -1166,14 +1236,16 @@
                     display: flex !important;
                     flex-direction: column !important;
                     overflow: hidden !important;
-                    transform: translateY(105%) !important;
+                    transform: translateY(calc(100% - 64px)) !important;
                     transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.38s !important;
-                    visibility: hidden !important;
-                    pointer-events: none !important;
+                    visibility: visible !important;
+                    pointer-events: auto !important;
                     background: linear-gradient(180deg, #F0F4FC 0%, #E8EEF7 100%) !important;
                 }
                 .roomify-sidebar.map-active {
                     display: flex !important;
+                    visibility: visible !important;
+                    pointer-events: auto !important;
                 }
                 .roomify-sidebar.map-active.open {
                     transform: translateY(0%) !important;
@@ -1185,19 +1257,12 @@
                     background: #3F4494 !important;
                     color: white !important;
                     position: relative !important;
-                    border-radius: 28px 28px 0 0 !important;
+                    border-radius: 0 !important;
                     flex-shrink: 0 !important;
                     text-align: center;
                 }
                 .roomify-sidebar-header::before {
-                    content: "";
-                    display: block;
-                    width: 44px;
-                    height: 5px;
-                    background: rgba(255, 255, 255, 0.45);
-                    border-radius: 3px;
-                    margin: 0 auto 10px auto;
-                    cursor: grab;
+                    display: none !important;
                 }
                 .roomify-sidebar-brand {
                     font-size: 22px !important;
@@ -2773,6 +2838,9 @@
             // Refresh sidebar if it's open
             var sidebar = document.getElementById("roomify-sidebar");
             if (sidebar) {
+                var collapsedTitleText = sidebar.querySelector("#collapsed-bar-title-text");
+                if (collapsedTitleText) collapsedTitleText.textContent = loc.preferences || (isSw ? "Vigezo na Mapendekezo" : "Preferences");
+
                 var taglineEl = sidebar.querySelector("#sidebar-tagline");
                 if (taglineEl) taglineEl.textContent = loc.yourLivingSpacePartner || (isSw ? "Mshirika wako wa makazi bora" : "Your living space partner");
 
@@ -2891,6 +2959,20 @@
         var isSw = (loc.languageCode === "sw");
 
         sidebar.innerHTML = `
+            <!-- Persistent Collapsed Bar for Mobile -->
+            <div class="roomify-collapsed-bar" id="roomify-collapsed-bar">
+                <div class="roomify-drag-handle-pill"></div>
+                <div class="roomify-collapsed-bar-body">
+                    <div class="roomify-collapsed-title-group">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                        <span id="collapsed-bar-title-text">${loc.preferences || (isSw ? "Vigezo na Mapendekezo" : "Preferences")}</span>
+                    </div>
+                    <div class="roomify-collapsed-actions" id="collapsed-bar-actions">
+                        <!-- Populated by updateSidebarUser -->
+                    </div>
+                </div>
+            </div>
+
             <div class="roomify-sidebar-header">
                 <div class="roomify-sidebar-brand">Roomify</div>
                 <div class="roomify-sidebar-tagline" id="sidebar-tagline">${loc.yourLivingSpacePartner || (isSw ? "Mshirika wako wa makazi bora" : "Your living space partner")}</div>
@@ -3007,29 +3089,73 @@
             }
         } catch (e) {}
 
-        // Mobile swipe-down gesture on header to smoothly dismiss bottom-sheet
-        var sbHeader = sidebar.querySelector(".roomify-sidebar-header");
-        if (sbHeader) {
-            var touchStartY = 0;
-            var touchCurrentY = 0;
-            sbHeader.addEventListener("touchstart", function (e) {
-                if (e.touches && e.touches.length > 0) {
-                    touchStartY = e.touches[0].clientY;
-                    touchCurrentY = touchStartY;
-                }
-            }, { passive: true });
-            sbHeader.addEventListener("touchmove", function (e) {
-                if (e.touches && e.touches.length > 0) {
-                    touchCurrentY = e.touches[0].clientY;
-                }
-            }, { passive: true });
-            sbHeader.addEventListener("touchend", function () {
-                if (touchCurrentY - touchStartY > 50) {
+        // Touch gesture arbitration for expand/collapse and scrolling
+        var touchStartY = 0;
+        var touchStartX = 0;
+        var touchCurrentY = 0;
+
+        var collapsedBarEl = sidebar.querySelector("#roomify-collapsed-bar");
+
+        var handleTouchStart = function (e) {
+            if (e.touches && e.touches.length > 0) {
+                touchStartY = e.touches[0].clientY;
+                touchStartX = e.touches[0].clientX;
+                touchCurrentY = touchStartY;
+            }
+        };
+
+        var handleTouchMove = function (e) {
+            if (e.touches && e.touches.length > 0) {
+                touchCurrentY = e.touches[0].clientY;
+            }
+        };
+
+        var handleTouchEnd = function (e) {
+            var deltaY = touchCurrentY - touchStartY;
+            var deltaX = (e.changedTouches && e.changedTouches.length > 0) ? (e.changedTouches[0].clientX - touchStartX) : 0;
+            var isOpen = sidebar.classList.contains("open");
+            var sbBody = sidebar.querySelector(".roomify-sidebar-body");
+
+            // Ignore horizontal gestures (e.g. chip scrolling)
+            if (Math.abs(deltaX) > Math.abs(deltaY)) {
+                touchStartY = 0;
+                touchStartX = 0;
+                touchCurrentY = 0;
+                return;
+            }
+
+            if (isOpen) {
+                // Collapse only when dragged down past 35px AND preferences content is at top (scrollTop === 0)
+                if (deltaY > 35 && (!sbBody || sbBody.scrollTop <= 0)) {
                     closeSidebar();
                 }
-                touchStartY = 0;
-                touchCurrentY = 0;
-            }, { passive: true });
+            } else {
+                // Expand if dragged up past -30px
+                if (deltaY < -30) {
+                    openSidebar();
+                }
+            }
+
+            touchStartY = 0;
+            touchStartX = 0;
+            touchCurrentY = 0;
+        };
+
+        sidebar.addEventListener("touchstart", handleTouchStart, { passive: true });
+        sidebar.addEventListener("touchmove", handleTouchMove, { passive: true });
+        sidebar.addEventListener("touchend", handleTouchEnd, { passive: true });
+
+        if (collapsedBarEl) {
+            collapsedBarEl.addEventListener("click", function(e) {
+                if (e.target.closest("[data-roomify-menu]") || e.target.closest("button") || e.target.closest("input")) {
+                    return;
+                }
+                if (sidebar.classList.contains("open")) {
+                    closeSidebar();
+                } else {
+                    openSidebar();
+                }
+            });
         }
 
         // Wire Smart Related-Area + Google Places + Nominatim autocomplete on sidebar location input
@@ -3578,6 +3704,21 @@
             `;
         }
 
+        // Collapsed Bar Actions Content
+        var collapsedActions = sidebar.querySelector("#collapsed-bar-actions");
+        if (collapsedActions) {
+            if (!role) {
+                collapsedActions.innerHTML = `
+                    <button type="button" class="roomify-collapsed-btn roomify-btn-login" data-roomify-menu="login">${loc.login || (isSw ? "Ingia" : "Login")}</button>
+                    <button type="button" class="roomify-collapsed-btn roomify-btn-register" data-roomify-menu="register">${loc.register || (isSw ? "Jisajili" : "Register")}</button>
+                `;
+            } else {
+                collapsedActions.innerHTML = `
+                    <button type="button" class="roomify-collapsed-btn roomify-btn-profile" data-roomify-menu="profile">${name || "Account"}</button>
+                `;
+            }
+        }
+
         // Re-attach listeners for ALL data-roomify-menu items (new and old)
         var allMenuItems = sidebar.querySelectorAll("[data-roomify-menu]");
         allMenuItems.forEach(function (item) {
@@ -3586,7 +3727,8 @@
                 var newItem = item.cloneNode(true);
                 item.parentNode.replaceChild(newItem, item);
 
-                newItem.addEventListener("click", function () {
+                newItem.addEventListener("click", function (e) {
+                    if (e) e.stopPropagation();
                     var destination = newItem.getAttribute("data-roomify-menu");
                     handleSidebarNavigation(destination);
                 });
@@ -3604,6 +3746,7 @@
         sidebar.classList.remove("user-closed");
         sidebar.classList.add("map-active");
         sidebar.style.display = "flex";
+        sidebar.style.pointerEvents = "auto";
         void sidebar.offsetHeight; // trigger reflow for smooth slide-up animation
         sidebar.classList.add("open");
 
@@ -3611,6 +3754,7 @@
             backdrop.classList.add("open");
         }
         updateSidebarVisibility();
+        window.roomifyResizeMap();
     }
 
     window.roomifyOpenSidebar = openSidebar;
@@ -3639,6 +3783,11 @@
         if (sidebar) {
             sidebar.classList.add("user-closed");
             sidebar.classList.remove("open");
+            var isSmall = window.innerWidth < 900;
+            if (isSmall) {
+                sidebar.style.display = "flex";
+                sidebar.style.pointerEvents = "auto";
+            }
         }
 
         if (backdrop) {
@@ -3646,6 +3795,7 @@
         }
 
         updateSidebarVisibility();
+        window.roomifyResizeMap();
     }
 
     window.roomifyCloseSidebar = closeSidebar;
