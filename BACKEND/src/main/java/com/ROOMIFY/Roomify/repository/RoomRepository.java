@@ -165,4 +165,23 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     @Query("SELECT r FROM Room r WHERE r.dalaliId = :dalaliId OR r.postedBy = :postedBy")
     List<Room> findByDalaliIdOrPostedBy(@Param("dalaliId") Long dalaliId, @Param("postedBy") Long postedBy);
+
+    // ==================== SPATIAL VIEWPORT DISCOVERY ====================
+
+    @Query("SELECT r FROM Room r WHERE r.latitude >= :minLat AND r.latitude <= :maxLat " +
+           "AND r.longitude >= :minLng AND r.longitude <= :maxLng " +
+           "AND (:category IS NULL OR LOWER(r.propertyType) LIKE LOWER(CONCAT('%', :category, '%')) OR LOWER(r.category) LIKE LOWER(CONCAT('%', :category, '%'))) " +
+           "AND (:maxBudget IS NULL OR r.price <= :maxBudget) " +
+           "AND (:status IS NULL OR LOWER(r.status) = LOWER(:status)) " +
+           "AND r.verificationStatus = com.ROOMIFY.Roomify.model.VerificationStatus.VERIFIED " +
+           "AND r.latitude IS NOT NULL AND r.latitude != 0.0 " +
+           "AND r.longitude IS NOT NULL AND r.longitude != 0.0")
+    List<Room> findRoomsInViewport(
+            @Param("minLat") double minLat,
+            @Param("maxLat") double maxLat,
+            @Param("minLng") double minLng,
+            @Param("maxLng") double maxLng,
+            @Param("category") String category,
+            @Param("maxBudget") Double maxBudget,
+            @Param("status") String status);
 }

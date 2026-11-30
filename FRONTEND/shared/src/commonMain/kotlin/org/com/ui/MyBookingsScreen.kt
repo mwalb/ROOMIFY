@@ -33,6 +33,7 @@ import io.kamel.image.asyncPainterResource
 import org.com.model.Booking
 import org.com.model.Room
 import org.com.ui.components.roomifyAmbientBackground
+import org.com.util.formatBookingDate
 
 private val PrimaryColor = Color(0xFF1A237E)
 private val SuccessColor = Color(0xFF4CAF50)
@@ -143,6 +144,15 @@ private fun BookingStatusCard(booking: Booking, room: Room?, onClick: () -> Unit
                     Text(room.propertyType ?: "Property", fontSize = 12.sp, color = Color.Gray)
                     Text(room.formattedPrice, fontSize = 13.sp, color = PrimaryColor, fontWeight = FontWeight.ExtraBold)
                 }
+
+                val rawDate = booking.startDate.ifBlank { booking.bookingDate ?: booking.createdAt ?: "" }
+                val formattedDate = formatBookingDate(rawDate)
+                Text(
+                    text = "Date: $formattedDate",
+                    fontSize = 11.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
 
                 val statusText = when(booking.status) {
                     "PENDING" -> "Waiting for approval"

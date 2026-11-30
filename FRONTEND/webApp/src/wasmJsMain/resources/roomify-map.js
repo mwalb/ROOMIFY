@@ -4803,6 +4803,15 @@
                  */
                 installMapControls();
 
+                /*
+                 * Install camera idle listener for debounced viewport fetching
+                 */
+                window.roomifyMap.addListener("idle", function() {
+                    if (typeof fetchViewportMarkers === "function") {
+                        fetchViewportMarkers();
+                    }
+                });
+
 
                 console.log(
                     "Roomify: Google Map created successfully"
@@ -6832,6 +6841,267 @@
         }, 4000);
     };
 
+
+    /*
+     * ============================================================
+     * VIEWPORT DISCOVERY & MARKER REGISTRY
+     * ============================================================
+     */
+
+    window.roomifyViewportTimer = null;
+    window.roomifyViewportAbortController = null;
+    window.roomifyViewportSeq = 0;
+    window.roomifyLastViewportKey = "";
+    window.roomifyMarkerRegistry = new Map();
+    window.roomifyActiveFilters = {
+        category: "ALL",
+        maxBudget: null,
+        status: "AVAILABLE"
+    };
+
+    function fetchViewportMarkers() {
+        if (!window.roomifyMap || !window.google || !window.google.maps) return;
+
+        var bounds = window.roomifyMap.getBounds();
+        if (!bounds) return;
+
+        var ne = bounds.getNorthEast();
+        var sw = bounds.getSouthWest();
+        var minLat = sw.lat();
+        var maxLat = ne.lat();
+        var minLng = sw.lng();
+        var maxLng = ne.lng();
+        var zoom = window.roomifyMap.getZoom();
+
+        var rMinLat = (Math.round(minLat * 10000) / 10000).toFixed(4);
+        var rMaxLat = (Math.round(maxLat * 10000) / 10000).toFixed(4);
+        var rMinLng = (Math.round(minLng * 10000) / 10000).toFixed(4);
+        var rMaxLng = (Math.round(maxLng * 10000) / 10000).toFixed(4);
+
+        var filterKey = [
+            rMinLat, rMaxLat, rMinLng, rMaxLng, zoom,
+            window.roomifyActiveFilters.category || "ALL",
+            window.roomifyActiveFilters.maxBudget || "0",
+            window.roomifyActiveFilters.status || "AVAILABLE"
+        ].join("|");
+
+        if (filterKey === window.roomifyLastViewportKey) {
+            return;
+        }
+
+        if (window.roomifyViewportTimer) {
+            clearTimeout(window.roomifyViewportTimer);
+        }
+
+        window.roomifyViewportTimer = setTimeout(function() {
+            window.roomifyLastViewportKey = filterKey;
+
+            if (window.roomifyViewportAbortController) {
+                try { window.roomifyViewportAbortController.abort(); } catch(e) {}
+            }
+
+            window.roomifyViewportAbortController = typeof AbortController !== "undefined" ? new AbortController() : null;
+            var currentSeq = ++window.roomifyViewportSeq;
+
+            var queryParts = [
+                "minLat=" + rMinLat,
+                "maxLat=" + rMaxLat,
+                "minLng=" + rMinLng,
+                "maxLng=" + rMaxLng,
+                "zoom=" + zoom
+            ];
+
+            if (window.roomifyActiveFilters.category && window.roomifyActiveFilters.category !== "ALL") {
+                queryParts.push("category=" + encodeURIComponent(window.roomifyActiveFilters.category));
+            }
+            if (window.roomifyActiveFilters.maxBudget && Number(window.roomifyActiveFilters.maxBudget) > 0) {
+                queryParts.push("maxBudget=" + Number(window.roomifyActiveFilters.maxBudget));
+            }
+            if (window.roomifyActiveFilters.status && window.roomifyActiveFilters.status !== "ALL") {
+                queryParts.push("status=" + encodeURIComponent(window.roomifyActiveFilters.status));
+            }
+
+            var url = getBackendBaseUrl() + "/api/rooms/map?" + queryParts.join("&");
+            var fetchOptions = {};
+            if (window.roomifyViewportAbortController) {
+                fetchOptions.signal = window.roomifyViewportAbortController.signal;
+            }
+
+            fetch(url, fetchOptions)
+                .then(function(res) {
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    return res.json();
+                })
+                .then(function(markerDtos) {
+                    if (currentSeq !== window.roomifyViewportSeq) {
+                        return; // Stale response ignored
+                    }
+                    if (Array.isArray(markerDtos)) {
+                        updateMapMarkerRegistry(markerDtos);
+                    }
+                })
+                .catch(function(err) {
+                    if (err.name === 'AbortError') return;
+                    console.warn("[ROOMIFY MAP] Viewport fetch error:", err.message);
+                });
+        }, 300);
+    }
+
+    function updateMapMarkerRegistry(markerDtos) {
+        var incomingIds = new Set();
+
+        markerDtos.forEach(function(dto) {
+            if (!dto || !dto.id) return;
+            incomingIds.add(dto.id);
+
+            if (window.roomifyMarkerRegistry.has(dto.id)) {
+                var entry = window.roomifyMarkerRegistry.get(dto.id);
+                entry.dto = dto;
+                var pos = new google.maps.LatLng(Number(dto.latitude), Number(dto.longitude));
+                entry.marker.setPosition(pos);
+                entry.marker.setIcon(createMarkerIconFromDto(dto));
+            } else {
+                var marker = createMarkerFromDto(dto);
+                if (marker) {
+                    window.roomifyMarkerRegistry.set(dto.id, {
+                        marker: marker,
+                        dto: dto
+                    });
+                }
+            }
+        });
+
+        window.roomifyMarkerRegistry.forEach(function(entry, id) {
+            if (!incomingIds.has(id)) {
+                if (entry && entry.marker) {
+                    entry.marker.setMap(null);
+                }
+                window.roomifyMarkerRegistry.delete(id);
+            }
+        });
+    }
+
+    function createMarkerFromDto(dto) {
+        var lat = Number(dto.latitude);
+        var lng = Number(dto.longitude);
+        if (!isFinite(lat) || !isFinite(lng) || lat === 0 || lng === 0) return null;
+
+        var pos = new google.maps.LatLng(lat, lng);
+        var icon = createMarkerIconFromDto(dto);
+
+        var marker = new google.maps.Marker({
+            position: pos,
+            map: window.roomifyMap,
+            title: dto.title || "Roomify Property",
+            icon: icon,
+            optimized: true
+        });
+
+        marker.addListener("click", function() {
+            if (dto.markerType === "CLUSTER") {
+                var z = window.roomifyMap.getZoom();
+                if (z < 15) {
+                    window.roomifyMap.setCenter(pos);
+                    window.roomifyMap.setZoom(z + 2);
+                } else {
+                    inspectClusterOrBuilding(dto, marker);
+                }
+            } else if (dto.markerType === "BUILDING") {
+                inspectClusterOrBuilding(dto, marker);
+            } else {
+                if (dto.roomId) {
+                    window.roomifySelectedRoomId = String(dto.roomId);
+                    window.roomifyViewedRoomIds.add(Number(dto.roomId));
+                    refreshMarkerIcons();
+                    document.dispatchEvent(new CustomEvent("roomMarkerClicked", { detail: String(dto.roomId) }));
+                }
+            }
+        });
+
+        return marker;
+    }
+
+    function createMarkerIconFromDto(dto) {
+        if (dto.markerType === "CLUSTER") {
+            var count = dto.availableUnitCount || 1;
+            var minRentStr = dto.startingRent ? formatCompactPrice(dto.startingRent) : "";
+            var label = count + (minRentStr ? " • " + minRentStr : "");
+
+            var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="42" viewBox="0 0 100 42">' +
+                '<rect x="2" y="2" width="96" height="38" rx="19" fill="#1A237E" stroke="#FFFFFF" stroke-width="2"/>' +
+                '<text x="50" y="24" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle">' + escapeXml(label) + '</text>' +
+                '</svg>';
+
+            return {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
+                scaledSize: new google.maps.Size(100, 42),
+                anchor: new google.maps.Point(50, 21)
+            };
+        } else if (dto.markerType === "BUILDING") {
+            var avail = dto.availableUnitCount || 1;
+            var rentStr = dto.startingRent ? formatCompactPrice(dto.startingRent) : "View";
+            var bldLabel = "🏢 " + avail + " Units • " + rentStr;
+
+            var bldSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="130" height="40" viewBox="0 0 130 40">' +
+                '<rect x="2" y="2" width="126" height="36" rx="18" fill="#3949AB" stroke="#FFFFFF" stroke-width="2"/>' +
+                '<text x="65" y="22" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="middle" dominant-baseline="middle">' + escapeXml(bldLabel) + '</text>' +
+                '</svg>';
+
+            return {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(bldSvg),
+                scaledSize: new google.maps.Size(130, 40),
+                anchor: new google.maps.Point(65, 20)
+            };
+        } else {
+            var priceStr = dto.startingRent ? formatCompactPrice(dto.startingRent) : "TZS";
+            var singleSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="36" viewBox="0 0 90 36">' +
+                '<rect x="2" y="2" width="86" height="32" rx="16" fill="#16A34A" stroke="#FFFFFF" stroke-width="2"/>' +
+                '<text x="45" y="20" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle">' + escapeXml(priceStr) + '</text>' +
+                '</svg>';
+
+            return {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(singleSvg),
+                scaledSize: new google.maps.Size(90, 36),
+                anchor: new google.maps.Point(45, 18)
+            };
+        }
+    }
+
+    function escapeXml(str) {
+        if (!str) return "";
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function inspectClusterOrBuilding(dto, marker) {
+        var inspectUrl = getBackendBaseUrl() + "/api/rooms/map/inspect?";
+        if (dto.buildingId) {
+            inspectUrl += "buildingId=" + dto.buildingId;
+        } else if (dto.id && dto.id.startsWith("room_")) {
+            inspectUrl += "roomId=" + dto.roomId;
+        } else {
+            var pos = marker.getPosition();
+            var delta = 0.02;
+            inspectUrl += "minLat=" + (pos.lat() - delta) + "&maxLat=" + (pos.lat() + delta) +
+                         "&minLng=" + (pos.lng() - delta) + "&maxLng=" + (pos.lng() + delta);
+        }
+
+        fetch(inspectUrl)
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
+                    var first = res.data[0];
+                    if (first && first.id) {
+                        window.roomifySelectedRoomId = String(first.id);
+                        window.roomifyViewedRoomIds.add(Number(first.id));
+                        refreshMarkerIcons();
+                        document.dispatchEvent(new CustomEvent("roomMarkerClicked", { detail: String(first.id) }));
+                    }
+                }
+            })
+            .catch(function(e) {
+                console.warn("[ROOMIFY MAP] Inspection error:", e.message);
+            });
+    }
 
     console.log(
         "[ROOMIFY MAP] roomify-map.js loaded - v3.1 (Pure Native Google Maps Mode)"

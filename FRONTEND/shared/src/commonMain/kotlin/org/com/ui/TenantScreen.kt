@@ -1184,15 +1184,14 @@ private fun TenantBookingCardItem(
                     }
                 }
 
-                val dateLabel = booking.startDate.ifBlank { booking.bookingDate ?: booking.createdAt ?: "" }
-                if (dateLabel.isNotBlank()) {
-                    Text(
-                        text = "Date: $dateLabel",
-                        fontSize = 11.sp,
-                        color = Color(0xFF64748B),
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
+                val rawDate = booking.startDate.ifBlank { booking.bookingDate ?: booking.createdAt ?: "" }
+                val formattedDate = org.com.util.formatBookingDate(rawDate)
+                Text(
+                    text = "Date: $formattedDate",
+                    fontSize = 11.sp,
+                    color = Color(0xFF64748B),
+                    modifier = Modifier.padding(top = 2.dp)
+                )
             }
 
             Spacer(Modifier.width(8.dp))

@@ -26,7 +26,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
     @Index(name = "idx_rooms_status", columnList = "status"),
     @Index(name = "idx_rooms_is_available", columnList = "is_available"),
     @Index(name = "idx_rooms_posted_by", columnList = "posted_by"),
-    @Index(name = "idx_rooms_composite_search", columnList = "property_type, region, district, is_available")
+    @Index(name = "idx_rooms_composite_search", columnList = "property_type, region, district, is_available"),
+    @Index(name = "idx_rooms_spatial_coords", columnList = "latitude, longitude"),
+    @Index(name = "idx_rooms_spatial_active", columnList = "latitude, longitude, status, is_available")
 })
 @Getter
 @Setter

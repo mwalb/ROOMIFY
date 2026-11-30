@@ -1674,55 +1674,12 @@ fun RoomifyBottomPanelShell(
                                             )
                                         }
 
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            if (user == null) {
-                                                Button(
-                                                    onClick = { onNavigate("login") },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f)),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                                ) {
-                                                    Text(LocalRoomifyStrings.current.login, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                }
-                                                Button(
-                                                    onClick = { onNavigate("register") },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                                ) {
-                                                    Text(LocalRoomifyStrings.current.loginRegister, color = Color(0xFF1A237E), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                }
-                                            } else {
-                                                val dashboardRoute = when {
-                                                    user.isOwner() -> "ownerdashboard"
-                                                    user.isDalali() -> "dalalidashboard"
-                                                    user.isAdmin() || user.isSuperAdmin() -> "admindashboard"
-                                                    else -> "tenant"
-                                                }
-                                                Button(
-                                                    onClick = { onNavigate(dashboardRoute) },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                                ) {
-                                                    Icon(Icons.Default.Dashboard, contentDescription = null, tint = Color(0xFF1A237E), modifier = Modifier.size(16.dp))
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text("Dashboard", color = Color(0xFF1A237E), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                }
-                                                Button(
-                                                    onClick = { onNavigate("profile") },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.25f)),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                                ) {
-                                                    Text(user.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                                }
-                                            }
-                                        }
-                                    }
+                                        Icon(
+                                            Icons.Default.KeyboardArrowUp,
+                                            contentDescription = "Expand Preferences",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(24.dp)
+                                        )
                                 }
                             }
                         } else {

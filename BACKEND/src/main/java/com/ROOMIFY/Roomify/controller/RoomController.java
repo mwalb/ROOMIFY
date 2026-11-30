@@ -28,6 +28,7 @@ import java.util.*;
 import com.ROOMIFY.Roomify.model.Property;
 import com.ROOMIFY.Roomify.model.VerificationStatus;
 import com.ROOMIFY.Roomify.repository.PropertyRepository;
+import com.ROOMIFY.Roomify.dto.RoomMapMarkerDto;
 
 @RestController
 @RequestMapping("/api/rooms")
@@ -733,6 +734,211 @@ public class RoomController {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
+        }
+    }
+
+    // ============================================================
+    // SPATIAL VIEWPORT DISCOVERY ENDPOINT
+    // ============================================================
+    @GetMapping("/map")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> getMapMarkers(
+            @RequestParam(required = false, defaultValue = "-90.0") Double minLat,
+            @RequestParam(required = false, defaultValue = "90.0") Double maxLat,
+            @RequestParam(required = false, defaultValue = "-180.0") Double minLng,
+            @RequestParam(required = false, defaultValue = "180.0") Double maxLng,
+            @RequestParam(required = false, defaultValue = "12") Integer zoom,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) Double maxBudget,
+            @RequestParam(required = false) String status
+    ) {
+        try {
+            double actualMinLat = Math.min(minLat != null ? minLat : -90.0, maxLat != null ? maxLat : 90.0);
+            double actualMaxLat = Math.max(minLat != null ? minLat : -90.0, maxLat != null ? maxLat : 90.0);
+            double actualMinLng = Math.min(minLng != null ? minLng : -180.0, maxLng != null ? maxLng : 180.0);
+            double actualMaxLng = Math.max(minLng != null ? minLng : -180.0, maxLng != null ? maxLng : 180.0);
+            int currentZoom = zoom != null ? zoom : 12;
+
+            String cleanCategory = (category != null && !category.isBlank() && !"ALL".equalsIgnoreCase(category)) ? category.trim() : null;
+            String cleanStatus = (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) ? status.trim() : null;
+            Double cleanBudget = (maxBudget != null && maxBudget > 0) ? maxBudget : null;
+
+            List<Room> matchingRooms = repo.findRoomsInViewport(
+                    actualMinLat, actualMaxLat, actualMinLng, actualMaxLng,
+                    cleanCategory, cleanBudget, cleanStatus
+            );
+
+            List<RoomMapMarkerDto> markers = new ArrayList<>();
+
+            if (matchingRooms.isEmpty()) {
+                return ResponseEntity.ok(markers);
+            }
+
+            if (currentZoom >= 14) {
+                // High Zoom: Group by Property/Building ID or exact coordinates
+                Map<String, List<Room>> groupMap = new LinkedHashMap<>();
+                for (Room r : matchingRooms) {
+                    String groupKey;
+                    if (r.getPropertyId() != null) {
+                        groupKey = "prop_" + r.getPropertyId();
+                    } else {
+                        double roundLat = Math.round(r.getLatitude() * 2000.0) / 2000.0;
+                        double roundLng = Math.round(r.getLongitude() * 2000.0) / 2000.0;
+                        groupKey = "coord_" + roundLat + "_" + roundLng;
+                    }
+                    groupMap.computeIfAbsent(groupKey, k -> new ArrayList<>()).add(r);
+                }
+
+                for (Map.Entry<String, List<Room>> entry : groupMap.entrySet()) {
+                    List<Room> group = entry.getValue();
+                    Room first = group.get(0);
+                    if (group.size() > 1 || first.getPropertyId() != null) {
+                        double minRent = group.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
+                        List<Long> ids = group.stream().map(Room::getId).toList();
+                        int availCount = (int) group.stream().filter(Room::isAvailable).count();
+                        if (availCount == 0) availCount = group.size();
+
+                        markers.add(RoomMapMarkerDto.builder()
+                                .id("building_" + (first.getPropertyId() != null ? first.getPropertyId() : entry.getKey()))
+                                .latitude(first.getLatitude())
+                                .longitude(first.getLongitude())
+                                .startingRent(minRent)
+                                .category(first.getPropertyType() != null ? first.getPropertyType() : "Building")
+                                .availableUnitCount(availCount)
+                                .markerType("BUILDING")
+                                .title(first.getTitle() != null ? first.getTitle() : "Multi-Unit Property")
+                                .address(first.getAddress())
+                                .buildingId(first.getPropertyId())
+                                .roomIds(ids)
+                                .build());
+                    } else {
+                        markers.add(RoomMapMarkerDto.builder()
+                                .id("room_" + first.getId())
+                                .latitude(first.getLatitude())
+                                .longitude(first.getLongitude())
+                                .startingRent(first.getPrice())
+                                .category(first.getPropertyType() != null ? first.getPropertyType() : "Room")
+                                .availableUnitCount(1)
+                                .markerType("SINGLE")
+                                .title(first.getTitle())
+                                .address(first.getAddress())
+                                .roomId(first.getId())
+                                .buildingId(first.getPropertyId())
+                                .roomIds(List.of(first.getId()))
+                                .build());
+                    }
+                }
+            } else {
+                // Low/Medium Zoom: Grid cell spatial aggregation
+                double gridStep = currentZoom < 11 ? 0.05 : 0.01;
+                Map<String, List<Room>> gridMap = new LinkedHashMap<>();
+
+                for (Room r : matchingRooms) {
+                    int cellX = (int) Math.floor(r.getLatitude() / gridStep);
+                    int cellY = (int) Math.floor(r.getLongitude() / gridStep);
+                    String cellKey = "cell_" + cellX + "_" + cellY;
+                    gridMap.computeIfAbsent(cellKey, k -> new ArrayList<>()).add(r);
+                }
+
+                for (Map.Entry<String, List<Room>> entry : gridMap.entrySet()) {
+                    List<Room> cellRooms = entry.getValue();
+                    double avgLat = cellRooms.stream().mapToDouble(Room::getLatitude).average().orElse(0.0);
+                    double avgLng = cellRooms.stream().mapToDouble(Room::getLongitude).average().orElse(0.0);
+                    double minRent = cellRooms.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
+                    List<Long> ids = cellRooms.stream().map(Room::getId).toList();
+
+                    if (cellRooms.size() > 1) {
+                        markers.add(RoomMapMarkerDto.builder()
+                                .id("cluster_" + entry.getKey())
+                                .latitude(avgLat)
+                                .longitude(avgLng)
+                                .startingRent(minRent)
+                                .category("Cluster")
+                                .availableUnitCount(cellRooms.size())
+                                .markerType("CLUSTER")
+                                .title(cellRooms.size() + " Properties")
+                                .address("Area Cluster")
+                                .roomIds(ids)
+                                .build());
+                    } else {
+                        Room first = cellRooms.get(0);
+                        markers.add(RoomMapMarkerDto.builder()
+                                .id("room_" + first.getId())
+                                .latitude(first.getLatitude())
+                                .longitude(first.getLongitude())
+                                .startingRent(first.getPrice())
+                                .category(first.getPropertyType() != null ? first.getPropertyType() : "Room")
+                                .availableUnitCount(1)
+                                .markerType("SINGLE")
+                                .title(first.getTitle())
+                                .address(first.getAddress())
+                                .roomId(first.getId())
+                                .buildingId(first.getPropertyId())
+                                .roomIds(List.of(first.getId()))
+                                .build());
+                    }
+                }
+            }
+
+            return ResponseEntity.ok(markers);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, null, "Error fetching map markers: " + e.getMessage()));
+        }
+    }
+
+    // ============================================================
+    // CLUSTER / BUILDING AREA INSPECTION ENDPOINT
+    // ============================================================
+    @GetMapping("/map/inspect")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> inspectMapCluster(
+            @RequestParam(required = false) Long buildingId,
+            @RequestParam(required = false) Long roomId,
+            @RequestParam(required = false) Double minLat,
+            @RequestParam(required = false) Double maxLat,
+            @RequestParam(required = false) Double minLng,
+            @RequestParam(required = false) Double maxLng,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) Double maxBudget,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        try {
+            if (buildingId != null) {
+                List<Room> buildingRooms = repo.findByPropertyId(buildingId);
+                return ResponseEntity.ok(new ApiResponse<>(true, buildingRooms, "Building units retrieved successfully"));
+            }
+
+            if (roomId != null) {
+                Optional<Room> single = repo.findById(roomId);
+                List<Room> result = single.map(List::of).orElse(Collections.emptyList());
+                return ResponseEntity.ok(new ApiResponse<>(true, result, "Room retrieved successfully"));
+            }
+
+            if (minLat != null && maxLat != null && minLng != null && maxLng != null) {
+                String cleanCategory = (category != null && !category.isBlank() && !"ALL".equalsIgnoreCase(category)) ? category.trim() : null;
+                String cleanStatus = (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) ? status.trim() : null;
+                Double cleanBudget = (maxBudget != null && maxBudget > 0) ? maxBudget : null;
+
+                List<Room> matching = repo.findRoomsInViewport(
+                        minLat, maxLat, minLng, maxLng, cleanCategory, cleanBudget, cleanStatus
+                );
+
+                int start = Math.min(page * size, matching.size());
+                int end = Math.min(start + size, matching.size());
+                List<Room> paged = matching.subList(start, end);
+
+                return ResponseEntity.ok(new ApiResponse<>(true, paged, "Area properties retrieved successfully"));
+            }
+
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Building ID, Room ID, or valid bounds required"));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, null, "Error inspecting area: " + e.getMessage()));
         }
     }
 

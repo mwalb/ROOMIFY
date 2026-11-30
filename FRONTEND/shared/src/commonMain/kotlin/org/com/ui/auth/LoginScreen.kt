@@ -1107,13 +1107,13 @@ private fun LoginBrand(
             text = "Roomify",
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
-            color = LoginColors.TextDark
+            color = LoginColors.White
         )
 
         Text(
             text = strings.findYourNextHome,
             fontSize = 12.sp,
-            color = LoginColors.TextSecondary
+            color = LoginColors.White70
         )
     }
 }

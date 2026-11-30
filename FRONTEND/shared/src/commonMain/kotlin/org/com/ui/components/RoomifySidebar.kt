@@ -132,66 +132,7 @@ fun RoomifySidebar(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 0. Dashboard Quick Action (for authenticated users)
-                if (user != null) {
-                    val (dashboardTitle, dashboardRoute) = when {
-                        user.isOwner() -> "Owner Dashboard" to "ownerdashboard"
-                        user.isDalali() -> "Dalali Dashboard" to "dalalidashboard"
-                        user.isAdmin() || user.isSuperAdmin() -> "Admin Dashboard" to "admindashboard"
-                        else -> "Dashboard" to "tenant"
-                    }
 
-                    Surface(
-                        onClick = { onNavigate(dashboardRoute); onClose() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = PrimaryColor,
-                        shadowElevation = 4.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Default.Dashboard,
-                                    contentDescription = dashboardTitle,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    dashboardTitle,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = Color.White
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    "Account Overview & Management",
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    color = Color.White.copy(alpha = 0.8f)
-                                )
-                            }
-                            Icon(
-                                Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = Color.White
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                }
 
                 // 1. Nearby Me Button
                 OutlinedButton(
@@ -570,55 +511,118 @@ fun RoomifySidebar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
+                    .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (user == null) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable { onNavigate("login"); onClose() }
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Login, null, tint = PrimaryColor, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text(strings.loginRegister, fontWeight = FontWeight.Bold, color = PrimaryColor, fontSize = 15.sp)
+                        Button(
+                            onClick = { onNavigate("login"); onClose() },
+                            modifier = Modifier.weight(1f).height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                        ) {
+                            Text(strings.login, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = { onNavigate("register"); onClose() },
+                            modifier = Modifier.weight(1f).height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.5.dp, PrimaryColor),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryColor)
+                        ) {
+                            Text(strings.loginRegister, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
                     }
                 } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable { onNavigate("profile"); onClose() }
+                    val (dashboardTitle, dashboardRoute) = when {
+                        user.isOwner() -> "Owner Dashboard" to "ownerdashboard"
+                        user.isDalali() -> "Dalali Dashboard" to "dalalidashboard"
+                        user.isAdmin() || user.isSuperAdmin() -> "Admin Dashboard" to "admindashboard"
+                        else -> "Dashboard" to "tenant"
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(PrimaryColor.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
+                        Surface(
+                            onClick = { onNavigate(dashboardRoute); onClose() },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = PrimaryColor
                         ) {
-                            if (!user.profileImage.isNullOrBlank()) {
-                                val avatarUrl = ApiClient.resolveUrl(user.profileImage)
-                                key(avatarUrl) {
-                                    KamelImage(
-                                        resource = { asyncPainterResource(avatarUrl) },
-                                        contentDescription = "Profile Picture",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                        onFailure = {
-                                            Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        }
-                                    )
-                                }
-                            } else {
-                                Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.Dashboard,
+                                    contentDescription = dashboardTitle,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    dashboardTitle,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(user.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF111827))
-                            Spacer(Modifier.height(2.dp))
-                            Text(strings.accountSettings, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = TextDarkGray)
-                        }
-                        IconButton(onClick = onLogout) {
-                            Icon(Icons.AutoMirrored.Filled.Logout, null, tint = Color.Red, modifier = Modifier.size(18.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onNavigate("profile"); onClose() }
+                                .padding(vertical = 4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(PrimaryColor.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!user.profileImage.isNullOrBlank()) {
+                                    val avatarUrl = ApiClient.resolveUrl(user.profileImage)
+                                    key(avatarUrl) {
+                                        KamelImage(
+                                            resource = { asyncPainterResource(avatarUrl) },
+                                            contentDescription = "Profile Picture",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                            onFailure = {
+                                                Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            }
+                                        )
+                                    }
+                                } else {
+                                    Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(user.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF111827))
+                                Spacer(Modifier.height(2.dp))
+                                Text(strings.accountSettings, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = TextDarkGray)
+                            }
+                            IconButton(onClick = { onLogout(); onClose() }) {
+                                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout", tint = Color.Red, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
