@@ -278,7 +278,8 @@ fun FurnitureDashboard(
                             MarketAIArrangerView(
                                 furnitures = furnitures,
                                 availableRooms = rooms,
-                                onViewDetail = onViewDetail
+                                onViewDetail = onViewDetail,
+                                onOpenAiArranger = { onNavigate("ai_arranger") }
                             )
                         }
                         MarketSection.MY_LISTINGS -> {
@@ -1098,9 +1099,9 @@ private fun MarketShopsView(
 private fun MarketAIArrangerView(
     furnitures: List<Furniture>,
     availableRooms: List<org.com.model.Room> = emptyList(),
-    onViewDetail: (Furniture) -> Unit
+    onViewDetail: (Furniture) -> Unit,
+    onOpenAiArranger: () -> Unit
 ) {
-    var showDialog by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = BrandNavy)) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1110,17 +1111,11 @@ private fun MarketAIArrangerView(
                     Text("AI Panga Chumba (Room Visualizer)", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
                 }
                 Text("Tumia akili mnemba kupanga chumba chako na kuona mwonekano wa samani kabla ya kununua.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
-                Button(onClick = { showDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy, contentColor = Color.White), shape = RoundedCornerShape(10.dp)) {
+                Button(onClick = onOpenAiArranger, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy, contentColor = Color.White), shape = RoundedCornerShape(10.dp)) {
                     Text("Anza Kupanga Chumba Sasa", fontWeight = FontWeight.Bold)
                 }
             }
         }
-    }
-    if (showDialog) {
-        AIRoomArrangerDialog(
-            availableRooms = availableRooms,
-            onDismiss = { showDialog = false }
-        )
     }
 }
 

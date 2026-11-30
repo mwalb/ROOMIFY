@@ -740,7 +740,7 @@ private fun Step1BasicInfo(
         // 1. LISTING MODE SELECTION: SINGLE UNIT VS BUILDING / COMPLEX
         SectionTitle(
             title = if (isSwahili) "Aina ya Tangazo" else "Listing Type",
-            subtitle = if (isSwahili) "Chagua kama unatangaza chumba/nyumba moja au jengo/complex lenye vyumba vingi" else "Select whether you are listing a single unit or an entire building/complex",
+            subtitle = if (isSwahili) "Chagua aina ya tangazo" else "Select listing mode",
             icon = Icons.Rounded.HomeWork
         )
 
@@ -757,10 +757,10 @@ private fun Step1BasicInfo(
                 shape = RoundedCornerShape(14.dp),
                 color = if (isSingle) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
                 border = BorderStroke(if (isSingle) 1.5.dp else 1.dp, if (isSingle) PrimaryNavy else BorderMuted),
-                modifier = Modifier.weight(1f).height(100.dp)
+                modifier = Modifier.weight(1f).height(90.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
@@ -772,7 +772,7 @@ private fun Step1BasicInfo(
                             Icons.Rounded.Bed,
                             null,
                             tint = PrimaryNavy,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         if (isSingle) {
                             Icon(Icons.Rounded.CheckCircle, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
@@ -781,17 +781,10 @@ private fun Step1BasicInfo(
 
                     Column {
                         Text(
-                            text = if (isSwahili) "Chumba / Nyumba Moja" else "Single Unit",
+                            text = if (isSwahili) "Chumba Kimoja" else "Single Unit",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = TextDark
-                        )
-                        Text(
-                            text = if (isSwahili) "Chumba kimoja, fleti au nyumba moja" else "One room, apartment or single house",
-                            fontSize = 11.sp,
-                            color = TextMuted,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -804,10 +797,10 @@ private fun Step1BasicInfo(
                 shape = RoundedCornerShape(14.dp),
                 color = if (isBuilding) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
                 border = BorderStroke(if (isBuilding) 1.5.dp else 1.dp, if (isBuilding) PrimaryNavy else BorderMuted),
-                modifier = Modifier.weight(1f).height(100.dp)
+                modifier = Modifier.weight(1f).height(90.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
@@ -819,7 +812,7 @@ private fun Step1BasicInfo(
                             Icons.Rounded.Apartment,
                             null,
                             tint = PrimaryNavy,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         if (isBuilding) {
                             Icon(Icons.Rounded.CheckCircle, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
@@ -830,28 +823,21 @@ private fun Step1BasicInfo(
                         Text(
                             text = if (isSwahili) "Jengo / Complex" else "Building / Complex",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = TextDark
-                        )
-                        Text(
-                            text = if (isSwahili) "Jengo lenye vyumba au aina mbalimbali za kupangisha" else "Building with multiple rental units or categories",
-                            fontSize = 11.sp,
-                            color = TextMuted,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
 
         // 2. CATEGORY SELECTION & CONFIGURATION
         if (state.postMode == PostMode.SINGLE) {
             SectionTitle(
                 title = if (isSwahili) "Aina ya Nyumba" else "Property Category",
-                subtitle = if (isSwahili) "Chagua aina inayofaa kwa chumba au nyumba hii" else "Select the category that best describes your property",
+                subtitle = if (isSwahili) "Chagua aina ya nyumba" else "Select property category",
                 icon = Icons.Rounded.Category
             )
 
@@ -886,8 +872,8 @@ private fun Step1BasicInfo(
         } else {
             // Building Mode Category Configuration
             SectionTitle(
-                title = if (isSwahili) "Jina & Aina za Vyumba Jengoni" else "Building Name & Unit Categories",
-                subtitle = if (isSwahili) "Ingiza jina la jengo na uchague aina zote za vyumba zilizopo" else "Enter the building name and select all unit categories present",
+                title = if (isSwahili) "Jina na Aina za Jengo" else "Building Name & Categories",
+                subtitle = if (isSwahili) "Ingiza jina na uchague aina za vyumba" else "Enter building name and unit categories",
                 icon = Icons.Rounded.Domain
             )
 
@@ -896,8 +882,8 @@ private fun Step1BasicInfo(
             OutlinedTextField(
                 value = state.propertyName,
                 onValueChange = onPropertyNameChange,
-                label = { Text(if (isSwahili) "Jina la Jengo au Complex" else "Building / Complex Name") },
-                placeholder = { Text(if (isSwahili) "Mfano: Kinondoni Park Apartments" else "e.g. Kinondoni Park Apartments") },
+                label = { Text(if (isSwahili) "Jina la Jengo" else "Building Name") },
+                placeholder = { Text(if (isSwahili) "Mfano: Mlimani Towers" else "e.g. Mlimani Towers") },
                 isError = state.showValidationErrors && state.step1Errors.containsKey("propertyName"),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -909,29 +895,8 @@ private fun Step1BasicInfo(
 
             Spacer(Modifier.height(16.dp))
 
-            Surface(
-                color = Color(0xFFF8FAFC),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, BorderMuted),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.Info, null, tint = PrimaryNavy, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = if (isSwahili) "Jengo moja linaweza kuwa na aina kadhaa za vyumba kwa wakati mmoja (mfano: Single Room na Self-Contained)." else "One building or complex can contain multiple rental categories simultaneously.",
-                        fontSize = 12.sp,
-                        color = TextDark,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-
             Text(
-                text = if (isSwahili) "Chagua Aina za Vyumba (Multi-Select Categories):" else "Select Unit Categories (Multi-Select):",
+                text = if (isSwahili) "Chagua Aina za Vyumba:" else "Select Unit Categories:",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextDark
@@ -995,7 +960,7 @@ private fun Step1BasicInfo(
             if (state.selectedBuildingCategories.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = if (isSwahili) "Mpangilio wa Vyumba Kulingana na Aina:" else "Unit Counts & Rents by Category:",
+                    text = if (isSwahili) "Idadi ya Vyumba na Kodi kwa Kila Aina:" else "Unit Count & Monthly Rent by Category:",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextDark
@@ -1066,7 +1031,7 @@ private fun Step1BasicInfo(
                                             val rent = input.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0
                                             onUpdateBuildingCategoryConfig(catName, null, rent)
                                         },
-                                        label = { Text(if (isSwahili) "Kodi / Mwezi (TZS)" else "Monthly Rent (TZS)") },
+                                        label = { Text(if (isSwahili) "Kodi ya Mwezi (TZS)" else "Monthly Rent (TZS)") },
                                         placeholder = { Text("180000") },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         shape = RoundedCornerShape(10.dp),
@@ -1080,12 +1045,12 @@ private fun Step1BasicInfo(
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
 
         // 3. RENTAL INFORMATION & CALCULATIONS
         SectionTitle(
-            title = if (isSwahili) "Kodi & Muda wa Advance" else "Rent & Advance Duration",
-            subtitle = if (isSwahili) "Weka maelezo ya kodi na miezi ya advance inayotakiwa" else "Specify rental payment terms and required advance months",
+            title = if (isSwahili) "Kodi na Malipo ya Awali" else "Rent & Advance Duration",
+            subtitle = if (isSwahili) "Weka kodi na miezi ya advance" else "Specify rent and advance months",
             icon = Icons.Rounded.Payments
         )
 
@@ -1205,7 +1170,7 @@ private fun Step1BasicInfo(
                     ) {
                         Column {
                             Text(
-                                text = if (isSwahili) "Jumla ya Kodi ya Awali (Total Upfront Rent)" else "Total Upfront Rent",
+                                text = if (isSwahili) "Jumla ya Kodi ya Awali" else "Total Upfront Rent",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF065F46)
@@ -1249,7 +1214,7 @@ private fun Step1BasicInfo(
                     ) {
                         Column {
                             Text(
-                                text = if (isSwahili) "Kodi ya Jengo zima ($totalUnitsCount Vyumba)" else "Combined Building Monthly Rent ($totalUnitsCount Units)",
+                                text = if (isSwahili) "Jumla ya Kodi ya Jengo ($totalUnitsCount Vyumba)" else "Combined Building Rent ($totalUnitsCount Units)",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryNavy
@@ -1265,12 +1230,12 @@ private fun Step1BasicInfo(
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
 
         // 4. VIEWING FEE CONTROLS
         SectionTitle(
-            title = if (isSwahili) "Ada ya Kuona Nyumba" else "Viewing Fee",
-            subtitle = if (isSwahili) "Chagua kama kuna ada ya mteja kuonyeshwa nyumba au ni bure" else "Choose whether a viewing fee applies or if viewing is free",
+            title = if (isSwahili) "Ada ya Kuona" else "Viewing Fee",
+            subtitle = if (isSwahili) "Chagua kama kuna ada ya kuona" else "Choose viewing fee option",
             icon = Icons.Rounded.MonetizationOn
         )
 
@@ -1300,7 +1265,7 @@ private fun Step1BasicInfo(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (isSwahili) "Hapana — Bure" else "Free",
+                        text = if (isSwahili) "Bure" else "Free",
                         color = TextDark,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
@@ -1328,7 +1293,7 @@ private fun Step1BasicInfo(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (isSwahili) "Ndiyo — Inalipiwa" else "Paid",
+                        text = if (isSwahili) "Inalipiwa" else "Paid",
                         color = TextDark,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
@@ -1346,7 +1311,7 @@ private fun Step1BasicInfo(
                 OutlinedTextField(
                     value = state.viewingFee,
                     onValueChange = onViewingFeeChanged,
-                    label = { Text(if (isSwahili) "Ada ya Kuona Nyumba (TZS)" else "Viewing Fee (TZS)") },
+                    label = { Text(if (isSwahili) "Ada ya Kuona (TZS)" else "Viewing Fee (TZS)") },
                     placeholder = { Text("10000, 15000...") },
                     leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -1361,12 +1326,12 @@ private fun Step1BasicInfo(
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
 
         // 5. TITLE & OWNER AUTHORIZATION CONFIRMATION
         SectionTitle(
-            title = if (isSwahili) "Kichwa & Idhini ya Mmiliki" else "Title & Owner Authorization",
-            subtitle = if (isSwahili) "Weka kichwa cha tangazo na uthibitishe idhini ya kutangaza" else "Provide listing title and confirm authorization to list",
+            title = if (isSwahili) "Kichwa na Idhini ya Mmiliki" else "Title & Owner Authorization",
+            subtitle = if (isSwahili) "Weka kichwa na uthibitishe idhini" else "Provide title and confirm authorization",
             icon = Icons.Rounded.VerifiedUser
         )
 
@@ -1375,7 +1340,7 @@ private fun Step1BasicInfo(
         OutlinedTextField(
             value = state.title,
             onValueChange = onTitleChange,
-            label = { Text(if (isSwahili) "Kichwa cha Tangazo (Hiari)" else "Listing Title (Optional)") },
+            label = { Text(if (isSwahili) "Kichwa cha Tangazo" else "Listing Title") },
             placeholder = { Text(if (isSwahili) "Mfano: ${state.category} Nzuri ya Kisasa..." else "e.g. Modern ${state.category} in Sinza...") },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
@@ -1383,7 +1348,7 @@ private fun Step1BasicInfo(
 
         Spacer(Modifier.height(16.dp))
 
-        // Neutral, restrained owner authorization confirmation container
+        // Neutral, restrained owner authorization confirmation container (Single crisp line)
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = Color(0xFFF8FAFC),
@@ -1407,7 +1372,7 @@ private fun Step1BasicInfo(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = if (isSwahili) "Ninthibitisha kuwa mimi ni mmiliki au nina idhini halali ya kutangaza mali hii." else "I confirm that I am the owner or authorized representative for this property.",
+                    text = if (isSwahili) "Ninatangaza kama mmiliki au mwakilishi aliyeidhinishwa." else "I confirm that I am the owner or authorized representative.",
                     fontSize = 12.5.sp,
                     color = TextDark,
                     fontWeight = FontWeight.Medium,

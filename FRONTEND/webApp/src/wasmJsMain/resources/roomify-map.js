@@ -5786,14 +5786,55 @@
         if (!Array.isArray(window.roomifyMarkers) || !window.roomifyMap) return;
 
         var zoom = window.roomifyMap.getZoom();
-        var showClusters = zoom < ZOOM_THRESHOLD;
-        var showDots = zoom < ZOOM_THRESHOLD;
-        var showPills = zoom >= ZOOM_THRESHOLD;
 
-        window.roomifyMarkers.forEach(function (entry) {
-            if (!entry) return;
+        // Zoom-Tiered Scaling (Task 2A):
+        // - Low / city zoom (zoom <= 12): render count clusters only (hide raw price pins)
+        // - Medium / district zoom (zoom 13-14): render clusters and building/complex summary markers
+        // - High / street zoom (zoom >= 15): render individual room/unit price markers with offset/spiderfy for exact coordinates
+
+        window.roomifyMarkers.forEach(function (entry, index) {
+            if (!entry || !entry.marker) return;
 
             var isBuilding = !!entry.building;
+
+            if (zoom <= 12) {
+                entry.marker.setVisible(false);
+            } else if (zoom >= 13 && zoom <= 14) {
+                entry.marker.setVisible(isBuilding);
+            } else {
+                entry.marker.setVisible(true);
+
+                // Spiderfy / coordinate offset handling for exact duplicate coordinates at high zoom
+                if (!isBuilding && index > 0) {
+                    var basePos = entry.room ? {
+                        lat: Number(entry.room.latitude !== undefined ? entry.room.latitude : entry.room.lat || 0),
+                        lng: Number(entry.room.longitude !== undefined ? entry.room.longitude : entry.room.lng || 0)
+                    } : null;
+
+                    if (basePos) {
+                        var duplicateCount = 0;
+                        for (var i = 0; i < index; i++) {
+                            var prev = window.roomifyMarkers[i];
+                            if (prev && !prev.building && prev.room) {
+                                var pLat = Number(prev.room.latitude !== undefined ? prev.room.latitude : prev.room.lat || 0);
+                                var pLng = Number(prev.room.longitude !== undefined ? prev.room.longitude : prev.room.lng || 0);
+                                if (Math.abs(pLat - basePos.lat) < 0.00001 && Math.abs(pLng - basePos.lng) < 0.00001) {
+                                    duplicateCount++;
+                                }
+                            }
+                        }
+
+                        if (duplicateCount > 0) {
+                            var angle = (duplicateCount * 2 * Math.PI) / 6;
+                            var radius = 0.00008 * duplicateCount;
+                            var offsetLat = basePos.lat + (radius * Math.cos(angle));
+                            var offsetLng = basePos.lng + (radius * Math.sin(angle));
+                            entry.marker.setPosition(new google.maps.LatLng(offsetLat, offsetLng));
+                        }
+                    }
+                }
+            }
+
             var selected = isBuilding
                 ? (entry.building.rooms.some(r => String(r.id) === String(window.roomifySelectedRoomId)))
                 : (String(entry.room.id) === String(window.roomifySelectedRoomId));
@@ -5806,9 +5847,7 @@
                 : window.roomifySavedRoomIds.has(Number(entry.room.id));
 
             var icon;
-            if (showDots) {
-                icon = createDotIcon(entry.room.status, selected, hovered, isViewed, isSaved);
-            } else if (isBuilding) {
+            if (isBuilding) {
                 icon = createBuildingPriceIcon(
                     entry.building.minPrice,
                     entry.building.totalRooms,
@@ -5829,22 +5868,23 @@
             }
 
             entry.marker.setIcon(icon);
-
-            // MarkerClusterer handling
-            var clustererLib = window.markerClusterer || window.MarkerClusterer;
-            if (showClusters) {
-                if (!window.roomifyMarkerClusterer && clustererLib) {
-                    initMarkerClusterer();
-                }
-            } else {
-                if (window.roomifyMarkerClusterer) {
-                    window.roomifyMarkerClusterer.clearMarkers();
-                    window.roomifyMarkerClusterer = null;
-                    // Restore markers to map if they were removed by clusterer
-                    window.roomifyMarkers.forEach(m => m && m.marker && m.marker.setMap(window.roomifyMap));
-                }
-            }
         });
+
+        // MarkerClusterer handling: active when zoom <= 14
+        var clustererLib = window.markerClusterer || window.MarkerClusterer;
+        if (zoom <= 14) {
+            if (!window.roomifyMarkerClusterer && clustererLib) {
+                initMarkerClusterer();
+            }
+        } else {
+            if (window.roomifyMarkerClusterer) {
+                window.roomifyMarkerClusterer.clearMarkers();
+                window.roomifyMarkerClusterer = null;
+                window.roomifyMarkers.forEach(function(m) {
+                    if (m && m.marker) m.marker.setMap(window.roomifyMap);
+                });
+            }
+        }
     }
 
     function initMarkerClusterer() {
@@ -7146,20 +7186,71 @@
         }
     };
 
-    window.roomifyApplyAdaptiveZoom = function(userLat, userLng, resultCount) {
+    window.roomifyApplyAdaptiveZoom = function(userLat, userLng, resultCount, radiusKm) {
         if (!window.roomifyMap || !isFinite(userLat) || !isFinite(userLng)) return;
 
         var userPos = new google.maps.LatLng(Number(userLat), Number(userLng));
         window.roomifyMap.setCenter(userPos);
 
+        var currentRadius = radiusKm || 5.0;
+
         if (resultCount >= 15) {
             window.roomifyMap.setZoom(14);
-        } else if (resultCount >= 5) {
+            removeZeroMatchBanner();
+        } else if (resultCount >= 1 && resultCount < 15) {
             window.roomifyMap.setZoom(15);
+            removeZeroMatchBanner();
         } else {
             window.roomifyMap.setZoom(16);
+            showZeroMatchBanner(currentRadius);
         }
     };
+
+    function showZeroMatchBanner(radius) {
+        removeZeroMatchBanner();
+        var banner = document.createElement("div");
+        banner.id = "roomify-zero-match-banner";
+        banner.style.cssText = "position:absolute; bottom:80px; left:50%; transform:translateX(-50%); background:#1E293B; color:#FFFFFF; padding:12px 18px; border-radius:12px; font-family:sans-serif; font-size:13px; z-index:99999; box-shadow:0 10px 25px rgba(0,0,0,0.3); display:flex; align-items:center; gap:10px; max-width:92%; text-align:center;";
+
+        var textSpan = document.createElement("span");
+        textSpan.innerHTML = "No properties found within " + radius + " km radius. Expand radius or clear filters:";
+        banner.appendChild(textSpan);
+
+        var btn10 = document.createElement("button");
+        btn10.textContent = "10 km";
+        btn10.style.cssText = "background:#2563EB; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; font-weight:bold;";
+        btn10.onclick = function() {
+            document.dispatchEvent(new CustomEvent("roomifyExpandRadius", { detail: 10.0 }));
+            removeZeroMatchBanner();
+        };
+        banner.appendChild(btn10);
+
+        var btn20 = document.createElement("button");
+        btn20.textContent = "20 km";
+        btn20.style.cssText = "background:#2563EB; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; font-weight:bold;";
+        btn20.onclick = function() {
+            document.dispatchEvent(new CustomEvent("roomifyExpandRadius", { detail: 20.0 }));
+            removeZeroMatchBanner();
+        };
+        banner.appendChild(btn20);
+
+        var btnClear = document.createElement("button");
+        btnClear.textContent = "Clear";
+        btnClear.style.cssText = "background:#DC2626; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; font-weight:bold;";
+        btnClear.onclick = function() {
+            document.dispatchEvent(new CustomEvent("roomifyClearFilters"));
+            removeZeroMatchBanner();
+        };
+        banner.appendChild(btnClear);
+
+        var mapDiv = document.getElementById("roomify-map-container") || document.body;
+        mapDiv.appendChild(banner);
+    }
+
+    function removeZeroMatchBanner() {
+        var existing = document.getElementById("roomify-zero-match-banner");
+        if (existing) existing.remove();
+    }
 
     console.log(
         "[ROOMIFY MAP] roomify-map.js loaded - Pure Rental Property Map Engine"
