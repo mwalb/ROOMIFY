@@ -46,9 +46,30 @@ public class Furniture {
     private String videoUrl;
     private boolean hasVideo;
     
-    private String status = "AVAILABLE"; // AVAILABLE, SOLD
+    private String status = "AVAILABLE"; // AVAILABLE, SOLD, PENDING_PAYMENT, EXPIRED
+
+    // Monetization & Promotion
+    private String promotionStatus = "NONE"; // NONE, PENDING_PAYMENT, FEATURED_BOOSTED, EXPIRED
+    private LocalDateTime boostExpiresAt;
+    private String paymentReference;
+
+    // Item-level performance analytics
+    private long viewsCount = 0;
+    private long whatsappClicks = 0;
+    private long callClicks = 0;
+    private long inquiriesCount = 0;
     
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public Furniture() {}
+
+    public boolean isBoosted() {
+        if ("FEATURED_BOOSTED".equalsIgnoreCase(promotionStatus)) {
+            if (boostExpiresAt != null && LocalDateTime.now().isAfter(boostExpiresAt)) {
+                return false;
+            }
+            return true;
+        }
+        return false;
+    }
 }

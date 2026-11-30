@@ -428,7 +428,7 @@ fun BookingScreen(
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.CalendarToday, null, tint = PrimaryColor, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.width(12.dp))
-                                        Text(startDate.toString(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(org.com.util.formatDate(startDate.toString()), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -447,7 +447,7 @@ fun BookingScreen(
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Event, null, tint = Color(0xFF64748B), modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.width(12.dp))
-                                        Text("$endDate ($selectedDuration)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("${org.com.util.formatDate(endDate.toString())} ($selectedDuration)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }

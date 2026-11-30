@@ -2,7 +2,6 @@ package org.com.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-
 import org.com.network.ApiClient
 
 @Serializable
@@ -25,6 +24,8 @@ data class Furniture(
     val ownerName: String? = null,
     @SerialName("contactPhone")
     val contactPhone: String? = null,
+    @SerialName("whatsappPhone")
+    val whatsappPhone: String? = null,
     @SerialName("contactEmail")
     val contactEmail: String? = null,
     @SerialName("latitude")
@@ -44,7 +45,29 @@ data class Furniture(
     @SerialName("createdAt")
     val createdAt: String? = null,
     @SerialName("status")
-    val status: String = "AVAILABLE" // AVAILABLE, SOLD
+    val status: String = "AVAILABLE", // AVAILABLE, SOLD
+
+    // Monetization & Analytics
+    @SerialName("promotionStatus")
+    val promotionStatus: String? = "NONE", // NONE, PENDING_PAYMENT, FEATURED_BOOSTED, EXPIRED
+    @SerialName("boostExpiresAt")
+    val boostExpiresAt: String? = null,
+    @SerialName("boosted")
+    val isBoosted: Boolean = false,
+
+    @SerialName("viewsCount")
+    val viewsCount: Long = 0,
+    @SerialName("whatsappClicks")
+    val whatsappClicks: Long = 0,
+    @SerialName("callClicks")
+    val callClicks: Long = 0,
+    @SerialName("inquiriesCount")
+    val inquiriesCount: Long = 0,
+
+    @SerialName("verifiedSeller")
+    val verifiedSeller: Boolean = false,
+    @SerialName("sellerPlan")
+    val sellerPlan: String? = "FREE_TIER"
 ) {
     val formattedPrice: String
         get() = "TZS ${price.toLong().toString().reversed().chunked(3).joinToString(",").reversed()}"

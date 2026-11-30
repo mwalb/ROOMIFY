@@ -234,6 +234,34 @@ object RoomifyApi {
         return ApiClient.get("shops/$id")
     }
 
+    suspend fun getShopByOwner(ownerId: Long): ApiResponse<Shop> {
+        return ApiClient.get("shops/owner/$ownerId")
+    }
+
+    suspend fun getMarketMapMarkers(
+        listingType: String? = null,
+        category: String? = null,
+        maxBudget: Double? = null,
+        verifiedOnly: Boolean = false,
+        boostedOnly: Boolean = false,
+        area: String? = null
+    ): ApiResponse<List<org.com.model.MarketMapMarker>> {
+        return try {
+            val params = mutableListOf<String>()
+            if (!listingType.isNullOrBlank()) params.add("listingType=$listingType")
+            if (!category.isNullOrBlank()) params.add("category=$category")
+            if (maxBudget != null && maxBudget > 0) params.add("maxBudget=$maxBudget")
+            if (verifiedOnly) params.add("verifiedOnly=true")
+            if (boostedOnly) params.add("boostedOnly=true")
+            if (!area.isNullOrBlank()) params.add("area=$area")
+
+            val query = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
+            ApiClient.get("shops/map-markers$query")
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to fetch market map markers")
+        }
+    }
+
     suspend fun createShop(shop: Shop): ApiResponse<Shop> {
         return try {
             ApiClient.post("shops", shop)
@@ -392,6 +420,23 @@ object RoomifyApi {
 
     suspend fun deleteFurniture(id: Long): ApiResponse<Unit> {
         return ApiClient.delete("furniture/$id")
+    }
+
+    suspend fun trackFurnitureEvent(id: Long, event: String): ApiResponse<Unit> {
+        return try {
+            ApiClient.post("furniture/$id/track?event=$event", null)
+        } catch (_: Exception) {
+            ApiResponse(success = true)
+        }
+    }
+
+    suspend fun boostFurnitureItem(id: Long, durationDays: Int = 7, paymentRef: String? = null): ApiResponse<Furniture> {
+        return try {
+            val url = "furniture/$id/boost?durationDays=$durationDays" + if (paymentRef != null) "&paymentRef=$paymentRef" else ""
+            ApiClient.post(url, null)
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to boost item")
+        }
     }
 
     suspend fun uploadProfileImage(imageBytes: ByteArray): ApiResponse<String> {

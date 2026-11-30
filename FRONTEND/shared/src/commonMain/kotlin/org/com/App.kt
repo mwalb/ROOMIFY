@@ -544,6 +544,9 @@ fun App() {
             "furniture_dashboard" -> {
                 currentRoute = "furniture_dashboard"
             }
+            "market_map", "ramani_maduka" -> {
+                currentRoute = "market_map"
+            }
             "tenant" -> {
                 loadTenantBookings()
                 loadTenantConversations()
@@ -837,6 +840,26 @@ fun App() {
                                 }
                             },
                             onNavigate = ::navigateTo
+                        )
+                    }
+
+                    activeRoute == "market_map" -> {
+                        org.com.ui.MarketMapScreen(
+                            onBackToMarketDashboard = { currentRoute = "furniture_dashboard" },
+                            onViewShop = { shopId ->
+                                val shop = shopList.find { it.id == shopId }
+                                if (shop != null) {
+                                    pendingShop = shop
+                                    currentRoute = "shop_detail"
+                                }
+                            },
+                            onViewFurniture = { furnitureId ->
+                                val item = furnitureList.find { it.id == furnitureId }
+                                if (item != null) {
+                                    pendingFurniture = item
+                                    currentRoute = "furniture_detail"
+                                }
+                            }
                         )
                     }
 

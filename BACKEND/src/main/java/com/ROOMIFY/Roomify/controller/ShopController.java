@@ -1,7 +1,10 @@
 package com.ROOMIFY.Roomify.controller;
 
 import com.ROOMIFY.Roomify.dto.ApiResponse;
+import com.ROOMIFY.Roomify.dto.MarketMapMarkerDTO;
+import com.ROOMIFY.Roomify.model.Furniture;
 import com.ROOMIFY.Roomify.model.Shop;
+import com.ROOMIFY.Roomify.repository.FurnitureRepository;
 import com.ROOMIFY.Roomify.repository.ShopRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,11 +15,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/shops")
@@ -24,6 +24,9 @@ public class ShopController {
 
     @Autowired
     private ShopRepository repository;
+
+    @Autowired
+    private FurnitureRepository furnitureRepository;
 
     @Autowired
     private com.ROOMIFY.Roomify.service.MediaStorageService mediaStorageService;
@@ -53,6 +56,150 @@ public class ShopController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/owner/{ownerId}")
+    public ResponseEntity<ApiResponse<Shop>> getByOwnerId(@PathVariable Long ownerId) {
+        List<Shop> shops = repository.findByOwnerId(ownerId);
+        if (!shops.isEmpty()) {
+            return ResponseEntity.ok(new ApiResponse<>(true, shops.get(0), "Seller profile found"));
+        }
+        return ResponseEntity.status(404).body(new ApiResponse<>(false, null, "Seller profile not found"));
+    }
+
+    /**
+     * Dedicated Market Map Viewport & Filter Marker Endpoint.
+     * Strictly isolated from Rooms Map queries.
+     */
+    @GetMapping("/map-markers")
+    public ResponseEntity<ApiResponse<List<MarketMapMarkerDTO>>> getMarketMapMarkers(
+            @RequestParam(required = false) Double minLat,
+            @RequestParam(required = false) Double maxLat,
+            @RequestParam(required = false) Double minLng,
+            @RequestParam(required = false) Double maxLng,
+            @RequestParam(required = false) String listingType, // ALL, SHOPS, FUNDI, ITEMS
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) Double maxBudget,
+            @RequestParam(required = false, defaultValue = "false") Boolean verifiedOnly,
+            @RequestParam(required = false, defaultValue = "false") Boolean boostedOnly,
+            @RequestParam(required = false) String area
+    ) {
+        List<MarketMapMarkerDTO> markers = new ArrayList<>();
+
+        // 1. Fetch Shops & Fundi Profiles
+        List<Shop> shops = repository.findAll();
+        for (Shop s : shops) {
+            if (s.getLatitude() == 0.0 || s.getLongitude() == 0.0) continue;
+
+            // Viewport filter
+            if (minLat != null && s.getLatitude() < minLat) continue;
+            if (maxLat != null && s.getLatitude() > maxLat) continue;
+            if (minLng != null && s.getLongitude() < minLng) continue;
+            if (maxLng != null && s.getLongitude() > maxLng) continue;
+
+            // Filters
+            if (verifiedOnly && !s.isVerified()) continue;
+            if (area != null && !area.isBlank() && !"All Areas".equalsIgnoreCase(area)) {
+                if (s.getAddress() == null || !s.getAddress().toLowerCase().contains(area.toLowerCase())) continue;
+            }
+
+            boolean isFundi = "Fundi / Service".equalsIgnoreCase(s.getSellerCategory());
+            String typeStr = isFundi ? "FUNDI" : "SHOP";
+
+            if (listingType != null && !listingType.isBlank() && !"ALL".equalsIgnoreCase(listingType)) {
+                if ("SHOPS".equalsIgnoreCase(listingType) && !typeStr.equals("SHOP")) continue;
+                if ("FUNDI".equalsIgnoreCase(listingType) && !typeStr.equals("FUNDI")) continue;
+            }
+
+            if (category != null && !category.isBlank() && !"Zote".equalsIgnoreCase(category)) {
+                if (s.getSellerCategory() != null && !s.getSellerCategory().equalsIgnoreCase(category)) continue;
+            }
+
+            MarketMapMarkerDTO m = new MarketMapMarkerDTO();
+            m.setId("shop_" + s.getId());
+            m.setType(typeStr);
+            m.setName(s.getName() != null ? s.getName() : "Shop");
+            m.setCategory(s.getSellerCategory() != null ? s.getSellerCategory() : (isFundi ? "Fundi & Huduma" : "Maduka"));
+            m.setArea(s.getAddress() != null ? s.getAddress() : "Dar es Salaam");
+            m.setLatitude(s.getLatitude());
+            m.setLongitude(s.getLongitude());
+            m.setVerified(s.isVerified());
+            m.setBoosted("PRO_SHOP".equalsIgnoreCase(s.getSellerPlan()));
+            m.setImageUrl(!s.getImages().isEmpty() ? s.getImages().get(0) : s.getLogoUrl());
+            m.setShopId(s.getId());
+            m.setSellerName(s.getName());
+            m.setContactPhone(s.getContactPhone());
+            m.setWhatsappPhone(s.getWhatsappPhone() != null ? s.getWhatsappPhone() : s.getContactPhone());
+
+            markers.add(m);
+        }
+
+        // 2. Fetch Market Items (Furniture)
+        if (listingType == null || "ALL".equalsIgnoreCase(listingType) || "ITEMS".equalsIgnoreCase(listingType) || "BIDHAA".equalsIgnoreCase(listingType)) {
+            List<Furniture> items = furnitureRepository.findAll();
+            for (Furniture f : items) {
+                if (!"AVAILABLE".equalsIgnoreCase(f.getStatus())) continue;
+                if (f.getLatitude() == 0.0 || f.getLongitude() == 0.0) continue;
+
+                if (minLat != null && f.getLatitude() < minLat) continue;
+                if (maxLat != null && f.getLatitude() > maxLat) continue;
+                if (minLng != null && f.getLongitude() < minLng) continue;
+                if (maxLng != null && f.getLongitude() > maxLng) continue;
+
+                if (maxBudget != null && maxBudget > 0 && f.getPrice() > maxBudget) continue;
+
+                if (category != null && !category.isBlank() && !"Zote".equalsIgnoreCase(category)) {
+                    if (f.getCategory() != null && !f.getCategory().equalsIgnoreCase(category)) continue;
+                }
+
+                if (boostedOnly && !f.isBoosted()) continue;
+
+                MarketMapMarkerDTO m = new MarketMapMarkerDTO();
+                m.setId("item_" + f.getId());
+                m.setType("ITEM");
+                m.setName(f.getTitle() != null ? f.getTitle() : "Bidhaa");
+                m.setCategory(f.getCategory() != null ? f.getCategory() : "Samani");
+                m.setArea(f.getAddress() != null ? f.getAddress() : "Dar es Salaam");
+                m.setLatitude(f.getLatitude());
+                m.setLongitude(f.getLongitude());
+                m.setPrice(f.getPrice());
+                m.setVerified(false);
+                m.setBoosted(f.isBoosted());
+                m.setImageUrl(!f.getImages().isEmpty() ? f.getImages().get(0) : null);
+                m.setShopId(f.getShopId());
+                m.setSellerName(f.getOwnerName());
+                m.setContactPhone(f.getContactPhone());
+                m.setWhatsappPhone(f.getContactPhone());
+
+                markers.add(m);
+            }
+        }
+
+        return ResponseEntity.ok(new ApiResponse<>(true, markers, "Market map markers retrieved"));
+    }
+
+    @PostMapping("/{id}/track")
+    public ResponseEntity<ApiResponse<Void>> trackEvent(
+            @PathVariable Long id,
+            @RequestParam String event) {
+        return repository.findById(id).map(shop -> {
+            switch (event.toLowerCase()) {
+                case "view":
+                    shop.setViewsCount(shop.getViewsCount() + 1);
+                    break;
+                case "whatsapp":
+                    shop.setWhatsappClicks(shop.getWhatsappClicks() + 1);
+                    break;
+                case "call":
+                    shop.setCallClicks(shop.getCallClicks() + 1);
+                    break;
+                case "inquiry":
+                    shop.setInquiriesCount(shop.getInquiriesCount() + 1);
+                    break;
+            }
+            repository.save(shop);
+            return ResponseEntity.ok(new ApiResponse<Void>(true, null, "Tracked " + event));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<Shop>> create(@RequestBody Shop shop) {
         if (shop.getName() != null && !shop.getName().trim().isEmpty()) {
@@ -69,13 +216,14 @@ public class ShopController {
                 boolean ownerMatches = shop.getOwnerId() != null && shop.getOwnerId().equals(existing.getOwnerId());
 
                 if (nameMatches && (phoneMatches || ownerMatches || incomingPhone.isEmpty())) {
-                    // Update existing shop to prevent duplicate entries
                     existing.setName(shop.getName());
                     if (shop.getDescription() != null) existing.setDescription(shop.getDescription());
                     if (shop.getAddress() != null) existing.setAddress(shop.getAddress());
                     if (shop.getContactPhone() != null) existing.setContactPhone(shop.getContactPhone());
+                    if (shop.getWhatsappPhone() != null) existing.setWhatsappPhone(shop.getWhatsappPhone());
                     if (shop.getContactEmail() != null) existing.setContactEmail(shop.getContactEmail());
                     if (shop.getWebsiteUrl() != null) existing.setWebsiteUrl(shop.getWebsiteUrl());
+                    if (shop.getSellerCategory() != null) existing.setSellerCategory(shop.getSellerCategory());
                     if (shop.getLatitude() != 0.0) existing.setLatitude(shop.getLatitude());
                     if (shop.getLongitude() != 0.0) existing.setLongitude(shop.getLongitude());
                     if (shop.getLogoUrl() != null) existing.setLogoUrl(shop.getLogoUrl());
@@ -131,33 +279,6 @@ public class ShopController {
 
             return ResponseEntity.ok(new ApiResponse<>(true, imageUrls, "Images uploaded"));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
-        }
-    }
-    
-    @PostMapping("/{id}/video")
-    public ResponseEntity<ApiResponse<String>> uploadVideo(
-            @PathVariable Long id,
-            @RequestParam("video") MultipartFile file) {
-        try {
-            Shop shop = repository.findById(id)
-                    .orElseThrow(() -> new RuntimeException("Shop not found"));
-
-            String originalFileName = file.getOriginalFilename();
-            String fileExtension = "";
-            if (originalFileName != null && originalFileName.contains(".")) {
-                fileExtension = originalFileName.substring(originalFileName.lastIndexOf("."));
-            }
-            String fileName = "shop_video" + (fileExtension.isEmpty() ? ".mp4" : fileExtension);
-            String videoUrl = "/uploads/shops/" + id + "/videos/" + fileName;
-            mediaStorageService.storeMediaStream(videoUrl, file.getContentType(), file.getInputStream());
-            shop.setVideoUrl(videoUrl);
-            shop.setHasVideo(true);
-            repository.save(shop);
-
-            return ResponseEntity.ok(new ApiResponse<>(true, videoUrl, "Video uploaded"));
-        } catch (Exception e) {
-            System.err.println("ShopController: Failed to upload video for shop " + id + ": " + e.getMessage());
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }

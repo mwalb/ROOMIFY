@@ -181,6 +181,10 @@ fun TenantScreen(
                                 onExploreRooms()
                                 if (isMobile) mobileDrawerOpen = false
                             }
+                            TenantSidebarNavItem("Roomify Market", Icons.Default.Storefront, false) {
+                                onNavigate("furniture_dashboard")
+                                if (isMobile) mobileDrawerOpen = false
+                            }
                         }
                     }
 
@@ -271,18 +275,20 @@ fun TenantScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = {
-                                        if (isMobile) mobileDrawerOpen = !mobileDrawerOpen
-                                        else isSidebarVisible = !isSidebarVisible
-                                    },
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .background(PrimaryColor.copy(alpha = 0.08f), CircleShape)
-                                ) {
-                                    Icon(Icons.Default.Menu, "Toggle Menu", tint = PrimaryColor, modifier = Modifier.size(18.dp))
+                                if (isMobile || !isSidebarVisible) {
+                                    IconButton(
+                                        onClick = {
+                                            if (isMobile) mobileDrawerOpen = !mobileDrawerOpen
+                                            else isSidebarVisible = !isSidebarVisible
+                                        },
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .background(PrimaryColor.copy(alpha = 0.08f), CircleShape)
+                                    ) {
+                                        Icon(Icons.Default.Menu, "Toggle Menu", tint = PrimaryColor, modifier = Modifier.size(18.dp))
+                                    }
+                                    Spacer(Modifier.width(12.dp))
                                 }
-                                Spacer(Modifier.width(12.dp))
                                 Column {
                                     when (activeSection) {
                                         "dashboard" -> {
@@ -731,16 +737,6 @@ private fun CustomerSavedPane(
                     color = Color(0xFF64748B),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
-                Spacer(Modifier.height(24.dp))
-                Button(
-                    onClick = onExploreRooms,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
-                ) {
-                    Icon(Icons.Rounded.Explore, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Explore Properties", fontWeight = FontWeight.Bold)
-                }
             }
         }
     } else {

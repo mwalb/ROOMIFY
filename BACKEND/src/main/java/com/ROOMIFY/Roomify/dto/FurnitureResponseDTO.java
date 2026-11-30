@@ -24,6 +24,7 @@ public class FurnitureResponseDTO {
     private Long postedBy;
     private String ownerName;
     private String contactPhone;
+    private String whatsappPhone;
     private String contactEmail;
 
     private double latitude;
@@ -35,6 +36,19 @@ public class FurnitureResponseDTO {
     private String videoUrl;
     private boolean hasVideo;
     private String status;
+
+    private String promotionStatus;
+    private LocalDateTime boostExpiresAt;
+    private boolean isBoosted;
+
+    private long viewsCount;
+    private long whatsappClicks;
+    private long callClicks;
+    private long inquiriesCount;
+
+    private boolean verifiedSeller;
+    private String sellerPlan;
+
     private LocalDateTime createdAt;
 
     public FurnitureResponseDTO() {}
@@ -52,35 +66,49 @@ public class FurnitureResponseDTO {
         dto.setVideoUrl(f.getVideoUrl());
         dto.setHasVideo(f.isHasVideo());
         dto.setStatus(f.getStatus());
+
+        dto.setPromotionStatus(f.getPromotionStatus());
+        dto.setBoostExpiresAt(f.getBoostExpiresAt());
+        dto.setBoosted(f.isBoosted());
+
+        dto.setViewsCount(f.getViewsCount());
+        dto.setWhatsappClicks(f.getWhatsappClicks());
+        dto.setCallClicks(f.getCallClicks());
+        dto.setInquiriesCount(f.getInquiriesCount());
+
         dto.setCreatedAt(f.getCreatedAt());
 
         if (f.getImages() != null) {
             dto.setImages(new ArrayList<>(f.getImages()));
         }
 
-        // Priority 1: If linked to a Shop, dynamically resolve from Shop
         if (shop != null) {
             dto.setOwnerName(shop.getName());
             dto.setContactPhone(shop.getContactPhone());
+            dto.setWhatsappPhone(shop.getWhatsappPhone() != null ? shop.getWhatsappPhone() : shop.getContactPhone());
             dto.setContactEmail(shop.getContactEmail());
             dto.setAddress(shop.getAddress());
             dto.setLatitude(shop.getLatitude());
             dto.setLongitude(shop.getLongitude());
+            dto.setVerifiedSeller(shop.isVerified());
+            dto.setSellerPlan(shop.getSellerPlan());
         } else {
-            // Priority 2: Independent seller - resolve contact from User
             if (user != null) {
                 dto.setOwnerName(user.getName());
                 dto.setContactPhone(user.getPhone());
+                dto.setWhatsappPhone(user.getPhone());
                 dto.setContactEmail(user.getEmail());
             } else {
                 dto.setOwnerName(f.getOwnerName());
                 dto.setContactPhone(f.getContactPhone());
+                dto.setWhatsappPhone(f.getContactPhone());
                 dto.setContactEmail(f.getContactEmail());
             }
-            // Use specific furniture location if posted, otherwise fallback to user
             dto.setAddress(f.getAddress());
             dto.setLatitude(f.getLatitude());
             dto.setLongitude(f.getLongitude());
+            dto.setVerifiedSeller(false);
+            dto.setSellerPlan("FREE_TIER");
         }
 
         return dto;

@@ -2855,7 +2855,7 @@ fun LogItemRow(log: SystemLog) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(log.timestamp, Modifier.weight(1.2f), fontSize = 12.sp, color = MutedTextGray)
+        Text(org.com.util.formatDateTime(log.timestamp), Modifier.weight(1.2f), fontSize = 12.sp, color = MutedTextGray)
 
         val (lBg, lColor) = when (log.level) {
             "ERROR" -> DangerRedLight to DangerRed

@@ -17,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -88,14 +89,52 @@ public class FurnitureController {
                 .orElse(ResponseEntity.status(404).body(new ApiResponse<>(false, null, "Furniture not found")));
     }
 
+    @PostMapping("/{id}/track")
+    public ResponseEntity<ApiResponse<Void>> trackEvent(
+            @PathVariable Long id,
+            @RequestParam String event) {
+        return repository.findById(id).map(furniture -> {
+            switch (event.toLowerCase()) {
+                case "view":
+                    furniture.setViewsCount(furniture.getViewsCount() + 1);
+                    break;
+                case "whatsapp":
+                    furniture.setWhatsappClicks(furniture.getWhatsappClicks() + 1);
+                    break;
+                case "call":
+                    furniture.setCallClicks(furniture.getCallClicks() + 1);
+                    break;
+                case "inquiry":
+                    furniture.setInquiriesCount(furniture.getInquiriesCount() + 1);
+                    break;
+            }
+            repository.save(furniture);
+            return ResponseEntity.ok(new ApiResponse<Void>(true, null, "Tracked " + event));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/{id}/boost")
+    public ResponseEntity<ApiResponse<FurnitureResponseDTO>> boostItem(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "7") int durationDays,
+            @RequestParam(required = false) String paymentRef) {
+        return repository.findById(id).map(furniture -> {
+            furniture.setPromotionStatus("FEATURED_BOOSTED");
+            furniture.setBoostExpiresAt(LocalDateTime.now().plusDays(durationDays));
+            if (paymentRef != null && !paymentRef.isBlank()) {
+                furniture.setPaymentReference(paymentRef);
+            }
+            Furniture saved = repository.save(furniture);
+            return ResponseEntity.ok(new ApiResponse<>(true, toDTO(saved), "Boost activated for " + durationDays + " days"));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<FurnitureResponseDTO>> create(@RequestBody Furniture furniture) {
         if (furniture.getStatus() == null || furniture.getStatus().isBlank()) {
             furniture.setStatus("AVAILABLE");
         }
 
-        // In 3NF: If associated with a Shop, synchronize or clear redundant contact details
-        // while preserving data consistency
         if (furniture.getShopId() != null) {
             shopRepository.findById(furniture.getShopId()).ifPresent(shop -> {
                 furniture.setOwnerName(shop.getName());
@@ -141,7 +180,6 @@ public class FurnitureController {
                     if (updated.getShopId() != null) existing.setShopId(updated.getShopId());
                     if (updated.getStatus() != null) existing.setStatus(updated.getStatus());
 
-                    // If shop changed, update references
                     if (existing.getShopId() != null) {
                         shopRepository.findById(existing.getShopId()).ifPresent(shop -> {
                             existing.setOwnerName(shop.getName());
@@ -212,33 +250,6 @@ public class FurnitureController {
 
             return ResponseEntity.ok(new ApiResponse<>(true, imageUrls, "Images uploaded"));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
-        }
-    }
-
-    @PostMapping("/{id}/video")
-    public ResponseEntity<ApiResponse<String>> uploadVideo(
-            @PathVariable Long id,
-            @RequestParam("video") MultipartFile file) {
-        try {
-            Furniture furniture = repository.findById(id)
-                    .orElseThrow(() -> new RuntimeException("Furniture not found"));
-
-            String originalFileName = file.getOriginalFilename();
-            String fileExtension = "";
-            if (originalFileName != null && originalFileName.contains(".")) {
-                fileExtension = originalFileName.substring(originalFileName.lastIndexOf("."));
-            }
-            String fileName = "furniture_video" + (fileExtension.isEmpty() ? ".mp4" : fileExtension);
-            String videoUrl = "/uploads/furniture/" + id + "/" + fileName;
-            mediaStorageService.storeMediaStream(videoUrl, file.getContentType(), file.getInputStream());
-            furniture.setVideoUrl(videoUrl);
-            furniture.setHasVideo(true);
-            repository.save(furniture);
-
-            return ResponseEntity.ok(new ApiResponse<>(true, videoUrl, "Video uploaded"));
-        } catch (Exception e) {
-            System.err.println("FurnitureController: Failed to upload video for furniture " + id + ": " + e.getMessage());
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }

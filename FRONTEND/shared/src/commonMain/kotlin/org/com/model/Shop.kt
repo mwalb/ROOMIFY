@@ -20,12 +20,34 @@ data class Shop(
     val longitude: Double = 0.0,
     @SerialName("contactPhone")
     val contactPhone: String? = null,
+    @SerialName("whatsappPhone")
+    val whatsappPhone: String? = null,
     @SerialName("contactEmail")
     val contactEmail: String? = null,
     @SerialName("websiteUrl")
     val websiteUrl: String? = null,
+    @SerialName("sellerCategory")
+    val sellerCategory: String? = "Furniture",
     @SerialName("ownerId")
     val ownerId: Long? = null,
+    @SerialName("verified")
+    val verified: Boolean = false,
+    @SerialName("sellerPlan")
+    val sellerPlan: String? = "FREE_TIER",
+    @SerialName("planExpiresAt")
+    val planExpiresAt: String? = null,
+    @SerialName("listingQuota")
+    val listingQuota: Int = 5,
+
+    @SerialName("viewsCount")
+    val viewsCount: Long = 0,
+    @SerialName("whatsappClicks")
+    val whatsappClicks: Long = 0,
+    @SerialName("callClicks")
+    val callClicks: Long = 0,
+    @SerialName("inquiriesCount")
+    val inquiriesCount: Long = 0,
+
     @SerialName("images")
     val images: List<String> = emptyList(),
     @SerialName("logoUrl")

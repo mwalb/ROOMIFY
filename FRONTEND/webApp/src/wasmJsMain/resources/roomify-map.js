@@ -7103,8 +7103,152 @@
             });
     }
 
+    /*
+     * ============================================================
+     * DEDICATED ROOMIFY MARKET MAP IMPLEMENTATION (AMBER STYLING)
+     * ============================================================
+     */
+    window.roomifyMarketMarkers = [];
+
+    window.roomifyClearMarketMarkers = function() {
+        closeInfoWindow();
+        if (Array.isArray(window.roomifyMarketMarkers)) {
+            window.roomifyMarketMarkers.forEach(function(m) {
+                if (m && m.marker) m.marker.setMap(null);
+            });
+        }
+        window.roomifyMarketMarkers = [];
+    };
+
+    function createMarketPriceIcon(markerData, selected) {
+        var text = markerData.type === "ITEM" ? formatCompactPrice(markerData.price || 0) : (markerData.type === "FUNDI" ? "Fundi" : "Duka");
+        var color = selected ? "#B45309" : (markerData.boosted ? "#D97706" : "#F59E0B");
+        var scale = selected ? 1.35 : 1.0;
+        var width = 120 * scale;
+        var height = 55 * scale;
+        var iconSvg = markerData.type === "ITEM"
+            ? '<g transform="translate(19, 15.5)"><path d="M2 18V8a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v10H2zm3-8h8v2H5v-2z" fill="#FFFFFF"/></g>'
+            : (markerData.type === "FUNDI"
+                ? '<g transform="translate(19, 15.5)"><path d="M14.7 13.3l-2.1-2.1 1.4-1.4 2.1 2.1c.4.4.4 1 0 1.4l-1.4 1.4c-.4.4-1 .4-1.4 0zM4 17.5l7.1-7.1 2.1 2.1L6.1 19.6c-.4.4-1 .4-1.4 0l-.7-.7c-.4-.4-.4-1 0-1.4z" fill="#FFFFFF"/></g>'
+                : '<g transform="translate(19, 15.5)"><path d="M17 18H1V8l2-5h12l2 5v10zM3 8v8h12V8H3zm2-3l-1.2 3h12.4L15 5H5z" fill="#FFFFFF"/></g>');
+
+        var svg =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 120 55">' +
+            '<defs><filter id="mshadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-opacity="0.35"/></filter></defs>' +
+            '<g filter="url(#mshadow)">' +
+                '<rect x="5" y="5" rx="18" ry="18" width="110" height="38" fill="' + color + '"/>' +
+                '<path d="M53 43 L60 52 L67 43" fill="' + color + '"/>' +
+                '<circle cx="28" cy="24" r="14" fill="rgba(255,255,255,0.2)"/>' +
+                iconSvg +
+                '<text x="72" y="30" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="900" fill="#ffffff">' +
+                    escapeHtml(text) +
+                '</text>' +
+            '</g>' +
+            '</svg>';
+
+        return {
+            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+            scaledSize: new google.maps.Size(width, height),
+            anchor: new google.maps.Point(width / 2, height - 2)
+        };
+    }
+
+    function buildMarketPopupContent(markerData) {
+        var name = escapeHtml(markerData.name || "Market Seller");
+        var category = escapeHtml(markerData.category || "General");
+        var area = escapeHtml(markerData.area || "Dar es Salaam");
+        var priceStr = markerData.price > 0 ? escapeHtml(formatFullPrice(markerData.price)) : "";
+        var imgUrl = markerData.imageUrl ? resolveMediaUrl(markerData.imageUrl) : "";
+
+        var badges = "";
+        if (markerData.verified) {
+            badges += '<span style="background:#DCFCE7;color:#15803D;padding:3px 8px;border-radius:6px;font-size:10px;font-weight:800;margin-right:4px;">✔ Verified</span>';
+        }
+        if (markerData.boosted) {
+            badges += '<span style="background:#FEF3C7;color:#D97706;padding:3px 8px;border-radius:6px;font-size:10px;font-weight:800;">⭐ Imedhaminiwa</span>';
+        }
+
+        var imageHtml = imgUrl ?
+            '<div style="height:140px;border-radius:12px;overflow:hidden;margin:10px 0;background:#F1F5F9;">' +
+            '<img src="' + escapeHtml(imgUrl) + '" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display=\'none\';" />' +
+            '</div>' : '';
+
+        var priceHtml = priceStr ?
+            '<div style="margin-bottom:10px;"><div style="font-size:10px;color:#64748B;font-weight:700;">BEI / PRICE</div><div style="font-size:17px;font-weight:900;color:#D97706;">' + priceStr + '</div></div>' : '';
+
+        return (
+            '<div class="roomify-popup-container-wrapper" onclick="event.stopPropagation();">' +
+            '<div class="roomify-popup" style="border-top:4px solid #D97706;">' +
+            '<div class="roomify-popup-header">' +
+            '<div style="flex:1;min-width:0;">' +
+            '<div style="font-size:10px;font-weight:800;color:#D97706;letter-spacing:0.5px;text-transform:uppercase;">' + category + '</div>' +
+            '<div class="roomify-popup-title">' + name + '</div>' +
+            '</div>' +
+            '<button class="roomify-popup-close" data-roomify-close-popup="true">✕</button>' +
+            '</div>' +
+            imageHtml +
+            '<div style="font-size:12px;color:#64748B;margin-bottom:6px;">📍 ' + area + '</div>' +
+            '<div style="margin-bottom:8px;">' + badges + '</div>' +
+            priceHtml +
+            '<button class="roomify-popup-button" style="background:#D97706;cursor:pointer;" onclick="window.roomifyOnMarketMarkerClick(\'' + escapeHtml(markerData.id) + '\', \'' + escapeHtml(markerData.type) + '\', \'' + (markerData.shopId || '') + '\', event);">' +
+            'View Shop / Item Details' +
+            '</button>' +
+            '</div>' +
+            '</div>'
+        );
+    }
+
+    window.roomifyOnMarketMarkerClick = function(id, type, shopId, event) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        if (window.roomifyInfoOverlay) window.roomifyInfoOverlay.hide();
+        var customEvent = new CustomEvent("marketMarkerClicked", {
+            detail: JSON.stringify({ id: id, type: type, shopId: shopId })
+        });
+        document.dispatchEvent(customEvent);
+    };
+
+    window.roomifyUpdateMarketMarkers = function(markersJson) {
+        window.roomifyClearMarketMarkers();
+        if (!window.roomifyMap) return;
+
+        try {
+            var items = JSON.parse(markersJson);
+            if (!Array.isArray(items)) return;
+
+            items.forEach(function(item) {
+                if (!item || !isFinite(item.latitude) || !isFinite(item.longitude) || item.latitude === 0) return;
+
+                var marker = new google.maps.Marker({
+                    position: { lat: Number(item.latitude), lng: Number(item.longitude) },
+                    map: window.roomifyMap,
+                    title: item.name || "Market Location",
+                    icon: createMarketPriceIcon(item, false),
+                    animation: google.maps.Animation.DROP
+                });
+
+                marker.addListener("click", function() {
+                    window.roomifyPopupPinned = true;
+                    if (!window.roomifyInfoOverlay) createRoomInfoOverlay();
+                    if (window.roomifyInfoOverlay) {
+                        window.roomifyInfoOverlay.setContent(buildMarketPopupContent(item), item.id);
+                        window.roomifyInfoOverlay.setPosition(marker.getPosition());
+                        window.roomifyInfoOverlay.show();
+                    }
+                });
+
+                window.roomifyMarketMarkers.push({ marker: marker, data: item });
+            });
+        } catch(e) {
+            console.warn("[ROOMIFY MAP] Error parsing market markers:", e);
+        }
+    };
+
     console.log(
         "[ROOMIFY MAP] roomify-map.js loaded - v3.1 (Pure Native Google Maps Mode)"
     );
 
 })();
+

@@ -243,6 +243,7 @@ fun PostFurniture(
                                             price = price.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0,
                                             category = category,
                                             condition = condition,
+                                            postedBy = effectiveShop?.ownerId,
                                             address = if (effectiveShop != null) effectiveShop.address else address,
                                             latitude = if (effectiveShop != null) effectiveShop.latitude else (latitude.toDoubleOrNull() ?: 0.0),
                                             longitude = if (effectiveShop != null) effectiveShop.longitude else (longitude.toDoubleOrNull() ?: 0.0),

@@ -240,14 +240,6 @@ private fun EmptySavedState(onBack: () -> Unit) {
                 modifier = Modifier.padding(horizontal = 40.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
-            Spacer(Modifier.height(32.dp))
-            Button(
-                onClick = onBack,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
-            ) {
-                Text("EXPLORE PROPERTIES", fontWeight = FontWeight.Bold)
-            }
         }
     }
 }

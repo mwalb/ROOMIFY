@@ -30,11 +30,24 @@ public class Shop {
     private double longitude;
     
     private String contactPhone;
+    private String whatsappPhone;
     private String contactEmail;
     private String websiteUrl;
+    private String sellerCategory; // Furniture, Decor, Flowers & Plants, Lighting, Home Accessories, Fundi / Service
     
     @Column(name = "owner_id")
     private Long ownerId;
+
+    private boolean verified = false;
+    private String sellerPlan = "FREE_TIER"; // FREE_TIER, PRO_SHOP
+    private LocalDateTime planExpiresAt;
+    private int listingQuota = 5;
+
+    // Seller performance analytics
+    private long viewsCount = 0;
+    private long whatsappClicks = 0;
+    private long callClicks = 0;
+    private long inquiriesCount = 0;
     
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "shop_images", joinColumns = @JoinColumn(name = "shop_id"))

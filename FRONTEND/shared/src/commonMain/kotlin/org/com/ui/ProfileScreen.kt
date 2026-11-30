@@ -456,63 +456,6 @@ private fun AccountActivitySnapshotCard(
                         )
                     }
                 }
-
-                HorizontalDivider(
-                    color = Color(0xFFF1F5F9),
-                    thickness = 1.dp,
-                    modifier = Modifier.padding(vertical = 14.dp)
-                )
-
-                Text("Quick Jump Links", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF64748B))
-
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable { onNavigate("saved") },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFFCE7F3),
-                        border = BorderStroke(1.dp, Color(0xFFFBCFE8))
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.Default.Favorite, null, tint = Color(0xFFEC4899), modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Saved Places", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9D174D))
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .clickable { onNavigate("bookings") },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFFEF3C7),
-                        border = BorderStroke(1.dp, Color(0xFFFDE68A))
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ListAlt, null, tint = Color(0xFFD97706), modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("My Bookings", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
-                        }
-                    }
-                }
             }
         }
     }

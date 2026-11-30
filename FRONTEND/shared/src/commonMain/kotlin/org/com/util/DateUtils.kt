@@ -6,29 +6,23 @@ private val MonthNames = arrayOf(
 )
 
 /**
- * Formats ISO date or date-time strings into human-readable `dd MMM yyyy` format.
- * Examples:
- * - `2026-12-01T00:00:00` -> `01 Dec 2026`
- * - `2026-11-30T14:30:00` -> `30 Nov 2026`
- * - `2027-01-05T09:15:00` -> `05 Jan 2027`
- * - `2026-12-01` -> `01 Dec 2026`
- *
- * Handles null, empty, and malformed strings gracefully without crashing.
- * Preserves the exact backend date without timezone shift.
+ * Standardized Date and Time Formatting Utilities for Roomify.
+ * Ensures consistent date presentation across all portals and user flows.
  */
-fun formatBookingDate(rawDate: String?): String {
-    if (rawDate.isNullOrBlank()) {
-        return "Not specified"
-    }
+
+/**
+ * Formats a date string into standard `dd MMM yyyy` format (e.g., `01 Dec 2026`).
+ * Timezone-safe for date-only values and ISO timestamps.
+ */
+fun formatDate(value: String?, fallback: String = "—"): String {
+    if (value.isNullOrBlank()) return fallback
 
     try {
-        // Extract date part before 'T' if ISO date-time string
-        val datePart = if (rawDate.contains('T')) {
-            rawDate.substringBefore('T').trim()
-        } else if (rawDate.contains(' ')) {
-            rawDate.substringBefore(' ').trim()
-        } else {
-            rawDate.trim()
+        val trimmed = value.trim()
+        val datePart = when {
+            trimmed.contains('T') -> trimmed.substringBefore('T').trim()
+            trimmed.contains(' ') -> trimmed.substringBefore(' ').trim()
+            else -> trimmed
         }
 
         val parts = datePart.split('-')
@@ -43,9 +37,103 @@ fun formatBookingDate(rawDate: String?): String {
                 return "$dayStr $monthStr $year"
             }
         }
-    } catch (e: Exception) {
-        // Fallback for unexpected format errors
+    } catch (_: Exception) {
+        // Fallthrough to fallback
     }
 
-    return "Not specified"
+    return fallback
+}
+
+/**
+ * Formats a timestamp into `dd MMM yyyy, HH:mm` format (e.g., `01 Dec 2026, 14:30`).
+ */
+fun formatDateTime(value: String?, fallback: String = "—"): String {
+    if (value.isNullOrBlank()) return fallback
+
+    try {
+        val formattedDate = formatDate(value, "")
+        if (formattedDate.isEmpty()) return fallback
+
+        val timePart = extractTimePart(value)
+        return if (timePart.isNotEmpty()) {
+            "$formattedDate, $timePart"
+        } else {
+            formattedDate
+        }
+    } catch (_: Exception) {
+        // Fallthrough to fallback
+    }
+
+    return fallback
+}
+
+/**
+ * Formats a timestamp into `HH:mm` time format (e.g., `14:30`).
+ */
+fun formatTime(value: String?, fallback: String = "—"): String {
+    if (value.isNullOrBlank()) return fallback
+
+    try {
+        val timePart = extractTimePart(value)
+        if (timePart.isNotEmpty()) {
+            return timePart
+        }
+    } catch (_: Exception) {
+        // Fallthrough to fallback
+    }
+
+    return fallback
+}
+
+/**
+ * Formats relative time with an absolute-date fallback.
+ */
+fun formatRelativeTime(value: String?, fallback: String = "—"): String {
+    if (value.isNullOrBlank()) return fallback
+    // Use formatDateTime for consistent display
+    return formatDateTime(value, fallback)
+}
+
+/**
+ * Formats a start and end date into a readable range (e.g., `01 Dec 2026 – 01 Dec 2027`).
+ */
+fun formatDateRange(start: String?, end: String?, fallback: String = "—"): String {
+    val startStr = formatDate(start, "")
+    val endStr = formatDate(end, "")
+
+    return when {
+        startStr.isNotEmpty() && endStr.isNotEmpty() -> "$startStr – $endStr"
+        startStr.isNotEmpty() -> "From $startStr"
+        endStr.isNotEmpty() -> "Until $endStr"
+        else -> fallback
+    }
+}
+
+/**
+ * Backward-compatible helper for booking dates.
+ */
+fun formatBookingDate(rawDate: String?): String {
+    return formatDate(rawDate, fallback = "Not specified")
+}
+
+private fun extractTimePart(raw: String): String {
+    val trimmed = raw.trim()
+    val timeSegment = when {
+        trimmed.contains('T') -> trimmed.substringAfter('T').substringBefore('Z').substringBefore('+')
+        trimmed.contains(' ') -> trimmed.substringAfter(' ')
+        else -> ""
+    }
+
+    if (timeSegment.contains(':')) {
+        val parts = timeSegment.split(':')
+        if (parts.size >= 2) {
+            val hour = parts[0].toIntOrNull()
+            val min = parts[1].toIntOrNull()
+            if (hour != null && min != null && hour in 0..23 && min in 0..59) {
+                return "${hour.toString().padStart(2, '0')}:${min.toString().padStart(2, '0')}"
+            }
+        }
+    }
+
+    return ""
 }
