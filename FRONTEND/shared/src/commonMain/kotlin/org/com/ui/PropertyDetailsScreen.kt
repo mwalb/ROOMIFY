@@ -54,6 +54,24 @@ private val PrimaryColor = Color(0xFF1A237E)
 private val PrimaryLight = Color(0xFF3F51B5)
 private val SuccessColor = Color(0xFF2E7D32)
 
+private fun isRoomBooked(room: Room): Boolean {
+    val statusUpper = room.status.uppercase().trim()
+    return !room.isAvailable ||
+        statusUpper == "RENTED" ||
+        statusUpper == "BOOKED" ||
+        statusUpper == "OCCUPIED"
+}
+
+private fun getRoomStatusDisplay(room: Room): Triple<String, Color, Color> {
+    val statusUpper = room.status.uppercase().trim()
+    return when {
+        !room.isAvailable || statusUpper == "RENTED" -> Triple("Rented", Color(0xFFFEF2F2), Color(0xFFDC2626))
+        statusUpper == "BOOKED" -> Triple("Booked", Color(0xFFFEF2F2), Color(0xFFDC2626))
+        statusUpper == "OCCUPIED" -> Triple("Occupied", Color(0xFFFEF2F2), Color(0xFFDC2626))
+        else -> Triple("Available", Color(0xFFDCFCE7), Color(0xFF16A34A))
+    }
+}
+
 @Composable
 fun PropertyDetailsScreen(
     room: Room,
@@ -202,14 +220,11 @@ fun PropertyDetailsScreen(
     val isOwnerView = isMyProperty && !previewAsTenant
     val statusUpper = (room.status ?: "AVAILABLE").uppercase().trim()
     val verificationStatus = (room.verificationStatus ?: "").uppercase().trim()
-    val isBooked = !room.isAvailable ||
-        statusUpper == "RENTED" ||
-        statusUpper == "BOOKED" ||
-        statusUpper == "OCCUPIED"
+    val isBooked = isRoomBooked(room)
 
     val onViewSimilarUnits: () -> Unit = {
-        val target = allBuildingUnits.firstOrNull { it.id != room.id && it.isAvailable }
-            ?: otherProperties.firstOrNull { it.id != room.id && it.isAvailable }
+        val target = allBuildingUnits.firstOrNull { it.id != room.id && !isRoomBooked(it) }
+            ?: otherProperties.firstOrNull { it.id != room.id && !isRoomBooked(it) }
         if (target != null) {
             onViewProperty(target)
         } else {
@@ -957,7 +972,7 @@ private fun PropertyHeaderDetails(
 private fun StatusBadgeChip(statusUpper: String, verificationStatus: String) {
     val (statusBg, statusFg, statusText) = when {
         verificationStatus == "PENDING" -> Triple(Color(0xFFFEF3C7), Color(0xFFD97706), "Pending Verification")
-        statusUpper == "RENTED" || statusUpper == "BOOKED" -> Triple(Color(0xFFFEF2F2), Color(0xFFDC2626), "Rented")
+        statusUpper == "RENTED" || statusUpper == "BOOKED" || statusUpper == "OCCUPIED" -> Triple(Color(0xFFFEF2F2), Color(0xFFDC2626), statusUpper.lowercase().replaceFirstChar { it.uppercase() })
         else -> Triple(Color(0xFFDCFCE7), Color(0xFF16A34A), "Available")
     }
 
@@ -1743,9 +1758,10 @@ private fun BuildingInventoryList(
 
     val filteredUnits = remember(units, selectedStatusFilter) {
         units.filter { unit ->
+            val booked = isRoomBooked(unit)
             when (selectedStatusFilter) {
-                "AVAILABLE" -> unit.isAvailable
-                "RENTED" -> !unit.isAvailable
+                "AVAILABLE" -> !booked
+                "RENTED" -> booked
                 else -> true
             }
         }
@@ -1765,7 +1781,7 @@ private fun BuildingInventoryList(
             ) {
                 val dirText = if (units.size == 1) "BUILDING DIRECTORY (1 UNIT)" else "BUILDING DIRECTORY (${units.size} UNITS)"
                 Text(dirText, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 0.6.sp)
-                Text("${units.count { it.isAvailable }} Available", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SuccessColor)
+                Text("${units.count { !isRoomBooked(it) }} Available", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SuccessColor)
             }
 
             if (units.size > 2) {
@@ -1807,6 +1823,8 @@ private fun BuildingInventoryList(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     filteredUnits.forEach { unit ->
                         val isSelected = unit.id == currentRoomId
+                        val unitBooked = isRoomBooked(unit)
+                        val (statusText, statusBg, statusFg) = getRoomStatusDisplay(unit)
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1852,15 +1870,15 @@ private fun BuildingInventoryList(
                                     }
 
                                     Surface(
-                                        color = if (unit.isAvailable) Color(0xFFDCFCE7) else Color(0xFFFEF2F2),
+                                        color = statusBg,
                                         shape = RoundedCornerShape(6.dp)
                                     ) {
                                         Text(
-                                            text = if (unit.isAvailable) "Available" else "Rented",
+                                            text = statusText,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (unit.isAvailable) Color(0xFF16A34A) else Color(0xFFDC2626)
+                                            color = statusFg
                                         )
                                     }
                                 }
@@ -1883,7 +1901,7 @@ private fun BuildingInventoryList(
                                             Text("View Requests", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PrimaryColor)
                                         }
 
-                                        if (unit.isAvailable) {
+                                        if (!unitBooked) {
                                             Button(
                                                 onClick = { onBookUnit(unit) },
                                                 modifier = Modifier.weight(1f).height(36.dp),
