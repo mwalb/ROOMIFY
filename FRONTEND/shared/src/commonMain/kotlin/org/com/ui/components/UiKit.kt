@@ -400,3 +400,47 @@ fun AnimatedEntrance(
     }
 }
 
+/* ============================================================
+   AMENITY PILLS & BADGES (CLEAN UN-CHECKED TAGS)
+   ============================================================ */
+
+/**
+ * Normalizes amenity text by stripping decorative checkmarks, checkmark icons,
+ * and leading symbols without modifying actual amenity names or numbers.
+ */
+fun sanitizeAmenityLabel(label: String?): String {
+    if (label.isNullOrBlank()) return ""
+    return label.replace(Regex("^[✓✔\u2713\u2714\\[\\]\\*\\-\\+xX]+\\s*"), "").trim()
+}
+
+/**
+ * Standardized un-checked amenity pill component adhering to Roomify design system.
+ */
+@Composable
+fun AmenityPill(
+    label: String,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = Color(0xFFF1F5F9),
+    textColor: Color = Color(0xFF0F172A),
+    borderColor: Color = Color(0xFFE2E8F0)
+) {
+    val cleanText = sanitizeAmenityLabel(label)
+    if (cleanText.isBlank()) return
+
+    Surface(
+        modifier = modifier,
+        color = backgroundColor,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Text(
+            text = cleanText,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = textColor,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+    }
+}
+
+

@@ -871,7 +871,7 @@ private fun ItemStatItem(label: String, value: String, icon: ImageVector) {
 }
 
 @Composable
-private fun FurnitureCard(furniture: Furniture, onClick: () -> Unit) {
+fun FurnitureCard(furniture: Furniture, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier.width(220.dp),

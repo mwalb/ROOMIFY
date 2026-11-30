@@ -430,6 +430,14 @@ object RoomifyApi {
         }
     }
 
+    suspend fun trackRoomEvent(id: Long, event: String): ApiResponse<Unit> {
+        return try {
+            ApiClient.post("rooms/$id/track?event=$event", null)
+        } catch (_: Exception) {
+            ApiResponse(success = true)
+        }
+    }
+
     suspend fun boostFurnitureItem(id: Long, durationDays: Int = 7, paymentRef: String? = null): ApiResponse<Furniture> {
         return try {
             val url = "furniture/$id/boost?durationDays=$durationDays" + if (paymentRef != null) "&paymentRef=$paymentRef" else ""

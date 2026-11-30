@@ -45,7 +45,9 @@ import org.com.model.Room
 import org.com.model.User
 import org.com.network.RoomifyApi
 import org.com.ui.components.AIRoomArrangerDialog
+import org.com.ui.components.AmenityPill
 import org.com.ui.components.SpacePlannerDialog
+import org.com.util.formatDate
 import kotlin.math.roundToInt
 
 private val PrimaryColor = Color(0xFF1A237E)
@@ -205,6 +207,18 @@ fun PropertyDetailsScreen(
         statusUpper == "BOOKED" ||
         statusUpper == "OCCUPIED"
 
+    val onViewSimilarUnits: () -> Unit = {
+        val target = allBuildingUnits.firstOrNull { it.id != room.id && it.isAvailable }
+            ?: otherProperties.firstOrNull { it.id != room.id && it.isAvailable }
+        if (target != null) {
+            onViewProperty(target)
+        } else {
+            scope.launch {
+                scrollState.animateScrollTo(scrollState.maxValue)
+            }
+        }
+    }
+
     val triggerExternalRoute: () -> Unit = {
         scope.launch {
             routeErrorMessage = null
@@ -349,14 +363,14 @@ fun PropertyDetailsScreen(
                             .weight(1f, fill = false),
                         horizontalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
-                        // Left Column: Property Overview & Features
+                        // Left Column: Property Overview, Specs & Info Flow
                         Column(
                             modifier = Modifier
                                 .weight(0.56f)
                                 .verticalScroll(scrollState),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
-                            // Section 1: Hero Media & Identification
+                            // 1. Property Media / Gallery
                             PropertyHeroMediaGallery(
                                 imageUrls = imageUrls,
                                 videoUrl = room.videoUrl,
@@ -385,17 +399,24 @@ fun PropertyDetailsScreen(
                                 isExpanded = true
                             )
 
+                            // 2. Property Title & Location
                             PropertyHeaderDetails(
                                 room = room,
                                 statusUpper = statusUpper,
                                 verificationStatus = verificationStatus
                             )
 
-                            // Section 2: Rent & Availability
+                            // 3. Rent Amount & Rental Terms
                             RentAndAvailabilityCard(room = room)
 
-                            // Section 3: Property Details, Specs & Amenities
+                            // 4. Availability Status & Date
+                            AvailabilityInfoCard(room = room)
+
+                            // 5. Key Features & Amenities
                             PropertySpecsCard(room = room, strings = strings)
+
+                            // 6. Description
+                            PropertyDescriptionCard(description = room.description, strings = strings)
 
                             // Bulky Building Directory
                             if (isBulkyBuilding) {
@@ -417,21 +438,7 @@ fun PropertyDetailsScreen(
                                 )
                             }
 
-                            // Description
-                            if (!room.description.isNullOrBlank()) {
-                                Column {
-                                    SectionTitleDetails(strings.description)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = room.description.trim(),
-                                        fontSize = 14.sp,
-                                        color = Color(0xFF475569),
-                                        lineHeight = 22.sp
-                                    )
-                                }
-                            }
-
-                            // Section 4: Location & Accessibility
+                            // Location & Accessibility
                             LocationAndAccessibilitySection(
                                 room = room,
                                 routeErrorMessage = routeErrorMessage,
@@ -449,7 +456,7 @@ fun PropertyDetailsScreen(
                             )
                         }
 
-                        // Right Column: Landlord Info & Actions
+                        // Right Column: Actions Panel & Host Verification Card
                         val rightScrollState = rememberScrollState()
                         Column(
                             modifier = Modifier
@@ -466,7 +473,6 @@ fun PropertyDetailsScreen(
                                 shadowElevation = 4.dp
                             ) {
                                 Column(modifier = Modifier.padding(20.dp)) {
-                                    // Section 6: Available Actions
                                     if (isOwnerView) {
                                         Text("LISTING MANAGEMENT", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8), letterSpacing = 0.8.sp)
                                         Spacer(Modifier.height(10.dp))
@@ -476,7 +482,7 @@ fun PropertyDetailsScreen(
                                             onDeleteProperty = onDeleteProperty
                                         )
                                     } else {
-                                        Text("TENANT ACTIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8), letterSpacing = 0.8.sp)
+                                        Text("PROPERTY ACTIONS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8), letterSpacing = 0.8.sp)
                                         Spacer(Modifier.height(10.dp))
                                         TenantActionButtons(
                                             room = room,
@@ -486,76 +492,29 @@ fun PropertyDetailsScreen(
                                             isSubscribingToAlert = isSubscribingToAlert,
                                             subscriptionAlertMsg = subscriptionAlertMsg,
                                             onSubscribeToAlert = onSubscribeToAlert,
+                                            onViewSimilarUnits = onViewSimilarUnits,
                                             onRequestViewing = onRequestViewing,
                                             onBookNow = onBookNow,
                                             onMessageOwner = onMessageOwner,
                                             onCallOwner = onCallOwner,
+                                            onAIRoomArranger = onAIRoomArranger,
+                                            onOpenContract = { showContractDialog = true },
                                             onLoginRequired = onLoginRequired
                                         )
-                                    }
-
-                                    Spacer(Modifier.height(18.dp))
-                                    HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
-                                    Spacer(Modifier.height(14.dp))
-
-                                    // Property Tools
-                                    Text("PROPERTY TOOLS & LEASE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8), letterSpacing = 0.8.sp)
-                                    Spacer(Modifier.height(10.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Surface(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .pointerHoverIcon(PointerIcon.Hand)
-                                                .clickable { onAIRoomArranger(room) },
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = Color(0xFFF3E8FF),
-                                            border = BorderStroke(1.dp, Color(0xFFE9D5FF))
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(14.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF7C3AED), modifier = Modifier.size(20.dp))
-                                                Spacer(Modifier.width(10.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text("AI Arrange My Room", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF6B21A8))
-                                                    Text("Visualize dream layout with AI", fontSize = 11.sp, color = Color(0xFF7E22CE))
-                                                }
-                                                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color(0xFF7C3AED), modifier = Modifier.size(16.dp))
-                                            }
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = { showContractDialog = true },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(42.dp),
-                                            shape = RoundedCornerShape(12.dp),
-                                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F172A))
-                                        ) {
-                                            Icon(Icons.Default.Description, null, modifier = Modifier.size(18.dp), tint = PrimaryColor)
-                                            Spacer(Modifier.width(8.dp))
-                                            Text("Lease Agreement Sample", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                                        }
                                     }
                                 }
                             }
 
-                            // Section 5: Landlord / Owner Information
+                            // 7. Clean Host Identity & Verification Card
                             if (!isOwnerView) {
-                                LandlordInfoCard(
-                                    room = room,
-                                    onMessageOwner = { onMessageOwner(room) },
-                                    onCallOwner = { onCallOwner(room) }
-                                )
+                                LandlordInfoCard(room = room)
                             }
                         }
                     }
                 }
             }
         } else {
-            // Compact (<600dp) & Medium Layout
+            // Compact (<840dp) Mobile Layout
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = Color.White
@@ -565,8 +524,9 @@ fun PropertyDetailsScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(scrollState)
-                            .padding(bottom = 76.dp)
+                            .padding(bottom = 80.dp)
                     ) {
+                        // 1. Property Media / Gallery
                         PropertyHeroMediaGallery(
                             imageUrls = imageUrls,
                             videoUrl = room.videoUrl,
@@ -601,34 +561,65 @@ fun PropertyDetailsScreen(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
+                            // 2. Title & Location
                             PropertyHeaderDetails(
                                 room = room,
                                 statusUpper = statusUpper,
                                 verificationStatus = verificationStatus
                             )
 
+                            // 3. Rent & Terms
                             RentAndAvailabilityCard(room = room)
 
+                            // 4. Availability Status & Date
+                            AvailabilityInfoCard(room = room)
+
+                            // 5. Specs & Amenities
                             PropertySpecsCard(room = room, strings = strings)
 
-                            // AI Arrange & Location
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(46.dp)
-                                    .clickable { onAIRoomArranger(room) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFF3E8FF),
-                                border = BorderStroke(1.dp, Color(0xFFE9D5FF))
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
+                            // 6. Description
+                            PropertyDescriptionCard(description = room.description, strings = strings)
+
+                            // 7. Clean Host Card
+                            if (!isOwnerView) {
+                                LandlordInfoCard(room = room)
+                            }
+
+                            // 8. Compact Actions & Tools
+                            if (isOwnerView) {
+                                SectionTitleDetails("Listing Management")
+                                OwnerManagementGrid(
+                                    room = room,
+                                    onEditProperty = onEditProperty,
+                                    onDeleteProperty = onDeleteProperty
+                                )
+                            } else {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                    shadowElevation = 2.dp
                                 ) {
-                                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF7C3AED), modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("AI Arrange My Room", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6B21A8))
+                                    Column(modifier = Modifier.padding(16.dp)) {
+                                        TenantActionButtons(
+                                            room = room,
+                                            currentUser = currentUser,
+                                            isBooked = isBooked,
+                                            isSubscribedToAlert = isSubscribedToAlert,
+                                            isSubscribingToAlert = isSubscribingToAlert,
+                                            subscriptionAlertMsg = subscriptionAlertMsg,
+                                            onSubscribeToAlert = onSubscribeToAlert,
+                                            onViewSimilarUnits = onViewSimilarUnits,
+                                            onRequestViewing = onRequestViewing,
+                                            onBookNow = onBookNow,
+                                            onMessageOwner = onMessageOwner,
+                                            onCallOwner = onCallOwner,
+                                            onAIRoomArranger = onAIRoomArranger,
+                                            onOpenContract = { showContractDialog = true },
+                                            onLoginRequired = onLoginRequired
+                                        )
+                                    }
                                 }
                             }
 
@@ -657,36 +648,6 @@ fun PropertyDetailsScreen(
                                 )
                             }
 
-                            if (!room.description.isNullOrBlank()) {
-                                Column {
-                                    SectionTitleDetails(strings.description)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = room.description.trim(),
-                                        fontSize = 14.sp,
-                                        color = Color(0xFF475569),
-                                        lineHeight = 20.sp
-                                    )
-                                }
-                            }
-
-                            if (!isOwnerView) {
-                                LandlordInfoCard(
-                                    room = room,
-                                    onMessageOwner = { onMessageOwner(room) },
-                                    onCallOwner = { onCallOwner(room) }
-                                )
-                            }
-
-                            if (isOwnerView) {
-                                SectionTitleDetails("Listing Management")
-                                OwnerManagementGrid(
-                                    room = room,
-                                    onEditProperty = onEditProperty,
-                                    onDeleteProperty = onDeleteProperty
-                                )
-                            }
-
                             ReviewsSection(
                                 room = room,
                                 reviews = reviews,
@@ -698,15 +659,15 @@ fun PropertyDetailsScreen(
                         }
                     }
 
-                    // Sticky Bottom Bar for Mobile / Compact Actions
+                    // Sticky Bottom Bar for Mobile Actions
                     Surface(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .height(68.dp),
+                            .height(72.dp),
                         color = Color.White,
                         border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                        shadowElevation = 8.dp
+                        shadowElevation = 10.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -737,12 +698,28 @@ fun PropertyDetailsScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (isBooked) {
-                                        Button(
-                                            onClick = onSubscribeToAlert,
-                                            enabled = !isSubscribedToAlert && !isSubscribingToAlert,
-                                            modifier = Modifier.height(44.dp),
+                                        OutlinedButton(
+                                            onClick = onViewSimilarUnits,
+                                            modifier = Modifier.height(42.dp),
                                             shape = RoundedCornerShape(10.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
+                                            border = BorderStroke(1.dp, PrimaryColor)
+                                        ) {
+                                            Text("View Similar", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
+                                        }
+
+                                        Button(
+                                            onClick = {
+                                                onSubscribeToAlert()
+                                                if (room.id != null) {
+                                                    scope.launch {
+                                                        try { RoomifyApi.trackRoomEvent(room.id, "notify_when_open") } catch (_: Exception) {}
+                                                    }
+                                                }
+                                            },
+                                            enabled = !isSubscribedToAlert && !isSubscribingToAlert,
+                                            modifier = Modifier.height(42.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
                                         ) {
                                             Text(
                                                 if (isSubscribedToAlert) "Subscribed" else "Notify When Open",
@@ -759,7 +736,7 @@ fun PropertyDetailsScreen(
                                             },
                                             modifier = Modifier.height(42.dp),
                                             shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.dp, PrimaryColor)
+                                            border = BorderStroke(1.5.dp, PrimaryColor)
                                         ) {
                                             Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
                                         }
@@ -1045,6 +1022,60 @@ private fun RentAndAvailabilityCard(room: Room) {
 }
 
 @Composable
+private fun AvailabilityInfoCard(room: Room) {
+    val statusUpper = (room.status ?: "AVAILABLE").uppercase().trim()
+    val isBooked = !room.isAvailable || statusUpper == "RENTED" || statusUpper == "BOOKED" || statusUpper == "OCCUPIED"
+
+    val rawDate = room.constraints["availableFrom"]?.toString()?.replace("\"", "")
+        ?: room.constraints["availableDate"]?.toString()?.replace("\"", "")
+    val formattedAvailDate = formatDate(rawDate, fallback = "Availability date not provided.")
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFFF8FAFC),
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("AVAILABILITY & OCCUPANCY", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 0.6.sp)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (isBooked) Icons.Default.EventBusy else Icons.Default.EventAvailable,
+                        contentDescription = null,
+                        tint = if (isBooked) Color(0xFFDC2626) else SuccessColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (isBooked) "Currently Rented / Occupied" else "Available for Immediate Occupancy",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A)
+                    )
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.CalendarToday, null, tint = Color(0xFF64748B), modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "Availability: $formattedAvailDate",
+                    fontSize = 12.5.sp,
+                    color = Color(0xFF475569),
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PropertySpecsCard(room: Room, strings: RoomifyStrings) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1096,17 +1127,31 @@ private fun PropertySpecsCard(room: Room, strings: RoomifyStrings) {
                 Spacer(Modifier.height(4.dp))
                 FlowRow(mainAxisSpacing = 8.dp, crossAxisSpacing = 8.dp) {
                     room.amenities.forEach { amenity ->
-                        Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(8.dp)) {
-                            Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Check, null, tint = SuccessColor, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(amenity, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
-                            }
-                        }
+                        AmenityPill(label = amenity)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PropertyDescriptionCard(description: String?, strings: RoomifyStrings) {
+    val descriptionText = when {
+        description.isNullOrBlank() || description.trim().length < 10 -> "No description provided."
+        else -> description.trim()
+    }
+
+    Column {
+        SectionTitleDetails(strings.description)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = descriptionText,
+            fontSize = 14.sp,
+            color = if (descriptionText == "No description provided.") Color(0xFF94A3B8) else Color(0xFF475569),
+            fontWeight = if (descriptionText == "No description provided.") FontWeight.Medium else FontWeight.Normal,
+            lineHeight = 22.sp
+        )
     }
 }
 
@@ -1153,9 +1198,7 @@ private fun LocationAndAccessibilitySection(
 
 @Composable
 private fun LandlordInfoCard(
-    room: Room,
-    onMessageOwner: () -> Unit,
-    onCallOwner: () -> Unit
+    room: Room
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1233,17 +1276,32 @@ private fun TenantActionButtons(
     isSubscribingToAlert: Boolean,
     subscriptionAlertMsg: String?,
     onSubscribeToAlert: () -> Unit,
+    onViewSimilarUnits: () -> Unit,
     onRequestViewing: (Room) -> Unit,
     onBookNow: (Room) -> Unit,
     onMessageOwner: (Room) -> Unit,
     onCallOwner: (Room) -> Unit,
+    onAIRoomArranger: (Room) -> Unit,
+    onOpenContract: () -> Unit,
     onLoginRequired: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val trackEngagement = { event: String ->
+        val roomId = room.id
+        if (roomId != null) {
+            scope.launch {
+                try {
+                    RoomifyApi.trackRoomEvent(roomId, event)
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (isBooked) {
-            // Prominent Primary Action: Notify When Open
+            // RENTED Primary Action: Notify When Open
             if (isSubscribedToAlert) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -1258,7 +1316,7 @@ private fun TenantActionButtons(
                         Icon(Icons.Default.NotificationsActive, null, tint = Color(0xFF059669), modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            "✓ You will be notified when open",
+                            "Notification active when unit becomes open",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.5.sp,
                             color = Color(0xFF065F46)
@@ -1267,7 +1325,10 @@ private fun TenantActionButtons(
                 }
             } else {
                 Button(
-                    onClick = onSubscribeToAlert,
+                    onClick = {
+                        onSubscribeToAlert()
+                        trackEngagement("notify_when_open")
+                    },
                     enabled = !isSubscribingToAlert,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1304,16 +1365,22 @@ private fun TenantActionButtons(
                 }
             }
 
-            // Supporting explanation text
-            Text(
-                text = "Looking for something sooner? Contact the host to ask about upcoming availability or similar units.",
-                fontSize = 12.sp,
-                color = Color(0xFF64748B),
-                lineHeight = 17.sp,
-                modifier = Modifier.padding(vertical = 2.dp)
-            )
+            // RENTED Secondary Action: View Similar Units
+            OutlinedButton(
+                onClick = onViewSimilarUnits,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, PrimaryColor),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryColor)
+            ) {
+                Icon(Icons.Default.Roofing, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("View Similar Units", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+            }
         } else {
-            // Independent Action 1: Request Physical Viewing
+            // AVAILABLE State Primary Action Flow
             OutlinedButton(
                 onClick = {
                     if (currentUser == null) onLoginRequired()
@@ -1331,7 +1398,6 @@ private fun TenantActionButtons(
                 Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
 
-            // Independent Action 2: Book / Reserve
             Button(
                 onClick = {
                     if (currentUser == null) onLoginRequired()
@@ -1349,7 +1415,13 @@ private fun TenantActionButtons(
             }
         }
 
-        // WhatsApp Direct Chat
+        Spacer(Modifier.height(4.dp))
+        HorizontalDivider(color = Color(0xFFF1F5F9), thickness = 1.dp)
+        Spacer(Modifier.height(4.dp))
+
+        // Compact Secondary Area: CONTACT & TOOLS
+        Text("CONTACT & TOOLS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8), letterSpacing = 0.8.sp)
+
         val rawPhone = room.contactPhone ?: "255712000000"
         val cleanPhone = rawPhone.replace(Regex("[^0-9]"), "").let {
             if (it.startsWith("0")) "255" + it.substring(1) else it
@@ -1359,6 +1431,7 @@ private fun TenantActionButtons(
 
         Button(
             onClick = {
+                trackEngagement("chat_whatsapp")
                 try {
                     uriHandler.openUri(waUrl)
                 } catch (e: Exception) {
@@ -1381,6 +1454,7 @@ private fun TenantActionButtons(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = {
+                    trackEngagement("in_app_chat")
                     if (currentUser == null) onLoginRequired()
                     else onMessageOwner(room)
                 },
@@ -1397,6 +1471,7 @@ private fun TenantActionButtons(
 
             OutlinedButton(
                 onClick = {
+                    trackEngagement("call_host")
                     if (currentUser == null) onLoginRequired()
                     else onCallOwner(room)
                 },
@@ -1411,6 +1486,46 @@ private fun TenantActionButtons(
                 Spacer(Modifier.width(6.dp))
                 Text("Call Host", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SuccessColor)
             }
+        }
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable {
+                    trackEngagement("ai_arrange_room")
+                    onAIRoomArranger(room)
+                },
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFF3E8FF),
+            border = BorderStroke(1.dp, Color(0xFFE9D5FF))
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF7C3AED), modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("AI Arrange My Room", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF6B21A8))
+                    Text("Visualize dream layout with AI", fontSize = 11.sp, color = Color(0xFF7E22CE))
+                }
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color(0xFF7C3AED), modifier = Modifier.size(16.dp))
+            }
+        }
+
+        OutlinedButton(
+            onClick = onOpenContract,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0F172A))
+        ) {
+            Icon(Icons.Default.Description, null, modifier = Modifier.size(18.dp), tint = PrimaryColor)
+            Spacer(Modifier.width(8.dp))
+            Text("Lease Agreement Sample", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1555,7 +1670,7 @@ private fun PropertyHeroMediaGallery(
                 Icon(
                     imageVector = if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "Save",
-                    tint = if (isSaved) Color(0xFFEC4899) else Color(0xFF64748B),
+                    tint = if (isSaved) Color(0xFFECFDF5) else Color(0xFF64748B),
                     modifier = Modifier.size(18.dp)
                 )
             }

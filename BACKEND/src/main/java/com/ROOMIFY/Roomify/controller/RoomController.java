@@ -687,6 +687,24 @@ public class RoomController {
         }
     }
 
+    @PostMapping("/{id}/track")
+    public ResponseEntity<ApiResponse<Void>> trackEvent(
+            @PathVariable Long id,
+            @RequestParam String event) {
+        try {
+            Room room = repo.findById(id).orElse(null);
+            if (room != null) {
+                Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+                String actor = (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) ? auth.getName() : "ANONYMOUS";
+                auditService.log("ROOM_ENGAGEMENT_" + event.toUpperCase(), "Room", id.toString(), "Action: " + event + " by " + actor + " for property owner: " + room.getPostedBy());
+            }
+            return ResponseEntity.ok(new ApiResponse<>(true, null, "Tracked " + event));
+        } catch (Exception e) {
+            return ResponseEntity.ok(new ApiResponse<>(true, null, "Event tracking non-blocking"));
+        }
+    }
+
+
     // Get all rooms - ROLE-BASED LISTING FOR EXPLORE/MAP
     @GetMapping
     @Transactional(readOnly = true)
