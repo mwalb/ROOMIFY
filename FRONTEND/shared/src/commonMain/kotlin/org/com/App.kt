@@ -58,6 +58,7 @@ import org.com.ui.ProfileScreen
 import com.mohamedrejeb.calf.io.readByteArray
 import org.com.ui.PropertyDetailsScreen
 import org.com.ui.BookingScreen
+import org.com.ui.ViewingRequestScreen
 import org.com.ui.ChatScreen
 import org.com.ui.DalaliDashboardScreen
 import com.mohamedrejeb.calf.core.LocalPlatformContext
@@ -700,6 +701,12 @@ fun App() {
                                         currentRoute = "booking"
                                     }
                                 },
+                                onRequestViewing = { room ->
+                                    withAuth("viewing_request") {
+                                        pendingRoom = room
+                                        currentRoute = "viewing_request"
+                                    }
+                                },
                                 onMessageOwner = { room ->
                                     withAuth("chat") {
                                         pendingRoom = room
@@ -967,6 +974,24 @@ fun App() {
                                     response?.message ?: "Failed to send booking request"
                                 }
                             }
+                        )
+                    }
+
+                    activeRoute == "viewing_request" && pendingRoom != null && authState is AuthState.Authenticated -> {
+                        val auth = authState as AuthState.Authenticated
+                        ViewingRequestScreen(
+                            room = pendingRoom!!,
+                            onBack = { currentRoute = "details" },
+                            onSubmitViewingRequest = { request ->
+                                val response = RoomifyApi.createBooking(request.copy(userId = auth.user.id))
+                                if (response.success && response.data != null) {
+                                    loadTenantBookings()
+                                    null
+                                } else {
+                                    response.message ?: "Failed to submit viewing request"
+                                }
+                            },
+                            onViewMyRequests = { currentRoute = "my_bookings" }
                         )
                     }
 
