@@ -301,6 +301,71 @@ class PropertyPostingWizardTest {
     }
 
     @Test
+    fun testMultiCategorySelectionAndPerCategoryConfiguration() {
+        val vm = createViewModel()
+        vm.onPostModeChange(org.com.ui.PostMode.BUILDING)
+
+        // Single Room is selected by default on mode change; add Self-Contained and Apartment
+        vm.toggleBuildingCategory("Self-Contained")
+        vm.toggleBuildingCategory("Apartment")
+
+        val selected = vm.uiState.value.selectedBuildingCategories
+        assertTrue(selected.contains("Single Room"))
+        assertTrue(selected.contains("Self-Contained"))
+        assertTrue(selected.contains("Apartment"))
+
+        // Update counts and rents per category
+        vm.updateBuildingCategoryConfig("Single Room", unitCount = 8, monthlyRent = 120000.0)
+        vm.updateBuildingCategoryConfig("Self-Contained", unitCount = 4, monthlyRent = 250000.0)
+        vm.updateBuildingCategoryConfig("Apartment", unitCount = 2, monthlyRent = 450000.0)
+
+        val configs = vm.uiState.value.buildingCategoryConfigs
+        assertEquals(8, configs["Single Room"]?.unitCount)
+        assertEquals(120000.0, configs["Single Room"]?.monthlyRent)
+        assertEquals(4, configs["Self-Contained"]?.unitCount)
+        assertEquals(250000.0, configs["Self-Contained"]?.monthlyRent)
+        assertEquals(2, configs["Apartment"]?.unitCount)
+        assertEquals(450000.0, configs["Apartment"]?.monthlyRent)
+
+        // Verify generated units in Step 3/4 (14 total units)
+        val generated = vm.uiState.value.generatedUnits
+        assertEquals(14, generated.size)
+        assertEquals(8, generated.count { it.category == "Single Room" })
+        assertEquals(4, generated.count { it.category == "Self-Contained" })
+        assertEquals(2, generated.count { it.category == "Apartment" })
+
+        // Remove Self-Contained category without corrupting others
+        vm.removeBuildingCategory("Self-Contained")
+        assertFalse(vm.uiState.value.selectedBuildingCategories.contains("Self-Contained"))
+        val remainingUnits = vm.uiState.value.generatedUnits
+        assertEquals(10, remainingUnits.size)
+        assertEquals(8, remainingUnits.count { it.category == "Single Room" })
+        assertEquals(2, remainingUnits.count { it.category == "Apartment" })
+        assertEquals(0, remainingUnits.count { it.category == "Self-Contained" })
+    }
+
+    @Test
+    fun testBuildingModeStep1Validation() {
+        val vm = createViewModel()
+        vm.onPostModeChange(org.com.ui.PostMode.BUILDING)
+        vm.onOwnerAuthorizedChange(false)
+
+        // No selected category should fail validation
+        vm.removeBuildingCategory("Single Room")
+        assertFalse(vm.validateStep1())
+
+        // Add category but 0 rent should fail
+        vm.toggleBuildingCategory("Apartment")
+        vm.updateBuildingCategoryConfig("Apartment", unitCount = 2, monthlyRent = 0.0)
+        assertFalse(vm.validateStep1())
+
+        // Valid category, count, rent and authorization passes
+        vm.updateBuildingCategoryConfig("Apartment", unitCount = 2, monthlyRent = 350000.0)
+        vm.onOwnerAuthorizedChange(true)
+        assertTrue(vm.validateStep1())
+    }
+
+    @Test
     fun testApiExceptionParsingAndStatePreservation() {
         val vm = createViewModel()
         vm.onPriceChange("300000")

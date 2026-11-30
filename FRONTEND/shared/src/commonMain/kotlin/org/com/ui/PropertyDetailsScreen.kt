@@ -409,13 +409,10 @@ fun PropertyDetailsScreen(
                             // 3. Rent Amount & Rental Terms
                             RentAndAvailabilityCard(room = room)
 
-                            // 4. Availability Status & Date
-                            AvailabilityInfoCard(room = room)
-
-                            // 5. Key Features & Amenities
+                            // 4. Key Features & Amenities
                             PropertySpecsCard(room = room, strings = strings)
 
-                            // 6. Description
+                            // 5. Description
                             PropertyDescriptionCard(description = room.description, strings = strings)
 
                             // Bulky Building Directory
@@ -431,6 +428,10 @@ fun PropertyDetailsScreen(
                                     units = allBuildingUnits,
                                     isOwnerView = isOwnerView,
                                     onViewUnit = { onViewProperty(it) },
+                                    onRequestViewingUnit = { targetUnit ->
+                                        if (currentUser == null) onLoginRequired()
+                                        else onRequestViewing(targetUnit)
+                                    },
                                     onBookUnit = { targetUnit ->
                                         if (currentUser == null) onLoginRequired()
                                         else onBookNow(targetUnit)
@@ -571,21 +572,18 @@ fun PropertyDetailsScreen(
                             // 3. Rent & Terms
                             RentAndAvailabilityCard(room = room)
 
-                            // 4. Availability Status & Date
-                            AvailabilityInfoCard(room = room)
-
-                            // 5. Specs & Amenities
+                            // 4. Specs & Amenities
                             PropertySpecsCard(room = room, strings = strings)
 
-                            // 6. Description
+                            // 5. Description
                             PropertyDescriptionCard(description = room.description, strings = strings)
 
-                            // 7. Clean Host Card
+                            // 6. Clean Host Card
                             if (!isOwnerView) {
                                 LandlordInfoCard(room = room)
                             }
 
-                            // 8. Compact Actions & Tools
+                            // 7. Compact Actions & Tools
                             if (isOwnerView) {
                                 SectionTitleDetails("Listing Management")
                                 OwnerManagementGrid(
@@ -641,6 +639,10 @@ fun PropertyDetailsScreen(
                                     units = allBuildingUnits,
                                     isOwnerView = isOwnerView,
                                     onViewUnit = { onViewProperty(it) },
+                                    onRequestViewingUnit = { targetUnit ->
+                                        if (currentUser == null) onLoginRequired()
+                                        else onRequestViewing(targetUnit)
+                                    },
                                     onBookUnit = { targetUnit ->
                                         if (currentUser == null) onLoginRequired()
                                         else onBookNow(targetUnit)
@@ -1774,49 +1776,166 @@ private fun BuildingInventoryList(
     units: List<Room>,
     isOwnerView: Boolean,
     onViewUnit: (Room) -> Unit,
+    onRequestViewingUnit: (Room) -> Unit,
     onBookUnit: (Room) -> Unit
 ) {
+    var selectedStatusFilter by remember { mutableStateOf("ALL") }
+
+    val filteredUnits = remember(units, selectedStatusFilter) {
+        units.filter { unit ->
+            when (selectedStatusFilter) {
+                "AVAILABLE" -> unit.isAvailable
+                "RENTED" -> !unit.isAvailable
+                else -> true
+            }
+        }
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = Color(0xFFF8FAFC),
         border = BorderStroke(1.dp, Color(0xFFE2E8F0))
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("BUILDING DIRECTORY (${units.size} UNITS)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 0.6.sp)
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("BUILDING DIRECTORY (${units.size} UNITS)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B), letterSpacing = 0.6.sp)
+                Text("${units.count { it.isAvailable }} Available", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SuccessColor)
+            }
 
-            units.forEach { unit ->
-                val isSelected = unit.id == currentRoomId
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onViewUnit(unit) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) Color(0xFFEEF2FF) else Color.White,
-                    border = BorderStroke(1.dp, if (isSelected) PrimaryColor else Color(0xFFE2E8F0))
+            if (units.size > 2) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = unit.title ?: "Unit ${unit.unitNumber}",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = Color(0xFF0F172A)
-                            )
-                            Text(
-                                text = "${unit.formattedPrice} / mo • ${if (unit.isAvailable) "Available" else "Rented"}",
-                                fontSize = 11.5.sp,
-                                color = if (unit.isAvailable) SuccessColor else Color(0xFFDC2626)
-                            )
-                        }
+                    listOf("ALL" to "All", "AVAILABLE" to "Available", "RENTED" to "Rented").forEach { (key, label) ->
+                        val isSelected = selectedStatusFilter == key
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { selectedStatusFilter = key },
+                            label = { Text(label, fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PrimaryColor,
+                                selectedLabelColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    }
+                }
+            }
 
-                        if (!isSelected && unit.isAvailable) {
-                            TextButton(onClick = { onBookUnit(unit) }) {
-                                Text("Book", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
+            if (units.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No individual room records listed for this property yet.", fontSize = 13.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                }
+            } else if (filteredUnits.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No rooms match the selected filter.", fontSize = 13.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    filteredUnits.forEach { unit ->
+                        val isSelected = unit.id == currentRoomId
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onViewUnit(unit) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) Color(0xFFEEF2FF) else Color.White,
+                            border = BorderStroke(1.dp, if (isSelected) PrimaryColor else Color(0xFFE2E8F0))
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(
+                                                text = unit.title ?: "Unit ${unit.unitNumber}",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp,
+                                                color = Color(0xFF0F172A)
+                                            )
+                                            Surface(
+                                                color = PrimaryColor.copy(alpha = 0.08f),
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = unit.effectiveCategory,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = PrimaryColor
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = "${unit.formattedPrice} / month",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = PrimaryColor
+                                        )
+                                    }
+
+                                    Surface(
+                                        color = if (unit.isAvailable) Color(0xFFDCFCE7) else Color(0xFFFEF2F2),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (unit.isAvailable) "Available" else "Rented",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (unit.isAvailable) Color(0xFF16A34A) else Color(0xFFDC2626)
+                                        )
+                                    }
+                                }
+
+                                if (!isOwnerView) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { onRequestViewingUnit(unit) },
+                                            modifier = Modifier.weight(1f).height(36.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, PrimaryColor)
+                                        ) {
+                                            Icon(Icons.Default.Visibility, null, modifier = Modifier.size(14.dp), tint = PrimaryColor)
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PrimaryColor)
+                                        }
+
+                                        if (unit.isAvailable) {
+                                            Button(
+                                                onClick = { onBookUnit(unit) },
+                                                modifier = Modifier.weight(1f).height(36.dp),
+                                                shape = RoundedCornerShape(8.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                                            ) {
+                                                Icon(Icons.Default.EventAvailable, null, modifier = Modifier.size(14.dp), tint = Color.White)
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Book Now", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = Color.White)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

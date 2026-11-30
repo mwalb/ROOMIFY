@@ -18,6 +18,15 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import org.com.model.*
 
+@kotlinx.serialization.Serializable
+data class BroadcastResult(
+    val emailsSentCount: Int = 0,
+    val failedCount: Int = 0,
+    val failedDetails: String? = null,
+    val lastNotifiedTimestamp: String? = null,
+    val status: String? = null
+)
+
 object RoomifyApi {
 
     // ============================================================
@@ -638,7 +647,7 @@ object RoomifyApi {
         }
     }
 
-    suspend fun broadcastOwnerAlert(ownerId: Long, title: String, message: String): ApiResponse<Unit> {
+    suspend fun broadcastOwnerAlert(ownerId: Long, title: String, message: String): ApiResponse<BroadcastResult> {
         return try {
             ApiClient.post("notifications/owner/$ownerId/broadcast?title=$title&message=$message", Unit)
         } catch (e: Exception) {

@@ -74,6 +74,12 @@ data class RoomTemplate(
     val area: String = ""
 )
 
+data class BuildingCategoryConfig(
+    val category: String = "Single Room",
+    val unitCount: Int = 1,
+    val monthlyRent: Double = 180000.0
+)
+
 data class PropertyFormState(
     val currentStep: Int = 1,
     val postMode: PostMode = PostMode.SINGLE,
@@ -177,6 +183,8 @@ data class PropertyFormState(
     val successMessage: String? = null,
 
     // Building Mode & Individual Unit Management
+    val selectedBuildingCategories: Set<String> = emptySet(),
+    val buildingCategoryConfigs: Map<String, BuildingCategoryConfig> = emptyMap(),
     val numFloors: String = "1",
     val floorConfigs: List<FloorConfig> = listOf(FloorConfig(floorNumber = 1, numRooms = 10, startRoomNumber = 101)),
     val roomTemplates: List<RoomTemplate> = listOf(
@@ -267,6 +275,9 @@ fun PostRoom(
 
     // Wizard-specific actions
     onCategorySelected: (String) -> Unit = onPropertyTypeChange,
+    onToggleBuildingCategory: (String) -> Unit = {},
+    onUpdateBuildingCategoryConfig: (String, Int?, Double?) -> Unit = { _, _, _ -> },
+    onRemoveBuildingCategory: (String) -> Unit = {},
     onRegionSelected: (String) -> Unit = {},
     onDistrictSelected: (String) -> Unit = {},
     onMtaaSelected: (String) -> Unit = {},
@@ -425,6 +436,9 @@ fun PostRoom(
                         onPostModeChange = onPostModeChange,
                         onPropertyNameChange = onPropertyNameChange,
                         onCategorySelected = onCategorySelected,
+                        onToggleBuildingCategory = onToggleBuildingCategory,
+                        onUpdateBuildingCategoryConfig = onUpdateBuildingCategoryConfig,
+                        onRemoveBuildingCategory = onRemoveBuildingCategory,
                         onPriceChange = onPriceChange,
                         onAdvanceMonthsSelected = onAdvanceMonthsSelected,
                         onCustomAdvanceMonthsChange = onCustomAdvanceMonthsChange,
@@ -689,6 +703,9 @@ private fun Step1BasicInfo(
     onPostModeChange: (PostMode) -> Unit,
     onPropertyNameChange: (String) -> Unit,
     onCategorySelected: (String) -> Unit,
+    onToggleBuildingCategory: (String) -> Unit,
+    onUpdateBuildingCategoryConfig: (String, Int?, Double?) -> Unit,
+    onRemoveBuildingCategory: (String) -> Unit,
     onPriceChange: (String) -> Unit,
     onAdvanceMonthsSelected: (Int) -> Unit,
     onCustomAdvanceMonthsChange: (String) -> Unit,
@@ -697,11 +714,14 @@ private fun Step1BasicInfo(
     onTitleChange: (String) -> Unit,
     onOwnerAuthorizedChanged: (Boolean) -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
+    val isSwahili = strings.language == "Swahili"
+
     Column(modifier = Modifier.fillMaxWidth()) {
         // 1. LISTING MODE SELECTION: SINGLE UNIT VS BUILDING / COMPLEX
         SectionTitle(
-            title = "Unatangaza Nini? (What are you listing?)",
-            subtitle = "Chagua kama unatangaza chumba/nyumba moja au jengo/ghorofa zima lenye vyumba vingi",
+            title = if (isSwahili) "Aina ya Tangazo" else "Listing Type",
+            subtitle = if (isSwahili) "Chagua kama unatangaza chumba/nyumba moja au jengo/complex lenye vyumba vingi" else "Select whether you are listing a single unit or an entire building/complex",
             icon = Icons.Rounded.HomeWork
         )
 
@@ -716,9 +736,9 @@ private fun Step1BasicInfo(
             Surface(
                 onClick = { onPostModeChange(PostMode.SINGLE) },
                 shape = RoundedCornerShape(14.dp),
-                color = if (isSingle) PrimaryNavy else Color(0xFFF8FAFC),
-                border = BorderStroke(1.5.dp, if (isSingle) PrimaryNavy else BorderMuted),
-                modifier = Modifier.weight(1f).height(110.dp)
+                color = if (isSingle) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
+                border = BorderStroke(if (isSingle) 1.5.dp else 1.dp, if (isSingle) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(100.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -732,25 +752,25 @@ private fun Step1BasicInfo(
                         Icon(
                             Icons.Rounded.Bed,
                             null,
-                            tint = if (isSingle) AccentGold else PrimaryNavy,
+                            tint = PrimaryNavy,
                             modifier = Modifier.size(24.dp)
                         )
                         if (isSingle) {
-                            Icon(Icons.Rounded.CheckCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.CheckCircle, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
                         }
                     }
 
                     Column {
                         Text(
-                            text = "Single Unit",
+                            text = if (isSwahili) "Chumba / Nyumba Moja" else "Single Unit",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = if (isSingle) Color.White else TextDark
+                            color = TextDark
                         )
                         Text(
-                            text = "Chumba kimoja, fleti au nyumba inayojitegemea",
+                            text = if (isSwahili) "Chumba kimoja, fleti au nyumba moja" else "One room, apartment or single house",
                             fontSize = 11.sp,
-                            color = if (isSingle) Color.White.copy(alpha = 0.8f) else TextMuted,
+                            color = TextMuted,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -763,9 +783,9 @@ private fun Step1BasicInfo(
             Surface(
                 onClick = { onPostModeChange(PostMode.BUILDING) },
                 shape = RoundedCornerShape(14.dp),
-                color = if (isBuilding) PrimaryNavy else Color(0xFFF8FAFC),
-                border = BorderStroke(1.5.dp, if (isBuilding) PrimaryNavy else BorderMuted),
-                modifier = Modifier.weight(1f).height(110.dp)
+                color = if (isBuilding) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
+                border = BorderStroke(if (isBuilding) 1.5.dp else 1.dp, if (isBuilding) PrimaryNavy else BorderMuted),
+                modifier = Modifier.weight(1f).height(100.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -779,25 +799,25 @@ private fun Step1BasicInfo(
                         Icon(
                             Icons.Rounded.Apartment,
                             null,
-                            tint = if (isBuilding) AccentGold else PrimaryNavy,
+                            tint = PrimaryNavy,
                             modifier = Modifier.size(24.dp)
                         )
                         if (isBuilding) {
-                            Icon(Icons.Rounded.CheckCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.CheckCircle, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
                         }
                     }
 
                     Column {
                         Text(
-                            text = "Building / Complex",
+                            text = if (isSwahili) "Jengo / Complex" else "Building / Complex",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
-                            color = if (isBuilding) Color.White else TextDark
+                            color = TextDark
                         )
                         Text(
-                            text = "Ghorofa au jengo lenye vyumba au fleti nyingi",
+                            text = if (isSwahili) "Jengo lenye vyumba au aina mbalimbali za kupangisha" else "Building with multiple rental units or categories",
                             fontSize = 11.sp,
-                            color = if (isBuilding) Color.White.copy(alpha = 0.8f) else TextMuted,
+                            color = TextMuted,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -808,11 +828,11 @@ private fun Step1BasicInfo(
 
         Spacer(Modifier.height(28.dp))
 
-        // 2. CATEGORY SELECTION / PROPERTY NAME
+        // 2. CATEGORY SELECTION & CONFIGURATION
         if (state.postMode == PostMode.SINGLE) {
             SectionTitle(
-                title = "Aina ya Chumba / Nyumba (Category)",
-                subtitle = "Chagua aina inayoelezea vizuri mali unayopangisha",
+                title = if (isSwahili) "Aina ya Nyumba" else "Property Category",
+                subtitle = if (isSwahili) "Chagua aina inayofaa kwa chumba au nyumba hii" else "Select the category that best describes your property",
                 icon = Icons.Rounded.Category
             )
 
@@ -845,10 +865,10 @@ private fun Step1BasicInfo(
                 ValidationErrorText(state.step1Errors["category"]!!)
             }
         } else {
-            // Building mode fields
+            // Building Mode Category Configuration
             SectionTitle(
-                title = "Jina la Jengo au Complex (Building Name)",
-                subtitle = "Weka jina rasmi la jengo (mfano: Sinza Heights, Mlimani Towers)",
+                title = if (isSwahili) "Jina & Aina za Vyumba Jengoni" else "Building Name & Unit Categories",
+                subtitle = if (isSwahili) "Ingiza jina la jengo na uchague aina zote za vyumba zilizopo" else "Enter the building name and select all unit categories present",
                 icon = Icons.Rounded.Domain
             )
 
@@ -857,8 +877,8 @@ private fun Step1BasicInfo(
             OutlinedTextField(
                 value = state.propertyName,
                 onValueChange = onPropertyNameChange,
-                label = { Text("Jina la Jengo (Building Name)") },
-                placeholder = { Text("Mfano: Kinondoni Park Apartments") },
+                label = { Text(if (isSwahili) "Jina la Jengo au Complex" else "Building / Complex Name") },
+                placeholder = { Text(if (isSwahili) "Mfano: Kinondoni Park Apartments" else "e.g. Kinondoni Park Apartments") },
                 isError = state.showValidationErrors && state.step1Errors.containsKey("propertyName"),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -870,70 +890,210 @@ private fun Step1BasicInfo(
 
             Spacer(Modifier.height(16.dp))
 
+            Surface(
+                color = Color(0xFFF8FAFC),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, BorderMuted),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Info, null, tint = PrimaryNavy, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = if (isSwahili) "Jengo moja linaweza kuwa na aina kadhaa za vyumba kwa wakati mmoja (mfano: Single Room na Self-Contained)." else "One building or complex can contain multiple rental categories simultaneously.",
+                        fontSize = 12.sp,
+                        color = TextDark,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+
             Text(
-                text = "Aina ya Vyumba Vilivyomo (Primary Unit Category):",
+                text = if (isSwahili) "Chagua Aina za Vyumba (Multi-Select Categories):" else "Select Unit Categories (Multi-Select):",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextDark
             )
             Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(categoryList) { item ->
-                    val isSelected = state.category == item.title
+
+            // Multi-select Category Pills
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categoryList.forEach { item ->
+                    val isSelected = item.title in state.selectedBuildingCategories
+                    val localizedTitle = when (item.title) {
+                        "Single Room" -> strings.singleRoom
+                        "Self-Contained" -> strings.selfContained
+                        "Room & Sitting Room" -> if (isSwahili) "Sebule na Chumba" else "Room & Sitting Room"
+                        "Apartment" -> strings.apartment
+                        "House" -> strings.house
+                        "Office / Frame" -> strings.officeFrame
+                        else -> item.title
+                    }
+
                     FilterChip(
                         selected = isSelected,
-                        onClick = { onCategorySelected(item.title) },
-                        label = { Text(item.title, fontSize = 12.sp) },
-                        leadingIcon = { Icon(item.icon, null, modifier = Modifier.size(16.dp)) },
+                        onClick = { onToggleBuildingCategory(item.title) },
+                        label = { Text(localizedTitle, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
+                        leadingIcon = {
+                            Icon(
+                                if (isSelected) Icons.Rounded.CheckCircle else item.icon,
+                                null,
+                                tint = if (isSelected) PrimaryNavy else TextMuted,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFFEEF2FF),
+                            selectedLabelColor = PrimaryNavy,
+                            containerColor = Color(0xFFFFFFFF),
+                            labelColor = TextDark
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSelected,
+                            borderColor = BorderMuted,
+                            selectedBorderColor = PrimaryNavy,
+                            borderWidth = 1.dp,
+                            selectedBorderWidth = 1.5.dp
+                        ),
                         shape = RoundedCornerShape(10.dp)
                     )
+                }
+            }
+
+            if (state.showValidationErrors && state.step1Errors.containsKey("buildingCategories")) {
+                ValidationErrorText(state.step1Errors["buildingCategories"]!!)
+            }
+
+            // Per-Category Configuration Cards
+            if (state.selectedBuildingCategories.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = if (isSwahili) "Mpangilio wa Vyumba Kulingana na Aina:" else "Unit Counts & Rents by Category:",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextDark
+                )
+                Spacer(Modifier.height(8.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    state.selectedBuildingCategories.forEach { catName ->
+                        val config = state.buildingCategoryConfigs[catName] ?: BuildingCategoryConfig(category = catName)
+                        val catDisplay = categoryList.find { it.title == catName }
+                        val localizedCatTitle = when (catName) {
+                            "Single Room" -> strings.singleRoom
+                            "Self-Contained" -> strings.selfContained
+                            "Room & Sitting Room" -> if (isSwahili) "Sebule na Chumba" else "Room & Sitting Room"
+                            "Apartment" -> strings.apartment
+                            "House" -> strings.house
+                            "Office / Frame" -> strings.officeFrame
+                            else -> catName
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF8FAFC),
+                            border = BorderStroke(1.dp, BorderMuted),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(catDisplay?.icon ?: Icons.Rounded.Category, null, tint = PrimaryNavy, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(localizedCatTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextDark)
+                                    }
+                                    IconButton(
+                                        onClick = { onRemoveBuildingCategory(catName) },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Delete, "Remove", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                                    }
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = if (config.unitCount > 0) config.unitCount.toString() else "",
+                                        onValueChange = { input ->
+                                            val count = input.filter { it.isDigit() }.toIntOrNull() ?: 0
+                                            onUpdateBuildingCategoryConfig(catName, count, null)
+                                        },
+                                        label = { Text(if (isSwahili) "Idadi ya Vyumba" else "Unit Count") },
+                                        placeholder = { Text("1") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(0.4f)
+                                    )
+
+                                    OutlinedTextField(
+                                        value = if (config.monthlyRent > 0) config.monthlyRent.toLong().toString() else "",
+                                        onValueChange = { input ->
+                                            val rent = input.filter { it.isDigit() }.toDoubleOrNull() ?: 0.0
+                                            onUpdateBuildingCategoryConfig(catName, null, rent)
+                                        },
+                                        label = { Text(if (isSwahili) "Kodi / Mwezi (TZS)" else "Monthly Rent (TZS)") },
+                                        placeholder = { Text("180000") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(0.6f)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
 
         Spacer(Modifier.height(28.dp))
 
-        // 3. RENTAL INFORMATION (KODI YA MWEZI & ADVANCE)
+        // 3. RENTAL INFORMATION & CALCULATIONS
         SectionTitle(
-            title = "Kodi ya Mwezi & Advance (Monthly Rent)",
-            subtitle = "Weka kodi ya mwezi kwa TZS na miezi inayotakiwa mbele",
+            title = if (isSwahili) "Kodi & Muda wa Advance" else "Rent & Advance Duration",
+            subtitle = if (isSwahili) "Weka maelezo ya kodi na miezi ya advance inayotakiwa" else "Specify rental payment terms and required advance months",
             icon = Icons.Rounded.Payments
         )
 
         Spacer(Modifier.height(12.dp))
 
-        OutlinedTextField(
-            value = state.price,
-            onValueChange = onPriceChange,
-            label = { Text(if (state.postMode == PostMode.BUILDING) "Kodi ya Kawaida ya Mwezi (Default Monthly Rent in TZS)" else "Monthly Rent (TZS)") },
-            placeholder = { Text("Mfano: 150000, 250000, 500000...") },
-            leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            isError = state.showValidationErrors && state.step1Errors.containsKey("price"),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        val numericPrice = state.price.toDoubleOrNull() ?: 0.0
-        if (numericPrice > 0) {
-            Spacer(Modifier.height(6.dp))
-            val formatted = numericPrice.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
-            Text(
-                text = "Kodi: $formatted TZS / mwezi",
-                color = SuccessGreen,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
+        if (state.postMode == PostMode.SINGLE) {
+            OutlinedTextField(
+                value = state.price,
+                onValueChange = onPriceChange,
+                label = { Text(if (isSwahili) "Kodi ya Mwezi (TZS)" else "Monthly Rent (TZS)") },
+                placeholder = { Text("150000, 250000...") },
+                leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                isError = state.showValidationErrors && state.step1Errors.containsKey("price"),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
             )
-        }
 
-        if (state.showValidationErrors && state.step1Errors.containsKey("price")) {
-            ValidationErrorText(state.step1Errors["price"]!!)
+            if (state.showValidationErrors && state.step1Errors.containsKey("price")) {
+                ValidationErrorText(state.step1Errors["price"]!!)
+            }
         }
 
         Spacer(Modifier.height(16.dp))
 
         Text(
-            text = "Muda wa Advance (Advance Duration):",
+            text = if (isSwahili) "Muda wa Advance (Miezi):" else "Advance Duration (Months):",
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = TextDark
@@ -943,19 +1103,26 @@ private fun Step1BasicInfo(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf(1 to "Mwezi 1", 3 to "Miezi 3", 6 to "Miezi 6", 12 to "Miezi 12").forEach { (months, label) ->
+            val advanceOptions = listOf(
+                1 to (if (isSwahili) "Mwezi 1" else "1 Month"),
+                3 to (if (isSwahili) "Miezi 3" else "3 Months"),
+                6 to (if (isSwahili) "Miezi 6" else "6 Months"),
+                12 to (if (isSwahili) "Miezi 12" else "12 Months")
+            )
+
+            advanceOptions.forEach { (months, labelStr) ->
                 val isSelected = !state.isCustomAdvance && state.advanceMonths == months
                 Surface(
                     onClick = { onAdvanceMonthsSelected(months) },
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) PrimaryNavy else Color(0xFFF1F5F9),
-                    border = BorderStroke(1.5.dp, if (isSelected) PrimaryNavy else BorderMuted),
+                    color = if (isSelected) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
+                    border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) PrimaryNavy else BorderMuted),
                     modifier = Modifier.weight(1f).height(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = label,
-                            color = if (isSelected) Color.White else TextDark,
+                            text = labelStr,
+                            color = if (isSelected) PrimaryNavy else TextDark,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                         )
@@ -963,19 +1130,19 @@ private fun Step1BasicInfo(
                 }
             }
 
-            // Custom Advance Pill
+            // Custom Advance Option
             val isCustomSelected = state.isCustomAdvance
             Surface(
                 onClick = { onCustomAdvanceMonthsChange(state.customAdvanceMonths.ifBlank { "2" }) },
                 shape = RoundedCornerShape(10.dp),
-                color = if (isCustomSelected) PrimaryNavy else Color(0xFFF1F5F9),
-                border = BorderStroke(1.5.dp, if (isCustomSelected) PrimaryNavy else BorderMuted),
+                color = if (isCustomSelected) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
+                border = BorderStroke(if (isCustomSelected) 1.5.dp else 1.dp, if (isCustomSelected) PrimaryNavy else BorderMuted),
                 modifier = Modifier.weight(1f).height(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = "Custom",
-                        color = if (isCustomSelected) Color.White else TextDark,
+                        text = if (isSwahili) "Nyingine" else "Custom",
+                        color = if (isCustomSelected) PrimaryNavy else TextDark,
                         fontSize = 12.sp,
                         fontWeight = if (isCustomSelected) FontWeight.Bold else FontWeight.Medium
                     )
@@ -988,8 +1155,8 @@ private fun Step1BasicInfo(
                 OutlinedTextField(
                     value = state.customAdvanceMonths,
                     onValueChange = onCustomAdvanceMonthsChange,
-                    label = { Text("Weka Idadi ya Miezi ya Advance (Custom Months)") },
-                    placeholder = { Text("Mfano: 2, 4, 18, 24...") },
+                    label = { Text(if (isSwahili) "Idadi ya Miezi ya Advance" else "Custom Advance Months") },
+                    placeholder = { Text("2, 4, 18...") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -997,12 +1164,94 @@ private fun Step1BasicInfo(
             }
         }
 
+        // Live Total Upfront Rent Card
+        Spacer(Modifier.height(14.dp))
+        val advanceMonthsCount = state.advanceMonths.coerceAtLeast(1)
+        if (state.postMode == PostMode.SINGLE) {
+            val singleRent = state.price.toDoubleOrNull() ?: 0.0
+            if (singleRent > 0) {
+                val totalUpfront = singleRent * advanceMonthsCount
+                val formattedUpfront = totalUpfront.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
+                val formattedMonthly = singleRent.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
+                Surface(
+                    color = Color(0xFFECFDF5),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = if (isSwahili) "Jumla ya Kodi ya Awali (Total Upfront Rent)" else "Total Upfront Rent",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF065F46)
+                            )
+                            Text(
+                                text = "$formattedMonthly TZS × $advanceMonthsCount ${if (advanceMonthsCount == 1) (if (isSwahili) "mwezi" else "month") else (if (isSwahili) "miezi" else "months")}",
+                                fontSize = 12.sp,
+                                color = Color(0xFF047857)
+                            )
+                        }
+                        Text(
+                            text = "$formattedUpfront TZS",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF047857)
+                        )
+                    }
+                }
+            }
+        } else {
+            val totalUnitsCount = state.selectedBuildingCategories.sumOf { state.buildingCategoryConfigs[it]?.unitCount ?: 0 }
+            val totalMonthlyBuildingRent = state.selectedBuildingCategories.sumOf { cat ->
+                val cfg = state.buildingCategoryConfigs[cat] ?: BuildingCategoryConfig()
+                cfg.unitCount * cfg.monthlyRent
+            }
+            if (totalUnitsCount > 0 && totalMonthlyBuildingRent > 0) {
+                val totalUpfrontBuilding = totalMonthlyBuildingRent * advanceMonthsCount
+                val formattedMonthlyBuilding = totalMonthlyBuildingRent.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
+                val formattedUpfrontBuilding = totalUpfrontBuilding.toLong().toString().reversed().chunked(3).joinToString(",").reversed()
+
+                Surface(
+                    color = Color(0xFFEEF2FF),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, PrimaryNavy.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = if (isSwahili) "Kodi ya Jengo zima ($totalUnitsCount Vyumba)" else "Combined Building Monthly Rent ($totalUnitsCount Units)",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryNavy
+                            )
+                            Text(
+                                text = "$formattedMonthlyBuilding TZS / mwezi (Upfront: $formattedUpfrontBuilding TZS)",
+                                fontSize = 12.sp,
+                                color = TextDark
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(28.dp))
 
-        // 4. DALALI VIEWING FEE
+        // 4. VIEWING FEE CONTROLS
         SectionTitle(
-            title = "Ada ya Kuona Nyumba (Viewing Fee)",
-            subtitle = "Je, mpangaji anapaswa kulipa ada ya kuonyeshwa nyumba?",
+            title = if (isSwahili) "Ada ya Kuona Nyumba" else "Viewing Fee",
+            subtitle = if (isSwahili) "Chagua kama kuna ada ya mteja kuonyeshwa nyumba au ni bure" else "Choose whether a viewing fee applies or if viewing is free",
             icon = Icons.Rounded.MonetizationOn
         )
 
@@ -1012,11 +1261,12 @@ private fun Step1BasicInfo(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val isFree = state.hasViewingFee == false
             Surface(
-                onClick = { onHasViewingFeeChanged(true) },
+                onClick = { onHasViewingFeeChanged(false) },
                 shape = RoundedCornerShape(10.dp),
-                color = if (state.hasViewingFee == true) PrimaryNavy else Color(0xFFF1F5F9),
-                border = BorderStroke(1.5.dp, if (state.hasViewingFee == true) PrimaryNavy else BorderMuted),
+                color = if (isFree) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
+                border = BorderStroke(if (isFree) 1.5.dp else 1.dp, if (isFree) PrimaryNavy else BorderMuted),
                 modifier = Modifier.weight(1f).height(46.dp)
             ) {
                 Row(
@@ -1026,24 +1276,25 @@ private fun Step1BasicInfo(
                     Icon(
                         Icons.Rounded.Check,
                         null,
-                        tint = if (state.hasViewingFee == true) Color.White else TextMuted,
+                        tint = PrimaryNavy,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Ndiyo (Inalipiwa)",
-                        color = if (state.hasViewingFee == true) Color.White else TextDark,
+                        text = if (isSwahili) "Hapana — Bure" else "Free",
+                        color = TextDark,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
                     )
                 }
             }
 
+            val isPaid = state.hasViewingFee == true
             Surface(
-                onClick = { onHasViewingFeeChanged(false) },
+                onClick = { onHasViewingFeeChanged(true) },
                 shape = RoundedCornerShape(10.dp),
-                color = if (state.hasViewingFee == false) PrimaryNavy else Color(0xFFF1F5F9),
-                border = BorderStroke(1.5.dp, if (state.hasViewingFee == false) PrimaryNavy else BorderMuted),
+                color = if (isPaid) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
+                border = BorderStroke(if (isPaid) 1.5.dp else 1.dp, if (isPaid) PrimaryNavy else BorderMuted),
                 modifier = Modifier.weight(1f).height(46.dp)
             ) {
                 Row(
@@ -1051,15 +1302,15 @@ private fun Step1BasicInfo(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Rounded.Close,
+                        Icons.Rounded.MonetizationOn,
                         null,
-                        tint = if (state.hasViewingFee == false) Color.White else TextMuted,
+                        tint = PrimaryNavy,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Hapana (Bure / Direct)",
-                        color = if (state.hasViewingFee == false) Color.White else TextDark,
+                        text = if (isSwahili) "Ndiyo — Inalipiwa" else "Paid",
+                        color = TextDark,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp
                     )
@@ -1076,8 +1327,8 @@ private fun Step1BasicInfo(
                 OutlinedTextField(
                     value = state.viewingFee,
                     onValueChange = onViewingFeeChanged,
-                    label = { Text("Viewing Fee (TZS)") },
-                    placeholder = { Text("Mfano: 10000, 15000, 20000...") },
+                    label = { Text(if (isSwahili) "Ada ya Kuona Nyumba (TZS)" else "Viewing Fee (TZS)") },
+                    placeholder = { Text("10000, 15000...") },
                     leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = state.showValidationErrors && state.step1Errors.containsKey("viewingFee"),
@@ -1093,10 +1344,10 @@ private fun Step1BasicInfo(
 
         Spacer(Modifier.height(28.dp))
 
-        // 5. TITLE & AUTHORIZATION DECLARATION
+        // 5. TITLE & OWNER AUTHORIZATION CONFIRMATION
         SectionTitle(
-            title = "Kichwa & Idhini (Title & Declaration)",
-            subtitle = "Kichwa cha tangazo na idhini halali ya kutangaza",
+            title = if (isSwahili) "Kichwa & Idhini ya Mmiliki" else "Title & Owner Authorization",
+            subtitle = if (isSwahili) "Weka kichwa cha tangazo na uthibitishe idhini ya kutangaza" else "Provide listing title and confirm authorization to list",
             icon = Icons.Rounded.VerifiedUser
         )
 
@@ -1105,20 +1356,21 @@ private fun Step1BasicInfo(
         OutlinedTextField(
             value = state.title,
             onValueChange = onTitleChange,
-            label = { Text("Kichwa cha Tangazo (Title - Optional)") },
-            placeholder = { Text("Mfano: ${state.category} Nzuri ya Kisasa...") },
+            label = { Text(if (isSwahili) "Kichwa cha Tangazo (Hiari)" else "Listing Title (Optional)") },
+            placeholder = { Text(if (isSwahili) "Mfano: ${state.category} Nzuri ya Kisasa..." else "e.g. Modern ${state.category} in Sinza...") },
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(Modifier.height(16.dp))
 
+        // Neutral, restrained owner authorization confirmation container
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (state.ownerAuthorized) Color(0xFFF0FDF4) else Color(0xFFFFFBEB),
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFF8FAFC),
             border = BorderStroke(
-                1.5.dp,
-                if (state.ownerAuthorized) SuccessGreen else if (state.showValidationErrors && state.step1Errors.containsKey("ownerAuthorized")) Color(0xFFDC2626) else AccentGold
+                if (state.showValidationErrors && state.step1Errors.containsKey("ownerAuthorized")) 1.5.dp else 1.dp,
+                if (state.showValidationErrors && state.step1Errors.containsKey("ownerAuthorized")) Color(0xFFDC2626) else BorderMuted
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1126,8 +1378,8 @@ private fun Step1BasicInfo(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onOwnerAuthorizedChanged(!state.ownerAuthorized) }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.Top
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(
                     checked = state.ownerAuthorized,
@@ -1135,21 +1387,14 @@ private fun Step1BasicInfo(
                     colors = CheckboxDefaults.colors(checkedColor = PrimaryNavy)
                 )
                 Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Tamko la Idhini ya Mmiliki (Owner Authorization Declaration)",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextDark
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Nathibitisha kuwa nina idhini au ni mmiliki halali wa mali hii kuitangaza na kuipangisha kupitia ROOMIFY.",
-                        fontSize = 12.sp,
-                        color = TextMuted,
-                        lineHeight = 16.sp
-                    )
-                }
+                Text(
+                    text = if (isSwahili) "Ninthibitisha kuwa mimi ni mmiliki au nina idhini halali ya kutangaza mali hii." else "I confirm that I am the owner or authorized representative for this property.",
+                    fontSize = 12.5.sp,
+                    color = TextDark,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 17.sp,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
@@ -2275,53 +2520,60 @@ private fun CategoryCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
+    val localizedTitle = when (item.title) {
+        "Single Room" -> strings.singleRoom
+        "Self-Contained" -> strings.selfContained
+        "Room & Sitting Room" -> if (strings.language == "Swahili") "Sebule na Chumba" else "Room & Sitting Room"
+        "Apartment" -> strings.apartment
+        "House" -> strings.house
+        "Office / Frame" -> strings.officeFrame
+        else -> item.title
+    }
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) PrimaryNavy else Color(0xFFF8FAFC),
+        color = if (isSelected) Color(0xFFEEF2FF) else Color(0xFFFFFFFF),
         border = BorderStroke(1.5.dp, if (isSelected) PrimaryNavy else BorderMuted),
-        modifier = modifier.height(90.dp)
+        modifier = modifier.height(84.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(if (isSelected) PrimaryNavy.copy(alpha = 0.12f) else Color(0xFFF1F5F9), CircleShape),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     item.icon,
                     null,
-                    tint = if (isSelected) AccentGold else PrimaryNavy,
-                    modifier = Modifier.size(22.dp)
+                    tint = PrimaryNavy,
+                    modifier = Modifier.size(20.dp)
                 )
-                if (isSelected) {
-                    Icon(
-                        Icons.Rounded.CheckCircle,
-                        null,
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
             }
 
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = item.title,
+                    text = localizedTitle,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = if (isSelected) Color.White else TextDark,
+                    fontSize = 13.sp,
+                    color = TextDark,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = item.swahiliTitle,
-                    fontSize = 10.sp,
-                    color = if (isSelected) Color.White.copy(alpha = 0.8f) else TextMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            }
+
+            if (isSelected) {
+                Icon(
+                    Icons.Rounded.CheckCircle,
+                    null,
+                    tint = PrimaryNavy,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }

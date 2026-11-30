@@ -1404,6 +1404,7 @@ private fun NotifiedUsersBroadcastTabView(currentUser: User) {
     var broadcastTitle by remember { mutableStateOf("📢 Update from Property Owner") }
     var broadcastMessage by remember { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
+    var lastBroadcastResult by remember { mutableStateOf<org.com.network.BroadcastResult?>(null) }
 
     val scope = rememberCoroutineScope()
 
@@ -1607,11 +1608,19 @@ private fun NotifiedUsersBroadcastTabView(currentUser: User) {
                         scope.launch {
                             try {
                                 val res = org.com.network.RoomifyApi.broadcastOwnerAlert(currentUser.id, broadcastTitle, broadcastMessage)
-                                if (res.success) {
-                                    successMessage = "Broadcast alert successfully sent to all ${notifiedUsers.size} users!"
+                                if (res.success && res.data != null) {
+                                    val bRes = res.data!!
+                                    lastBroadcastResult = bRes
+                                    val formattedTime = org.com.util.formatDateTime(bRes.lastNotifiedTimestamp)
+                                    val msg = when (bRes.status) {
+                                        "SUCCESS" -> "Broadcast sent successfully! Delivered to ${bRes.emailsSentCount} subscribers (Last notified: $formattedTime)."
+                                        "PARTIAL_FAILURE" -> "Partial delivery: ${bRes.emailsSentCount} sent, ${bRes.failedCount} failed (Last notified: $formattedTime)."
+                                        else -> "Broadcast alert processed for ${bRes.emailsSentCount} users."
+                                    }
+                                    successMessage = msg
                                     showBroadcastDialog = false
                                 } else {
-                                    errorMessage = res.message.ifBlank { "Failed to send broadcast" }
+                                    errorMessage = res.message.ifBlank { "Failed to send broadcast alert" }
                                 }
                             } catch (e: Exception) {
                                 errorMessage = e.message ?: "Connection error"

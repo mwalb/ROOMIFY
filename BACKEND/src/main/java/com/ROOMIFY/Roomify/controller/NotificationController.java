@@ -340,11 +340,11 @@ public class NotificationController {
     // BROADCAST ALERT TO ALL NOTIFIED USERS
     @PostMapping("/owner/{ownerId}/broadcast")
     @Transactional
-    public ResponseEntity<ApiResponse<Void>> broadcastToNotifiedUsers(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> broadcastToNotifiedUsers(
             @PathVariable Long ownerId,
             @RequestParam String title,
             @RequestParam String message) {
-        ResponseEntity<ApiResponse<Void>> denied = denyUnlessSelf(ownerId, null);
+        ResponseEntity<ApiResponse<Map<String, Object>>> denied = denyUnlessSelf(ownerId, null);
         if (denied != null) return denied;
         try {
             List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
@@ -352,15 +352,71 @@ public class NotificationController {
             for (Room room : ownerRooms) {
                 List<NotificationSubscription> subs = subscriptionRepository.findByPropertyId(room.getId());
                 for (NotificationSubscription sub : subs) {
-                    userIds.add(sub.getUserId());
+                    if (sub.getUserId() != null) {
+                        userIds.add(sub.getUserId());
+                    }
                 }
             }
 
-            for (Long userId : userIds) {
-                notificationService.sendInAppAndPush(userId, title, message, "OWNER_BROADCAST", ownerId);
+            if (userIds.isEmpty()) {
+                Map<String, Object> emptyResult = new HashMap<>();
+                emptyResult.put("emailsSentCount", 0);
+                emptyResult.put("failedCount", 0);
+                emptyResult.put("failedDetails", "No subscribed users found");
+                emptyResult.put("lastNotifiedTimestamp", java.time.LocalDateTime.now().toString());
+                emptyResult.put("status", "SUCCESS");
+                return ResponseEntity.ok(new ApiResponse<>(true, emptyResult, "No subscribers found to send alerts to."));
             }
 
-            return ResponseEntity.ok(new ApiResponse<>(true, null, "Broadcast alert sent to " + userIds.size() + " notified users!"));
+            List<User> targetUsers = userRepository.findAllById(userIds);
+            int emailsSentCount = 0;
+            int failedCount = 0;
+            List<String> failedDetails = new ArrayList<>();
+
+            for (User user : targetUsers) {
+                // 1. In-app and push notification
+                notificationService.sendInAppAndPush(user.getId(), title, message, "OWNER_BROADCAST", ownerId);
+
+                // 2. Real email sending via EmailService
+                if (user.getEmail() != null && !user.getEmail().isBlank() && user.getEmail().contains("@")) {
+                    String htmlContent = emailService.buildAvailabilityAlertEmail(
+                            user.getName() != null ? user.getName() : "Roomify Member",
+                            title,
+                            0.0,
+                            message
+                    );
+
+                    boolean sent = emailService.sendEmail(
+                            user.getEmail(),
+                            user.getName() != null ? user.getName() : "Roomify User",
+                            "ROOMIFY Alert: " + title,
+                            htmlContent
+                    );
+
+                    if (sent) {
+                        emailsSentCount++;
+                    } else {
+                        failedCount++;
+                        failedDetails.add("Failed to deliver email to subscriber #" + user.getId());
+                    }
+                } else {
+                    failedCount++;
+                    failedDetails.add("User #" + user.getId() + " does not have a valid email address");
+                }
+            }
+
+            String timestamp = java.time.LocalDateTime.now().toString();
+            String overallStatus = (failedCount == 0) ? "SUCCESS" : (emailsSentCount > 0 ? "PARTIAL_FAILURE" : "FAILURE");
+
+            Map<String, Object> resultMap = new HashMap<>();
+            resultMap.put("emailsSentCount", emailsSentCount);
+            resultMap.put("failedCount", failedCount);
+            resultMap.put("failedDetails", failedDetails.isEmpty() ? null : String.join("; ", failedDetails));
+            resultMap.put("lastNotifiedTimestamp", timestamp);
+            resultMap.put("status", overallStatus);
+
+            String statusMessage = "Broadcast alert completed. Sent: " + emailsSentCount + ", Failed: " + failedCount;
+            return ResponseEntity.ok(new ApiResponse<>(true, resultMap, statusMessage));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));

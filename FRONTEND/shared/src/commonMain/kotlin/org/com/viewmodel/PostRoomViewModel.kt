@@ -84,17 +84,34 @@ class PostRoomViewModel(
         val state = _uiState.value
         val errors = mutableMapOf<String, String>()
 
-        if (state.category.isBlank()) {
-            errors["category"] = "Tafadhali chagua aina ya nyumba (Please select a property category)."
+        if (state.postMode == org.com.ui.PostMode.SINGLE) {
+            if (state.category.isBlank()) {
+                errors["category"] = "Tafadhali chagua aina ya nyumba (Please select a property category)."
+            }
+
+            val priceVal = state.price.trim().replace(",", "").toDoubleOrNull()
+            if (priceVal == null || priceVal <= 0) {
+                errors["price"] = "Weka kodi sahihi ya mwezi (Monthly rent must be greater than 0)."
+            }
+        } else {
+            // Building Mode Validation
+            if (state.selectedBuildingCategories.isEmpty()) {
+                errors["buildingCategories"] = "Tafadhali chagua angalau aina moja ya vyumba kwenye jengo."
+            } else {
+                state.selectedBuildingCategories.forEach { cat ->
+                    val config = state.buildingCategoryConfigs[cat]
+                    if (config == null || config.unitCount <= 0) {
+                        errors["buildingCategory_$cat"] = "Weka idadi sahihi ya vyumba vya $cat."
+                    }
+                    if (config == null || config.monthlyRent <= 0) {
+                        errors["buildingCategory_${cat}_rent"] = "Weka kodi sahihi ya $cat."
+                    }
+                }
+            }
         }
 
-        val priceVal = state.price.trim().replace(",", "").toDoubleOrNull()
-        if (priceVal == null || priceVal <= 0) {
-            errors["price"] = "Weka kodi sahihi ya mwezi (Monthly rent must be greater than 0)."
-        }
-
-        if (state.advanceMonths !in listOf(1, 3, 6, 12)) {
-            errors["advanceMonths"] = "Chagua muda sahihi wa advance (1, 3, 6, au 12 miezi)."
+        if (state.advanceMonths !in listOf(1, 3, 6, 12) && (!state.isCustomAdvance || (state.customAdvanceMonths.toIntOrNull() ?: 0) <= 0)) {
+            errors["advanceMonths"] = "Chagua muda sahihi wa advance (1, 3, 6, 12 au custom miezi)."
         }
 
         if (state.hasViewingFee == true) {
@@ -109,6 +126,9 @@ class PostRoomViewModel(
         }
 
         _uiState.value = _uiState.value.copy(step1Errors = errors)
+        if (errors.isEmpty() && state.postMode == org.com.ui.PostMode.BUILDING) {
+            reconcileBuildingUnits()
+        }
         return errors.isEmpty()
     }
 
@@ -836,6 +856,111 @@ class PostRoomViewModel(
 
     fun onPostModeChange(mode: org.com.ui.PostMode) {
         _uiState.value = _uiState.value.copy(postMode = mode)
+        if (mode == org.com.ui.PostMode.BUILDING) {
+            if (_uiState.value.selectedBuildingCategories.isEmpty()) {
+                val initialCat = _uiState.value.category.ifBlank { "Single Room" }
+                val initialPrice = _uiState.value.price.toDoubleOrNull() ?: 180000.0
+                _uiState.value = _uiState.value.copy(
+                    selectedBuildingCategories = setOf(initialCat),
+                    buildingCategoryConfigs = mapOf(initialCat to org.com.ui.BuildingCategoryConfig(category = initialCat, unitCount = 1, monthlyRent = initialPrice))
+                )
+            }
+            reconcileBuildingUnits()
+        }
+    }
+
+    fun toggleBuildingCategory(categoryName: String) {
+        val currentSelected = _uiState.value.selectedBuildingCategories
+        val currentConfigs = _uiState.value.buildingCategoryConfigs.toMutableMap()
+
+        val updatedSelected = if (categoryName in currentSelected) {
+            currentSelected - categoryName
+        } else {
+            if (!currentConfigs.containsKey(categoryName)) {
+                val fallbackRent = _uiState.value.price.toDoubleOrNull() ?: 180000.0
+                currentConfigs[categoryName] = org.com.ui.BuildingCategoryConfig(
+                    category = categoryName,
+                    unitCount = 1,
+                    monthlyRent = fallbackRent
+                )
+            }
+            currentSelected + categoryName
+        }
+
+        _uiState.value = _uiState.value.copy(
+            selectedBuildingCategories = updatedSelected,
+            buildingCategoryConfigs = currentConfigs,
+            step1Errors = _uiState.value.step1Errors - "buildingCategories"
+        )
+        reconcileBuildingUnits()
+    }
+
+    fun updateBuildingCategoryConfig(categoryName: String, unitCount: Int? = null, monthlyRent: Double? = null) {
+        val currentConfigs = _uiState.value.buildingCategoryConfigs.toMutableMap()
+        val existing = currentConfigs[categoryName] ?: org.com.ui.BuildingCategoryConfig(category = categoryName)
+        val updated = existing.copy(
+            unitCount = (unitCount ?: existing.unitCount).coerceAtLeast(1),
+            monthlyRent = (monthlyRent ?: existing.monthlyRent).coerceAtLeast(0.0)
+        )
+        currentConfigs[categoryName] = updated
+
+        _uiState.value = _uiState.value.copy(
+            buildingCategoryConfigs = currentConfigs,
+            step1Errors = _uiState.value.step1Errors - listOf("buildingCategories", "buildingCategory_$categoryName", "buildingCategory_${categoryName}_rent")
+        )
+        reconcileBuildingUnits()
+    }
+
+    fun removeBuildingCategory(categoryName: String) {
+        val currentSelected = _uiState.value.selectedBuildingCategories
+        _uiState.value = _uiState.value.copy(
+            selectedBuildingCategories = currentSelected - categoryName
+        )
+        reconcileBuildingUnits()
+    }
+
+    fun reconcileBuildingUnits() {
+        if (_uiState.value.postMode != org.com.ui.PostMode.BUILDING) return
+        val selectedCats = _uiState.value.selectedBuildingCategories
+        val configs = _uiState.value.buildingCategoryConfigs
+        val currentUnits = _uiState.value.generatedUnits.toMutableList()
+
+        val newUnitsList = mutableListOf<Room>()
+        val titlePrefix = _uiState.value.propertyName.ifBlank { _uiState.value.title.ifBlank { "Building Unit" } }
+
+        var unitCounter = 101
+        selectedCats.forEach { cat ->
+            val config = configs[cat] ?: org.com.ui.BuildingCategoryConfig(category = cat)
+            val catUnits = currentUnits.filter { it.category == cat || it.propertyType == cat }
+            val countNeeded = config.unitCount
+
+            for (i in 0 until countNeeded) {
+                val existingUnit = catUnits.getOrNull(i)
+                if (existingUnit != null) {
+                    newUnitsList.add(existingUnit.copy(
+                        price = config.monthlyRent,
+                        category = cat,
+                        propertyType = cat
+                    ))
+                } else {
+                    newUnitsList.add(
+                        Room(
+                            title = "$titlePrefix - $unitCounter ($cat)",
+                            unitNumber = "$unitCounter",
+                            category = cat,
+                            propertyType = cat,
+                            price = config.monthlyRent,
+                            rentAdvanceMonths = _uiState.value.advanceMonths,
+                            status = "AVAILABLE",
+                            isAvailable = true
+                        )
+                    )
+                }
+                unitCounter++
+            }
+        }
+
+        _uiState.value = _uiState.value.copy(generatedUnits = newUnitsList)
     }
 
     fun onPropertyTypeChange(type: String) {
@@ -972,26 +1097,42 @@ class PostRoomViewModel(
             ?: template?.price?.toDoubleOrNull()?.takeIf { it > 0 }
             ?: fallbackRent
 
-        val currentUnits = _uiState.value.generatedUnits.toMutableList()
+        val templateType = template?.type ?: _uiState.value.propertyType
+        val newGeneratedUnits = mutableListOf<Room>()
 
         for (i in 0 until count) {
             val unitNum = startNum + i
-            val title = "${_uiState.value.title.ifBlank { "Building Unit" }} - $unitNum"
+            val title = "${_uiState.value.title.ifBlank { _uiState.value.propertyName.ifBlank { "Building Unit" } }} - $unitNum"
             val room = Room(
                 title = title,
                 price = resolvedPrice,
-                propertyType = template?.type ?: _uiState.value.propertyType,
+                category = templateType,
+                propertyType = templateType,
                 roomsCount = template?.rooms?.toIntOrNull() ?: 1,
                 bathroomsCount = template?.baths?.toIntOrNull() ?: 1,
                 area = template?.area?.toDoubleOrNull() ?: 0.0,
                 amenities = template?.amenities?.toList() ?: emptyList(),
                 floorNumber = floorNum,
                 unitNumber = unitNum.toString(),
-                status = "AVAILABLE"
+                status = "AVAILABLE",
+                isAvailable = true
             )
-            currentUnits.add(room)
+            newGeneratedUnits.add(room)
         }
-        _uiState.value = _uiState.value.copy(generatedUnits = currentUnits)
+
+        val updatedSelected = _uiState.value.selectedBuildingCategories + templateType
+        val updatedConfigs = _uiState.value.buildingCategoryConfigs.toMutableMap()
+        updatedConfigs[templateType] = org.com.ui.BuildingCategoryConfig(
+            category = templateType,
+            unitCount = count,
+            monthlyRent = resolvedPrice
+        )
+
+        _uiState.value = _uiState.value.copy(
+            selectedBuildingCategories = updatedSelected,
+            buildingCategoryConfigs = updatedConfigs,
+            generatedUnits = newGeneratedUnits
+        )
     }
 
     fun toggleUnitSelection(index: Int) {
