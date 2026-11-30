@@ -15,7 +15,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import org.com.i18n.LocalRoomifyStrings
 import org.com.ui.AddressResult
+import org.com.ui.PlaceSuggestionEngine
 import org.com.ui.PlatformLocationMap
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,6 +29,7 @@ fun LocationPickerModal(
     onConfirmed: (AddressResult) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
     var tempResult by remember { mutableStateOf<AddressResult?>(null) }
     val primaryColor = Color(0xFF1A237E)
 
@@ -47,7 +50,7 @@ fun LocationPickerModal(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Select Location", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(strings.selectPropertyLocation, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
                     }
                 }
@@ -71,7 +74,10 @@ fun LocationPickerModal(
 
                     FloatingActionButton(
                         onClick = {
-                            val defaultLoc = AddressResult("Current Location", -6.7924, 39.2083, "My Current Location")
+                            val targetLat = currentLat?.toDoubleOrNull() ?: -6.7924
+                            val targetLng = currentLng?.toDoubleOrNull() ?: 39.2083
+                            val resolvedName = PlaceSuggestionEngine.resolvePlaceName(null, targetLat, targetLng)
+                            val defaultLoc = AddressResult(resolvedName, targetLat, targetLng, resolvedName)
                             tempResult = defaultLoc
                         },
                         modifier = Modifier
@@ -81,16 +87,16 @@ fun LocationPickerModal(
                         contentColor = primaryColor,
                         shape = CircleShape
                     ) {
-                        Icon(Icons.Default.MyLocation, contentDescription = "Use My Current Location")
+                        Icon(Icons.Default.MyLocation, contentDescription = strings.myCurrentLocation)
                     }
                 }
 
                 // Footer
                 Surface(tonalElevation = 8.dp, shadowElevation = 12.dp, color = Color.White) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text("Selected location:", fontSize = 12.sp, color = Color(0xFF4B5563))
+                        Text(if (strings.language == "Swahili") "Mahali palipochaguliwa:" else "Selected location:", fontSize = 12.sp, color = Color(0xFF4B5563))
                         Text(
-                            text = tempResult?.address ?: "Click on the map to pin the location",
+                            text = tempResult?.address ?: if (strings.language == "Swahili") "Bofya kwenye ramani kuchagua mahali" else "Click on the map to pin the location",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Black,
                             color = primaryColor,
@@ -111,7 +117,7 @@ fun LocationPickerModal(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = primaryColor)
                         ) {
-                            Text("CONFIRM LOCATION", fontWeight = FontWeight.Bold)
+                            Text(strings.confirmLocation, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

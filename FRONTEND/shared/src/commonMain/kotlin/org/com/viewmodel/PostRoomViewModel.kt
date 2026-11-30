@@ -18,6 +18,8 @@ import org.com.model.Room
 import org.com.network.RoomApi
 import org.com.ui.AddressResult
 import org.com.ui.LocationInputMode
+import org.com.ui.LocationResolvingState
+import org.com.ui.PlaceSuggestionEngine
 import org.com.ui.PropertyFormState
 import org.com.data.TanzaniaLocations
 import com.mohamedrejeb.calf.io.KmpFile
@@ -1009,11 +1011,50 @@ class PostRoomViewModel(
     }
 
     fun onLocationSelected(result: AddressResult) {
+        val lat = result.latitude
+        val lng = result.longitude
+        val latStr = lat.toString()
+        val lngStr = lng.toString()
+
+        val nearest = PlaceSuggestionEngine.findNearestPlace(lat, lng)
+        val resolvedName = PlaceSuggestionEngine.resolvePlaceName(result.formattedAddress.ifBlank { result.address }, lat, lng)
+
+        val newRegion = nearest?.city?.ifBlank { _uiState.value.region } ?: _uiState.value.region
+        val newDistrict = nearest?.district?.ifBlank { _uiState.value.district } ?: _uiState.value.district
+        val newMtaa = nearest?.name?.ifBlank { _uiState.value.mtaa } ?: _uiState.value.mtaa
+
         _uiState.value = _uiState.value.copy(
-            selectedAddress = result.formattedAddress,
-            latitude = result.latitude.toString(),
-            longitude = result.longitude.toString(),
-            manualAddress = result.address
+            selectedAddress = resolvedName,
+            latitude = latStr,
+            longitude = lngStr,
+            manualAddress = resolvedName,
+            region = newRegion,
+            district = newDistrict,
+            mtaa = newMtaa,
+            locationResolvingState = LocationResolvingState.RESOLVED,
+            locationErrorMessage = null,
+            step1Errors = _uiState.value.step1Errors - listOf("region", "district", "mtaa")
+        )
+    }
+
+    fun onClearLocation() {
+        _uiState.value = _uiState.value.copy(
+            selectedAddress = "No location selected",
+            latitude = "",
+            longitude = "",
+            manualAddress = "",
+            region = "",
+            district = "",
+            mtaa = "",
+            locationResolvingState = LocationResolvingState.NONE,
+            locationErrorMessage = null
+        )
+    }
+
+    fun onSetLocationResolvingState(state: LocationResolvingState, errorMessage: String? = null) {
+        _uiState.value = _uiState.value.copy(
+            locationResolvingState = state,
+            locationErrorMessage = errorMessage
         )
     }
 
@@ -1027,6 +1068,32 @@ class PostRoomViewModel(
 
     fun onContractSelected(file: KmpFile) {
         _uiState.value = _uiState.value.copy(contract = file, contractSelected = true)
+    }
+
+    fun onRemoveImages() {
+        _uiState.value = _uiState.value.copy(
+            images = emptyList(),
+            existingImages = emptyList(),
+            imagesUploaded = false
+        )
+    }
+
+    fun onRemoveVideo() {
+        _uiState.value = _uiState.value.copy(
+            video = null,
+            existingVideo = null,
+            videoSelected = false,
+            videoUploaded = false
+        )
+    }
+
+    fun onRemoveContract() {
+        _uiState.value = _uiState.value.copy(
+            contract = null,
+            existingContract = null,
+            contractSelected = false,
+            contractUploaded = false
+        )
     }
 
     fun onAddVideo() {

@@ -402,4 +402,102 @@ class PropertyPostingWizardTest {
         assertTrue(vm.uiState.value.isCustomAdvance)
         assertEquals("18", vm.uiState.value.customAdvanceMonths)
     }
+
+    @Test
+    fun testMapLocationSelectionAndReverseGeocodingSync() {
+        val vm = createViewModel()
+        val addressResult = org.com.ui.AddressResult("Sinza Mori", -6.7824, 39.2341, "Sinza Mori, Ubungo, Dar es Salaam")
+
+        vm.onLocationSelected(addressResult)
+        val state = vm.uiState.value
+
+        assertEquals("-6.7824", state.latitude)
+        assertEquals("39.2341", state.longitude)
+        assertEquals("Dar es Salaam", state.region)
+        assertEquals("Ubungo", state.district)
+        assertEquals("Sinza Mori", state.mtaa)
+        assertEquals(org.com.ui.LocationResolvingState.RESOLVED, state.locationResolvingState)
+
+        // Clear location
+        vm.onClearLocation()
+        val clearedState = vm.uiState.value
+
+        assertEquals("", clearedState.latitude)
+        assertEquals("", clearedState.longitude)
+        assertEquals("No location selected", clearedState.selectedAddress)
+        assertEquals(org.com.ui.LocationResolvingState.NONE, clearedState.locationResolvingState)
+    }
+
+    @Test
+    fun testTotalUpfrontRentCalculation() {
+        val vm = createViewModel()
+        vm.onPriceChange("200000")
+        vm.onAdvanceMonthsChange(6)
+
+        val price = vm.uiState.value.price.toDoubleOrNull() ?: 0.0
+        val advance = vm.uiState.value.advanceMonths
+        val totalUpfront = price * advance
+
+        assertEquals(200000.0, price)
+        assertEquals(6, advance)
+        assertEquals(1200000.0, totalUpfront)
+        assertEquals("TZS 1,200,000", org.com.util.CurrencyUtils.formatTzs(totalUpfront))
+
+        // Change advance months
+        vm.onAdvanceMonthsChange(12)
+        val updatedTotal = vm.uiState.value.price.toDouble() * vm.uiState.value.advanceMonths
+        assertEquals(2400000.0, updatedTotal)
+        assertEquals("TZS 2,400,000", org.com.util.CurrencyUtils.formatTzs(updatedTotal))
+    }
+
+    @Test
+    fun testSingleUnitOmitsUnitLabelRequirement() {
+        val vm = createViewModel()
+        vm.onPostModeChange(org.com.ui.PostMode.SINGLE)
+        vm.onCategoryChange("Single Room")
+        vm.onPriceChange("150000")
+        vm.onOwnerAuthorizedChange(true)
+
+        // Unit label is empty by default in single unit mode
+        assertEquals("", vm.uiState.value.unitLabel)
+
+        // Validation should pass without requiring unitLabel
+        assertTrue(vm.validateStep1())
+    }
+
+    @Test
+    fun testOptionalRoomConditionTags() {
+        val vm = createViewModel()
+        vm.onCategoryChange("Single Room")
+
+        vm.onToggleAmenity("Sakafu ya Tiles")
+        assertTrue(vm.uiState.value.selectedAmenities.contains("Sakafu ya Tiles"))
+
+        vm.onToggleAmenity("Feni ya Dari")
+        assertTrue(vm.uiState.value.selectedAmenities.contains("Feni ya Dari"))
+
+        // Deselect
+        vm.onToggleAmenity("Sakafu ya Tiles")
+        assertFalse(vm.uiState.value.selectedAmenities.contains("Sakafu ya Tiles"))
+        assertTrue(vm.uiState.value.selectedAmenities.contains("Feni ya Dari"))
+    }
+
+    @Test
+    fun testMediaUploadActionsAndClearState() {
+        val vm = createViewModel()
+
+        vm.onAddVideo()
+        assertTrue(vm.uiState.value.videoSelected)
+
+        vm.onAddContract()
+        assertTrue(vm.uiState.value.contractSelected)
+
+        vm.onRemoveVideo()
+        assertFalse(vm.uiState.value.videoSelected)
+        assertNull(vm.uiState.value.video)
+
+        vm.onRemoveContract()
+        assertFalse(vm.uiState.value.contractSelected)
+        assertNull(vm.uiState.value.contract)
+    }
 }

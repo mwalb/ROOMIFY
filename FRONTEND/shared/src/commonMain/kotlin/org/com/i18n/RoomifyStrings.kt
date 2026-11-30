@@ -227,6 +227,34 @@ interface RoomifyStrings {
     val delete: String
     val edit: String
     val all: String
+
+    val selectPropertyLocation: String
+    val myCurrentLocation: String
+    val confirmLocation: String
+    val noLocationSelected: String
+    val resolvingLocation: String
+    val locationResolved: String
+    val couldNotResolvePlaceName: String
+    val gpsUnavailable: String
+    val distanceToMainRoad: String
+    val roadside: String
+    val sharedFacilities: String
+    val roomConditionTags: String
+    val tiledFloor: String
+    val ceilingFan: String
+    val goodVentilation: String
+    val basicUnfurnished: String
+    val totalUpfrontRent: String
+    val monthlyRentLabel: String
+    val photosUploadedLabel: String
+    val videoUploadedLabel: String
+    val contractUploadedLabel: String
+    val replaceLabel: String
+    val removeLabel: String
+    val viewLabel: String
+    val summaryOfListing: String
+    val verifiedConfirmed: String
+    val notConfirmed: String
 }
 
 object EnStrings : RoomifyStrings {
@@ -455,6 +483,34 @@ object EnStrings : RoomifyStrings {
     override val delete = "Delete"
     override val edit = "Edit"
     override val all = "All"
+
+    override val selectPropertyLocation = "Select Property Location"
+    override val myCurrentLocation = "My Current Location"
+    override val confirmLocation = "CONFIRM LOCATION"
+    override val noLocationSelected = "No location selected"
+    override val resolvingLocation = "Resolving location..."
+    override val locationResolved = "Location Set"
+    override val couldNotResolvePlaceName = "Place name could not be resolved. Please complete Region/District/Mtaa manually."
+    override val gpsUnavailable = "GPS location unavailable. Please select manually."
+    override val distanceToMainRoad = "Distance to Main Road"
+    override val roadside = "Roadside"
+    override val sharedFacilities = "Shared Facilities & Amenities"
+    override val roomConditionTags = "Room Condition & Setup"
+    override val tiledFloor = "Tiled Floor"
+    override val ceilingFan = "Ceiling Fan"
+    override val goodVentilation = "Good Ventilation"
+    override val basicUnfurnished = "Unfurnished / Basic"
+    override val totalUpfrontRent = "Total Upfront Rent"
+    override val monthlyRentLabel = "Monthly Rent"
+    override val photosUploadedLabel = "Photos Uploaded"
+    override val videoUploadedLabel = "Video Uploaded"
+    override val contractUploadedLabel = "Lease Contract Uploaded"
+    override val replaceLabel = "Replace"
+    override val removeLabel = "Remove"
+    override val viewLabel = "View"
+    override val summaryOfListing = "PROPERTY SUMMARY"
+    override val verifiedConfirmed = "Confirmed"
+    override val notConfirmed = "Not Confirmed"
 }
 
 object SwStrings : RoomifyStrings {
@@ -682,4 +738,32 @@ object SwStrings : RoomifyStrings {
     override val delete = "Futa"
     override val edit = "Hariri"
     override val all = "Zote"
+
+    override val selectPropertyLocation = "Chagua Mahali pa Nyumba"
+    override val myCurrentLocation = "Mahali Pangu"
+    override val confirmLocation = "THIBITISHA MAHALI"
+    override val noLocationSelected = "Bado hujachagua mahali"
+    override val resolvingLocation = "Inatafuta anwani..."
+    override val locationResolved = "Mahali Pamewahi Kuwekwa"
+    override val couldNotResolvePlaceName = "Anwani haikupatikana, jaza Mkoa, Wilaya na Mtaa kwa mkono."
+    override val gpsUnavailable = "GPS haipatikani, tafadhali chagua kwenye ramani."
+    override val distanceToMainRoad = "Umbali wa Barabara Kuu"
+    override val roadside = "Barabarani"
+    override val sharedFacilities = "Huduma za Pamoja za Nyumba"
+    override val roomConditionTags = "Hali na Mpangilio wa Chumba"
+    override val tiledFloor = "Sakafu ya Tiles"
+    override val ceilingFan = "Feni ya Dari"
+    override val goodVentilation = "Uingizaji Mzuri wa Hewa"
+    override val basicUnfurnished = "Bila Samani (Kawaida)"
+    override val totalUpfrontRent = "Jumla ya Kodi ya Advance"
+    override val monthlyRentLabel = "Kodi ya Mwezi"
+    override val photosUploadedLabel = "Picha Zilizochaguliwa"
+    override val videoUploadedLabel = "Video Imechaguliwa"
+    override val contractUploadedLabel = "Mkataba Umechaguliwa"
+    override val replaceLabel = "Badilisha"
+    override val removeLabel = "Ondoa"
+    override val viewLabel = "Tazama"
+    override val summaryOfListing = "MUHTASARI WA TANGAZO"
+    override val verifiedConfirmed = "Imethibitishwa"
+    override val notConfirmed = "Haijathibitishwa"
 }
