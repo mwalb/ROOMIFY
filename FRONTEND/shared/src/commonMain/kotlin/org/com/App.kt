@@ -547,6 +547,9 @@ fun App() {
             "market_map", "ramani_maduka" -> {
                 currentRoute = "market_map"
             }
+            "ai_arranger", "ai_room_arranger", "space_planner" -> {
+                currentRoute = "ai_arranger"
+            }
             "tenant" -> {
                 loadTenantBookings()
                 loadTenantConversations()
@@ -880,7 +883,22 @@ fun App() {
                     activeRoute == "furniture_detail" && pendingFurniture != null -> {
                         org.com.ui.FurnitureDetailScreen(
                             furniture = pendingFurniture!!,
-                            onBack = { currentRoute = "furniture_dashboard" }
+                            onBack = { currentRoute = "furniture_dashboard" },
+                            onViewShop = { shopId ->
+                                val shop = shopList.find { it.id == shopId }
+                                if (shop != null) {
+                                    pendingShop = shop
+                                    currentRoute = "shop_detail"
+                                }
+                            }
+                        )
+                    }
+
+                    activeRoute == "ai_arranger" || activeRoute == "ai_room_arranger" -> {
+                        org.com.ui.components.AIRoomArrangerDialog(
+                            room = pendingRoom,
+                            availableRooms = viewModel.rooms,
+                            onDismiss = { navigateBack("furniture_dashboard") }
                         )
                     }
 

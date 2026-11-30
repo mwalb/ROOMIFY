@@ -18,7 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -29,14 +28,16 @@ import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import org.com.model.Furniture
+import org.com.model.ProductVariant
 import org.com.ui.components.AIRoomArrangerDialog
+import org.com.util.CurrencyUtils
 
-private val BrandNavy = Color(0xFF1A237E)
-private val BrandIndigo = Color(0xFF3949AB)
+private val BrandNavy = Color(0xFF142170)
+private val BrandIndigo = Color(0xFF283593)
 private val BrandBlueLight = Color(0xFFEEF2FF)
-private val BrandAmber = Color(0xFFFF9800)
+private val BrandAmber = Color(0xFFD97706)
 private val BrandAmberLight = Color(0xFFFFF7ED)
-private val BrandSlate = Color(0xFF1E293B)
+private val BrandSlate = Color(0xFF0F172A)
 private val BackgroundSurface = Color(0xFFF8FAFC)
 private val BorderColor = Color(0xFFE2E8F0)
 private val BrandGreen = Color(0xFF10B981)
@@ -44,11 +45,21 @@ private val BrandGreen = Color(0xFF10B981)
 @Composable
 fun FurnitureDetailScreen(
     furniture: Furniture,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onViewShop: ((Long) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
     val scrollState = rememberScrollState()
     var showAIArranger by remember { mutableStateOf(false) }
+
+    // Selected Variant & Quantity State
+    var selectedVariant by remember { mutableStateOf<ProductVariant?>(furniture.variants.firstOrNull()) }
+    var quantity by remember { mutableStateOf(1) }
+
+    val activePrice = selectedVariant?.price ?: furniture.price
+    val maxStock = selectedVariant?.stockQuantity ?: furniture.stockQuantity
+    val isAvailable = maxStock > 0 && furniture.status.equals("AVAILABLE", ignoreCase = true)
+    val totalPrice = activePrice * quantity
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(BackgroundSurface)) {
         val isWideScreen = maxWidth >= 768.dp
@@ -73,33 +84,54 @@ fun FurnitureDetailScreen(
                                 .fillMaxWidth()
                                 .widthIn(max = 800.dp)
                                 .align(Alignment.Center),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            if (!furniture.contactPhone.isNullOrBlank()) {
-                                OutlinedButton(
-                                    onClick = { uriHandler.openUri("tel:${furniture.contactPhone}") },
-                                    modifier = Modifier.weight(1f).height(54.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.5.dp, BrandNavy),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandNavy)
-                                ) {
-                                    Icon(Icons.Default.Call, null, modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Piga Simu", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Jumla ya Bei (Total)", fontSize = 11.5.sp, color = Color(0xFF64748B))
+                                Text(
+                                    CurrencyUtils.formatTzs(totalPrice),
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 18.sp,
+                                    color = BrandNavy
+                                )
                             }
 
-                            if (!furniture.contactEmail.isNullOrBlank()) {
+                            // Order / Inquiry via WhatsApp
+                            val whatsappPhone = furniture.whatsappPhone?.ifBlank { furniture.contactPhone } ?: furniture.contactPhone
+                            if (!whatsappPhone.isNullOrBlank()) {
+                                val cleanNum = whatsappPhone.replace("+", "").replace(" ", "").replace("-", "")
                                 Button(
-                                    onClick = { uriHandler.openUri("mailto:${furniture.contactEmail}") },
-                                    modifier = Modifier.weight(1f).height(54.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                                    onClick = {
+                                        val variantInfo = selectedVariant?.let { " (Variant: ${it.name})" } ?: ""
+                                        val message = "Habari%20${furniture.ownerName}%2C%20nataka%20kuagiza%20${furniture.title}$variantInfo%20-%20Quantity%3A%20$quantity%20(Total%3A%20${CurrencyUtils.formatTzs(totalPrice)})."
+                                        uriHandler.openUri("https://wa.me/$cleanNum?text=$message")
+                                    },
+                                    enabled = isAvailable,
+                                    modifier = Modifier.weight(1.5f).height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (isAvailable) Color(0xFF25D366) else Color.Gray)
                                 ) {
-                                    Icon(Icons.Default.Email, null, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.ShoppingCart, null, tint = Color.White, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Tuma Ujumbe", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Text(
+                                        if (isAvailable) "Agiza Sasa (Order)" else "Hazipatikani",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        color = Color.White
+                                    )
+                                }
+                            } else if (!furniture.contactPhone.isNullOrBlank()) {
+                                Button(
+                                    onClick = { uriHandler.openUri("tel:${furniture.contactPhone}") },
+                                    enabled = isAvailable,
+                                    modifier = Modifier.weight(1.5f).height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
+                                ) {
+                                    Icon(Icons.Default.Call, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Piga Simu Kuagiza", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                                 }
                             }
                         }
@@ -114,12 +146,12 @@ fun FurnitureDetailScreen(
                     .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Image Gallery Banner
+                // Real Image Gallery Banner
                 val imageUrls = furniture.fullImageUrls
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (isWideScreen) 440.dp else 340.dp)
+                        .height(if (isWideScreen) 420.dp else 320.dp)
                 ) {
                     if (imageUrls.isNotEmpty()) {
                         val lazyListState = rememberLazyListState()
@@ -160,11 +192,11 @@ fun FurnitureDetailScreen(
                             }
                         }
 
-                        // Gradient Scrim Overlay at top for back button contrast
+                        // Gradient Overlay for Header Contrast
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(90.dp)
+                                .height(80.dp)
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent)
@@ -172,7 +204,7 @@ fun FurnitureDetailScreen(
                                 )
                         )
 
-                        // Badge / Index Counter
+                        // Image Counter Badge
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
@@ -207,12 +239,12 @@ fun FurnitureDetailScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Default.Chair, null, tint = BrandNavy.copy(alpha = 0.4f), modifier = Modifier.size(72.dp))
                                 Spacer(Modifier.height(8.dp))
-                                Text("Roomify Furniture", fontWeight = FontWeight.Bold, color = BrandNavy)
+                                Text("Roomify Product", fontWeight = FontWeight.Bold, color = BrandNavy)
                             }
                         }
                     }
 
-                    // Floating Glassmorphic Back Button
+                    // Floating Back Button
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier
@@ -229,126 +261,256 @@ fun FurnitureDetailScreen(
                     }
                 }
 
-                // Content Section
+                // Main Details Content
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 840.dp)
-                        .padding(horizontal = horizontalPadding, vertical = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                        .padding(horizontal = horizontalPadding, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    // Category & Condition Tags
+                    // Category, Condition & Stock Status Badges
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            color = BrandNavy,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = furniture.category.ifBlank { "SAMANI" }.uppercase(),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 0.8.sp,
-                                color = Color.White
-                            )
-                        }
-
-                        if (furniture.condition.isNotBlank()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(
-                                color = BrandAmberLight,
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, BrandAmber.copy(alpha = 0.4f))
+                                color = BrandNavy,
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    text = furniture.condition,
+                                    text = furniture.category.ifBlank { "BIDHAA" }.uppercase(),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFC2410C)
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White
                                 )
+                            }
+
+                            if (furniture.condition.isNotBlank()) {
+                                Surface(
+                                    color = BrandAmberLight,
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, BrandAmber.copy(alpha = 0.4f))
+                                ) {
+                                    Text(
+                                        text = furniture.condition,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFC2410C)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Availability / Stock Badge
+                        Surface(
+                            color = if (isAvailable) BrandGreen.copy(alpha = 0.12f) else Color(0xFFFEE2E2),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = if (isAvailable) "Stoki ipo ($maxStock items)" else "Imekwisha",
+                                color = if (isAvailable) BrandGreen else Color(0xFFDC2626),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    // Shop Attribution Link
+                    if (furniture.shopId != null || !furniture.ownerName.isNullOrBlank()) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    if (furniture.shopId != null && onViewShop != null) {
+                                        onViewShop(furniture.shopId)
+                                    }
+                                },
+                            color = BrandNavy.copy(alpha = 0.05f),
+                            border = BorderStroke(1.dp, BrandNavy.copy(alpha = 0.12f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Storefront, null, tint = BrandNavy, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Inauzwa na: ${furniture.ownerName ?: "Market Seller"}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        color = BrandNavy
+                                    )
+                                    if (furniture.verifiedSeller) {
+                                        Text("✔ Seller aliyethibitishwa na Roomify", fontSize = 11.sp, color = BrandGreen)
+                                    }
+                                }
+                                if (furniture.shopId != null && onViewShop != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Fungua Duka", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+                                        Icon(Icons.Default.ChevronRight, null, tint = BrandNavy, modifier = Modifier.size(16.dp))
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // Title and Price
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Title & Formatted Pricing
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = furniture.title,
-                            fontSize = if (isWideScreen) 30.sp else 24.sp,
+                            fontSize = if (isWideScreen) 28.sp else 22.sp,
                             fontWeight = FontWeight.Black,
                             color = BrandSlate,
-                            lineHeight = 32.sp
+                            lineHeight = 30.sp
                         )
 
                         Text(
-                            text = furniture.formattedPrice,
-                            fontSize = if (isWideScreen) 26.sp else 22.sp,
+                            text = CurrencyUtils.formatTzs(activePrice),
+                            fontSize = if (isWideScreen) 24.sp else 20.sp,
                             fontWeight = FontWeight.Black,
                             color = BrandNavy
                         )
                     }
 
-                    // AI Room Arranger / Visualizer Banner (Powered by Gemini)
+                    // Selectable Product Variants / Bundles (if available)
+                    if (furniture.variants.isNotEmpty()) {
+                        Surface(
+                            color = Color.White,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, BorderColor),
+                            shadowElevation = 1.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("Chagua Aina / Pack Size (Variants & Bundles)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BrandNavy)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    furniture.variants.forEach { variant ->
+                                        val isSelected = selectedVariant?.id == variant.id
+                                        val isVariantInStock = variant.stockQuantity > 0
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable(enabled = isVariantInStock) { selectedVariant = variant },
+                                            color = if (isSelected) BrandNavy.copy(alpha = 0.08f) else Color.White,
+                                            border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) BrandNavy else BorderColor)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        variant.name,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 13.5.sp,
+                                                        color = if (isVariantInStock) BrandSlate else Color.Gray
+                                                    )
+                                                    Text(
+                                                        "${variant.packSize} ${variant.unit} • ${variant.perUnitPriceFormatted}",
+                                                        fontSize = 11.5.sp,
+                                                        color = Color(0xFF64748B)
+                                                    )
+                                                }
+
+                                                Text(
+                                                    variant.formattedPrice,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 14.sp,
+                                                    color = if (isVariantInStock) BrandNavy else Color.Gray
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Quantity Controls (− / +)
+                    Surface(
+                        color = Color.White,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, BorderColor),
+                        shadowElevation = 1.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Idadi (Quantity)", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy)
+                                Text("Stoki iliyobaki: $maxStock items", fontSize = 11.5.sp, color = Color(0xFF64748B))
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { if (quantity > 1) quantity-- },
+                                    enabled = quantity > 1,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .background(if (quantity > 1) BrandNavy.copy(alpha = 0.1f) else Color(0xFFF1F5F9), CircleShape)
+                                ) {
+                                    Text("−", fontSize = 18.sp, fontWeight = FontWeight.Black, color = BrandNavy)
+                                }
+
+                                Text(
+                                    "$quantity",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 16.sp,
+                                    color = BrandNavy,
+                                    modifier = Modifier.widthIn(min = 24.dp)
+                                )
+
+                                IconButton(
+                                    onClick = { if (quantity < maxStock) quantity++ },
+                                    enabled = quantity < maxStock,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .background(if (quantity < maxStock) BrandNavy.copy(alpha = 0.1f) else Color(0xFFF1F5F9), CircleShape)
+                                ) {
+                                    Text("+", fontSize = 18.sp, fontWeight = FontWeight.Black, color = BrandNavy)
+                                }
+                            }
+                        }
+                    }
+
+                    // AI Room Visualizer Banner
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { showAIArranger = true },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = Color(0xFF6200EE).copy(alpha = 0.06f),
-                        border = BorderStroke(1.5.dp, Color(0xFF6200EE).copy(alpha = 0.25f)),
-                        shadowElevation = 2.dp
+                        border = BorderStroke(1.5.dp, Color(0xFF6200EE).copy(alpha = 0.25f))
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFF6200EE), Color(0xFF03DAC5))
-                                        ),
-                                        CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                            }
-                            Spacer(Modifier.width(14.dp))
+                            Icon(Icons.Default.AutoAwesome, null, tint = Color(0xFF6200EE), modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "✨ Jaribu Chumbani Kwako (AI)",
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 15.sp,
-                                        color = Color(0xFF6200EE)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Surface(
-                                        color = Color(0xFF6200EE),
-                                        shape = RoundedCornerShape(4.dp)
-                                    ) {
-                                        Text(
-                                            "GEMINI",
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                                Text(
-                                    "Tazama jinsi '${furniture.title}' inavyokaa chumbani kabla ya kuinunua",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFF475569)
-                                )
+                                Text("Jaribu Chumbani Kwako (AI Visualizer)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF6200EE))
+                                Text("Tazama '${furniture.title}' inavyoonekana chumbani kabla ya kununua", fontSize = 11.5.sp, color = Color(0xFF475569))
                             }
-                            Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF6200EE), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF6200EE), modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -356,151 +518,19 @@ fun FurnitureDetailScreen(
                     if (furniture.description.isNotBlank()) {
                         Surface(
                             color = Color.White,
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, BorderColor),
                             shadowElevation = 1.dp
                         ) {
                             Column(Modifier.padding(18.dp)) {
-                                Text(
-                                    text = "Maelezo ya Bidhaa",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = BrandSlate
-                                )
+                                Text("Maelezo ya Bidhaa", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = BrandSlate)
                                 Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = furniture.description,
-                                    color = Color(0xFF475569),
-                                    lineHeight = 22.sp,
-                                    fontSize = 14.sp
-                                )
+                                Text(furniture.description, color = Color(0xFF475569), lineHeight = 20.sp, fontSize = 13.5.sp)
                             }
                         }
                     }
 
-                    // Seller / Shop Information Card
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, BorderColor),
-                        shadowElevation = 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(Color(0xFFEEF2FF), Color.White)
-                                    )
-                                )
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .background(BrandNavy, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (furniture.shopId != null) Icons.Default.Storefront else Icons.Default.Person,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = if (furniture.shopId != null) "Duka / Karakana" else "Muuzaji Binafsi",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF64748B)
-                                )
-                                Text(
-                                    text = furniture.ownerName ?: "Mfanyabiashara wa Roomify",
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 15.sp,
-                                    color = BrandNavy
-                                )
-                                if (!furniture.contactPhone.isNullOrBlank()) {
-                                    Text(
-                                        text = furniture.contactPhone,
-                                        fontSize = 12.sp,
-                                        color = Color(0xFF475569)
-                                    )
-                                }
-                            }
-                            if (!furniture.contactPhone.isNullOrBlank()) {
-                                IconButton(
-                                    onClick = { uriHandler.openUri("tel:${furniture.contactPhone}") },
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .background(BrandGreen.copy(alpha = 0.15f), CircleShape)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Phone,
-                                        contentDescription = "Piga Simu",
-                                        tint = BrandGreen,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Location Card with Google Maps action
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, BorderColor),
-                        shadowElevation = 1.dp
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = "Eneo Inapopatikana",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = BrandSlate
-                            )
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .background(BrandBlueLight, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.LocationOn, null, tint = BrandNavy, modifier = Modifier.size(18.dp))
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = furniture.address ?: "Dar es Salaam, Tanzania",
-                                    color = Color(0xFF475569),
-                                    fontSize = 14.sp
-                                )
-                            }
-
-                            if (furniture.latitude != 0.0 && furniture.longitude != 0.0) {
-                                Button(
-                                    onClick = {
-                                        uriHandler.openUri("https://www.google.com/maps/search/?api=1&query=${furniture.latitude},${furniture.longitude}")
-                                    },
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
-                                ) {
-                                    Icon(Icons.Default.Map, null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Angalia kwenye Ramani (Google Maps)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(60.dp))
+                    Spacer(Modifier.height(50.dp))
                 }
             }
         }

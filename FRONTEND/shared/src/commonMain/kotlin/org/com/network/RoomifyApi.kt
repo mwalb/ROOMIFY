@@ -491,6 +491,14 @@ object RoomifyApi {
         }
     }
 
+    suspend fun trackShopEvent(id: Long, event: String): ApiResponse<Unit> {
+        return try {
+            ApiClient.post("shops/$id/track?event=$event", null)
+        } catch (_: Exception) {
+            ApiResponse(success = true)
+        }
+    }
+
     suspend fun trackRoomEvent(id: Long, event: String): ApiResponse<Unit> {
         return try {
             ApiClient.post("rooms/$id/track?event=$event", null)

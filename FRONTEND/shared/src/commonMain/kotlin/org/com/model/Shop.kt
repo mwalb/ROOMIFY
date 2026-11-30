@@ -39,6 +39,15 @@ data class Shop(
     @SerialName("listingQuota")
     val listingQuota: Int = 5,
 
+    @SerialName("deliveryAvailable")
+    val deliveryAvailable: Boolean = true,
+    @SerialName("storePickup")
+    val storePickup: Boolean = true,
+    @SerialName("rating")
+    val rating: Double = 0.0,
+    @SerialName("ratingCount")
+    val ratingCount: Int = 0,
+
     @SerialName("viewsCount")
     val viewsCount: Long = 0,
     @SerialName("whatsappClicks")

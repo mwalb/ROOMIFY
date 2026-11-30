@@ -176,6 +176,21 @@ interface RoomifyStrings {
     val itemTitle: String
     val category: String
 
+    // Categories taxonomy
+    val catAll: String
+    val catFurniture: String
+    val catDecor: String
+    val catPlants: String
+    val catLighting: String
+    val catHomeAppliances: String
+    val catBedsMattresses: String
+    val catWardrobesTablesDesks: String
+    val catCurtainsCarpets: String
+    val catKitchenware: String
+    val catBathroomSanitary: String
+    val catElectronicsAppliances: String
+    val catOfficeFrameSetup: String
+
     // Dashboard & Analytics & Actions
     val totalRevenue: String
     val activeListings: String
@@ -367,6 +382,20 @@ object EnStrings : RoomifyStrings {
     override val itemTitle = "Item Title"
     override val category = "Category"
 
+    override val catAll = "All Products"
+    override val catFurniture = "Furniture"
+    override val catDecor = "Home Decor"
+    override val catPlants = "Flowers & Plants"
+    override val catLighting = "Lighting"
+    override val catHomeAppliances = "Home Appliances"
+    override val catBedsMattresses = "Beds & Mattresses"
+    override val catWardrobesTablesDesks = "Wardrobes, Tables & Desks"
+    override val catCurtainsCarpets = "Curtains & Carpets"
+    override val catKitchenware = "Kitchenware"
+    override val catBathroomSanitary = "Bathroom & Sanitary"
+    override val catElectronicsAppliances = "Electronics & Appliances"
+    override val catOfficeFrameSetup = "Office & Frame Setup"
+
     // Dashboard & Analytics & Actions
     override val totalRevenue = "Total Revenue"
     override val activeListings = "Active Listings"
@@ -557,6 +586,20 @@ object SwStrings : RoomifyStrings {
     override val dimensions = "Vipimo"
     override val itemTitle = "Jina la Kitu"
     override val category = "Kipengele"
+
+    override val catAll = "Zote"
+    override val catFurniture = "Samani"
+    override val catDecor = "Mapambo"
+    override val catPlants = "Maua na Mimea"
+    override val catLighting = "Taa na Mwanga"
+    override val catHomeAppliances = "Vifaa vya Nyumbani"
+    override val catBedsMattresses = "Vitanda na Magodoro"
+    override val catWardrobesTablesDesks = "Makabati, Meza na Dawati"
+    override val catCurtainsCarpets = "Pazia na Mazulia"
+    override val catKitchenware = "Vifaa vya Jikoni"
+    override val catBathroomSanitary = "Vifaa vya Bafuni na Usafi"
+    override val catElectronicsAppliances = "Vifaa vya Umeme vya Ndani"
+    override val catOfficeFrameSetup = "Vifaa vya Ofisi na Fremu"
 
     // Dashboard & Analytics & Actions
     override val totalRevenue = "Mapato Yote"

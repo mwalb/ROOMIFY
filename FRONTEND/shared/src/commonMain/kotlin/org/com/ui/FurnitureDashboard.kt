@@ -103,7 +103,14 @@ fun FurnitureDashboard(
         CategoryChipItem("Mapambo", Icons.Rounded.CropOriginal),
         CategoryChipItem("Maua na Mimea", Icons.Rounded.LocalFlorist),
         CategoryChipItem("Taa na Mwanga", Icons.Rounded.Lightbulb),
-        CategoryChipItem("Vifaa vya Nyumbani", Icons.Rounded.Countertops)
+        CategoryChipItem("Vifaa vya Nyumbani", Icons.Rounded.Countertops),
+        CategoryChipItem("Vitanda na Magodoro", Icons.Rounded.Bed),
+        CategoryChipItem("Makabati, Meza na Dawati", Icons.Rounded.TableRestaurant),
+        CategoryChipItem("Pazia na Mazulia", Icons.Rounded.Curtains),
+        CategoryChipItem("Vifaa vya Jikoni", Icons.Rounded.Flatware),
+        CategoryChipItem("Vifaa vya Bafuni na Usafi", Icons.Rounded.Bathtub),
+        CategoryChipItem("Vifaa vya Umeme vya Ndani", Icons.Rounded.Tv),
+        CategoryChipItem("Vifaa vya Ofisi na Fremu", Icons.Rounded.BusinessCenter)
     )
 
     val availableAreas = remember {
@@ -664,7 +671,7 @@ private fun MarketProductsView(
     onViewDetail: (Furniture) -> Unit
 ) {
     val filtered = products.filter { item ->
-        val catMatch = selectedCategory == "Zote" || item.category.equalsIgnoreCase(selectedCategory)
+        val catMatch = matchesCategory(item.category, selectedCategory)
         val queryMatch = searchQuery.isBlank() || item.title.contains(searchQuery, ignoreCase = true) || item.description.contains(searchQuery, ignoreCase = true)
         catMatch && queryMatch
     }
@@ -729,8 +736,13 @@ private fun MarketProductsView(
 }
 
 // ============================================================
-// WORKSPACE VIEW 3: SHOPS & FUNDI VIEW
+// WORKSPACE VIEW 3: SHOPS & FUNDI VIEW (SEPARATED MADUKA / MAFUNDI)
 // ============================================================
+
+enum class MarketShopsMode {
+    MADUKA,
+    MAFUNDI
+}
 
 @Composable
 private fun MarketShopsView(
@@ -738,71 +750,334 @@ private fun MarketShopsView(
     onViewShop: (Shop) -> Unit,
     onOpenMarketMap: () -> Unit
 ) {
+    var currentMode by remember { mutableStateOf(MarketShopsMode.MADUKA) }
+    var shopSearchQuery by remember { mutableStateOf("") }
+    var selectedTradeFilter by remember { mutableStateOf("Zote") }
+
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+
+    // Partition shops vs mafundi
+    val (mafundiList, realShopsList) = remember(shops) {
+        shops.partition {
+            "Fundi / Service".equals(it.sellerCategory, ignoreCase = true) ||
+            (it.sellerCategory?.contains("Fundi", ignoreCase = true) == true) ||
+            (it.sellerCategory?.contains("Service", ignoreCase = true) == true)
+        }
+    }
+
+    val filteredShops = remember(realShopsList, shopSearchQuery) {
+        realShopsList.filter {
+            shopSearchQuery.isBlank() ||
+            it.name.contains(shopSearchQuery, ignoreCase = true) ||
+            (it.address?.contains(shopSearchQuery, ignoreCase = true) == true) ||
+            (it.sellerCategory?.contains(shopSearchQuery, ignoreCase = true) == true)
+        }
+    }
+
+    val filteredMafundi = remember(mafundiList, shopSearchQuery, selectedTradeFilter) {
+        mafundiList.filter { fundi ->
+            val queryMatch = shopSearchQuery.isBlank() ||
+                fundi.name.contains(shopSearchQuery, ignoreCase = true) ||
+                (fundi.description.contains(shopSearchQuery, ignoreCase = true)) ||
+                (fundi.address?.contains(shopSearchQuery, ignoreCase = true) == true)
+            val tradeMatch = selectedTradeFilter == "Zote" ||
+                (fundi.sellerCategory?.contains(selectedTradeFilter, ignoreCase = true) == true)
+            queryMatch && tradeMatch
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Maduka & Mafundi Tanzania (${shops.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
-            Button(onClick = onOpenMarketMap, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy), shape = RoundedCornerShape(10.dp)) {
+        // Header & Mode Selector
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (currentMode == MarketShopsMode.MADUKA) "Maduka ya Samani & Vitu vya Ndani (${filteredShops.size})" else "Mafundi & Watoa Huduma Tanzania (${filteredMafundi.size})",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = BrandNavy
+            )
+
+            Button(
+                onClick = onOpenMarketMap,
+                colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                shape = RoundedCornerShape(10.dp)
+            ) {
                 Icon(Icons.Rounded.Map, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Ramani ya Maduka", fontWeight = FontWeight.Bold)
             }
         }
 
-        if (shops.isEmpty()) {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, BorderColor),
-                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+        // Mode Selector Switch Tabs (Maduka vs Mafundi)
+        Surface(
+            color = Color.White,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, BorderColor)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { currentMode = MarketShopsMode.MADUKA },
+                    color = if (currentMode == MarketShopsMode.MADUKA) BrandNavy else Color.Transparent
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(BrandNavy.copy(alpha = 0.08f)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
+                        Icon(
+                            Icons.Rounded.Storefront,
+                            contentDescription = null,
+                            tint = if (currentMode == MarketShopsMode.MADUKA) Color.White else BrandNavy,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Maduka (${realShopsList.size})",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            color = if (currentMode == MarketShopsMode.MADUKA) Color.White else BrandNavy
+                        )
                     }
-                    Text("Hakuna Maduka au Mafundi Waliopatikana", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
-                    Text("Bado hakuna maduka au mafundi waliosajiliwa kwenye sehemu hii.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
-                    Button(
-                        onClick = onOpenMarketMap,
-                        colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                        shape = RoundedCornerShape(10.dp)
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { currentMode = MarketShopsMode.MAFUNDI },
+                    color = if (currentMode == MarketShopsMode.MAFUNDI) BrandNavy else Color.Transparent
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Fungua Ramani ya Maduka", fontWeight = FontWeight.Bold)
+                        Icon(
+                            Icons.Rounded.Handyman,
+                            contentDescription = null,
+                            tint = if (currentMode == MarketShopsMode.MAFUNDI) Color.White else BrandNavy,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Mafundi (${mafundiList.size})",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            color = if (currentMode == MarketShopsMode.MAFUNDI) Color.White else BrandNavy
+                        )
                     }
                 }
             }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 280.dp),
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(shops) { shop ->
-                    Card(
-                        onClick = { onViewShop(shop) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, BorderColor)
+        }
+
+        // Mode 1: MADUKA VIEW
+        if (currentMode == MarketShopsMode.MADUKA) {
+            if (filteredShops.isEmpty()) {
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BorderColor),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(BrandNavy.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(24.dp))
+                        Box(
+                            modifier = Modifier.size(52.dp).clip(CircleShape).background(BrandNavy.copy(alpha = 0.08f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
+                        }
+                        Text("Hakuna Maduka Waliopatikana", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
+                        Text("Bado hakuna maduka yaliyosajiliwa yanayolingana na utafutaji wako.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 280.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(filteredShops) { shop ->
+                        Card(
+                            onClick = { onViewShop(shop) },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            border = BorderStroke(1.dp, BorderColor)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(
+                                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(BrandNavy.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (shop.fullImageUrls.isNotEmpty()) {
+                                            KamelImage(
+                                                resource = { asyncPainterResource(shop.fullImageUrls.first()) },
+                                                contentDescription = shop.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(26.dp))
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(shop.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1)
+                                            if (shop.verified) {
+                                                Spacer(Modifier.width(4.dp))
+                                                Icon(Icons.Default.Verified, contentDescription = "Verified", tint = Color(0xFF10B981), modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                        Text("📍 ${shop.address ?: "Dar es Salaam"}", fontSize = 11.5.sp, color = Color(0xFF64748B))
+                                    }
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(shop.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1)
-                                    Text("📍 ${shop.address ?: "Dar es Salaam"}", fontSize = 11.5.sp, color = Color(0xFF64748B))
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (shop.deliveryAvailable) {
+                                        Surface(color = Color(0xFFDCFCE7), shape = RoundedCornerShape(6.dp)) {
+                                            Text("Delivery", color = Color(0xFF166534), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                        }
+                                    }
+                                    if (shop.storePickup) {
+                                        Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(6.dp)) {
+                                            Text("Pickup", color = Color(0xFF92400E), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                        }
+                                    }
+                                }
+
+                                Button(
+                                    onClick = { onViewShop(shop) },
+                                    modifier = Modifier.fillMaxWidth().height(36.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Angalia Duka & Katalogi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Mode 2: MAFUNDI VIEW
+        if (currentMode == MarketShopsMode.MAFUNDI) {
+            val trades = listOf("Zote", "Fundi Mbao", "Fundi Umeme", "Fundi Bomba", "Paka Rangi", "Mapambo")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(trades) { trade ->
+                    val isSelected = trade.equals(selectedTradeFilter, ignoreCase = true)
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { selectedTradeFilter = trade },
+                        label = { Text(trade, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = BrandNavy, selectedLabelColor = Color.White)
+                    )
+                }
+            }
+
+            if (filteredMafundi.isEmpty()) {
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BorderColor),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(52.dp).clip(CircleShape).background(BrandNavy.copy(alpha = 0.08f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Handyman, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
+                        }
+                        Text("Hakuna Mafundi Waliopatikana", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
+                        Text("Bado hakuna mafundi au watoa huduma waliosajiliwa chini ya vigezo hivi.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 280.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(filteredMafundi) { fundi ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            border = BorderStroke(1.dp, BorderColor)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(
+                                        modifier = Modifier.size(52.dp).clip(CircleShape).background(BrandAmber.copy(alpha = 0.15f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.Handyman, contentDescription = null, tint = BrandAmber, modifier = Modifier.size(26.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(fundi.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1)
+                                            if (fundi.verified) {
+                                                Spacer(Modifier.width(4.dp))
+                                                Icon(Icons.Default.Verified, contentDescription = "Verified Service Provider", tint = Color(0xFF10B981), modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                        Text("🔧 ${fundi.sellerCategory ?: "Fundi / Service Provider"}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandAmber)
+                                        Text("📍 ${fundi.address ?: "Dar es Salaam"}", fontSize = 11.sp, color = Color(0xFF64748B))
+                                    }
+                                }
+
+                                if (!fundi.description.isNullOrBlank()) {
+                                    Text(fundi.description, fontSize = 12.sp, color = Color(0xFF475569), maxLines = 2)
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val phoneNum = fundi.whatsappPhone?.ifBlank { fundi.contactPhone } ?: fundi.contactPhone
+                                    if (!phoneNum.isNullOrBlank()) {
+                                        val cleanNum = phoneNum.replace("+", "").replace(" ", "").replace("-", "")
+                                        Button(
+                                            onClick = {
+                                                uriHandler.openUri("https://wa.me/$cleanNum?text=Habari%20${fundi.name}%2C%20naomba%20huduma%20yako%20kutoka%20Roomify.")
+                                            },
+                                            modifier = Modifier.weight(1f).height(36.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Omba Huduma", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        }
+                                    }
+
+                                    if (!fundi.contactPhone.isNullOrBlank()) {
+                                        OutlinedButton(
+                                            onClick = { uriHandler.openUri("tel:${fundi.contactPhone}") },
+                                            modifier = Modifier.weight(1f).height(36.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, BrandNavy)
+                                        ) {
+                                            Icon(Icons.Default.Call, null, tint = BrandNavy, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Piga Simu", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1112,3 +1387,24 @@ private fun SellerProfileOnboardingModal(
 }
 
 private fun String.equalsIgnoreCase(other: String): Boolean = this.equals(other, ignoreCase = true)
+
+private fun matchesCategory(itemCategory: String, selectedCategory: String): Boolean {
+    if (selectedCategory == "Zote" || selectedCategory.equals("All", ignoreCase = true)) return true
+    if (itemCategory.equals(selectedCategory, ignoreCase = true)) return true
+
+    val itemLower = itemCategory.lowercase()
+    val selLower = selectedCategory.lowercase()
+
+    return when {
+        selLower.contains("samani") || selLower.contains("furniture") -> itemLower.contains("samani") || itemLower.contains("furniture") || itemLower.contains("chair") || itemLower.contains("table") || itemLower.contains("sofa") || itemLower.contains("bed")
+        selLower.contains("mapambo") || selLower.contains("decor") -> itemLower.contains("mapambo") || itemLower.contains("decor") || itemLower.contains("flower") || itemLower.contains("plant")
+        selLower.contains("vitanda") || selLower.contains("bed") || selLower.contains("magodoro") -> itemLower.contains("kitanda") || itemLower.contains("bed") || itemLower.contains("godoro") || itemLower.contains("mattress")
+        selLower.contains("kabati") || selLower.contains("wardrobe") || selLower.contains("meza") || selLower.contains("dawati") || selLower.contains("desk") -> itemLower.contains("kabati") || itemLower.contains("wardrobe") || itemLower.contains("meza") || itemLower.contains("dawati") || itemLower.contains("desk") || itemLower.contains("table")
+        selLower.contains("pazia") || selLower.contains("curtain") || selLower.contains("zulia") || selLower.contains("carpet") -> itemLower.contains("pazia") || itemLower.contains("curtain") || itemLower.contains("zulia") || itemLower.contains("carpet") || itemLower.contains("rug")
+        selLower.contains("jikoni") || selLower.contains("kitchen") -> itemLower.contains("jiko") || itemLower.contains("kitchen") || itemLower.contains("sahani") || itemLower.contains("cook")
+        selLower.contains("bafuni") || selLower.contains("bathroom") || selLower.contains("usafi") || selLower.contains("sanitary") -> itemLower.contains("bafu") || itemLower.contains("bath") || itemLower.contains("sinki") || itemLower.contains("toilet")
+        selLower.contains("umeme") || selLower.contains("electronics") || selLower.contains("appliances") -> itemLower.contains("tv") || itemLower.contains("fridge") || itemLower.contains("radio") || itemLower.contains("umeme") || itemLower.contains("electronic") || itemLower.contains("appliances")
+        selLower.contains("ofisi") || selLower.contains("office") || selLower.contains("fremu") || selLower.contains("frame") -> itemLower.contains("ofisi") || itemLower.contains("office") || itemLower.contains("fremu") || itemLower.contains("frame")
+        else -> itemLower.contains(selLower) || selLower.contains(itemLower)
+    }
+}

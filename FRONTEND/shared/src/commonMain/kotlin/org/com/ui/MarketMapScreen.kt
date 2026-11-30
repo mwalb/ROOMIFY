@@ -309,7 +309,22 @@ fun MarketMapScreen(
 
                             // 2. Category Filter
                             Text("Aina ya Bidhaa/Huduma", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF334155))
-                            val categories = listOf("Zote", "Samani", "Mapambo", "Maua na Mimea", "Taa na Mwanga", "Vifaa vya Nyumbani", "Huduma")
+                            val categories = listOf(
+                                "Zote",
+                                "Samani",
+                                "Mapambo",
+                                "Maua na Mimea",
+                                "Taa na Mwanga",
+                                "Vifaa vya Nyumbani",
+                                "Vitanda na Magodoro",
+                                "Makabati, Meza na Dawati",
+                                "Pazia na Mazulia",
+                                "Vifaa vya Jikoni",
+                                "Vifaa vya Bafuni na Usafi",
+                                "Vifaa vya Umeme vya Ndani",
+                                "Vifaa vya Ofisi na Fremu",
+                                "Huduma"
+                            )
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 categories.forEach { cat ->
                                     val isSelected = selectedCategory.equals(cat, ignoreCase = true)

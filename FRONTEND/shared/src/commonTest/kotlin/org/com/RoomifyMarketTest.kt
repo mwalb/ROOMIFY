@@ -1,0 +1,162 @@
+package org.com
+
+import org.com.model.Furniture
+import org.com.model.MarketMapMarker
+import org.com.model.ProductVariant
+import org.com.model.Shop
+import org.com.util.CurrencyUtils
+import kotlin.test.*
+
+class RoomifyMarketTest {
+
+    @Test
+    fun testCurrencyUtilsFormatting() {
+        // Test standard rounding and formatting
+        assertEquals("TZS 250,000", CurrencyUtils.formatTzs(250000.0))
+        assertEquals("TZS 1,500,000", CurrencyUtils.formatTzs(1500000.0))
+
+        // Test floating-point artifact elimination
+        assertEquals("TZS 2,333", CurrencyUtils.formatTzs(2333.3333333333335))
+
+        // Test zero and edge cases
+        assertEquals("TZS 0", CurrencyUtils.formatTzs(0.0))
+        assertEquals("TZS 0", CurrencyUtils.formatTzs(-500.0))
+
+        // Test per-unit calculation formatting
+        assertEquals("TZS 25,000 / unit", CurrencyUtils.formatPerUnitPrice(100000.0, 4))
+    }
+
+    @Test
+    fun testMarketMapMarkerIsolation() {
+        val shopMarker = MarketMapMarker(
+            id = "shop_1",
+            type = "SHOP",
+            name = "Dar Furniture Center",
+            category = "Samani",
+            area = "Kariakoo",
+            latitude = -6.816,
+            longitude = 39.280,
+            verified = true
+        )
+
+        val fundiMarker = MarketMapMarker(
+            id = "shop_2",
+            type = "FUNDI",
+            name = "Fundi Juma Mbao",
+            category = "Fundi / Service",
+            area = "Kinondoni",
+            latitude = -6.780,
+            longitude = 39.250,
+            verified = true
+        )
+
+        val itemMarker = MarketMapMarker(
+            id = "item_101",
+            type = "ITEM",
+            name = "Sofa ya Kisasa",
+            category = "Samani",
+            price = 450000.0,
+            area = "Mikocheni",
+            latitude = -6.770,
+            longitude = 39.240
+        )
+
+        val allMarkers = listOf(shopMarker, fundiMarker, itemMarker)
+
+        // Verify Market Map contains only shops, mafundi, and items (no rooms)
+        assertTrue(allMarkers.all { it.type in listOf("SHOP", "FUNDI", "ITEM") })
+        assertFalse(allMarkers.any { it.type == "ROOM" })
+
+        // Verify filtering by listing type
+        val shopsOnly = allMarkers.filter { it.type == "SHOP" }
+        assertEquals(1, shopsOnly.size)
+        assertEquals("Dar Furniture Center", shopsOnly.first().name)
+
+        val mafundiOnly = allMarkers.filter { it.type == "FUNDI" }
+        assertEquals(1, mafundiOnly.size)
+        assertEquals("Fundi Juma Mbao", mafundiOnly.first().name)
+
+        val itemsOnly = allMarkers.filter { it.type == "ITEM" }
+        assertEquals(1, itemsOnly.size)
+        assertEquals("Sofa ya Kisasa", itemsOnly.first().name)
+    }
+
+    @Test
+    fun testExpandedBidhaaCategoriesFiltering() {
+        val items = listOf(
+            Furniture(id = 1L, title = "Kitanda cha Mbao", category = "Vitanda na Magodoro", price = 350000.0),
+            Furniture(id = 2L, title = "Kabati la Nguo", category = "Makabati, Meza na Dawati", price = 250000.0),
+            Furniture(id = 3L, title = "Pazia la Sebule", category = "Pazia na Mazulia", price = 45000.0),
+            Furniture(id = 4L, title = "Jiko la Gesi", category = "Vifaa vya Jikoni", price = 120000.0),
+            Furniture(id = 5L, title = "Sinki la Bafuni", category = "Vifaa vya Bafuni na Usafi", price = 80000.0),
+            Furniture(id = 6L, title = "TV ya Inch 43", category = "Vifaa vya Umeme vya Ndani", price = 550000.0),
+            Furniture(id = 7L, title = "Kiti cha Ofisi", category = "Vifaa vya Ofisi na Fremu", price = 180000.0)
+        )
+
+        // Verify "Zote" returns all items
+        assertEquals(7, items.size)
+
+        // Verify filtering specific expanded categories
+        val beds = items.filter { it.category == "Vitanda na Magodoro" }
+        assertEquals(1, beds.size)
+        assertEquals("Kitanda cha Mbao", beds.first().title)
+
+        val kitchen = items.filter { it.category == "Vifaa vya Jikoni" }
+        assertEquals(1, kitchen.size)
+        assertEquals("Jiko la Gesi", kitchen.first().title)
+
+        val electronics = items.filter { it.category == "Vifaa vya Umeme vya Ndani" }
+        assertEquals(1, electronics.size)
+        assertEquals("TV ya Inch 43", electronics.first().title)
+    }
+
+    @Test
+    fun testMadukaAndMafundiSeparation() {
+        val shopsList = listOf(
+            Shop(id = 1L, name = "Kariakoo Furniture Mart", sellerCategory = "Furniture", verified = true),
+            Shop(id = 2L, name = "Kinondoni Decor Store", sellerCategory = "Home Decor", verified = false),
+            Shop(id = 3L, name = "Fundi Baraka Mbao", sellerCategory = "Fundi / Service", verified = true),
+            Shop(id = 4L, name = "Fundi Rashid Umeme", sellerCategory = "Fundi / Service", verified = false)
+        )
+
+        val (mafundi, maduka) = shopsList.partition {
+            "Fundi / Service".equals(it.sellerCategory, ignoreCase = true) ||
+            (it.sellerCategory?.contains("Fundi", ignoreCase = true) == true)
+        }
+
+        assertEquals(2, maduka.size)
+        assertTrue(maduka.all { it.name.contains("Furniture") || it.name.contains("Decor") })
+
+        assertEquals(2, mafundi.size)
+        assertTrue(mafundi.all { it.sellerCategory == "Fundi / Service" })
+    }
+
+    @Test
+    fun testProductVariantsAndQuantityCalculation() {
+        val singleUnit = ProductVariant(id = "v1", name = "Kiti Kimoja", packSize = 1, unit = "pcs", price = 50000.0, stockQuantity = 10)
+        val bundlePack = ProductVariant(id = "v2", name = "Seti ya Viti 4", packSize = 4, unit = "pcs", price = 180000.0, stockQuantity = 3)
+
+        val item = Furniture(
+            id = 10L,
+            title = "Kiti cha Mbao cha Kula",
+            price = 50000.0,
+            stockQuantity = 10,
+            variants = listOf(singleUnit, bundlePack)
+        )
+
+        assertEquals(2, item.variants.size)
+
+        // Single unit calculations
+        val singleQty = 2
+        val singleTotal = singleUnit.price * singleQty
+        assertEquals(100000.0, singleTotal)
+        assertEquals("TZS 100,000", CurrencyUtils.formatTzs(singleTotal))
+
+        // Bundle calculation
+        val bundleQty = 1
+        val bundleTotal = bundlePack.price * bundleQty
+        assertEquals(180000.0, bundleTotal)
+        assertEquals("TZS 180,000", CurrencyUtils.formatTzs(bundleTotal))
+        assertEquals("TZS 45,000 / unit", CurrencyUtils.formatPerUnitPrice(bundlePack.price, bundlePack.packSize))
+    }
+}

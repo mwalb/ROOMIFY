@@ -5,6 +5,28 @@ import kotlinx.serialization.Serializable
 import org.com.network.ApiClient
 
 @Serializable
+data class ProductVariant(
+    @SerialName("id")
+    val id: String = "",
+    @SerialName("name")
+    val name: String = "",
+    @SerialName("packSize")
+    val packSize: Int = 1,
+    @SerialName("unit")
+    val unit: String = "pcs",
+    @SerialName("price")
+    val price: Double = 0.0,
+    @SerialName("stockQuantity")
+    val stockQuantity: Int = 1
+) {
+    val formattedPrice: String
+        get() = org.com.util.CurrencyUtils.formatTzs(price)
+
+    val perUnitPriceFormatted: String
+        get() = org.com.util.CurrencyUtils.formatPerUnitPrice(price, packSize)
+}
+
+@Serializable
 data class Furniture(
     @SerialName("id")
     val id: Long? = null,
@@ -47,6 +69,11 @@ data class Furniture(
     @SerialName("status")
     val status: String = "AVAILABLE", // AVAILABLE, SOLD
 
+    @SerialName("stockQuantity")
+    val stockQuantity: Int = 5,
+    @SerialName("variants")
+    val variants: List<ProductVariant> = emptyList(),
+
     // Monetization & Analytics
     @SerialName("promotionStatus")
     val promotionStatus: String? = "NONE", // NONE, PENDING_PAYMENT, FEATURED_BOOSTED, EXPIRED
@@ -70,7 +97,7 @@ data class Furniture(
     val sellerPlan: String? = "FREE_TIER"
 ) {
     val formattedPrice: String
-        get() = "TZS ${price.toLong().toString().reversed().chunked(3).joinToString(",").reversed()}"
+        get() = org.com.util.CurrencyUtils.formatTzs(price)
 
     val firstImageUrl: String?
         get() = images.firstOrNull()?.let { getFullUrl(it) }

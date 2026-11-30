@@ -71,11 +71,31 @@ private val styleMeta: Map<String, StyleMeta> = mapOf(
 @Composable
 fun AIRoomArrangerDialog(
     room: Room? = null,
+    availableRooms: List<Room> = emptyList(),
     initialFurnitureName: String? = null,
     onDismiss: () -> Unit
 ) {
-    var currentStep by remember { mutableStateOf(if (room == null || room.images.isEmpty()) 2 else 1) }
-    var selectedImageUrl by remember { mutableStateOf(room?.images?.firstOrNull() ?: "") }
+    val candidateImages = remember(room, availableRooms) {
+        if (room != null && room.images.isNotEmpty()) {
+            room.images
+        } else {
+            val fromRooms = availableRooms.flatMap { it.images }.filter { it.isNotBlank() }
+            if (fromRooms.isNotEmpty()) {
+                fromRooms.take(8)
+            } else {
+                listOf(
+                    "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=800",
+                    "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=800",
+                    "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800"
+                )
+            }
+        }
+    }
+
+    var currentStep by remember { mutableStateOf(1) }
+    var selectedImageUrl by remember {
+        mutableStateOf(room?.images?.firstOrNull() ?: candidateImages.firstOrNull() ?: "")
+    }
     var selectedFurniture by remember { 
         mutableStateOf(if (initialFurnitureName != null) setOf(initialFurnitureName) else setOf<String>()) 
     }
@@ -150,7 +170,7 @@ fun AIRoomArrangerDialog(
                         verticalArrangement = Arrangement.spacedBy(24.dp)
                     ) {
                         when (currentStep) {
-                            1 -> StepSelectImage(room?.images ?: emptyList(), selectedImageUrl) { selectedImageUrl = it }
+                            1 -> StepSelectImage(candidateImages, selectedImageUrl) { selectedImageUrl = it }
                             2 -> StepSelectFurniture(selectedFurniture) {
                                 selectedFurniture = if (it in selectedFurniture) selectedFurniture - it else selectedFurniture + it
                             }
