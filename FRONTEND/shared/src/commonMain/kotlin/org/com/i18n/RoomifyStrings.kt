@@ -104,6 +104,20 @@ interface RoomifyStrings {
     val chooseHowToContinue: String
     val propertyOwner: String
     val dalaliAgent: String
+    val authorizeSupportiveAgent: String
+    val addSupportiveAgentDetails: String
+    val agentNamePrompt: String
+    val agentPhonePrompt: String
+    val agentPasswordPrompt: String
+    val operatingAreaPrompt: String
+    val assignToProperties: String
+    val authorizedAgents: String
+    val suspendAccess: String
+    val restoreAccess: String
+    val revokeAccess: String
+    val permissions: String
+    val manageViewingRequests: String
+    val coordinateBookings: String
 
     // Sidebar & Preferences & Navigation
     val myDashboard: String
@@ -361,6 +375,20 @@ object EnStrings : RoomifyStrings {
     override val chooseHowToContinue = "Choose how you want to continue"
     override val propertyOwner = "Property Owner"
     override val dalaliAgent = "Dalali / Agent"
+    override val authorizeSupportiveAgent = "Authorize Supportive Agent"
+    override val addSupportiveAgentDetails = "Authorize Agent"
+    override val agentNamePrompt = "Agent Full Name"
+    override val agentPhonePrompt = "Phone Number"
+    override val agentPasswordPrompt = "Password / PIN"
+    override val operatingAreaPrompt = "Operating Area / Mtaa"
+    override val assignToProperties = "Assign to my listed properties"
+    override val authorizedAgents = "Authorized Agents"
+    override val suspendAccess = "Suspend Access"
+    override val restoreAccess = "Restore Access"
+    override val revokeAccess = "Revoke Access"
+    override val permissions = "Permissions"
+    override val manageViewingRequests = "Manage Viewing Requests"
+    override val coordinateBookings = "Coordinate Booking Requests"
 
     // Sidebar & Preferences & Navigation
     override val myDashboard = "My Dashboard"
@@ -617,6 +645,20 @@ object SwStrings : RoomifyStrings {
     override val chooseHowToContinue = "Chagua jinsi unavyotaka kuendelea"
     override val propertyOwner = "Mmiliki wa Nyumba"
     override val dalaliAgent = "Dalali / Wakala"
+    override val authorizeSupportiveAgent = "Muidhinishe Wakala / Dalali"
+    override val addSupportiveAgentDetails = "Idhinisha Wakala"
+    override val agentNamePrompt = "Jina Kamili la Wakala"
+    override val agentPhonePrompt = "Namba ya Simu"
+    override val agentPasswordPrompt = "Nenosiri / PIN"
+    override val operatingAreaPrompt = "Eneo la Kazi"
+    override val assignToProperties = "Mpe ruhusa kwenye nyumba zangu"
+    override val authorizedAgents = "Wakala Walioidhinishwa"
+    override val suspendAccess = "Simamisha Upatikanaji"
+    override val restoreAccess = "Rudisha Upatikanaji"
+    override val revokeAccess = "Batilisha Upatikanaji"
+    override val permissions = "Ruhusa"
+    override val manageViewingRequests = "Simamia Maombi ya Kutazama"
+    override val coordinateBookings = "Ratibu Maombi ya Kupangisha"
 
     // Sidebar & Preferences & Navigation
     override val myDashboard = "Dashibodi Yangu"

@@ -348,6 +348,97 @@ public class DalaliController {
         }
     }
 
+    public static String normalizeTanzanianPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            throw new IllegalArgumentException("Phone number is required");
+        }
+        String digits = phone.replaceAll("[^0-9]", "");
+        if (digits.startsWith("255") && digits.length() == 12) {
+            return "+" + digits;
+        } else if (digits.startsWith("0") && digits.length() == 10) {
+            return "+255" + digits.substring(1);
+        } else if (digits.length() == 9) {
+            return "+255" + digits;
+        }
+        if (phone.startsWith("+255") && digits.length() == 12) {
+            return phone;
+        }
+        throw new IllegalArgumentException("Invalid Tanzanian phone number format. Expected format: 0XXXXXXXXX or +255XXXXXXXXX");
+    }
+
+    @PutMapping("/owner-agents/{agentId}/suspend")
+    public ResponseEntity<ApiResponse<Void>> suspendAgentAccess(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @PathVariable Long agentId) {
+        try {
+            Long ownerId = resolveUserId(authHeader);
+            if (ownerId == null) {
+                return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            User agent = userRepository.findById(agentId).orElse(null);
+            if (agent != null) {
+                agent.setStatus("SUSPENDED");
+                userRepository.save(agent);
+            }
+            return ResponseEntity.ok(new ApiResponse<>(true, null, "Agent access suspended successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
+        }
+    }
+
+    @PutMapping("/owner-agents/{agentId}/restore")
+    public ResponseEntity<ApiResponse<Void>> restoreAgentAccess(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @PathVariable Long agentId) {
+        try {
+            Long ownerId = resolveUserId(authHeader);
+            if (ownerId == null) {
+                return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            User agent = userRepository.findById(agentId).orElse(null);
+            if (agent != null) {
+                agent.setStatus("ACTIVE");
+                userRepository.save(agent);
+            }
+            return ResponseEntity.ok(new ApiResponse<>(true, null, "Agent access restored successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
+        }
+    }
+
+    @DeleteMapping("/owner-agents/{agentId}/revoke")
+    public ResponseEntity<ApiResponse<Void>> revokeAgentAccess(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @PathVariable Long agentId) {
+        try {
+            Long ownerId = resolveUserId(authHeader);
+            if (ownerId == null) {
+                return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            User agent = userRepository.findById(agentId).orElse(null);
+            if (agent != null) {
+                agent.setStatus("REVOKED");
+                agent.setLocalAuthorityName(null);
+                userRepository.save(agent);
+            }
+            List<Room> ownerRooms = roomRepository.findByPostedBy(ownerId);
+            for (Room r : ownerRooms) {
+                if (agentId.equals(r.getDalaliId())) {
+                    r.setDalaliId(null);
+                    r.setDalaliName(null);
+                }
+            }
+            if (!ownerRooms.isEmpty()) {
+                roomRepository.saveAll(ownerRooms);
+            }
+            return ResponseEntity.ok(new ApiResponse<>(true, null, "Agent authorization permanently revoked"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
+        }
+    }
     private Long resolveUserId(String authHeader) {
         try {
             // 1. Try SecurityContextHolder first

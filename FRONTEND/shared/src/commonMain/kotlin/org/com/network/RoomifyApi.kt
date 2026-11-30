@@ -954,6 +954,30 @@ object RoomifyApi {
         }
     }
 
+    suspend fun suspendAgentAccess(agentId: Long): ApiResponse<Unit> {
+        return try {
+            ApiClient.put("dalali/owner-agents/$agentId/suspend", Unit)
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to suspend agent access")
+        }
+    }
+
+    suspend fun restoreAgentAccess(agentId: Long): ApiResponse<Unit> {
+        return try {
+            ApiClient.put("dalali/owner-agents/$agentId/restore", Unit)
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to restore agent access")
+        }
+    }
+
+    suspend fun revokeAgentAccess(agentId: Long): ApiResponse<Unit> {
+        return try {
+            ApiClient.delete("dalali/owner-agents/$agentId/revoke")
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to revoke agent authorization")
+        }
+    }
+
     suspend fun confirmCashPayment(paymentId: Long): ApiResponse<Payment> {
         return try {
             ApiClient.put("payments/$paymentId/confirm-cash", Unit)

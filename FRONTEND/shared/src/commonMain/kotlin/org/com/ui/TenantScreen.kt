@@ -1141,7 +1141,7 @@ private fun TenantMetricCard(
                     color = Color(0xFF64748B),
                     maxLines = 2,
                     softWrap = true,
-                    overflow = TextOverflow.Clip
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

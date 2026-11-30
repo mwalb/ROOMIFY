@@ -1737,6 +1737,8 @@ private fun SupportiveAgentTabView(
         }
     }
 
+    val strings = LocalRoomifyStrings.current
+
     LaunchedEffect(currentUser.id) {
         loadAgents()
     }
@@ -1770,14 +1772,14 @@ private fun SupportiveAgentTabView(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Suggest Your Supportive Agent (Dalali)",
+                        strings.authorizeSupportiveAgent,
                         color = Color.White,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Fill in a few quick details below to authorize your supportive agent. Your agent can immediately log in using their Phone Number and password to assist with property viewings and bookings.",
+                        "Fill in the details below to authorize your supportive agent. Your agent can securely log in using their phone number and password to assist with property viewings and bookings.",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 12.sp,
                         lineHeight = 17.sp
@@ -1998,14 +2000,24 @@ private fun SupportiveAgentTabView(
                     )
                 } else {
                     agents.forEach { agent ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF8FAFC),
-                            border = BorderStroke(1.dp, CardBorderColor)
+                    val maskedPhone = agent.phone?.let { p ->
+                        val digits = p.replace(Regex("[^0-9+]"), "")
+                        if (digits.length >= 7) "${digits.take(4)}***${digits.takeLast(3)}" else p
+                    } ?: "N/A"
+                    val agentStatus = agent.status ?: "ACTIVE"
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, CardBorderColor)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -2023,9 +2035,33 @@ private fun SupportiveAgentTabView(
                                 }
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(agent.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(agent.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                                        Surface(
+                                            color = when (agentStatus.uppercase()) {
+                                                "ACTIVE" -> Color(0xFFDEF7EC)
+                                                "SUSPENDED" -> Color(0xFFFEF08A)
+                                                "REVOKED" -> Color(0xFFFEE2E2)
+                                                else -> Color(0xFFE0E7FF)
+                                            },
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = agentStatus,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = when (agentStatus.uppercase()) {
+                                                    "ACTIVE" -> Color(0xFF03543F)
+                                                    "SUSPENDED" -> Color(0xFF713F12)
+                                                    "REVOKED" -> Color(0xFF991B1B)
+                                                    else -> Color(0xFF3730A3)
+                                                },
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        "Login Phone: ${agent.phone ?: "N/A"}",
+                                        "Phone: $maskedPhone",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = PrimaryColor
@@ -2034,24 +2070,66 @@ private fun SupportiveAgentTabView(
                                         Text("Area: ${agent.locationArea}", fontSize = 11.sp, color = SubtitleColor)
                                     }
                                 }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (agentStatus.uppercase() == "ACTIVE") {
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val res = org.com.network.RoomifyApi.suspendAgentAccess(agent.id)
+                                                if (res.success) {
+                                                    feedbackMessage = "Suspended access for ${agent.name}"
+                                                    loadAgents()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(strings.suspendAccess, fontSize = 11.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Bold)
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                val res = org.com.network.RoomifyApi.restoreAgentAccess(agent.id)
+                                                if (res.success) {
+                                                    feedbackMessage = "Restored access for ${agent.name}"
+                                                    loadAgents()
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(strings.restoreAccess, fontSize = 11.sp, color = Color(0xFF059669), fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
                                 OutlinedButton(
                                     onClick = {
                                         scope.launch {
-                                            val res = org.com.network.RoomifyApi.removeOwnerSupportiveAgent(agent.id)
+                                            val res = org.com.network.RoomifyApi.revokeAgentAccess(agent.id)
                                             if (res.success) {
-                                                isErrorFeedback = false
-                                                feedbackMessage = "Unlinked ${agent.name} from your properties."
+                                                feedbackMessage = "Revoked authorization for ${agent.name}"
                                                 loadAgents()
                                             }
                                         }
                                     },
-                                    shape = RoundedCornerShape(10.dp)
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(8.dp)
                                 ) {
-                                    Text("Unlink", fontSize = 12.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                                    Text(strings.revokeAccess, fontSize = 11.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                     }
+                }
                 }
             }
         }
