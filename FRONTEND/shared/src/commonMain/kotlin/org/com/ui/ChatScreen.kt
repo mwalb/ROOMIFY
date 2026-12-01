@@ -72,22 +72,28 @@ fun ChatScreen(
         }
     }
     
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(PrimaryColor, PrimaryLight))),
         contentAlignment = Alignment.Center
     ) {
-        // Main Centered Card
+        val isPhone = maxWidth < 600.dp
+
+        // Full-bleed on phones for maximum space with soft keyboard; centered card on tablet/desktop
         Card(
-            modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .widthIn(max = 480.dp)
-                .fillMaxHeight(0.85f)
-                .padding(vertical = 16.dp),
-            shape = RoundedCornerShape(24.dp),
+            modifier = if (isPhone) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxWidth(0.94f)
+                    .widthIn(max = 480.dp)
+                    .fillMaxHeight(0.85f)
+                    .padding(vertical = 16.dp)
+            },
+            shape = if (isPhone) RoundedCornerShape(0.dp) else RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isPhone) 0.dp else 12.dp)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header
@@ -97,8 +103,8 @@ fun ChatScreen(
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = PrimaryColor, modifier = Modifier.size(20.dp))
+                    IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = PrimaryColor, modifier = Modifier.size(22.dp))
                     }
                     
                     Spacer(Modifier.width(8.dp))

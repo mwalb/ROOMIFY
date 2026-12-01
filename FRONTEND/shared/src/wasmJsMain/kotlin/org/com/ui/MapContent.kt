@@ -637,6 +637,7 @@ actual fun MapContent(
      */
 
     LaunchedEffect(Unit) {
+        if (mode == "market") return@LaunchedEffect
         println("Roomify: MapContent rendering - ensuring map container")
         ensureMapContainer()
         showMapLayerDirect()
@@ -667,6 +668,7 @@ actual fun MapContent(
      */
 
     LaunchedEffect(Unit) {
+        if (mode == "market") return@LaunchedEffect
 
         println("Roomify: MapContent initialized")
 
@@ -716,6 +718,7 @@ actual fun MapContent(
      */
 
     LaunchedEffect(rooms) {
+        if (mode == "market") return@LaunchedEffect
 
         // Keep the persistent DOM layer visible while new room markers load.
         ensureMapContainer()
@@ -954,7 +957,9 @@ actual fun MapContent(
 
         onDispose {
 
-            println("Roomify: MapContent disposed")
+            println("Roomify: MapContent disposed - hiding web map layers")
+            hideMapLayer()
+            marketHideMap()
         }
     }
 
@@ -974,8 +979,8 @@ actual fun MapContent(
         mapIsReady = true
     }
 
-    LaunchedEffect(mapIsReady) {
-        if (mapIsReady) {
+    LaunchedEffect(mapIsReady, mode) {
+        if (mapIsReady && mode != "market") {
             println("Roomify: Map is ready - showing native JS layer")
             showMapLayer()
             delay(100)

@@ -119,7 +119,7 @@ fun AIRoomArrangerDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
             color = Color.White
         ) {
             Column(Modifier.fillMaxSize()) {

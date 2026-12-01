@@ -370,7 +370,7 @@ fun OwnerDashboardScreen(
                             BottomNavItem("Properties", Icons.Default.Home, selectedTab == 1) { selectedTab = 1 }
                             BottomNavItem("Requests", Icons.Default.Bookmark, selectedTab == 2) { selectedTab = 2 }
                             BottomNavItem("Messages", Icons.Default.Message, selectedTab == 3) { selectedTab = 3 }
-                            BottomNavItem("More", Icons.Default.Menu, selectedTab in 4..5) { showMoreSheet = true }
+                            BottomNavItem("More", Icons.Default.Menu, selectedTab in 4..7) { showMoreSheet = true }
                         }
                     }
                 }
@@ -424,6 +424,26 @@ fun OwnerDashboardScreen(
                         Icon(Icons.Default.Payments, null, tint = PrimaryColor, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
                         Text("Finances & Earnings", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showMoreSheet = false
+                            selectedTab = 6
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF8FAFC)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Notifications, null, tint = PrimaryColor, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Notified & Broadcast", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
+                            Text("Reach tenants waiting for availability", fontSize = 11.sp, color = SubtitleColor)
+                        }
                     }
                 }
 

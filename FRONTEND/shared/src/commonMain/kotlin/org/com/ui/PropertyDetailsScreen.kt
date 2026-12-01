@@ -680,57 +680,50 @@ fun PropertyDetailsScreen(
                         }
                     }
 
-                    // Sticky Bottom Bar for Mobile Actions
+                    // Sticky Bottom Bar for Mobile Actions (responsive for 360dp phones)
+                    val isNarrowPhone = width < 420.dp
                     Surface(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(72.dp),
+                            .fillMaxWidth(),
                         color = Color.White,
                         border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                         shadowElevation = 10.dp
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text("MONTHLY RENT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
-                                Text(room.formattedPrice, fontSize = 17.sp, fontWeight = FontWeight.Black, color = PrimaryColor)
-                            }
-
-                            if (isOwnerView) {
-                                Button(
-                                    onClick = { onEditProperty(room) },
-                                    modifier = Modifier.height(44.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
-                                ) {
-                                    Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Edit Property", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                            } else {
+                        if (isNarrowPhone && !isOwnerView) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("MONTHLY RENT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
+                                    Text(room.formattedPrice, fontSize = 16.sp, fontWeight = FontWeight.Black, color = PrimaryColor)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (isBooked) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                if (currentUser == null) onLoginRequired()
-                                                else onRequestViewing(room)
-                                            },
-                                            modifier = Modifier.height(42.dp),
-                                            shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.5.dp, PrimaryColor)
-                                        ) {
-                                            Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
-                                        }
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (currentUser == null) onLoginRequired()
+                                            else onRequestViewing(room)
+                                        },
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                        border = BorderStroke(1.5.dp, PrimaryColor)
+                                    ) {
+                                        Text("Viewing", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
 
+                                    if (isBooked) {
                                         Button(
                                             onClick = {
                                                 onSubscribeToAlert()
@@ -741,40 +734,127 @@ fun PropertyDetailsScreen(
                                                 }
                                             },
                                             enabled = !isSubscribedToAlert && !isSubscribingToAlert,
-                                            modifier = Modifier.height(42.dp),
+                                            modifier = Modifier.weight(1f).height(44.dp),
                                             shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
                                         ) {
                                             Text(
-                                                if (isSubscribedToAlert) "Subscribed" else "Notify When Open",
+                                                if (isSubscribedToAlert) "Subscribed" else "Notify Open",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
-                                                color = Color.White
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     } else {
-                                        OutlinedButton(
-                                            onClick = {
-                                                if (currentUser == null) onLoginRequired()
-                                                else onRequestViewing(room)
-                                            },
-                                            modifier = Modifier.height(42.dp),
-                                            shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.5.dp, PrimaryColor)
-                                        ) {
-                                            Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
-                                        }
-
                                         Button(
                                             onClick = {
                                                 if (currentUser == null) onLoginRequired()
                                                 else onBookNow(room)
                                             },
-                                            modifier = Modifier.height(42.dp),
+                                            modifier = Modifier.weight(1f).height(44.dp),
                                             shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
                                         ) {
-                                            Text("Book / Reserve", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text("Book / Reserve", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("MONTHLY RENT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
+                                    Text(room.formattedPrice, fontSize = 17.sp, fontWeight = FontWeight.Black, color = PrimaryColor)
+                                }
+
+                                if (isOwnerView) {
+                                    Button(
+                                        onClick = { onEditProperty(room) },
+                                        modifier = Modifier.height(44.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                                    ) {
+                                        Icon(Icons.Default.Edit, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Edit Property", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                } else {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (isBooked) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (currentUser == null) onLoginRequired()
+                                                    else onRequestViewing(room)
+                                                },
+                                                modifier = Modifier.height(42.dp),
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                border = BorderStroke(1.5.dp, PrimaryColor)
+                                            ) {
+                                                Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
+                                            }
+
+                                            Button(
+                                                onClick = {
+                                                    onSubscribeToAlert()
+                                                    if (room.id != null) {
+                                                        scope.launch {
+                                                            try { RoomifyApi.trackRoomEvent(room.id, "notify_when_open") } catch (_: Exception) {}
+                                                        }
+                                                    }
+                                                },
+                                                enabled = !isSubscribedToAlert && !isSubscribingToAlert,
+                                                modifier = Modifier.height(42.dp),
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                                            ) {
+                                                Text(
+                                                    if (isSubscribedToAlert) "Subscribed" else "Notify When Open",
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp,
+                                                    color = Color.White
+                                                )
+                                            }
+                                        } else {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    if (currentUser == null) onLoginRequired()
+                                                    else onRequestViewing(room)
+                                                },
+                                                modifier = Modifier.height(42.dp),
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                border = BorderStroke(1.5.dp, PrimaryColor)
+                                            ) {
+                                                Text("Request Viewing", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PrimaryColor)
+                                            }
+
+                                            Button(
+                                                onClick = {
+                                                    if (currentUser == null) onLoginRequired()
+                                                    else onBookNow(room)
+                                                },
+                                                modifier = Modifier.height(42.dp),
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
+                                            ) {
+                                                Text("Book / Reserve", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            }
                                         }
                                     }
                                 }

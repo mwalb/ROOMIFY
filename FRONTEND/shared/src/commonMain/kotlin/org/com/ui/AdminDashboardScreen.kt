@@ -2798,22 +2798,40 @@ fun ReportsAndLogsContent(
                     border = BorderStroke(1.dp, BorderGray)
                 ) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("System Audit & Logs", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
+                        if (screenWidth < 600.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("System Audit & Logs", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
+                                OutlinedTextField(
+                                    value = logSearchQuery,
+                                    onValueChange = { logSearchQuery = it },
+                                    placeholder = { Text("Filter logs...", fontSize = 12.sp) },
+                                    leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    singleLine = true
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("System Audit & Logs", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
 
-                            OutlinedTextField(
-                                value = logSearchQuery,
-                                onValueChange = { logSearchQuery = it },
-                                placeholder = { Text("Filter logs...", fontSize = 12.sp) },
-                                leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) },
-                                modifier = Modifier.width(240.dp).height(46.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                singleLine = true
-                            )
+                                OutlinedTextField(
+                                    value = logSearchQuery,
+                                    onValueChange = { logSearchQuery = it },
+                                    placeholder = { Text("Filter logs...", fontSize = 12.sp) },
+                                    leadingIcon = { Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp)) },
+                                    modifier = Modifier.width(240.dp).height(46.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    singleLine = true
+                                )
+                            }
                         }
 
                         // Level filter pills

@@ -161,38 +161,50 @@ fun MarketMapScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         IconButton(
                             onClick = onBackToMarketDashboard,
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(40.dp)
                                 .background(Color(0xFFF1F5F9), CircleShape)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to Market Dashboard", tint = DeepNavyDark)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 strings.marketMapTitle,
-                                fontSize = if (isMobile) 16.sp else 18.sp,
+                                fontSize = if (isMobile) 15.sp else 18.sp,
                                 fontWeight = FontWeight.Black,
-                                color = DeepNavyDark
+                                color = DeepNavyDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 strings.marketMapSubtitle,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MarketAmber
+                                color = MarketAmber,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.width(8.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         if (isMobile) {
                             IconButton(
                                 onClick = { isFilterSidebarOpen = !isFilterSidebarOpen },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(40.dp)
                                     .background(PrimaryNavy.copy(alpha = 0.08f), CircleShape)
                             ) {
                                 Icon(Icons.Default.FilterList, strings.filters, tint = PrimaryNavy)
@@ -203,11 +215,11 @@ fun MarketMapScreen(
                             onClick = onBackToMarketDashboard,
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
                             shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = if (isMobile) 10.dp else 14.dp, vertical = 8.dp)
                         ) {
                             Icon(Icons.Default.Dashboard, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (isMobile) "Dashboard" else "Back to Market Dashboard", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isMobile) "Market" else "Back to Market Dashboard", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }

@@ -74,6 +74,7 @@ fun SpacePlannerDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .safeDrawingPadding()
         ) {
             SpacePlannerContent(roomArea, roomImageUrl, onDismiss)
         }

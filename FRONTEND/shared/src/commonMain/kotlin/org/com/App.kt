@@ -18,8 +18,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -647,22 +651,10 @@ fun App() {
             ) {
                 val activeRoute = if (authState is AuthState.Loading) "loading" else currentRoute
 
-                val isWebMapActive = when {
-                    activeRoute == "loading" -> false
-                    activeRoute == "details" -> false
-                    activeRoute == "furniture_choice" || activeRoute == "furniture_dashboard" ||
-                        activeRoute == "shop_detail" || activeRoute == "furniture_detail" ||
-                        activeRoute == "post_furniture" || activeRoute == "post_shop" -> false
-                    activeRoute == "booking" && pendingRoom != null && authState is AuthState.Authenticated -> false
-                    activeRoute == "chat" && (pendingRoom != null || activeConversation != null) && authState is AuthState.Authenticated -> false
-                    authState is AuthState.Authenticated -> activeRoute !in setOf(
-                        "ownerdashboard", "dalalidashboard", "analytics", "finances",
-                        "postroom", "profile", "tenant", "messages", "bookings",
-                        "saved", "admindashboard"
-                    )
-                    authState is AuthState.Error -> false
-                    else -> activeRoute !in setOf("register", "login")
-                }
+                // Strict allowlist: native web map & sidebar are ONLY active on the main map routes
+                val isWebMapActive = (activeRoute == "map" || activeRoute == "explore" || activeRoute == "discovery") &&
+                    authState !is AuthState.Loading &&
+                    authState !is AuthState.Error
 
                 SideEffect {
                     syncWebMapLayer(isWebMapActive)
@@ -675,7 +667,16 @@ fun App() {
                     syncWebMapLayer(isWebMapActive)
                 }
 
-                Box(modifier = Modifier.fillMaxSize()) {
+                val rootInsetModifier = if (activeRoute == "map" || activeRoute == "explore") {
+                    Modifier.fillMaxSize()
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF1A237E))
+                        .safeDrawingPadding()
+                }
+
+                Box(modifier = rootInsetModifier) {
                 when {
                     activeRoute == "loading" -> {
                         // Show loading spinner
@@ -1641,25 +1642,42 @@ fun RoomifyBottomPanelShell(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxHeight = this.maxHeight
-        val collapsedHeight = 68.dp
+        val isCompactScreen = this.maxWidth < 600.dp
+        val collapsedHeight = 62.dp
         val maxAllowedHeight = maxHeight * 0.80f
 
-        var panelHeight by remember { mutableStateOf(maxHeight * 0.45f) }
-        var isExpanded by remember { mutableStateOf(true) }
+        var panelHeight by remember { mutableStateOf(maxHeight * 0.55f) }
+        // Start collapsed on small phone screens so the map & markers are immediately visible
+        var isExpanded by remember { mutableStateOf(!isCompactScreen) }
+
+        // Always collapse when navigating away from the map route
+        LaunchedEffect(currentRoute) {
+            if (!isMapRoute) {
+                isExpanded = false
+            }
+        }
 
         val currentHeight = if (isExpanded) panelHeight.coerceIn(collapsedHeight, maxAllowedHeight) else collapsedHeight
 
         Box(modifier = Modifier.fillMaxSize()) {
-            content()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = if (isMapRoute && !isExpanded) collapsedHeight else 0.dp)
+            ) {
+                content()
+            }
 
             if (isMapRoute) {
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
                         .height(currentHeight)
-                        .shadow(elevation = 16.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        .shadow(elevation = 16.dp, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                     color = Color.White,
                     tonalElevation = 8.dp
                 ) {
@@ -1671,11 +1689,11 @@ fun RoomifyBottomPanelShell(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(68.dp)
+                                    .height(collapsedHeight)
                                     .clickable {
                                         isExpanded = true
                                         if (panelHeight <= collapsedHeight) {
-                                            panelHeight = maxHeight * 0.45f
+                                            panelHeight = maxHeight * 0.55f
                                         }
                                     }
                                     .pointerInput(Unit) {
@@ -1683,7 +1701,7 @@ fun RoomifyBottomPanelShell(
                                             if (dragAmount < -15f) {
                                                 isExpanded = true
                                                 if (panelHeight <= collapsedHeight) {
-                                                    panelHeight = maxHeight * 0.45f
+                                                    panelHeight = maxHeight * 0.55f
                                                 }
                                             }
                                         }
@@ -1768,8 +1786,14 @@ fun RoomifyBottomPanelShell(
                             ) {
                                 org.com.ui.components.RoomifySidebar(
                                     user = user,
-                                    onNavigate = onNavigate,
-                                    onLogout = onLogout,
+                                    onNavigate = { route ->
+                                        isExpanded = false
+                                        onNavigate(route)
+                                    },
+                                    onLogout = {
+                                        isExpanded = false
+                                        onLogout()
+                                    },
                                     onSearch = onSearch,
                                     onClose = {
                                         isExpanded = false
@@ -1891,22 +1915,32 @@ private fun AppMapContainer(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 80.dp)
+                            .statusBarsPadding()
+                            .padding(top = 80.dp, start = 16.dp, end = 16.dp)
                             .zIndex(100f)
                             .background(Color(0xFF1A237E), RoundedCornerShape(12.dp))
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = message, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.width(12.dp))
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Dismiss",
-                                tint = Color.White,
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clickable { viewModel.clearFeedback() }
+                            Text(
+                                text = message,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
+                            Spacer(Modifier.width(8.dp))
+                            IconButton(
+                                onClick = { viewModel.clearFeedback() },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Dismiss",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }

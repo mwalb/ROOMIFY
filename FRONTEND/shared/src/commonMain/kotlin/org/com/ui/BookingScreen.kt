@@ -319,22 +319,22 @@ fun BookingScreen(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Progress Stepper Bar (2 Steps)
+                // Progress Stepper Bar (2 Steps, concise labels on compact phones)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StepChip(
-                        label = "1. Booking & Payment",
+                        label = if (isCompact) "1. Payment" else "1. Booking & Payment",
                         active = currentStep == BookingStep.CHECKOUT,
                         completed = currentStep == BookingStep.CONFIRMATION
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(if (isCompact) 8.dp else 12.dp))
                     Text("•", color = Color(0xFF94A3B8), fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(if (isCompact) 8.dp else 12.dp))
                     StepChip(
-                        label = "2. Confirmation & Receipt",
+                        label = if (isCompact) "2. Receipt" else "2. Confirmation & Receipt",
                         active = currentStep == BookingStep.CONFIRMATION,
                         completed = currentStep == BookingStep.CONFIRMATION
                     )

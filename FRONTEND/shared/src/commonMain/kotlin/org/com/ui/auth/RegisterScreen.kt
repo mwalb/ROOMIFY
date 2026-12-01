@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -175,9 +176,7 @@ fun RegisterScreen(
 
     val formValid = basicFieldsValid && roleFieldsValid
 
-    val contentWidth = 320.dp
-
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(
@@ -190,6 +189,11 @@ fun RegisterScreen(
             ),
         contentAlignment = Alignment.Center
     ) {
+        val isCompact = maxWidth < 460.dp
+        val outerPadding = if (isCompact) 12.dp else 20.dp
+        val innerPadding = if (isCompact) 18.dp else 32.dp
+        val cardWidth = maxWidth.coerceAtMost(440.dp)
+        val contentWidth = (cardWidth - outerPadding * 2 - innerPadding * 2).coerceIn(220.dp, 360.dp)
 
         // Decorative circles
         Box(
@@ -214,9 +218,9 @@ fun RegisterScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(min = 360.dp, max = 440.dp)
-                .padding(20.dp),
-            shape = RoundedCornerShape(24.dp),
+                .widthIn(max = 440.dp)
+                .padding(outerPadding),
+            shape = RoundedCornerShape(if (isCompact) 20.dp else 24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = RegisterColors.Surface
             ),
@@ -229,7 +233,7 @@ fun RegisterScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(32.dp)
+                    .padding(innerPadding)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

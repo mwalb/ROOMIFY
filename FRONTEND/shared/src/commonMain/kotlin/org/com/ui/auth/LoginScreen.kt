@@ -1762,7 +1762,8 @@ private fun ErrorMessage(
 
     Row(
         modifier = Modifier
-            .width(320.dp)
+            .fillMaxWidth()
+            .widthIn(max = 320.dp)
             .clip(
                 RoundedCornerShape(8.dp)
             )
