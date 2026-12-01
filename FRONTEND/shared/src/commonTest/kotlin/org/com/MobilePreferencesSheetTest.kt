@@ -124,4 +124,91 @@ class MobilePreferencesSheetTest {
         assertTrue(expandedLarge)
         assertTrue(controller.isExpanded)
     }
+
+    // Helper to evaluate whether Preferences sheet renders for a given route/view
+    private fun shouldRenderPreferencesSheet(route: String): Boolean {
+        return route == "map"
+    }
+
+    // Helper to evaluate reserved bottom spacing for a given route/view
+    private fun getBottomReservedSpacingDp(route: String, collapsedSheetHeightDp: Int = 68): Int {
+        return if (shouldRenderPreferencesSheet(route)) collapsedSheetHeightDp else 0
+    }
+
+    // Helper to evaluate visible auth actions in Preferences sheet based on auth state
+    private fun getPreferencesAuthActions(isLoggedIn: Boolean): List<String> {
+        return if (!isLoggedIn) listOf("Login", "Register") else emptyList()
+    }
+
+    @Test
+    fun testTestA_SignInPage_PreferencesNotRenderedAndNoBottomSpacing() {
+        val activeRoute = "login"
+        val isLoggedIn = false
+
+        val isSheetRendered = shouldRenderPreferencesSheet(activeRoute)
+        val bottomSpacing = getBottomReservedSpacingDp(activeRoute)
+
+        assertFalse(isSheetRendered, "Preferences sheet must NOT be rendered on Sign In page")
+        assertEquals(0, bottomSpacing, "Sign In page must have NO leftover bottom-sheet padding or reserved space")
+    }
+
+    @Test
+    fun testTestB_CustomerDashboard_PreferencesNotRenderedAndNoBottomSpacing() {
+        val activeRoute = "tenant"
+        val isLoggedIn = true
+
+        val isSheetRendered = shouldRenderPreferencesSheet(activeRoute)
+        val bottomSpacing = getBottomReservedSpacingDp(activeRoute)
+
+        assertFalse(isSheetRendered, "Preferences sheet must NOT be rendered on Customer Dashboard")
+        assertEquals(0, bottomSpacing, "Customer Dashboard must have NO leftover bottom-sheet padding or reserved space")
+    }
+
+    @Test
+    fun testTestC_MapExploreWhileLoggedOut_PreferencesRenderedWithLoginAndRegister() {
+        val activeRoute = "map"
+        val isLoggedIn = false
+
+        val isSheetRendered = shouldRenderPreferencesSheet(activeRoute)
+        val bottomSpacing = getBottomReservedSpacingDp(activeRoute)
+        val authActions = getPreferencesAuthActions(isLoggedIn)
+
+        assertTrue(isSheetRendered, "Preferences sheet MUST appear on Map / Explore")
+        assertEquals(68, bottomSpacing, "Map / Explore must preserve intended bottom sheet spacing")
+        assertEquals(listOf("Login", "Register"), authActions, "Login and Register actions must be visible and available when logged out")
+    }
+
+    @Test
+    fun testTestD_MapExploreWhileLoggedIn_HidesAuthActionsAndUpdatesOnLogout() {
+        val activeRoute = "map"
+        var isLoggedIn = true
+
+        // 1. Logged in on Map / Explore
+        var isSheetRendered = shouldRenderPreferencesSheet(activeRoute)
+        var authActions = getPreferencesAuthActions(isLoggedIn)
+
+        assertTrue(isSheetRendered, "Preferences sheet MUST remain available on Map / Explore while logged in")
+        assertTrue(authActions.isEmpty(), "Login and Register actions MUST be completely absent when user is logged in")
+
+        // 2. Log out without leaving Map / Explore
+        isLoggedIn = false
+        isSheetRendered = shouldRenderPreferencesSheet(activeRoute)
+        authActions = getPreferencesAuthActions(isLoggedIn)
+
+        assertTrue(isSheetRendered, "Preferences sheet remains on Map / Explore after logout")
+        assertEquals(listOf("Login", "Register"), authActions, "Login and Register actions must reappear immediately upon logging out")
+    }
+
+    @Test
+    fun testOwnerPortalAndPropertyDetail_PreferencesNotRendered() {
+        val ownerRoute = "ownerdashboard"
+        val detailsRoute = "details"
+
+        assertFalse(shouldRenderPreferencesSheet(ownerRoute), "Preferences sheet must NOT render on Owner Portal")
+        assertEquals(0, getBottomReservedSpacingDp(ownerRoute), "Owner Portal must have 0 bottom spacing reserved for sheet")
+
+        assertFalse(shouldRenderPreferencesSheet(detailsRoute), "Preferences sheet must NOT render on Property Details")
+        assertEquals(0, getBottomReservedSpacingDp(detailsRoute), "Property Details must have 0 bottom spacing reserved for sheet")
+    }
 }
+

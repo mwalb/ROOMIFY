@@ -1914,7 +1914,7 @@ private fun AppMapContainer(
         }
     }
 
-    if (isAndroid) {
+    if (!isWasmWeb) {
         RoomifyBottomPanelShell(
             user = user,
             currentRoute = "map",
