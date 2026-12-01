@@ -805,7 +805,7 @@ object SwStrings : RoomifyStrings {
     override val replaceLabel = "Badilisha"
     override val removeLabel = "Ondoa"
     override val viewLabel = "Tazama"
-    override val summaryOfListing = "MUHTASARI WA TANGAZO"
+    override val summaryOfListing = "Muhtasari wa Tangazo"
     override val verifiedConfirmed = "Imethibitishwa"
     override val notConfirmed = "Haijathibitishwa"
 }

@@ -83,9 +83,7 @@ class PropertyPostingWizardTest {
         vm.onCategoryChange("Single Room")
         vm.onSingleRoomSharedToiletRatioChange("1:2")
         vm.onSingleRoomElectricityChange("Sub-meter")
-        vm.onSingleRoomWaterSourceChange("DAWASA / Mamlaka")
-        vm.onSingleRoomGateCurfewChange("Hakuna Curfew (24/7 Access)")
-        vm.onSingleRoomLandlordOnPremisesChange(false)
+        vm.onSingleRoomGateCurfewChange("24/7 Access")
 
         val singleRoomConstraints = vm.buildConstraintsMap()
         assertTrue(singleRoomConstraints.containsKey("sharedToiletRatio"))
@@ -106,16 +104,11 @@ class PropertyPostingWizardTest {
         vm.onApartmentBedroomsChange("3")
         vm.onApartmentBathroomsChange("2")
         vm.onApartmentFurnishingChange("Furnished")
-        vm.onApartmentServiceChargesChange(true)
-        vm.onApartmentGeneratorChange(true)
-        vm.onApartmentSecurityChange(true)
-        vm.onApartmentAirConditioningChange(true)
 
         val apartmentConstraints = vm.buildConstraintsMap()
         assertEquals("3", apartmentConstraints["bedroomsCount"]?.toString()?.replace("\"", ""))
         assertEquals("2", apartmentConstraints["bathroomsCount"]?.toString()?.replace("\"", ""))
         assertEquals("Furnished", apartmentConstraints["furnishingStatus"]?.toString()?.replace("\"", ""))
-        assertEquals("true", apartmentConstraints["generator"]?.toString())
         assertFalse(apartmentConstraints.containsKey("sharedToiletRatio"))
     }
 
@@ -213,9 +206,7 @@ class PropertyPostingWizardTest {
         assertFalse(vm.validateStep3())
         vm.onSingleRoomSharedToiletRatioChange("1:2")
         vm.onSingleRoomElectricityChange("Shared LUKU")
-        vm.onSingleRoomWaterSourceChange("DAWASA / Mamlaka")
-        vm.onSingleRoomGateCurfewChange("Saa 5:00 Usiku (11:00 PM)")
-        vm.onSingleRoomLandlordOnPremisesChange(true)
+        vm.onSingleRoomGateCurfewChange("11:00 PM")
         assertTrue(vm.validateStep3())
 
         // 2. Room & Sitting Room
@@ -525,9 +516,7 @@ class PropertyPostingWizardTest {
         vm.onCategoryChange("Single Room")
         vm.onSingleRoomSharedToiletRatioChange("1:2")
         vm.onSingleRoomElectricityChange("Shared LUKU")
-        vm.onSingleRoomWaterSourceChange("DAWASA / Mamlaka")
         vm.onSingleRoomGateCurfewChange("24/7 Access")
-        vm.onSingleRoomLandlordOnPremisesChange(false)
         vm.onToggleAmenity("Sakafu ya Tiles")
         vm.onToggleAmenity("Feni ya Dari")
         assertTrue(vm.validateStep3())
@@ -545,9 +534,7 @@ class PropertyPostingWizardTest {
         assertEquals("Sinza Mori", state.mtaa)
         assertEquals("1:2", state.singleRoomSharedToiletRatio)
         assertEquals("Shared LUKU", state.singleRoomElectricity)
-        assertEquals("DAWASA / Mamlaka", state.singleRoomWaterSource)
         assertEquals("24/7 Access", state.singleRoomGateCurfew)
-        assertFalse(state.singleRoomLandlordOnPremises == true)
         assertTrue(state.selectedAmenities.contains("Sakafu ya Tiles"))
         assertTrue(state.selectedAmenities.contains("Feni ya Dari"))
 
@@ -556,9 +543,7 @@ class PropertyPostingWizardTest {
         assertEquals(3, vm.uiState.value.currentStep)
         assertEquals("1:2", vm.uiState.value.singleRoomSharedToiletRatio)
         assertEquals("Shared LUKU", vm.uiState.value.singleRoomElectricity)
-        assertEquals("DAWASA / Mamlaka", vm.uiState.value.singleRoomWaterSource)
         assertEquals("24/7 Access", vm.uiState.value.singleRoomGateCurfew)
-        assertFalse(vm.uiState.value.singleRoomLandlordOnPremises == true)
 
         // Navigate back to Steps 1 and 2 and confirm their data remains intact
         vm.onStepChange(2)

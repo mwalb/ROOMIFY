@@ -174,16 +174,10 @@ class PostRoomViewModel(
                         errors["singleRoomSharedToiletRatio"] = "Chagua uwiano wa choo cha pamoja."
                     }
                     if (state.singleRoomElectricity.isNullOrBlank()) {
-                        errors["singleRoomElectricity"] = "Chagua mpangilio wa umeme (Shared LUKU au Sub-meter)."
-                    }
-                    if (state.singleRoomWaterSource.isNullOrBlank()) {
-                        errors["singleRoomWaterSource"] = "Chagua chanzo cha maji."
+                        errors["singleRoomElectricity"] = "Chagua mpangilio wa umeme."
                     }
                     if (state.singleRoomGateCurfew.isNullOrBlank()) {
                         errors["singleRoomGateCurfew"] = "Chagua muda wa kufunga geti."
-                    }
-                    if (state.singleRoomLandlordOnPremises == null) {
-                        errors["singleRoomLandlordOnPremises"] = "Chagua kama mwenye nyumba anaishi hapa au la."
                     }
                 }
 
@@ -237,19 +231,7 @@ class PostRoomViewModel(
                         errors["apartmentBathrooms"] = "Idadi ya bafu lazima iwe angalau 1."
                     }
                     if (state.apartmentFurnishing.isNullOrBlank()) {
-                        errors["apartmentFurnishing"] = "Chagua hali ya samani (Furnished status)."
-                    }
-                    if (state.apartmentServiceCharges == null) {
-                        errors["apartmentServiceCharges"] = "Chagua kama gharama za uendeshaji zimejumuishwa."
-                    }
-                    if (state.apartmentGenerator == null) {
-                        errors["apartmentGenerator"] = "Chagua uwepo wa jenereta ya dharura."
-                    }
-                    if (state.apartmentSecurity == null) {
-                        errors["apartmentSecurity"] = "Chagua uwepo wa ulinzi (security)."
-                    }
-                    if (state.apartmentAirConditioning == null) {
-                        errors["apartmentAirConditioning"] = "Chagua uwepo wa viyoyozi (air-conditioning)."
+                        errors["apartmentFurnishing"] = "Chagua hali ya samani."
                     }
                 }
 
@@ -319,9 +301,7 @@ class PostRoomViewModel(
             // Clear Single Room fields
             singleRoomSharedToiletRatio = null,
             singleRoomElectricity = null,
-            singleRoomWaterSource = null,
             singleRoomGateCurfew = null,
-            singleRoomLandlordOnPremises = null,
             // Clear Self-Contained fields
             selfContainedIndependentLuku = null,
             selfContainedTilesAndGypsum = null,
@@ -339,10 +319,6 @@ class PostRoomViewModel(
             apartmentBedrooms = "2",
             apartmentBathrooms = "1",
             apartmentFurnishing = null,
-            apartmentServiceCharges = null,
-            apartmentGenerator = null,
-            apartmentSecurity = null,
-            apartmentAirConditioning = null,
             // Clear House fields
             houseBedrooms = "3",
             houseMasterBedrooms = "1",
@@ -477,24 +453,10 @@ class PostRoomViewModel(
         )
     }
 
-    fun onSingleRoomWaterSourceChange(source: String) {
-        _uiState.value = _uiState.value.copy(
-            singleRoomWaterSource = source,
-            step2Errors = _uiState.value.step2Errors - "singleRoomWaterSource"
-        )
-    }
-
     fun onSingleRoomGateCurfewChange(curfew: String) {
         _uiState.value = _uiState.value.copy(
             singleRoomGateCurfew = curfew,
             step2Errors = _uiState.value.step2Errors - "singleRoomGateCurfew"
-        )
-    }
-
-    fun onSingleRoomLandlordOnPremisesChange(onPremises: Boolean) {
-        _uiState.value = _uiState.value.copy(
-            singleRoomLandlordOnPremises = onPremises,
-            step2Errors = _uiState.value.step2Errors - "singleRoomLandlordOnPremises"
         )
     }
 
@@ -602,34 +564,6 @@ class PostRoomViewModel(
         )
     }
 
-    fun onApartmentServiceChargesChange(value: Boolean) {
-        _uiState.value = _uiState.value.copy(
-            apartmentServiceCharges = value,
-            step2Errors = _uiState.value.step2Errors - "apartmentServiceCharges"
-        )
-    }
-
-    fun onApartmentGeneratorChange(value: Boolean) {
-        _uiState.value = _uiState.value.copy(
-            apartmentGenerator = value,
-            step2Errors = _uiState.value.step2Errors - "apartmentGenerator"
-        )
-    }
-
-    fun onApartmentSecurityChange(value: Boolean) {
-        _uiState.value = _uiState.value.copy(
-            apartmentSecurity = value,
-            step2Errors = _uiState.value.step2Errors - "apartmentSecurity"
-        )
-    }
-
-    fun onApartmentAirConditioningChange(value: Boolean) {
-        _uiState.value = _uiState.value.copy(
-            apartmentAirConditioning = value,
-            step2Errors = _uiState.value.step2Errors - "apartmentAirConditioning"
-        )
-    }
-
     // E. House
     fun onHouseBedroomsChange(count: String) {
         val clean = count.filter { it.isDigit() }
@@ -724,9 +658,7 @@ class PostRoomViewModel(
             "Single Room" -> {
                 state.singleRoomSharedToiletRatio?.let { map["sharedToiletRatio"] = JsonPrimitive(it) }
                 state.singleRoomElectricity?.let { map["electricityArrangement"] = JsonPrimitive(it) }
-                state.singleRoomWaterSource?.let { map["waterSource"] = JsonPrimitive(it) }
                 state.singleRoomGateCurfew?.let { map["gateCurfew"] = JsonPrimitive(it) }
-                state.singleRoomLandlordOnPremises?.let { map["landlordOnPremises"] = JsonPrimitive(it) }
             }
 
             "Self-Contained" -> {
@@ -753,10 +685,6 @@ class PostRoomViewModel(
                 map["bedroomsCount"] = JsonPrimitive(beds)
                 map["bathroomsCount"] = JsonPrimitive(baths)
                 state.apartmentFurnishing?.let { map["furnishingStatus"] = JsonPrimitive(it) }
-                state.apartmentServiceCharges?.let { map["serviceChargesIncluded"] = JsonPrimitive(it) }
-                state.apartmentGenerator?.let { map["generator"] = JsonPrimitive(it) }
-                state.apartmentSecurity?.let { map["security"] = JsonPrimitive(it) }
-                state.apartmentAirConditioning?.let { map["airConditioning"] = JsonPrimitive(it) }
             }
 
             "House" -> {
@@ -823,9 +751,7 @@ class PostRoomViewModel(
             // Re-populate constraints if present
             singleRoomSharedToiletRatio = constraints["sharedToiletRatio"]?.toString()?.replace("\"", ""),
             singleRoomElectricity = constraints["electricityArrangement"]?.toString()?.replace("\"", ""),
-            singleRoomWaterSource = constraints["waterSource"]?.toString()?.replace("\"", ""),
             singleRoomGateCurfew = constraints["gateCurfew"]?.toString()?.replace("\"", ""),
-            singleRoomLandlordOnPremises = constraints["landlordOnPremises"]?.toString()?.toBooleanStrictOrNull(),
             selfContainedIndependentLuku = constraints["independentLuku"]?.toString()?.toBooleanStrictOrNull(),
             selfContainedTilesAndGypsum = constraints["tilesAndGypsum"]?.toString()?.toBooleanStrictOrNull(),
             selfContainedWardrobe = constraints["wardrobe"]?.toString()?.toBooleanStrictOrNull(),
@@ -840,10 +766,6 @@ class PostRoomViewModel(
             apartmentBedrooms = constraints["bedroomsCount"]?.toString()?.replace("\"", "") ?: "2",
             apartmentBathrooms = constraints["bathroomsCount"]?.toString()?.replace("\"", "") ?: "1",
             apartmentFurnishing = constraints["furnishingStatus"]?.toString()?.replace("\"", ""),
-            apartmentServiceCharges = constraints["serviceChargesIncluded"]?.toString()?.toBooleanStrictOrNull(),
-            apartmentGenerator = constraints["generator"]?.toString()?.toBooleanStrictOrNull(),
-            apartmentSecurity = constraints["security"]?.toString()?.toBooleanStrictOrNull(),
-            apartmentAirConditioning = constraints["airConditioning"]?.toString()?.toBooleanStrictOrNull(),
             houseBedrooms = constraints["bedroomsCount"]?.toString()?.replace("\"", "") ?: "3",
             houseMasterBedrooms = constraints["masterBedroomsCount"]?.toString()?.replace("\"", "") ?: "1",
             houseIsStandalone = constraints["isStandalone"]?.toString()?.toBooleanStrictOrNull(),

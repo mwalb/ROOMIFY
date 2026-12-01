@@ -124,9 +124,7 @@ data class PropertyFormState(
     // Step 3: Dynamic Category Constraints
     val singleRoomSharedToiletRatio: String? = null,
     val singleRoomElectricity: String? = null,
-    val singleRoomWaterSource: String? = null,
     val singleRoomGateCurfew: String? = null,
-    val singleRoomLandlordOnPremises: Boolean? = null,
 
     val selfContainedIndependentLuku: Boolean? = null,
     val selfContainedTilesAndGypsum: Boolean? = null,
@@ -144,10 +142,6 @@ data class PropertyFormState(
     val apartmentBedrooms: String = "2",
     val apartmentBathrooms: String = "1",
     val apartmentFurnishing: String? = null,
-    val apartmentServiceCharges: Boolean? = null,
-    val apartmentGenerator: Boolean? = null,
-    val apartmentSecurity: Boolean? = null,
-    val apartmentAirConditioning: Boolean? = null,
 
     val houseBedrooms: String = "3",
     val houseMasterBedrooms: String = "1",
@@ -306,9 +300,7 @@ fun PostRoom(
     // Dynamic Actions
     onSingleRoomSharedToiletRatio: (String) -> Unit = {},
     onSingleRoomElectricity: (String) -> Unit = {},
-    onSingleRoomWaterSource: (String) -> Unit = {},
     onSingleRoomGateCurfew: (String) -> Unit = {},
-    onSingleRoomLandlordOnPremises: (Boolean) -> Unit = {},
 
     onSelfContainedIndependentLuku: (Boolean) -> Unit = {},
     onSelfContainedTilesAndGypsum: (Boolean) -> Unit = {},
@@ -326,10 +318,6 @@ fun PostRoom(
     onApartmentBedrooms: (String) -> Unit = {},
     onApartmentBathrooms: (String) -> Unit = {},
     onApartmentFurnishing: (String) -> Unit = {},
-    onApartmentServiceCharges: (Boolean) -> Unit = {},
-    onApartmentGenerator: (Boolean) -> Unit = {},
-    onApartmentSecurity: (Boolean) -> Unit = {},
-    onApartmentAirConditioning: (Boolean) -> Unit = {},
 
     onHouseBedrooms: (String) -> Unit = {},
     onHouseMasterBedrooms: (String) -> Unit = {},
@@ -489,9 +477,7 @@ fun PostRoom(
                         onDeleteUnitAt = onDeleteUnitAt,
                         onSingleRoomSharedToiletRatio = onSingleRoomSharedToiletRatio,
                         onSingleRoomElectricity = onSingleRoomElectricity,
-                        onSingleRoomWaterSource = onSingleRoomWaterSource,
                         onSingleRoomGateCurfew = onSingleRoomGateCurfew,
-                        onSingleRoomLandlordOnPremises = onSingleRoomLandlordOnPremises,
                         onToggleAmenity = onToggleAmenity,
                         onSelfContainedIndependentLuku = onSelfContainedIndependentLuku,
                         onSelfContainedTilesAndGypsum = onSelfContainedTilesAndGypsum,
@@ -507,10 +493,6 @@ fun PostRoom(
                         onApartmentBedrooms = onApartmentBedrooms,
                         onApartmentBathrooms = onApartmentBathrooms,
                         onApartmentFurnishing = onApartmentFurnishing,
-                        onApartmentServiceCharges = onApartmentServiceCharges,
-                        onApartmentGenerator = onApartmentGenerator,
-                        onApartmentSecurity = onApartmentSecurity,
-                        onApartmentAirConditioning = onApartmentAirConditioning,
                         onHouseBedrooms = onHouseBedrooms,
                         onHouseMasterBedrooms = onHouseMasterBedrooms,
                         onHouseIsStandalone = onHouseIsStandalone,
@@ -1773,9 +1755,7 @@ private fun Step3DynamicDetails(
     onDeleteUnitAt: (Int) -> Unit,
     onSingleRoomSharedToiletRatio: (String) -> Unit,
     onSingleRoomElectricity: (String) -> Unit,
-    onSingleRoomWaterSource: (String) -> Unit,
     onSingleRoomGateCurfew: (String) -> Unit,
-    onSingleRoomLandlordOnPremises: (Boolean) -> Unit,
     onToggleAmenity: (String) -> Unit = {},
     onSelfContainedIndependentLuku: (Boolean) -> Unit,
     onSelfContainedTilesAndGypsum: (Boolean) -> Unit,
@@ -1791,10 +1771,6 @@ private fun Step3DynamicDetails(
     onApartmentBedrooms: (String) -> Unit,
     onApartmentBathrooms: (String) -> Unit,
     onApartmentFurnishing: (String) -> Unit,
-    onApartmentServiceCharges: (Boolean) -> Unit,
-    onApartmentGenerator: (Boolean) -> Unit,
-    onApartmentSecurity: (Boolean) -> Unit,
-    onApartmentAirConditioning: (Boolean) -> Unit,
     onHouseBedrooms: (String) -> Unit,
     onHouseMasterBedrooms: (String) -> Unit,
     onHouseIsStandalone: (Boolean) -> Unit,
@@ -1863,10 +1839,10 @@ private fun Step3DynamicDetails(
             Spacer(Modifier.height(24.dp))
 
             when (state.category) {
-                "Single Room" -> SingleRoomFields(state, onSingleRoomSharedToiletRatio, onSingleRoomElectricity, onSingleRoomWaterSource, onSingleRoomGateCurfew, onSingleRoomLandlordOnPremises, onToggleAmenity)
+                "Single Room" -> SingleRoomFields(state, onSingleRoomSharedToiletRatio, onSingleRoomElectricity, onSingleRoomGateCurfew, onToggleAmenity)
                 "Self-Contained" -> SelfContainedFields(state, onSelfContainedIndependentLuku, onSelfContainedTilesAndGypsum, onSelfContainedWardrobe, onSelfContainedWaterBackup, onSelfContainedIsFenced, onSelfContainedParking)
                 "Room & Sitting Room" -> RoomSittingFields(state, onRoomSittingIndependentLuku, onRoomSittingSeparateKitchen, onRoomSittingToiletsCount, onRoomSittingIsFenced, onRoomSittingParking)
-                "Apartment" -> ApartmentFields(state, onApartmentBedrooms, onApartmentBathrooms, onApartmentFurnishing, onApartmentServiceCharges, onApartmentGenerator, onApartmentSecurity, onApartmentAirConditioning)
+                "Apartment" -> ApartmentFields(state, onApartmentBedrooms, onApartmentBathrooms, onApartmentFurnishing)
                 "House" -> HouseFields(state, onHouseBedrooms, onHouseMasterBedrooms, onHouseIsStandalone, onHouseServantQuarter, onHouseParkingCapacity, onHouseIndependentLuku)
                 "Office / Frame" -> OfficeFrameFields(state, onOfficeSpaceType, onOfficeElectricityPhase, onOfficeFacesMainRoad, onOfficePrivateToilet, onOfficePriceIncludesTax)
             }
@@ -3000,9 +2976,7 @@ private fun SingleRoomFields(
     state: PropertyFormState,
     onSharedToiletRatio: (String) -> Unit,
     onElectricity: (String) -> Unit,
-    onWaterSource: (String) -> Unit,
     onGateCurfew: (String) -> Unit,
-    onLandlordOnPremises: (Boolean) -> Unit,
     onToggleAmenity: (String) -> Unit = {}
 ) {
     val strings = LocalRoomifyStrings.current
@@ -3021,7 +2995,7 @@ private fun SingleRoomFields(
 
         ChipSelectionGroup(
             title = if (isSwahili) "Mpangilio wa Umeme" else "Electricity Arrangement",
-            subtitle = if (isSwahili) "Shared LUKU au Sub-meter" else "Shared meter or Sub-meter",
+            subtitle = if (isSwahili) "Mita ya pamoja au sub-meter" else "Shared meter or sub-meter",
             options = listOf("Shared LUKU", "Sub-meter"),
             selected = state.singleRoomElectricity,
             onSelect = onElectricity,
@@ -3037,25 +3011,6 @@ private fun SingleRoomFields(
             onSelect = onGateCurfew,
             isError = state.showValidationErrors && state.step2Errors.containsKey("singleRoomGateCurfew"),
             errorMessage = state.step2Errors["singleRoomGateCurfew"]
-        )
-
-        ChipSelectionGroup(
-            title = if (isSwahili) "Chanzo cha Maji" else "Water Source",
-            subtitle = if (isSwahili) "DAWASA, kisima au mamlaka" else "DAWASA, borehole or municipal water",
-            options = listOf("DAWASA / Mamlaka", "Visima / Borehole", "Maji ya Bomba", "Maji ya Kuvuna"),
-            selected = state.singleRoomWaterSource,
-            onSelect = onWaterSource,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("singleRoomWaterSource"),
-            errorMessage = state.step2Errors["singleRoomWaterSource"]
-        )
-
-        BooleanChoiceField(
-            title = if (isSwahili) "Mwenye Nyumba Anaishi Hapo" else "Landlord Resides on Premises",
-            subtitle = if (isSwahili) "Kama mwenye nyumba anaishi kwenye uwanja huo huo" else "Whether landlord lives on property premises",
-            value = state.singleRoomLandlordOnPremises,
-            onChange = onLandlordOnPremises,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("singleRoomLandlordOnPremises"),
-            errorMessage = state.step2Errors["singleRoomLandlordOnPremises"]
         )
 
         // Optional Room Condition & Setup Tags
@@ -3089,9 +3044,7 @@ private fun SingleRoomFields(
                         selected = isSelected,
                         onClick = { onToggleAmenity(tag) },
                         label = { Text(tag, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
-                        leadingIcon = if (isSelected) {
-                            { Icon(Icons.Rounded.CheckCircle, null, tint = PrimaryNavy, modifier = Modifier.size(16.dp)) }
-                        } else null,
+                        leadingIcon = null,
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color(0xFFEEF2FF),
                             selectedLabelColor = PrimaryNavy,
@@ -3244,12 +3197,11 @@ private fun ApartmentFields(
     state: PropertyFormState,
     onBedrooms: (String) -> Unit,
     onBathrooms: (String) -> Unit,
-    onFurnishing: (String) -> Unit,
-    onServiceCharges: (Boolean) -> Unit,
-    onGenerator: (Boolean) -> Unit,
-    onSecurity: (Boolean) -> Unit,
-    onAirConditioning: (Boolean) -> Unit
+    onFurnishing: (String) -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
+    val isSwahili = strings.language == "Swahili"
+
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -3257,8 +3209,8 @@ private fun ApartmentFields(
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 NumericCounterField(
-                    title = "Vyumba vya Kulala (Bedrooms)",
-                    subtitle = "Jumla ya vyumba",
+                    title = if (isSwahili) "Vyumba vya Kulala" else "Bedrooms",
+                    subtitle = if (isSwahili) "Jumla ya vyumba vya kulala" else "Total bedrooms",
                     value = state.apartmentBedrooms,
                     minValue = 1,
                     onChange = onBedrooms,
@@ -3268,8 +3220,8 @@ private fun ApartmentFields(
             }
             Box(modifier = Modifier.weight(1f)) {
                 NumericCounterField(
-                    title = "Vyoo na Bafu (Bathrooms)",
-                    subtitle = "Jumla ya vyoo/bafu",
+                    title = if (isSwahili) "Vyoo na Bafu" else "Bathrooms",
+                    subtitle = if (isSwahili) "Jumla ya vyoo na bafu" else "Total bathrooms",
                     value = state.apartmentBathrooms,
                     minValue = 1,
                     onChange = onBathrooms,
@@ -3279,50 +3231,20 @@ private fun ApartmentFields(
             }
         }
 
+        val furnishingOptions = if (isSwahili) {
+            listOf("Bila Samani", "Kiasi", "Kamilifu")
+        } else {
+            listOf("Unfurnished", "Semi-Furnished", "Fully Furnished")
+        }
+
         ChipSelectionGroup(
-            title = "Hali ya Samani (Furnishing Status)",
-            subtitle = "Chagua kama fleti ina samani ndani au la",
-            options = listOf("Unfurnished (Bila Samani)", "Semi-Furnished (Kiasi)", "Fully Furnished (Kamilifu)"),
+            title = if (isSwahili) "Hali ya Samani" else "Furnishing Status",
+            subtitle = if (isSwahili) "Chagua hali ya samani kwenye fleti" else "Select furnishing condition of apartment",
+            options = furnishingOptions,
             selected = state.apartmentFurnishing,
             onSelect = onFurnishing,
             isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentFurnishing"),
             errorMessage = state.step2Errors["apartmentFurnishing"]
-        )
-
-        BooleanChoiceField(
-            title = "Kodi Inajumuisha Service Charges (Service Charge Included)",
-            subtitle = "Gharama za usafi, ulinzi na taka zimejumuishwa",
-            value = state.apartmentServiceCharges,
-            onChange = onServiceCharges,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentServiceCharges"),
-            errorMessage = state.step2Errors["apartmentServiceCharges"]
-        )
-
-        BooleanChoiceField(
-            title = "Jenereta ya Dharura (Standby Generator)",
-            subtitle = "Umeme unapokata kuna jenereta inayowaka kiotomatiki",
-            value = state.apartmentGenerator,
-            onChange = onGenerator,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentGenerator"),
-            errorMessage = state.step2Errors["apartmentGenerator"]
-        )
-
-        BooleanChoiceField(
-            title = "Ulinzi wa Masaa 24 (24/7 Security Guard)",
-            subtitle = "Kuna mlinzi maalum na mfumo wa usalama wa mageti",
-            value = state.apartmentSecurity,
-            onChange = onSecurity,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentSecurity"),
-            errorMessage = state.step2Errors["apartmentSecurity"]
-        )
-
-        BooleanChoiceField(
-            title = "Viyoyozi (Air Conditioning - AC)",
-            subtitle = "Fleti ina viyoyozi vilivyofungwa vyumbani/sebuleni",
-            value = state.apartmentAirConditioning,
-            onChange = onAirConditioning,
-            isError = state.showValidationErrors && state.step2Errors.containsKey("apartmentAirConditioning"),
-            errorMessage = state.step2Errors["apartmentAirConditioning"]
         )
     }
 }
