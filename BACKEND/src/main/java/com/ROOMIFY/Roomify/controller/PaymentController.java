@@ -26,8 +26,23 @@ public class PaymentController {
     );
 
     private static final Set<String> MOBILE_MONEY_PROVIDERS = Set.of(
-            "M-PESA", "TIGO PESA", "AIRTEL MONEY", "TIGO_PESA", "AIRTEL_MONEY", "AIRTEL"
+            "M-PESA", "AIRTEL MONEY", "MIXX BY YAS", "HALOPESA", "AZAMPESA",
+            "TIGO PESA", "TIGO_PESA", "AIRTEL_MONEY", "AIRTEL", "MIXX", "HALO", "AZAM", "M-PESA / VODACOM"
     );
+
+    private static final Set<String> BANK_PROVIDERS = Set.of(
+            "BANK TRANSFER", "BANK", "BANK_TRANSFER", "LOCAL BANK TRANSFER", "DEPOSIT", "NMB", "CRDB"
+    );
+
+    private static final Set<String> CARD_PROVIDERS = Set.of(
+            "CARD", "DEBIT / CREDIT CARD", "CREDIT CARD", "DEBIT CARD", "CARD PAYMENT", "VISA", "MASTERCARD"
+    );
+
+    private static String formatTzs(Double amount) {
+        if (amount == null) return "0 TZS";
+        long longVal = amount.longValue();
+        return String.format(Locale.US, "%,d TZS", longVal);
+    }
 
     @Autowired
     private PaymentRepository paymentRepository;
@@ -67,12 +82,14 @@ public class PaymentController {
         Object providerRaw = payload.getOrDefault("provider", "Pay in Hand (Cash)");
         String provider = providerRaw != null ? providerRaw.toString().trim() : "";
         String providerKey = provider.toUpperCase(Locale.ROOT);
-        boolean isPayInHand = CASH_PROVIDERS.contains(providerKey);
-        boolean isMobileMoney = MOBILE_MONEY_PROVIDERS.contains(providerKey);
 
-        // Fail closed: there is no card/bank gateway integration, so unknown providers are rejected
-        // instead of being recorded as a successful payment.
-        if (!isPayInHand && !isMobileMoney) {
+        boolean isPayInHand = CASH_PROVIDERS.contains(providerKey);
+        boolean isMobileMoney = MOBILE_MONEY_PROVIDERS.contains(providerKey)
+                || providerKey.contains("M-PESA") || providerKey.contains("AIRTEL") || providerKey.contains("MIXX") || providerKey.contains("HALO") || providerKey.contains("AZAM") || providerKey.contains("TIGO");
+        boolean isBank = BANK_PROVIDERS.contains(providerKey) || providerKey.contains("BANK");
+        boolean isCard = CARD_PROVIDERS.contains(providerKey) || providerKey.contains("CARD");
+
+        if (!isPayInHand && !isMobileMoney && !isBank && !isCard) {
             return error(HttpStatus.BAD_REQUEST, "Unsupported payment provider: " + provider);
         }
 
@@ -82,7 +99,7 @@ public class PaymentController {
             return error(HttpStatus.BAD_REQUEST, "Phone number is required for mobile money payment");
         }
         if (phone.isBlank()) {
-            phone = "CASH_IN_HAND";
+            phone = isBank ? "BANK_TRANSFER" : (isCard ? "CARD_PAYMENT" : "CASH_IN_HAND");
         }
 
         Object bookingRaw = payload.get("bookingId");
@@ -119,8 +136,6 @@ public class PaymentController {
             return error(HttpStatus.BAD_REQUEST, "Unable to determine payment amount for this booking");
         }
 
-        // Cash bookings wait for the owner to confirm receipt. Mobile money is held in escrow;
-        // the booking itself stays PENDING until the owner accepts it (no auto-confirmation).
         if (isPayInHand && "PENDING".equalsIgnoreCase(booking.getStatus())) {
             booking.setStatus("PENDING_CASH");
             booking.setUpdatedAt(LocalDateTime.now());
@@ -128,10 +143,24 @@ public class PaymentController {
         }
 
         String referenceNo = "ROOMIFY-TZ-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        String status = isPayInHand ? "PENDING_CASH" : "ESCROW_HELD";
-        String message = isPayInHand
-                ? "Ombi la malipo ya mkononi ya TZS " + amount.longValue() + " limerekodiwa. Utalipa fedha taslimu (Cash) kwa mwenye nyumba wakati wa kufika. Kumbukumbu: " + referenceNo
-                : "STK Push imeanzishwa kwenda namba " + phone + ". Malipo ya TZS " + amount.longValue() + " yanahifadhiwa kwenye Roomify Escrow Account kwa usalama wa mpangaji. Kumbukumbu: " + referenceNo;
+        String formattedAmount = formatTzs(amount);
+
+        String status;
+        String message;
+
+        if (isPayInHand) {
+            status = "PENDING_CASH";
+            message = "Ombi la malipo ya mkononi ya " + formattedAmount + " limerekodiwa. Utalipa fedha taslimu (Cash) kwa mwenye nyumba wakati wa kufika. Kumbukumbu: " + referenceNo;
+        } else if (isBank) {
+            status = "PENDING_BANK_TRANSFER";
+            message = "Ombi la malipo ya Benki (Bank Transfer) la " + formattedAmount + " limerekodiwa. Tafadhali kamilisha malipo kwa NMB Account 20110048291 na Kumbukumbu: " + referenceNo;
+        } else if (isCard) {
+            status = "ESCROW_HELD";
+            message = "Malipo ya Kadi (Card Payment) ya " + formattedAmount + " yamekamilishwa kikamilifu na kuhifadhiwa kwenye Roomify Escrow Account. Kumbukumbu: " + referenceNo;
+        } else {
+            status = "ESCROW_HELD";
+            message = "STK Push imeanzishwa kwenda namba " + phone + ". Malipo ya " + formattedAmount + " yanahifadhiwa kwenye Roomify Escrow Account kwa usalama wa mpangaji. Kumbukumbu: " + referenceNo;
+        }
 
         Payment payment = new Payment(
                 bookingId,

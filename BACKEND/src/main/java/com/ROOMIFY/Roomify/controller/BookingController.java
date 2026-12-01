@@ -121,15 +121,28 @@ public class BookingController {
             LocalDate startLocalDate = LocalDate.parse(bookingRequest.getStartDate(), formatter);
             LocalDate endLocalDate = LocalDate.parse(bookingRequest.getEndDate(), formatter);
 
+            long durationMonths = java.time.temporal.ChronoUnit.MONTHS.between(startLocalDate, endLocalDate);
+            if (durationMonths <= 0) {
+                durationMonths = 1;
+            }
+
+            // FIFTH: Enforce property's minimum advance rental duration requirement
+            int minAdvanceMonths = room.getRentAdvanceMonths() != null && room.getRentAdvanceMonths() > 0 ? room.getRentAdvanceMonths() : 1;
+            if (durationMonths < minAdvanceMonths) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(new ApiResponse<>(false, null, "Selected rental duration (" + durationMonths + " month" + (durationMonths == 1 ? "" : "s") + ") is less than the property minimum advance requirement of " + minAdvanceMonths + " month" + (minAdvanceMonths == 1 ? "" : "s") + "."));
+            }
+
             LocalDateTime startDate = startLocalDate.atStartOfDay();
             LocalDateTime endDate = endLocalDate.atStartOfDay();
 
             // Decoupled Fee Calculation:
-            // Rent belongs 100% to the Owner (room.getPrice()).
+            // Rent belongs 100% to the Owner (room.getPrice() per month * durationMonths).
             // If Dalali is attached, a separate standalone facilitation fee is added, NEVER deducted from rent!
             boolean isDalaliListing = room.getDalaliId() != null && room.getDalaliId() > 0;
             String listingType = isDalaliListing ? "DALALI_VERIFIED" : "DIRECT_BY_OWNER";
-            double rentAmount = room.getPrice();
+            double monthlyRent = room.getPrice();
+            double rentAmount = monthlyRent * durationMonths;
             double facilitationFee = isDalaliListing ? (room.getFacilitationFee() != null && room.getFacilitationFee() > 0 ? room.getFacilitationFee() : 10000.0) : 0.0;
             double calculatedTotal = rentAmount + facilitationFee;
 

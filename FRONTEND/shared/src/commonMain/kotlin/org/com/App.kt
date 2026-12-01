@@ -997,27 +997,41 @@ fun App() {
                             onBack = { currentRoute = "details" },
                             onConfirmBooking = { booking, paymentMethod, paymentPhone ->
                                 val response = bookingApi.createBooking(booking.copy(userId = auth.user.id))
-                                if (response?.success == true) {
-                                    val bookingId = response.data?.id ?: 0L
+                                if (response?.success == true && response.data != null) {
+                                    val createdBooking = response.data
+                                    val bookingId = createdBooking.id ?: 0L
+                                    var paymentResult: org.com.model.Payment? = null
                                     if (bookingId > 0) {
                                         try {
-                                            RoomifyApi.processPayment(
+                                            val payResponse = RoomifyApi.processPayment(
                                                 bookingId = bookingId,
                                                 phone = if (paymentPhone.isNotBlank()) paymentPhone else "0712345678",
-                                                amount = booking.totalPrice,
+                                                amount = createdBooking.totalPrice,
                                                 provider = paymentMethod,
                                                 userId = auth.user.id
                                             )
+                                            if (payResponse.success) {
+                                                paymentResult = payResponse.data
+                                            }
                                         } catch (e: Exception) {
                                             println("Payment processing note: ${e.message}")
                                         }
                                     }
                                     loadTenantBookings()
-                                    null
+                                    org.com.ui.BookingConfirmationResult(
+                                        success = true,
+                                        booking = createdBooking,
+                                        payment = paymentResult
+                                    )
                                 } else {
-                                    response?.message ?: "Failed to send booking request"
+                                    org.com.ui.BookingConfirmationResult(
+                                        success = false,
+                                        errorMessage = response?.message ?: "Failed to send booking request"
+                                    )
                                 }
-                            }
+                            },
+                            onViewMyBookings = { currentRoute = "my_bookings" },
+                            onMessageOwner = { currentRoute = "chat" }
                         )
                     }
 
