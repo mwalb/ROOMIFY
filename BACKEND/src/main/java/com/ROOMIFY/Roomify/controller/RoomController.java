@@ -798,7 +798,7 @@ public class RoomController {
 
             List<Room> matchingRooms = repo.findRoomsInViewport(
                     actualMinLat, actualMaxLat, actualMinLng, actualMaxLng,
-                    cleanCategory, cleanBudget, cleanStatus
+                    cleanCategory, cleanBudget, cleanStatus, VerificationStatus.VERIFIED
             );
 
             // Geographic radius filter for Nearby Me

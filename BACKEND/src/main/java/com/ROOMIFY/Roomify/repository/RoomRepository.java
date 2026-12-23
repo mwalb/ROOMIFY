@@ -173,7 +173,7 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
            "AND (:category IS NULL OR LOWER(r.propertyType) LIKE LOWER(CONCAT('%', :category, '%')) OR LOWER(r.category) LIKE LOWER(CONCAT('%', :category, '%'))) " +
            "AND (:maxBudget IS NULL OR r.price <= :maxBudget) " +
            "AND (:status IS NULL OR LOWER(r.status) = LOWER(:status)) " +
-           "AND r.verificationStatus = com.ROOMIFY.Roomify.model.VerificationStatus.VERIFIED " +
+           "AND r.verificationStatus = :verificationStatus " +
            "AND r.latitude IS NOT NULL AND r.latitude != 0.0 " +
            "AND r.longitude IS NOT NULL AND r.longitude != 0.0")
     List<Room> findRoomsInViewport(
@@ -183,5 +183,6 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             @Param("maxLng") double maxLng,
             @Param("category") String category,
             @Param("maxBudget") Double maxBudget,
-            @Param("status") String status);
+            @Param("status") String status,
+            @Param("verificationStatus") VerificationStatus verificationStatus);
 }

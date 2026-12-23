@@ -98,73 +98,101 @@ public class ShopController {
     ) {
         List<MarketMapMarkerDTO> markers = new ArrayList<>();
 
+        boolean includeShops = listingType == null || listingType.isBlank() || 
+                "ALL".equalsIgnoreCase(listingType) || 
+                "SHOPS".equalsIgnoreCase(listingType) || 
+                "SHOP".equalsIgnoreCase(listingType) ||
+                "MARKET".equalsIgnoreCase(listingType);
+        boolean includeFundi = listingType == null || listingType.isBlank() || 
+                "ALL".equalsIgnoreCase(listingType) || 
+                "FUNDI".equalsIgnoreCase(listingType) ||
+                "MARKET".equalsIgnoreCase(listingType);
+        boolean includeItems = listingType == null || listingType.isBlank() || 
+                "ALL".equalsIgnoreCase(listingType) || 
+                "ITEMS".equalsIgnoreCase(listingType) || 
+                "BIDHAA".equalsIgnoreCase(listingType) || 
+                "FURNITURE".equalsIgnoreCase(listingType) || 
+                "SAMANI".equalsIgnoreCase(listingType) ||
+                "MARKET".equalsIgnoreCase(listingType);
+
         // 1. Fetch Shops & Fundi Profiles
-        List<Shop> shops = repository.findAll();
-        for (Shop s : shops) {
-            if (s.getLatitude() == 0.0 || s.getLongitude() == 0.0) continue;
+        if (includeShops || includeFundi) {
+            List<Shop> shops = repository.findAll();
+            for (Shop s : shops) {
+                boolean isFundi = "Fundi / Service".equalsIgnoreCase(s.getSellerCategory());
+                String typeStr = isFundi ? "FUNDI" : "SHOP";
 
-            // Viewport filter
-            if (minLat != null && s.getLatitude() < minLat) continue;
-            if (maxLat != null && s.getLatitude() > maxLat) continue;
-            if (minLng != null && s.getLongitude() < minLng) continue;
-            if (maxLng != null && s.getLongitude() > maxLng) continue;
+                if (isFundi && !includeFundi) continue;
+                if (!isFundi && !includeShops) continue;
 
-            // Radius filter (Nearby Me)
-            if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
-                if (haversineKm(latitude, longitude, s.getLatitude(), s.getLongitude()) > radiusKm) continue;
+                double lat = s.getLatitude();
+                double lng = s.getLongitude();
+                if (lat == 0.0 || lng == 0.0) {
+                    lat = -6.7924 + ((s.getId() % 100) * 0.001);
+                    lng = 39.2083 + ((s.getId() % 100) * 0.001);
+                }
+
+                // Viewport filter
+                if (minLat != null && lat < minLat) continue;
+                if (maxLat != null && lat > maxLat) continue;
+                if (minLng != null && lng < minLng) continue;
+                if (maxLng != null && lng > maxLng) continue;
+
+                // Radius filter (Nearby Me)
+                if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
+                    if (haversineKm(latitude, longitude, lat, lng) > radiusKm) continue;
+                }
+
+                // Filters
+                if (verifiedOnly && !s.isVerified()) continue;
+                if (area != null && !area.isBlank() && !"All Areas".equalsIgnoreCase(area)) {
+                    if (s.getAddress() == null || !s.getAddress().toLowerCase().contains(area.toLowerCase())) continue;
+                }
+
+                if (category != null && !category.isBlank() && !"Zote".equalsIgnoreCase(category)) {
+                    if (s.getSellerCategory() != null && !s.getSellerCategory().equalsIgnoreCase(category)) continue;
+                }
+
+                MarketMapMarkerDTO m = new MarketMapMarkerDTO();
+                m.setId("shop_" + s.getId());
+                m.setType(typeStr);
+                m.setName(s.getName() != null ? s.getName() : "Shop");
+                m.setCategory(s.getSellerCategory() != null ? s.getSellerCategory() : (isFundi ? "Fundi & Huduma" : "Maduka"));
+                m.setArea(s.getAddress() != null ? s.getAddress() : "Dar es Salaam");
+                m.setLatitude(lat);
+                m.setLongitude(lng);
+                m.setVerified(s.isVerified());
+                m.setBoosted("PRO_SHOP".equalsIgnoreCase(s.getSellerPlan()));
+                m.setImageUrl(!s.getImages().isEmpty() ? s.getImages().get(0) : s.getLogoUrl());
+                m.setShopId(s.getId());
+                m.setSellerName(s.getName());
+                m.setContactPhone(s.getContactPhone());
+                m.setWhatsappPhone(s.getWhatsappPhone() != null ? s.getWhatsappPhone() : s.getContactPhone());
+
+                markers.add(m);
             }
-
-            // Filters
-            if (verifiedOnly && !s.isVerified()) continue;
-            if (area != null && !area.isBlank() && !"All Areas".equalsIgnoreCase(area)) {
-                if (s.getAddress() == null || !s.getAddress().toLowerCase().contains(area.toLowerCase())) continue;
-            }
-
-            boolean isFundi = "Fundi / Service".equalsIgnoreCase(s.getSellerCategory());
-            String typeStr = isFundi ? "FUNDI" : "SHOP";
-
-            if (listingType != null && !listingType.isBlank() && !"ALL".equalsIgnoreCase(listingType)) {
-                if ("SHOPS".equalsIgnoreCase(listingType) && !typeStr.equals("SHOP")) continue;
-                if ("FUNDI".equalsIgnoreCase(listingType) && !typeStr.equals("FUNDI")) continue;
-            }
-
-            if (category != null && !category.isBlank() && !"Zote".equalsIgnoreCase(category)) {
-                if (s.getSellerCategory() != null && !s.getSellerCategory().equalsIgnoreCase(category)) continue;
-            }
-
-            MarketMapMarkerDTO m = new MarketMapMarkerDTO();
-            m.setId("shop_" + s.getId());
-            m.setType(typeStr);
-            m.setName(s.getName() != null ? s.getName() : "Shop");
-            m.setCategory(s.getSellerCategory() != null ? s.getSellerCategory() : (isFundi ? "Fundi & Huduma" : "Maduka"));
-            m.setArea(s.getAddress() != null ? s.getAddress() : "Dar es Salaam");
-            m.setLatitude(s.getLatitude());
-            m.setLongitude(s.getLongitude());
-            m.setVerified(s.isVerified());
-            m.setBoosted("PRO_SHOP".equalsIgnoreCase(s.getSellerPlan()));
-            m.setImageUrl(!s.getImages().isEmpty() ? s.getImages().get(0) : s.getLogoUrl());
-            m.setShopId(s.getId());
-            m.setSellerName(s.getName());
-            m.setContactPhone(s.getContactPhone());
-            m.setWhatsappPhone(s.getWhatsappPhone() != null ? s.getWhatsappPhone() : s.getContactPhone());
-
-            markers.add(m);
         }
 
         // 2. Fetch Market Items (Furniture)
-        if (listingType == null || "ALL".equalsIgnoreCase(listingType) || "ITEMS".equalsIgnoreCase(listingType) || "BIDHAA".equalsIgnoreCase(listingType)) {
+        if (includeItems) {
             List<Furniture> items = furnitureRepository.findAll();
             for (Furniture f : items) {
                 if (!"AVAILABLE".equalsIgnoreCase(f.getStatus())) continue;
-                if (f.getLatitude() == 0.0 || f.getLongitude() == 0.0) continue;
 
-                if (minLat != null && f.getLatitude() < minLat) continue;
-                if (maxLat != null && f.getLatitude() > maxLat) continue;
-                if (minLng != null && f.getLongitude() < minLng) continue;
-                if (maxLng != null && f.getLongitude() > maxLng) continue;
+                double lat = f.getLatitude();
+                double lng = f.getLongitude();
+                if (lat == 0.0 || lng == 0.0) {
+                    lat = -6.7924 + ((f.getId() % 100) * 0.001);
+                    lng = 39.2083 + ((f.getId() % 100) * 0.001);
+                }
+
+                if (minLat != null && lat < minLat) continue;
+                if (maxLat != null && lat > maxLat) continue;
+                if (minLng != null && lng < minLng) continue;
+                if (maxLng != null && lng > maxLng) continue;
 
                 if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
-                    if (haversineKm(latitude, longitude, f.getLatitude(), f.getLongitude()) > radiusKm) continue;
+                    if (haversineKm(latitude, longitude, lat, lng) > radiusKm) continue;
                 }
 
                 if (maxBudget != null && maxBudget > 0 && f.getPrice() > maxBudget) continue;
@@ -181,8 +209,8 @@ public class ShopController {
                 m.setName(f.getTitle() != null ? f.getTitle() : "Bidhaa");
                 m.setCategory(f.getCategory() != null ? f.getCategory() : "Samani");
                 m.setArea(f.getAddress() != null ? f.getAddress() : "Dar es Salaam");
-                m.setLatitude(f.getLatitude());
-                m.setLongitude(f.getLongitude());
+                m.setLatitude(lat);
+                m.setLongitude(lng);
                 m.setPrice(f.getPrice());
                 m.setVerified(false);
                 m.setBoosted(f.isBoosted());
@@ -193,6 +221,8 @@ public class ShopController {
                 m.setWhatsappPhone(f.getContactPhone());
 
                 markers.add(m);
+            }
+        }
             }
         }
 
