@@ -368,4 +368,24 @@ class RoomifyMarketTest {
         assertEquals("furniture_seller", sellerGoogleReq.role)
         assertEquals("Kariakoo", sellerGoogleReq.locationArea)
     }
+
+    @Test
+    fun testNormalUsersCannotAccessFurniturePostingControls() {
+        val guest: User? = null
+        val tenant = User(id = 1L, name = "Asha", email = "asha@mail.tz", role = "TENANT")
+        val owner = User(id = 2L, name = "Musa", email = "musa@mail.tz", role = "OWNER")
+        val dalali = User(id = 3L, name = "Bakari", email = "bakari@mail.tz", role = "DALALI")
+        val seller = User(id = 4L, name = "Neema", email = "neema@shop.tz", role = "FURNITURE_SELLER")
+        val admin = User(id = 5L, name = "Admin", email = "admin@roomify.tz", role = "ADMIN")
+        val superAdmin = User(id = 6L, name = "Root", email = "root@roomify.tz", role = "SUPER_ADMIN")
+
+        assertFalse(guest?.canManageMarketplace() == true)
+        assertFalse(tenant.canManageMarketplace())
+        assertFalse(owner.canManageMarketplace())
+        assertFalse(dalali.canManageMarketplace())
+
+        assertTrue(seller.canManageMarketplace())
+        assertTrue(admin.canManageMarketplace())
+        assertTrue(superAdmin.canManageMarketplace())
+    }
 }

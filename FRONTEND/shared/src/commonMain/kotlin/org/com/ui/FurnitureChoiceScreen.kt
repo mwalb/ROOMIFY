@@ -38,6 +38,7 @@ private val SecondaryText = Color(0xFF4B5563)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FurnitureChoiceScreen(
+    canPostFurniture: Boolean = false,
     onOption1: () -> Unit,
     onOption2: () -> Unit,
     onBack: () -> Unit
@@ -137,15 +138,17 @@ fun FurnitureChoiceScreen(
                         onClick = onOption1
                     )
 
-                    Spacer(Modifier.height(14.dp))
+                    if (canPostFurniture) {
+                        Spacer(Modifier.height(14.dp))
 
-                    // Option 2 Card: Trader / Seller
-                    ChoiceOptionCard(
-                        icon = Icons.Rounded.Storefront,
-                        title = "Namiliki bidhaa au nataka kupost",
-                        subtitle = "Posta samani, maua, mapambo au duka lako sasa",
-                        onClick = onOption2
-                    )
+                        // Option 2 Card: Trader / Seller (Official Sellers/Admins only)
+                        ChoiceOptionCard(
+                            icon = Icons.Rounded.Storefront,
+                            title = "Namiliki bidhaa au nataka kupost",
+                            subtitle = "Posta samani, maua, mapambo au duka lako sasa",
+                            onClick = onOption2
+                        )
+                    }
                 }
             }
         }

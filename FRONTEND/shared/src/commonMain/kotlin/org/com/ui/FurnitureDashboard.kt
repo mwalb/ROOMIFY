@@ -123,11 +123,9 @@ fun FurnitureDashboard(
     }
 
     fun handlePostProductClick() {
-        if (currentUser == null) {
-            onNavigate("login")
-            return
+        if (currentUser?.canManageMarketplace() == true) {
+            onNavigate("seller_dashboard")
         }
-        onNavigate("seller_dashboard")
     }
 
     val isOfficialSeller = currentUser?.canManageMarketplace() == true
@@ -220,29 +218,26 @@ fun FurnitureDashboard(
                             }
                         }
 
-                        // Single Global Posting / Seller Portal Trigger Button
-                        Button(
-                            onClick = { handlePostProductClick() },
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                if (isOfficialSeller) Icons.Rounded.Storefront else Icons.Rounded.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = when {
-                                    isOfficialSeller && isMobile -> "Seller Hub"
-                                    isOfficialSeller -> "Seller Dashboard"
-                                    isMobile -> "Uza"
-                                    else -> "Uza / Posta Bidhaa"
-                                },
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                        // Seller Portal Trigger Button (strictly for official sellers/admins)
+                        if (isOfficialSeller) {
+                            Button(
+                                onClick = { handlePostProductClick() },
+                                colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Storefront,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (isMobile) "Seller Hub" else "Seller Dashboard",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
@@ -314,19 +309,42 @@ fun FurnitureDashboard(
                             )
                         }
                         MarketSection.MY_LISTINGS -> {
-                            MarketMyListingsView(
-                                myListings = furnitures.filter {
-                                    currentUser != null && (it.postedBy == currentUser.id || (sellerProfile?.id != null && it.shopId == sellerProfile?.id))
-                                },
-                                currentUser = currentUser,
-                                sellerProfile = sellerProfile,
-                                onPostNewProduct = { handlePostProductClick() },
-                                onViewDetail = onViewDetail,
-                                onEdit = { itemToEdit = it },
-                                onDelete = { itemToDelete = it },
-                                onBoost = { itemToBoost = it },
-                                onToggleStatus = { item -> onToggleStatus?.invoke(item) }
-                            )
+                            if (isOfficialSeller) {
+                                MarketMyListingsView(
+                                    myListings = furnitures.filter {
+                                        currentUser != null && (it.postedBy == currentUser.id || (sellerProfile?.id != null && it.shopId == sellerProfile?.id))
+                                    },
+                                    currentUser = currentUser,
+                                    sellerProfile = sellerProfile,
+                                    onPostNewProduct = { handlePostProductClick() },
+                                    onViewDetail = onViewDetail,
+                                    onEdit = { itemToEdit = it },
+                                    onDelete = { itemToDelete = it },
+                                    onBoost = { itemToBoost = it },
+                                    onToggleStatus = { item -> onToggleStatus?.invoke(item) }
+                                )
+                            } else {
+                                MarketOverviewView(
+                                    furnitures = furnitures,
+                                    shops = shops,
+                                    currentUser = currentUser,
+                                    sellerProfile = sellerProfile,
+                                    onViewDetail = onViewDetail,
+                                    onViewShop = onViewShop,
+                                    onNavigateSection = { activeSection = it },
+                                    onPostProductClick = { handlePostProductClick() },
+                                    onPromoClick = { promo ->
+                                        if (!promo.targetCategory.isNullOrBlank()) {
+                                            selectedCategory = promo.targetCategory
+                                            activeSection = MarketSection.PRODUCTS
+                                        } else if (promo.targetRoute.equals("map", ignoreCase = true)) {
+                                            onNavigate("map")
+                                        } else {
+                                            activeSection = MarketSection.PRODUCTS
+                                        }
+                                    }
+                                )
+                            }
                         }
                         else -> {
                             MarketOverviewView(
@@ -472,7 +490,7 @@ fun FurnitureDashboard(
     }
 
     // Seller Profile Onboarding Modal
-    if (showSellerOnboardingDialog && currentUser != null) {
+    if (showSellerOnboardingDialog && currentUser != null && isOfficialSeller) {
         SellerProfileOnboardingModal(
             currentUser = currentUser,
             onDismiss = { showSellerOnboardingDialog = false },
@@ -657,8 +675,8 @@ private fun MarketOverviewView(
             }
         }
 
-        // Seller Performance Summary Card (Real Backend Metrics)
-        if (currentUser != null && sellerProfile != null) {
+        // Seller Performance Summary Card (Real Backend Metrics — Sellers/Admins only)
+        if (currentUser?.canManageMarketplace() == true && sellerProfile != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -730,13 +748,17 @@ private fun MarketOverviewView(
                             Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(24.dp))
                         }
                         Text("Hakuna Bidhaa Zilizoangaziwa", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
-                        Text("Hakuna bidhaa zilizodhaminiwa kwa sasa. Unataka kukuza bidhaa yako?", fontSize = 12.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
-                        Button(
-                            onClick = onPostProductClick,
-                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("+ Posta Bidhaa Sasa", fontWeight = FontWeight.Bold)
+                        if (currentUser?.canManageMarketplace() == true) {
+                            Text("Hakuna bidhaa zilizodhaminiwa kwa sasa. Unataka kukuza bidhaa yako?", fontSize = 12.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                            Button(
+                                onClick = onPostProductClick,
+                                colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("+ Posta Bidhaa Sasa", fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            Text("Hakuna bidhaa zilizodhaminiwa kwa sasa. Angalia bidhaa mpya hapa chini.", fontSize = 12.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
                         }
                     }
                 }

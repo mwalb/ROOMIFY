@@ -797,7 +797,9 @@ fun App() {
                     }
 
                     activeRoute == "furniture_choice" -> {
+                        val canPost = (authState as? AuthState.Authenticated)?.user?.canManageMarketplace() == true
                         org.com.ui.FurnitureChoiceScreen(
+                            canPostFurniture = canPost,
                             onOption1 = {
                                 currentRoute = "furniture_dashboard"
                             },
@@ -1728,8 +1730,10 @@ fun App() {
                 }
                 
                 if (showFurnitureDialog) {
+                    val canPost = (authState as? AuthState.Authenticated)?.user?.canManageMarketplace() == true
                     org.com.ui.components.FantasticBubble(
                         isVisible = showFurnitureDialog,
+                        canPostFurniture = canPost,
                         onSearchFurniture = {
                             showFurnitureDialog = false
                             currentRoute = "furniture_dashboard"

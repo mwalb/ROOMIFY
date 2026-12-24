@@ -36,6 +36,7 @@ private val MagicGradient = Brush.linearGradient(
 @Composable
 fun FantasticBubble(
     isVisible: Boolean,
+    canPostFurniture: Boolean = false,
     onSearchFurniture: () -> Unit,
     onPostFurniture: () -> Unit
 ) {
@@ -135,21 +136,23 @@ fun FantasticBubble(
                         Text("Unatafuta thamani/vitu vya ndani?", fontWeight = FontWeight.Bold)
                     }
 
-                    Spacer(Modifier.height(12.dp))
+                    if (canPostFurniture) {
+                        Spacer(Modifier.height(12.dp))
 
-                    // Option 2: Post
-                    OutlinedButton(
-                        onClick = {
-                            showDialog = false
-                            onPostFurniture()
-                        },
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(2.dp, Color(0xFF03DAC5))
-                    ) {
-                        Icon(Icons.Default.AddPhotoAlternate, null, tint = Color(0xFF018786))
-                        Spacer(Modifier.width(12.dp))
-                        Text("Namiliki bidhaa au nataka kupost", color = Color(0xFF018786), fontWeight = FontWeight.Bold)
+                        // Option 2: Post (Official Sellers/Admins only)
+                        OutlinedButton(
+                            onClick = {
+                                showDialog = false
+                                onPostFurniture()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(2.dp, Color(0xFF03DAC5))
+                        ) {
+                            Icon(Icons.Default.AddPhotoAlternate, null, tint = Color(0xFF018786))
+                            Spacer(Modifier.width(12.dp))
+                            Text("Namiliki bidhaa au nataka kupost", color = Color(0xFF018786), fontWeight = FontWeight.Bold)
+                        }
                     }
 
                     Spacer(Modifier.height(24.dp))
