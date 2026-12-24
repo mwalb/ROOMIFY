@@ -1010,10 +1010,7 @@ private fun PropertyHeaderDetails(
     verificationStatus: String
 ) {
     Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        FlowRow(mainAxisSpacing = 8.dp, crossAxisSpacing = 6.dp) {
             Surface(color = PrimaryColor.copy(alpha = 0.08f), shape = RoundedCornerShape(6.dp)) {
                 Text(
                     text = room.propertyType?.uppercase() ?: "PROPERTY",
@@ -1022,6 +1019,30 @@ private fun PropertyHeaderDetails(
                     fontWeight = FontWeight.Bold,
                     color = PrimaryColor
                 )
+            }
+
+            if (!room.unitNumber.isNullOrBlank()) {
+                Surface(color = Color(0xFFEEF2FF), shape = RoundedCornerShape(6.dp)) {
+                    Text(
+                        text = "UNIT ${room.unitNumber.trim().uppercase()}",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryColor
+                    )
+                }
+            }
+
+            if (room.floorNumber != null) {
+                Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(6.dp)) {
+                    Text(
+                        text = if (room.floorNumber == 0) "GROUND FLOOR" else "FLOOR ${room.floorNumber}",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF475569)
+                    )
+                }
             }
 
             StatusBadgeChip(statusUpper = statusUpper, verificationStatus = verificationStatus)
@@ -1740,15 +1761,17 @@ private fun PropertyPhotoCarousel(
     onImageClick: (Int) -> Unit,
     isExpanded: Boolean
 ) {
-    var currentIndex by remember { mutableStateOf(0) }
+    if (imageUrls.isEmpty()) return
+    var currentIndex by remember(imageUrls) { mutableStateOf(0) }
+    val safeIndex = currentIndex.coerceIn(0, imageUrls.lastIndex)
 
     Box(modifier = Modifier.fillMaxSize()) {
         org.com.ui.components.RoomifyImage(
-            url = imageUrls[currentIndex],
+            url = imageUrls[safeIndex],
             contentDescription = "Property Photo",
             modifier = Modifier
                 .fillMaxSize()
-                .clickable { onImageClick(currentIndex) },
+                .clickable { onImageClick(safeIndex) },
             contentScale = ContentScale.Crop
         )
 
@@ -1762,9 +1785,9 @@ private fun PropertyPhotoCarousel(
                 imageUrls.indices.forEach { index ->
                     Box(
                         modifier = Modifier
-                            .size(if (index == currentIndex) 8.dp else 6.dp)
+                            .size(if (index == safeIndex) 8.dp else 6.dp)
                             .clip(CircleShape)
-                            .background(if (index == currentIndex) Color.White else Color.White.copy(alpha = 0.5f))
+                            .background(if (index == safeIndex) Color.White else Color.White.copy(alpha = 0.5f))
                             .clickable { currentIndex = index }
                     )
                 }
@@ -1779,7 +1802,11 @@ private fun FullscreenImageViewerModal(
     initialIndex: Int,
     onDismiss: () -> Unit
 ) {
-    var currentIndex by remember { mutableStateOf(initialIndex) }
+    if (imageUrls.isEmpty()) return
+    var currentIndex by remember(imageUrls, initialIndex) {
+        mutableStateOf(initialIndex.coerceIn(0, imageUrls.lastIndex))
+    }
+    val safeIndex = currentIndex.coerceIn(0, imageUrls.lastIndex)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1791,7 +1818,7 @@ private fun FullscreenImageViewerModal(
                 .background(Color.Black)
         ) {
             org.com.ui.components.RoomifyImage(
-                url = imageUrls[currentIndex],
+                url = imageUrls[safeIndex],
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit
@@ -1809,7 +1836,7 @@ private fun FullscreenImageViewerModal(
 
             if (imageUrls.size > 1) {
                 Text(
-                    text = "${currentIndex + 1} / ${imageUrls.size}",
+                    text = "${safeIndex + 1} / ${imageUrls.size}",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
@@ -1941,6 +1968,22 @@ private fun BuildingInventoryList(
                                             }
                                         }
                                         Spacer(Modifier.height(4.dp))
+                                        val unitSpecs = listOfNotNull(
+                                            unit.unitNumber?.takeIf { it.isNotBlank() }?.let { "Unit ${it.trim()}" },
+                                            unit.floorNumber?.let { if (it == 0) "Ground Floor" else "Floor $it" },
+                                            unit.roomsCount.takeIf { it > 0 }?.let { if (it == 1) "1 Bed" else "$it Beds" },
+                                            unit.bathroomsCount.takeIf { it > 0 }?.let { if (it == 1) "1 Bath" else "$it Baths" },
+                                            unit.rentAdvanceMonths.takeIf { it > 0 }?.let { "$it mo adv" }
+                                        ).joinToString(" • ")
+                                        if (unitSpecs.isNotBlank()) {
+                                            Text(
+                                                text = unitSpecs,
+                                                fontSize = 11.sp,
+                                                color = Color(0xFF64748B),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                        }
                                         Text(
                                             text = "${unit.formattedPrice} / month",
                                             fontSize = 13.sp,

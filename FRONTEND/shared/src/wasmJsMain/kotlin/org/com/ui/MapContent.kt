@@ -255,21 +255,24 @@ private fun List<Room>.toJsonString(): String {
             "\"${it.replace("\\", "\\\\").replace("\"", "\\\"")}\""
         }
 
-        val unitNumber = (room.unitNumber ?: "")
+        fun esc(v: String?): String = (v ?: "")
             .replace("\\", "\\\\")
             .replace("\"", "\\\"")
             .replace("\n", "\\n")
             .replace("\r", "\\r")
-        val areaName = (room.mtaa ?: room.district ?: room.region ?: "")
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
-        val city = (room.region ?: "")
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
+
+        val unitNumber = esc(room.unitNumber)
+        val areaName = esc(room.mtaa ?: room.district ?: room.region)
+        val city = esc(room.region)
+        val description = esc(room.description)
+        val ownerName = esc(room.ownerName)
+        val contactPhone = esc(room.contactPhone)
+        val category = esc(room.effectiveCategory)
+        val listingType = esc(room.listingType)
+        val roadCondition = esc(room.roadConditionLabel)
+        val amenitiesJson = room.amenities.joinToString(prefix = "[", postfix = "]", separator = ",") {
+            "\"${esc(it)}\""
+        }
         val propertyIdJson = room.propertyId?.toString() ?: "null"
         val floorNumberJson = room.floorNumber?.toString() ?: "null"
 
@@ -282,6 +285,17 @@ private fun List<Room>.toJsonString(): String {
             "lat":${room.latitude},
             "lng":${room.longitude},
             "title":"$title",
+            "category":"$category",
+            "description":"$description",
+            "ownerName":"$ownerName",
+            "contactPhone":"$contactPhone",
+            "listingType":"$listingType",
+            "isDirectByOwner":${room.isDirectByOwner},
+            "facilitationFee":${room.effectiveFacilitationFee},
+            "rentAdvanceMonths":${room.rentAdvanceMonths},
+            "roadCondition":"$roadCondition",
+            "isFloodSafe":${room.isFloodSafe},
+            "amenities":$amenitiesJson,
             "status":"$status",
             "verificationStatus":"${room.verificationStatus}",
             "price":${room.price},
@@ -295,7 +309,7 @@ private fun List<Room>.toJsonString(): String {
             "images":$imagesJson,
             "fullImageUrls":$imagesJson,
             "neighbourhoodPlaces":$neighbourhoodJson,
-            "image":"${room.firstImageUrl ?: ""}"
+            "image":"${esc(room.firstImageUrl)}"
         }
         """.trimIndent()
     }

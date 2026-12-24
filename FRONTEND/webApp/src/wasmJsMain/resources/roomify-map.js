@@ -4746,12 +4746,29 @@
         });
     }
 
+    window.roomifyBuildingPopupRegistry = window.roomifyBuildingPopupRegistry || {};
+
+    function getBuildingPopupKey(building) {
+        if (!building) return "bld";
+        if (building.buildingKey) return String(building.buildingKey);
+        var first = Array.isArray(building.rooms) && building.rooms[0] ? building.rooms[0] : null;
+        if (first && first.propertyId) return "prop_" + String(first.propertyId);
+        return "bld_" + String(first ? first.id : "0");
+    }
+
     function showBuildingInfo(marker, building) {
         cancelHoverPopupHide();
         if (!window.roomifyInfoOverlay) {
             createRoomInfoOverlay();
         }
         if (!window.roomifyInfoOverlay) return;
+
+        var bKey = getBuildingPopupKey(building);
+        building.buildingKey = bKey;
+        window.roomifyBuildingPopupRegistry[bKey] = {
+            marker: marker,
+            building: building
+        };
 
         var content = buildBuildingPopupContent(building);
         window.roomifyInfoOverlay.setContent(content, String(building.rooms[0]?.id || "bld"));
@@ -4762,6 +4779,61 @@
         window.roomifyInfoOverlay.setPosition(position);
         window.roomifyInfoOverlay.show();
     }
+
+    window.roomifySelectBuildingUnit = function(buildingKey, roomId, event) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (typeof event.cancelBubble !== "undefined") event.cancelBubble = true;
+        }
+        cancelHoverPopupHide();
+        var reg = window.roomifyBuildingPopupRegistry ? window.roomifyBuildingPopupRegistry[String(buildingKey)] : null;
+        var building = reg ? reg.building : null;
+        var marker = reg ? reg.marker : null;
+        var unit = null;
+        if (building && Array.isArray(building.rooms)) {
+            unit = building.rooms.find(function(r) { return String(r.id) === String(roomId); });
+        }
+        if (!unit && Array.isArray(window.roomifyAllRooms)) {
+            unit = window.roomifyAllRooms.find(function(r) { return String(r.id) === String(roomId); });
+        }
+        if (!unit) {
+            window.roomifyOnViewDetailsClick(roomId, event);
+            return;
+        }
+
+        window.roomifySelectedRoomId = String(unit.id);
+        window.roomifyViewedRoomIds.add(Number(unit.id));
+        window.roomifyPopupPinned = true;
+        refreshMarkerIcons();
+
+        if (!window.roomifyInfoOverlay) {
+            createRoomInfoOverlay();
+        }
+        if (window.roomifyInfoOverlay) {
+            window.roomifyInfoOverlay.setContent(buildPopupContent(unit, building), String(unit.id));
+            if (marker && marker.getPosition()) {
+                window.roomifyInfoOverlay.setPosition(marker.getPosition());
+            }
+            window.roomifyInfoOverlay.show();
+        }
+
+        document.dispatchEvent(new CustomEvent("roomMarkerClicked", { detail: String(unit.id) }));
+    };
+
+    window.roomifyReturnToBuildingPopup = function(buildingKey, event) {
+        if (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (typeof event.cancelBubble !== "undefined") event.cancelBubble = true;
+        }
+        cancelHoverPopupHide();
+        var reg = window.roomifyBuildingPopupRegistry ? window.roomifyBuildingPopupRegistry[String(buildingKey)] : null;
+        if (reg && reg.marker && reg.building) {
+            window.roomifyPopupPinned = true;
+            showBuildingInfo(reg.marker, reg.building);
+        }
+    };
 
     function buildBuildingPopupContent(building) {
         var title = escapeHtml(building.title || "Multi-Unit Building");
@@ -4833,9 +4905,10 @@
 
             var unitPrice = Number(unit.price) > 0 ? (formatCompactPrice(unit.price) + "/mo") : "On request";
             var animDelay = Math.min(idx * 30, 240);
+            var bKeySafe = escapeHtml(getBuildingPopupKey(building));
 
             roomsBadgeHtml +=
-                '<button type="button" class="roomify-bulk-room-badge' + badgeModifier + '" style="animation-delay:' + animDelay + 'ms;" onclick="event.stopPropagation(); window.roomifyOnViewDetailsClick(\'' + escapeHtml(unit.id) + '\', event);">' +
+                '<button type="button" class="roomify-bulk-room-badge' + badgeModifier + '" style="animation-delay:' + animDelay + 'ms;" onclick="event.stopPropagation(); window.roomifySelectBuildingUnit(\'' + bKeySafe + '\', \'' + escapeHtml(unit.id) + '\', event);">' +
                     thumbHtml +
                     '<div class="roomify-bulk-room-info">' +
                         '<div class="roomify-bulk-room-title">' + escapeHtml(unitLabel) + '</div>' +
@@ -5586,11 +5659,18 @@
         return "Dar es Salaam, Tanzania";
     }
 
-    function buildPopupContent(room) {
+    function buildPopupContent(room, parentBuilding) {
+
+        var unitTag = (room.unitNumber && String(room.unitNumber).trim().length > 0)
+            ? ("Unit " + String(room.unitNumber).trim())
+            : "";
+        var floorTag = (room.floorNumber !== undefined && room.floorNumber !== null && Number(room.floorNumber) > 0)
+            ? ("Floor " + room.floorNumber)
+            : "";
 
         var title =
             escapeHtml(
-                room.title || "Modern apartment"
+                room.title || unitTag || "Modern apartment"
             );
 
         var price =
@@ -5635,7 +5715,7 @@
 
         var propertyType =
             escapeHtml(
-                (room.propertyType || "APARTMENT").toUpperCase()
+                (room.category || room.propertyType || "APARTMENT").toUpperCase()
             );
 
         var locationDisplay = escapeHtml(formatLocationDisplayJs(address, room));
@@ -5670,13 +5750,20 @@
         var features = [];
 
         if (Number(room.roomsCount) > 0) {
-            features.push(Number(room.roomsCount) + " Beds");
+            features.push(Number(room.roomsCount) + (Number(room.roomsCount) === 1 ? " Bed" : " Beds"));
         }
         if (Number(room.bathroomsCount) > 0) {
-            features.push(Number(room.bathroomsCount) + " Baths");
+            features.push(Number(room.bathroomsCount) + (Number(room.bathroomsCount) === 1 ? " Bath" : " Baths"));
         }
         if (Number(room.area) > 0) {
             features.push(Math.round(Number(room.area)) + " m²");
+        }
+        if (Array.isArray(room.amenities)) {
+            room.amenities.slice(0, 2).forEach(function(am) {
+                if (am && String(am).trim().length > 0) {
+                    features.push(escapeHtml(String(am).trim()));
+                }
+            });
         }
 
         if (features.length > 0) {
@@ -5690,6 +5777,49 @@
             featuresHtml += '</div>';
         }
 
+        var backToBulkHtml = "";
+        if (parentBuilding && Array.isArray(parentBuilding.rooms) && parentBuilding.rooms.length > 1) {
+            var bKey = escapeHtml(getBuildingPopupKey(parentBuilding));
+            var totalUnits = parentBuilding.totalRooms || parentBuilding.rooms.length;
+            backToBulkHtml =
+                '<div style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+                    '<button type="button" onclick="event.stopPropagation(); window.roomifyReturnToBuildingPopup(\'' + bKey + '\', event);" ' +
+                    'style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;border:1px solid #BFDBFE;background:#EFF6FF;color:#1D4ED8;font-size:11px;font-weight:800;cursor:pointer;">' +
+                        '← All Rooms (' + totalUnits + ')' +
+                    '</button>' +
+                    (unitTag ? '<span style="font-size:10.5px;font-weight:800;color:#142170;background:#EEF2FF;border:1px solid #C7D2FE;padding:3px 8px;border-radius:999px;">' + escapeHtml(unitTag + (floorTag ? " • " + floorTag : "")) + '</span>' : '') +
+                '</div>';
+        } else if (unitTag || floorTag) {
+            backToBulkHtml =
+                '<div style="margin-bottom:6px;display:flex;align-items:center;gap:6px;">' +
+                    '<span style="font-size:10.5px;font-weight:800;color:#142170;background:#EEF2FF;border:1px solid #C7D2FE;padding:2px 8px;border-radius:999px;">' +
+                        escapeHtml([unitTag, floorTag].filter(Boolean).join(" • ")) +
+                    '</span>' +
+                '</div>';
+        }
+
+        var advMonths = Number(room.rentAdvanceMonths || 0);
+        var upfrontHtml = (Number(room.price) > 0 && advMonths > 0)
+            ? '<div style="font-size:10.5px;font-weight:700;color:#0284C7;margin-top:2px;">Upfront: ' + advMonths + ' mo (' + escapeHtml(formatCompactPrice(Number(room.price) * advMonths)) + ')</div>'
+            : '';
+
+        var ownerNameStr = room.ownerName && String(room.ownerName).trim().length > 0 ? String(room.ownerName).trim() : "";
+        var ownerBadgeHtml = ownerNameStr
+            ? '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;margin-bottom:10px;font-size:11px;">' +
+                '<span style="font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👤 ' + escapeHtml(ownerNameStr) + '</span>' +
+                '<span style="font-weight:800;color:' + (room.isDirectByOwner === false ? '#1D4ED8' : '#047857') + ';flex-shrink:0;">' +
+                    (room.isDirectByOwner === false ? 'Verified Agent' : 'Direct Owner') +
+                '</span>' +
+              '</div>'
+            : '';
+
+        var descText = room.description && String(room.description).trim().length >= 8
+            ? String(room.description).trim()
+            : "";
+        var descHtml = descText
+            ? '<div style="font-size:11.5px;color:#475569;line-height:1.4;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' + escapeHtml(descText) + '</div>'
+            : '';
+
         var buttonText = "View Property Details";
         var buttonStyle = 'style="cursor:pointer;"';
         var safeRoomId = escapeHtml(room.id);
@@ -5701,6 +5831,8 @@
             'onmouseup="event.stopPropagation();">' +
 
             '<div class="roomify-popup">' +
+
+            backToBulkHtml +
 
             '<div class="roomify-popup-header">' +
 
@@ -5731,6 +5863,7 @@
             '<div>' +
             '<div class="roomify-popup-price-label">MONTHLY RENT</div>' +
             '<div class="roomify-popup-price">' + price + '</div>' +
+            upfrontHtml +
             '</div>' +
             '<div class="roomify-popup-status" style="background:' + statusContainerBg + '; color:' + statusTextColor + ';">' +
             '<span class="roomify-popup-status-dot" style="background:' + statusDotBg + ';"></span>' +
@@ -5738,7 +5871,9 @@
             '</div>' +
             '</div>' +
 
+            descHtml +
             featuresHtml +
+            ownerBadgeHtml +
 
             '<button class="roomify-popup-button" ' + buttonStyle +
             ' onclick="window.roomifyOnViewDetailsClick(\'' + safeRoomId + '\', event);"' +

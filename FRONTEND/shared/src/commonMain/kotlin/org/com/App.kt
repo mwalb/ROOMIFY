@@ -717,77 +717,79 @@ fun App() {
                     activeRoute == "details" -> {
                         val activeRoom = pendingRoom
                         if (activeRoom != null) {
-                            PropertyDetailsScreen(
-                                room = activeRoom,
-                                currentUser = (authState as? AuthState.Authenticated)?.user,
-                                otherProperties = viewModel.rooms.filter { it.postedBy == activeRoom.postedBy && it.id != activeRoom.id },
-                                onBack = {
-                                    postLoginDestination = null
-                                    navigateBack("map")
-                                },
-                                onBookNow = { room ->
-                                    withAuth("booking") {
+                            key(activeRoom.id ?: activeRoom.hashCode()) {
+                                PropertyDetailsScreen(
+                                    room = activeRoom,
+                                    currentUser = (authState as? AuthState.Authenticated)?.user,
+                                    otherProperties = viewModel.rooms.filter { it.postedBy == activeRoom.postedBy && it.id != activeRoom.id },
+                                    onBack = {
+                                        postLoginDestination = null
+                                        navigateBack("map")
+                                    },
+                                    onBookNow = { room ->
+                                        withAuth("booking") {
+                                            pendingRoom = room
+                                            currentRoute = "booking"
+                                        }
+                                    },
+                                    onRequestViewing = { room ->
+                                        withAuth("viewing_request") {
+                                            pendingRoom = room
+                                            currentRoute = "viewing_request"
+                                        }
+                                    },
+                                    onMessageOwner = { room ->
+                                        withAuth("chat") {
+                                            pendingRoom = room
+                                            currentRoute = "chat"
+                                        }
+                                    },
+                                    onShowRoute = { room ->
+                                        routingDestination = room
+                                        currentRoute = "map"
+                                    },
+                                    onCallOwner = { room ->
+                                        withAuth("call") {
+                                            uriHandler.openUri("tel:${room.contactPhone}")
+                                        }
+                                    },
+                                    onSpacePlanner = { room ->
+                                        showSpacePlanner = true
+                                    },
+                                    showSpacePlanner = showSpacePlanner,
+                                    onDismissSpacePlanner = { showSpacePlanner = false },
+                                    onAIRoomArranger = { room ->
+                                        showAIRoomArranger = true
+                                    },
+                                    showAIRoomArranger = showAIRoomArranger,
+                                    onDismissAIRoomArranger = { showAIRoomArranger = false },
+                                    onEditProperty = { room ->
+                                        postRoomViewModel.startEditing(room)
+                                        currentRoute = "postroom"
+                                    },
+                                    onDeleteProperty = { room ->
+                                        if (room.id != null) {
+                                            postRoomViewModel.deleteRoom(
+                                                roomId = room.id,
+                                                onSuccess = {
+                                                    viewModel.loadRooms() // Refresh map
+                                                    pendingRoom = null
+                                                    currentRoute = "map"
+                                                },
+                                                onError = { println("Error deleting room: $it") }
+                                            )
+                                        }
+                                    },
+                                    onLoginRequired = {
+                                        postLoginDestination = "details"
+                                        currentRoute = "login"
+                                    },
+                                    onViewProperty = { room ->
                                         pendingRoom = room
-                                        currentRoute = "booking"
+                                        // Stays on details with a fresh keyed state for the selected room
                                     }
-                                },
-                                onRequestViewing = { room ->
-                                    withAuth("viewing_request") {
-                                        pendingRoom = room
-                                        currentRoute = "viewing_request"
-                                    }
-                                },
-                                onMessageOwner = { room ->
-                                    withAuth("chat") {
-                                        pendingRoom = room
-                                        currentRoute = "chat"
-                                    }
-                                },
-                                onShowRoute = { room ->
-                                    routingDestination = room
-                                    currentRoute = "map"
-                                },
-                                onCallOwner = { room ->
-                                    withAuth("call") {
-                                        uriHandler.openUri("tel:${room.contactPhone}")
-                                    }
-                                },
-                                onSpacePlanner = { room ->
-                                    showSpacePlanner = true
-                                },
-                                showSpacePlanner = showSpacePlanner,
-                                onDismissSpacePlanner = { showSpacePlanner = false },
-                                onAIRoomArranger = { room ->
-                                    showAIRoomArranger = true
-                                },
-                                showAIRoomArranger = showAIRoomArranger,
-                                onDismissAIRoomArranger = { showAIRoomArranger = false },
-                                onEditProperty = { room ->
-                                    postRoomViewModel.startEditing(room)
-                                    currentRoute = "postroom"
-                                },
-                                onDeleteProperty = { room ->
-                                    if (room.id != null) {
-                                        postRoomViewModel.deleteRoom(
-                                            roomId = room.id,
-                                            onSuccess = {
-                                                viewModel.loadRooms() // Refresh map
-                                                pendingRoom = null
-                                                currentRoute = "map"
-                                            },
-                                            onError = { println("Error deleting room: $it") }
-                                        )
-                                    }
-                                },
-                                onLoginRequired = {
-                                    postLoginDestination = "details"
-                                    currentRoute = "login"
-                                },
-                                onViewProperty = { room ->
-                                    pendingRoom = room
-                                    // Stays on details but with new room
-                                }
-                            )
+                                )
+                            }
                         } else {
                             LaunchedEffect(Unit) {
                                 navigateBack("map")

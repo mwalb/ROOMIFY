@@ -925,12 +925,13 @@ actual fun MapContent(
         )
 
         selectedRoom?.let { room ->
-            val buildingUnits = remember(room.id, rooms) {
+            val sourceRooms = if (allRooms.isNotEmpty()) allRooms else rooms
+            val buildingUnits = remember(room.id, sourceRooms) {
                 val propId = room.propertyId
                 val matching = if (propId != null && propId > 0L) {
-                    rooms.filter { it.propertyId == propId }
+                    sourceRooms.filter { it.propertyId == propId }
                 } else {
-                    rooms.filter {
+                    sourceRooms.filter {
                         kotlin.math.abs(it.latitude - room.latitude) < 0.0001 &&
                             kotlin.math.abs(it.longitude - room.longitude) < 0.0001
                     }
@@ -941,8 +942,8 @@ actual fun MapContent(
                 room = room,
                 buildingRooms = buildingUnits,
                 onClose = { onRoomCleared() },
-                onSelectRoom = { unit -> onViewProperty(unit) },
-                onViewProperty = { onViewProperty(room) }
+                onSelectRoom = { unit -> onRoomSelected(unit) },
+                onViewProperty = { target -> onViewProperty(target) }
             )
         }
 
@@ -1330,9 +1331,16 @@ private fun RoomPropertyPopup(
     buildingRooms: List<Room> = listOf(room),
     onClose: () -> Unit,
     onSelectRoom: (Room) -> Unit = {},
-    onViewProperty: () -> Unit
+    onViewProperty: (Room) -> Unit
 ) {
     val isBulkHouse = buildingRooms.size > 1
+    val buildingKey = remember(room.propertyId, room.latitude, room.longitude) {
+        room.propertyId?.let { "prop_$it" } ?: "${room.latitude}_${room.longitude}"
+    }
+    var inspectedUnit by remember(buildingKey) { mutableStateOf<Room?>(null) }
+    val activeRoom = inspectedUnit ?: room
+    val showBuildingList = isBulkHouse && inspectedUnit == null
+
     val availableCount = remember(buildingRooms) {
         buildingRooms.count { it.status.equals("AVAILABLE", ignoreCase = true) }
     }
@@ -1375,13 +1383,58 @@ private fun RoomPropertyPopup(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (isBulkHouse && inspectedUnit != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            modifier = Modifier.clickable { inspectedUnit = null },
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFFEFF6FF),
+                            border = BorderStroke(1.dp, Color(0xFFBFDBFE))
+                        ) {
+                            Text(
+                                text = "← All Rooms (${buildingRooms.size})",
+                                color = Color(0xFF1D4ED8),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        val unitChipText = buildString {
+                            activeRoom.unitNumber?.takeIf { it.isNotBlank() }?.let { append("Unit $it") }
+                            if ((activeRoom.floorNumber ?: 0) > 0) {
+                                if (isNotEmpty()) append(" • ")
+                                append("Floor ${activeRoom.floorNumber}")
+                            }
+                        }
+                        if (unitChipText.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFFEEF2FF),
+                                border = BorderStroke(1.dp, Color(0xFFC7D2FE))
+                            ) {
+                                Text(
+                                    text = unitChipText,
+                                    color = Color(0xFF142170),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Header Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        if (isBulkHouse) {
+                        if (showBuildingList) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = Color(0xFF0F172A),
@@ -1409,7 +1462,7 @@ private fun RoomPropertyPopup(
                             }
                         } else {
                             Text(
-                                text = room.propertyType?.uppercase()?.takeIf { it.isNotBlank() } ?: "APARTMENT",
+                                text = activeRoom.effectiveCategory.uppercase(),
                                 color = Color(0xFF142170),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1418,7 +1471,9 @@ private fun RoomPropertyPopup(
                             Spacer(modifier = Modifier.height(2.dp))
                         }
                         Text(
-                            text = room.title?.takeIf { it.isNotBlank() } ?: "Modern apartment",
+                            text = activeRoom.title?.takeIf { it.isNotBlank() }
+                                ?: activeRoom.unitNumber?.takeIf { it.isNotBlank() }?.let { "Unit $it" }
+                                ?: "Modern apartment",
                             color = Color(0xFF0F172A),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
@@ -1442,9 +1497,9 @@ private fun RoomPropertyPopup(
                     }
                 }
 
-                if (!isBulkHouse) {
+                if (!showBuildingList) {
                     // Image Preview (150.dp height, RoundedCornerShape(12.dp))
-                    val imageUrls = room.fullImageUrls
+                    val imageUrls = activeRoom.fullImageUrls
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1515,7 +1570,12 @@ private fun RoomPropertyPopup(
                     }
                 }
 
-                val location = formatLocationDisplay(room.address, room.latitude, room.longitude, room.neighbourhoodPlaces)
+                val location = formatLocationDisplay(
+                    activeRoom.address,
+                    activeRoom.latitude,
+                    activeRoom.longitude,
+                    activeRoom.neighbourhoodPlaces
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1538,7 +1598,7 @@ private fun RoomPropertyPopup(
                     )
                 }
 
-                if (isBulkHouse) {
+                if (showBuildingList) {
                     val minPrice = remember(sortedUnits) { sortedUnits.map { it.price }.filter { it > 0 }.minOrNull() ?: 0.0 }
                     val maxPrice = remember(sortedUnits) { sortedUnits.map { it.price }.filter { it > 0 }.maxOrNull() ?: 0.0 }
                     Row(
@@ -1588,7 +1648,10 @@ private fun RoomPropertyPopup(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onSelectRoom(unit) },
+                                    .clickable {
+                                        inspectedUnit = unit
+                                        onSelectRoom(unit)
+                                    },
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (isAvail) Color(0xFFF8FAFC) else Color(0xFFFEF2F2),
                                 border = BorderStroke(
@@ -1654,21 +1717,70 @@ private fun RoomPropertyPopup(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = formatFullPrice(room.price),
+                                text = formatFullPrice(activeRoom.price),
                                 color = Color(0xFF0F172A),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
                             )
+                            if (activeRoom.price > 0 && activeRoom.rentAdvanceMonths > 0) {
+                                Text(
+                                    text = "Upfront: ${activeRoom.getFormattedAdvanceRent(false)}",
+                                    color = Color(0xFF0284C7),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
 
-                        StatusBadge(status = room.status)
+                        StatusBadge(status = activeRoom.status)
                     }
 
-                    PopupFeatures(room = room)
+                    activeRoom.description?.takeIf { it.trim().length >= 8 }?.let { desc ->
+                        Text(
+                            text = desc.trim(),
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF475569),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    PopupFeatures(room = activeRoom)
+
+                    activeRoom.ownerName?.takeIf { it.isNotBlank() }?.let { owner ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFF8FAFC),
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = owner,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0F172A),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (activeRoom.isDirectByOwner) "Direct Owner" else "Verified Agent",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (activeRoom.isDirectByOwner) Color(0xFF047857) else Color(0xFF1D4ED8)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Button(
-                    onClick = onViewProperty,
+                    onClick = { onViewProperty(activeRoom) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(44.dp),
@@ -1679,7 +1791,7 @@ private fun RoomPropertyPopup(
                     )
                 ) {
                     Text(
-                        text = if (isBulkHouse) "View Building & All Units" else "View Property Details",
+                        text = if (showBuildingList) "View Building & All Units" else "View Property Details",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
