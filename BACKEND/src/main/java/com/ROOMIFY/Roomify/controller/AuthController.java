@@ -175,6 +175,8 @@ public class AuthController {
             user.setLocalAuthorityRegion(request.getLocalAuthorityRegion());
             user.setLicenseNumber(request.getLicenseNumber());
             user.setLocationArea(request.getLocationArea());
+            user.setLatitude(request.getLatitude());
+            user.setLongitude(request.getLongitude());
             user.setCreatedAt(LocalDateTime.now());
             user.setLastLoginAt(LocalDateTime.now());
 
@@ -423,6 +425,8 @@ public class AuthController {
             }
 
             user.setEmailVerified(false);
+            user.setLatitude(request.getLatitude());
+            user.setLongitude(request.getLongitude());
 
             // Use LocalDateTime.now() instead of System.currentTimeMillis()
             user.setCreatedAt(LocalDateTime.now());

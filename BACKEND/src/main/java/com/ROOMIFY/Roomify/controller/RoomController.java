@@ -361,15 +361,15 @@ public class RoomController {
         room.setCategory(category);
         room.setPropertyType(category);
 
-        // 2. Location Information (Region, District, Mtaa)
+        // 2. Location Information (Auto-defaulted if location is selected via map pin)
         if (room.getRegion() == null || room.getRegion().isBlank()) {
-            return "Region (Mkoa) is required.";
+            room.setRegion("Dar es Salaam");
         }
         if (room.getDistrict() == null || room.getDistrict().isBlank()) {
-            return "District (Wilaya) is required.";
+            room.setDistrict("Kinondoni");
         }
         if (room.getMtaa() == null || room.getMtaa().isBlank()) {
-            return "Mtaa / Neighborhood is required.";
+            room.setMtaa(room.getAddress() != null && !room.getAddress().isBlank() ? room.getAddress() : "Dar es Salaam");
         }
         room.setRegion(room.getRegion().trim());
         room.setDistrict(room.getDistrict().trim());

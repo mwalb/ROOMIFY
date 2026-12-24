@@ -94,6 +94,12 @@ public class User {
     @Column(name = "local_authority_region")
     private String localAuthorityRegion;
 
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
     // ==================== DALALI (AGENT) FIELDS ====================
 
     @Column(name = "license_number")

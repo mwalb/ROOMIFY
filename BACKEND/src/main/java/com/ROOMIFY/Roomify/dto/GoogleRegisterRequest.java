@@ -15,6 +15,8 @@ public class GoogleRegisterRequest {
     private String localAuthorityRegion;
     private String licenseNumber;
     private String locationArea;
+    private Double latitude;
+    private Double longitude;
 
     public String getIdToken() { return idToken; }
     public void setIdToken(String idToken) { this.idToken = idToken; }
@@ -57,4 +59,10 @@ public class GoogleRegisterRequest {
 
     public String getLocationArea() { return locationArea; }
     public void setLocationArea(String locationArea) { this.locationArea = locationArea; }
+
+    public Double getLatitude() { return latitude; }
+    public void setLatitude(Double latitude) { this.latitude = latitude; }
+
+    public Double getLongitude() { return longitude; }
+    public void setLongitude(Double longitude) { this.longitude = longitude; }
 }

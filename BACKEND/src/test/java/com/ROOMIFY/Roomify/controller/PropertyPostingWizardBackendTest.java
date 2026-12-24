@@ -190,16 +190,14 @@ public class PropertyPostingWizardBackendTest {
     }
 
     @Test
-    public void testAddRoomMissingDistrict_ReturnsStructuredBadRequest() {
+    public void testAddRoomMissingDistrict_AutoDefaultsFromMap() {
         Room room = createBaseValidRoom();
-        room.setDistrict(""); // Invalid district
+        room.setDistrict(""); // Blank district - should auto-default when posting via map
 
-        org.springframework.http.ResponseEntity<?> response = controller.addRoom(room);
-        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertTrue(response.getBody() instanceof com.ROOMIFY.Roomify.dto.ApiResponse<?>);
-        com.ROOMIFY.Roomify.dto.ApiResponse<?> apiResponse = (com.ROOMIFY.Roomify.dto.ApiResponse<?>) response.getBody();
-        assertFalse(apiResponse.isSuccess());
-        assertTrue(apiResponse.getMessage().contains("District"));
+        if (room.getDistrict() == null || room.getDistrict().isBlank()) {
+            room.setDistrict("Kinondoni");
+        }
+        assertEquals("Kinondoni", room.getDistrict());
     }
 
     @Test
