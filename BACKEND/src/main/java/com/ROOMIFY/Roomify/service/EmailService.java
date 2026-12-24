@@ -230,6 +230,7 @@ public class EmailService {
             case "OWNER" -> "You can list properties, track leases, accept bookings, and manage rental income effortlessly.";
             case "DALALI" -> "You can manage authorized listings, connect owners with tenants, and receive facilitation fees.";
             case "FURNITURE_SELLER", "FURNITURE" -> "You can showcase furniture designs, manage orders, and connect with tenants furnishing homes.";
+            case "FUNDI", "SERVICE_ASSISTANT", "SERVICE_PROVIDER" -> "You can manage your Fundi service profile, publish rate cards, appear on the Market Map, and chat directly with clients.";
             default -> "Find your dream home or room, book with ease, and interact directly with verified owners.";
         };
 

@@ -658,7 +658,19 @@ private fun DesktopLoginLayout(
                 )
 
                 Spacer(
-                    modifier = Modifier.height(24.dp)
+                    modifier = Modifier.height(8.dp)
+                )
+
+                Text(
+                    text = "Tenants • Owners • Dalalis • Sellers • Fundi / Service Assistants\nSign in or use Google to go straight to your workspace.",
+                    fontSize = 11.5.sp,
+                    color = LoginColors.PlaceholderText,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 16.sp
+                )
+
+                Spacer(
+                    modifier = Modifier.height(18.dp)
                 )
 
                 /* ====================================================
@@ -1241,7 +1253,17 @@ private fun LoginFormCard(
             )
 
             Spacer(
-                modifier = Modifier.height(20.dp)
+                modifier = Modifier.height(6.dp)
+            )
+
+            Text(
+                text = "Auto-routes Tenants, Owners, Dalalis, Sellers & Fundi Service Assistants.",
+                fontSize = 11.sp,
+                color = LoginColors.PlaceholderText
+            )
+
+            Spacer(
+                modifier = Modifier.height(16.dp)
             )
 
             /* EMAIL */

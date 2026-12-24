@@ -76,6 +76,8 @@ import org.com.ui.MyBookingsScreen
 import org.com.ui.FavouriteScreen
 import org.com.ui.MapContent
 import org.com.ui.AdminDashboardScreen
+import org.com.ui.FundiDashboardScreen
+import org.com.ui.FundiSection
 import org.com.ui.FurnitureSellerDashboardScreen
 import org.com.ui.auth.LoginScreen
 import org.com.ui.auth.RegisterScreen
@@ -196,6 +198,7 @@ fun App() {
     var pendingShop by remember { mutableStateOf<Shop?>(null) }
     var showFurnitureDialog by remember { mutableStateOf(false) }
     var activeConversation by remember { mutableStateOf<Conversation?>(null) }
+    var fundiInitialSection by remember { mutableStateOf(FundiSection.OVERVIEW) }
 
     fun loadOwnerBookings() {
         val user = (authState as? AuthState.Authenticated)?.user
@@ -351,6 +354,21 @@ fun App() {
                 loadOwnerBookings()
                 loadOwnerConversations()
             }
+            "fundi_dashboard" -> {
+                loadOwnerConversations()
+                scope.launch {
+                    try {
+                        val furnRes = RoomifyApi.getAllFurniture()
+                        if (furnRes.success && furnRes.data != null) {
+                            furnitureList = furnRes.data!!
+                        }
+                        val shopRes = RoomifyApi.getAllShops()
+                        if (shopRes.success && shopRes.data != null) {
+                            shopList = shopRes.data!!.distinctBy { it.id }
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
             "tenant", "bookings", "messages" -> {
                 viewModel.loadRooms()
                 loadTenantBookings()
@@ -421,7 +439,7 @@ fun App() {
                     currentRoute = "booking"
                     postLoginDestination = null
                 }
-                postLoginDestination == "chat" && pendingRoom != null -> {
+                postLoginDestination == "chat" && (pendingRoom != null || activeConversation != null) -> {
                     println("App: 💬 Navigating to chat after login")
                     currentRoute = "chat"
                     postLoginDestination = null
@@ -474,6 +492,12 @@ fun App() {
                     currentRoute = "seller_dashboard"
                     postLoginDestination = null
                 }
+                authenticatedState.user.isFundi() -> {
+                    println("App: 🔧 Fundi logged in - Navigating to Official Fundi Workspace")
+                    loadOwnerConversations()
+                    currentRoute = "fundi_dashboard"
+                    postLoginDestination = null
+                }
                 authenticatedState.user.role.equals("ADMIN", ignoreCase = true) || authenticatedState.user.role.equals("SUPER_ADMIN", ignoreCase = true) -> {
                     println("App: ⚡ Admin logged in - Navigating to Admin Dashboard")
                     currentRoute = "admindashboard"
@@ -506,6 +530,7 @@ fun App() {
             user.role.equals("DALALI", ignoreCase = true) -> "dalalidashboard"
             user.role.equals("TENANT", ignoreCase = true) -> "tenant"
             user.role.equals("FURNITURE_SELLER", ignoreCase = true) -> "seller_dashboard"
+            user.isFundi() -> "fundi_dashboard"
             user.role.equals("ADMIN", ignoreCase = true) || user.role.equals("SUPER_ADMIN", ignoreCase = true) -> "admindashboard"
             else -> "map"
         }
@@ -550,6 +575,8 @@ fun App() {
                 postLoginDestination = when {
                     user?.role?.equals("TENANT", ignoreCase = true) == true -> "tenant"
                     user?.role?.equals("OWNER", ignoreCase = true) == true || user?.role?.equals("DALALI", ignoreCase = true) == true -> "ownerdashboard"
+                    user?.isFundi() == true -> "fundi_dashboard"
+                    user?.role?.equals("FURNITURE_SELLER", ignoreCase = true) == true -> "seller_dashboard"
                     user?.role?.equals("ADMIN", ignoreCase = true) == true || user?.role?.equals("SUPER_ADMIN", ignoreCase = true) == true -> "admindashboard"
                     else -> "map"
                 }
@@ -581,8 +608,15 @@ fun App() {
                 currentRoute = "bookings"
             }
             "messages" -> {
-                loadTenantConversations()
-                currentRoute = "messages"
+                val user = (authManager.authState.value as? AuthState.Authenticated)?.user
+                if (user?.isFundi() == true) {
+                    fundiInitialSection = FundiSection.MESSAGES
+                    loadOwnerConversations()
+                    currentRoute = "fundi_dashboard"
+                } else {
+                    loadTenantConversations()
+                    currentRoute = "messages"
+                }
             }
             "ownerdashboard" -> {
                 loadOwnerBookings()
@@ -596,9 +630,23 @@ fun App() {
             "admindashboard" -> {
                 currentRoute = "admindashboard"
             }
+            "fundi_dashboard" -> {
+                withAuth("fundi_dashboard") {
+                    fundiInitialSection = FundiSection.OVERVIEW
+                    loadOwnerConversations()
+                    currentRoute = "fundi_dashboard"
+                }
+            }
             "seller_dashboard" -> {
                 withAuth("seller_dashboard") {
-                    currentRoute = "seller_dashboard"
+                    val user = (authManager.authState.value as? AuthState.Authenticated)?.user
+                    if (user?.isFundi() == true) {
+                        fundiInitialSection = FundiSection.OVERVIEW
+                        loadOwnerConversations()
+                        currentRoute = "fundi_dashboard"
+                    } else {
+                        currentRoute = "seller_dashboard"
+                    }
                 }
             }
             "postroom" -> {
@@ -614,6 +662,8 @@ fun App() {
                     val user = (authManager.authState.value as? AuthState.Authenticated)?.user
                     currentRoute = if (user != null && user.canManageMarketplace()) {
                         route
+                    } else if (user?.isFundi() == true) {
+                        "fundi_dashboard"
                     } else {
                         "seller_dashboard"
                     }
@@ -625,6 +675,20 @@ fun App() {
             else -> {
                 currentRoute = route
             }
+        }
+    }
+
+    fun openDirectChat(otherUserId: Long, otherUserName: String, title: String, returnRoute: String) {
+        if (otherUserId <= 0L) return
+        previousRoute = returnRoute
+        activeConversation = Conversation(
+            otherPartyId = otherUserId,
+            otherPartyName = otherUserName.ifBlank { "Service Provider" },
+            roomId = 0L,
+            roomTitle = title
+        )
+        withAuth("chat") {
+            currentRoute = "chat"
         }
     }
 
@@ -799,14 +863,15 @@ fun App() {
                     }
 
                     activeRoute == "furniture_choice" -> {
-                        val canPost = (authState as? AuthState.Authenticated)?.user?.canManageMarketplace() == true
+                        val authUser = (authState as? AuthState.Authenticated)?.user
+                        val canPost = authUser?.canManageMarketplace() == true
                         org.com.ui.FurnitureChoiceScreen(
                             canPostFurniture = canPost,
                             onOption1 = {
                                 currentRoute = "furniture_dashboard"
                             },
                             onOption2 = {
-                                navigateTo("seller_dashboard")
+                                navigateTo(if (authUser?.isFundi() == true) "fundi_dashboard" else "seller_dashboard")
                             },
                             onBack = {
                                 navigateBack()
@@ -823,10 +888,12 @@ fun App() {
                             currentUser = authUser,
                             onBack = { navigateBack() },
                             onViewDetail = {
+                                previousRoute = "furniture_dashboard"
                                 pendingFurniture = it
                                 currentRoute = "furniture_detail"
                             },
                             onViewShop = {
+                                previousRoute = "furniture_dashboard"
                                 pendingShop = it
                                 currentRoute = "shop_detail"
                             },
@@ -871,6 +938,12 @@ fun App() {
                                     }
                                 }
                             },
+                            onChatWithFundi = { fundi ->
+                                val uid = fundi.ownerId ?: 0L
+                                if (uid > 0L) {
+                                    openDirectChat(uid, fundi.name, "Fundi: ${fundi.name}", "furniture_dashboard")
+                                }
+                            },
                             onNavigate = ::navigateTo
                         )
                     }
@@ -880,6 +953,7 @@ fun App() {
                             authState = authState,
                             onBackToMarketDashboard = { currentRoute = "furniture_dashboard" },
                             onViewShop = { shopId ->
+                                previousRoute = "market_map"
                                 val shop = shopList.find { it.id == shopId }
                                 if (shop != null) {
                                     pendingShop = shop
@@ -897,6 +971,7 @@ fun App() {
                                 }
                             },
                             onViewFurniture = { furnitureId ->
+                                previousRoute = "market_map"
                                 val item = furnitureList.find { it.id == furnitureId }
                                 if (item != null) {
                                     pendingFurniture = item
@@ -921,10 +996,17 @@ fun App() {
                         org.com.ui.ShopDetailScreen(
                             shop = pendingShop!!,
                             shopFurniture = furnitureList.filter { it.shopId == pendingShop?.id },
-                            onBack = { currentRoute = "furniture_dashboard" },
+                            onBack = { navigateBack("furniture_dashboard") },
                             onViewFurniture = {
+                                previousRoute = "shop_detail"
                                 pendingFurniture = it
                                 currentRoute = "furniture_detail"
+                            },
+                            onChatWithOwner = { shop ->
+                                val uid = shop.ownerId ?: 0L
+                                if (uid > 0L) {
+                                    openDirectChat(uid, shop.name, "Huduma / Duka: ${shop.name}", "shop_detail")
+                                }
                             }
                         )
                     }
@@ -932,12 +1014,19 @@ fun App() {
                     activeRoute == "furniture_detail" && pendingFurniture != null -> {
                         org.com.ui.FurnitureDetailScreen(
                             furniture = pendingFurniture!!,
-                            onBack = { currentRoute = "furniture_dashboard" },
+                            onBack = { navigateBack("furniture_dashboard") },
                             onViewShop = { shopId ->
+                                previousRoute = "furniture_detail"
                                 val shop = shopList.find { it.id == shopId }
                                 if (shop != null) {
                                     pendingShop = shop
                                     currentRoute = "shop_detail"
+                                }
+                            },
+                            onChatWithSeller = { item ->
+                                val uid = item.postedBy ?: 0L
+                                if (uid > 0L) {
+                                    openDirectChat(uid, item.ownerName ?: "Seller", "Bidhaa / Huduma: ${item.title}", "furniture_detail")
                                 }
                             }
                         )
@@ -954,6 +1043,7 @@ fun App() {
                     activeRoute == "post_furniture" -> {
                         val ctx = platformContext
                         val authUser = (authState as? AuthState.Authenticated)?.user
+                        val returnRoute = if (authUser?.isFundi() == true) "fundi_dashboard" else "seller_dashboard"
                         if (authUser == null || !authUser.canManageMarketplace()) {
                             LaunchedEffect(Unit) {
                                 navigateTo("seller_dashboard")
@@ -981,7 +1071,7 @@ fun App() {
                                 }
                                 org.com.ui.PostFurniture(
                                     shops = myOwnedShops,
-                                    onBack = { currentRoute = "seller_dashboard" },
+                                    onBack = { currentRoute = returnRoute },
                                     onSubmit = { furniture, files, videoFile ->
                                         scope.launch {
                                             postError = null
@@ -1010,12 +1100,12 @@ fun App() {
                                                         RoomifyApi.uploadFurnitureVideo(furnitureId, videoBytes)
                                                     }
 
-                                                    // 4. Refresh List and Redirect to Seller Dashboard
+                                                    // 4. Refresh List and Redirect to Official Workspace
                                                     val refreshResponse = RoomifyApi.getAllFurniture()
                                                     if (refreshResponse.success && refreshResponse.data != null) {
                                                         furnitureList = refreshResponse.data!!
                                                     }
-                                                    currentRoute = "seller_dashboard"
+                                                    currentRoute = returnRoute
                                                 } else {
                                                     postError = createResponse.message.ifBlank { "Failed to publish product" }
                                                 }
@@ -1033,6 +1123,7 @@ fun App() {
                     activeRoute == "post_shop" -> {
                         val ctx = platformContext
                         val authUser = (authState as? AuthState.Authenticated)?.user
+                        val returnRoute = if (authUser?.isFundi() == true) "fundi_dashboard" else "seller_dashboard"
                         if (authUser == null || !authUser.canManageMarketplace()) {
                             LaunchedEffect(Unit) {
                                 navigateTo("seller_dashboard")
@@ -1041,7 +1132,7 @@ fun App() {
                         } else {
                             var isShopSubmitting by remember { mutableStateOf(false) }
                             org.com.ui.PostShop(
-                                onBack = { currentRoute = "seller_dashboard" },
+                                onBack = { currentRoute = returnRoute },
                                 onSubmit = { shop, images, video ->
                                     if (isShopSubmitting) return@PostShop
                                     isShopSubmitting = true
@@ -1064,7 +1155,7 @@ fun App() {
                                                 if (refreshResponse.success && refreshResponse.data != null) {
                                                     shopList = refreshResponse.data!!.distinctBy { it.id }
                                                 }
-                                                currentRoute = "seller_dashboard"
+                                                currentRoute = returnRoute
                                             }
                                         } catch (e: Exception) {
                                             println("App: Shop posting failed: ${e.message}")
@@ -1151,7 +1242,7 @@ fun App() {
                             onBack = { 
                                 if (activeConversation != null) {
                                     activeConversation = null
-                                    navigateBack("messages")
+                                    navigateBack(getRoleHomeRoute())
                                 } else {
                                     currentRoute = "details"
                                 }
@@ -1571,6 +1662,43 @@ fun App() {
                                         }
                                     )
                                 }
+                                "fundi_dashboard" -> {
+                                    FundiDashboardScreen(
+                                        user = user,
+                                        allFurniture = furnitureList,
+                                        allShops = shopList,
+                                        conversations = ownerConversations,
+                                        initialSection = fundiInitialSection,
+                                        onBack = { currentRoute = "map" },
+                                        onLogout = {
+                                            scope.launch {
+                                                authManager.logout()
+                                                currentRoute = "map"
+                                            }
+                                        },
+                                        onNavigate = { route -> navigateTo(route) },
+                                        onViewService = { item ->
+                                            previousRoute = "fundi_dashboard"
+                                            pendingFurniture = item
+                                            currentRoute = "furniture_detail"
+                                        },
+                                        onViewProfile = { shop ->
+                                            previousRoute = "fundi_dashboard"
+                                            pendingShop = shop
+                                            currentRoute = "shop_detail"
+                                        },
+                                        onOpenChat = { conv ->
+                                            previousRoute = "fundi_dashboard"
+                                            activeConversation = conv
+                                            currentRoute = "chat"
+                                        },
+                                        onRefreshConversations = { loadOwnerConversations() },
+                                        onMarketplaceDataUpdated = { updatedFurn, updatedShops ->
+                                            furnitureList = updatedFurn
+                                            shopList = updatedShops
+                                        }
+                                    )
+                                }
                                 "admindashboard" -> {
                                     AdminDashboardScreen(
                                         user = user,
@@ -1754,7 +1882,8 @@ fun App() {
                         },
                         onPostFurniture = {
                             showFurnitureDialog = false
-                            navigateTo("seller_dashboard")
+                            val authUser = (authState as? AuthState.Authenticated)?.user
+                            navigateTo(if (authUser?.isFundi() == true) "fundi_dashboard" else "seller_dashboard")
                         }
                     )
                 }

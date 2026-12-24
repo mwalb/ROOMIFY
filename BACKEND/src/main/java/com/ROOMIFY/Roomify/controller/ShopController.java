@@ -66,7 +66,7 @@ public class ShopController {
         }
         if (!currentUserService.canPostMarketplace(currentUser)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(new ApiResponse<>(false, null, "Official Furniture Seller account required"));
+                    .body(new ApiResponse<>(false, null, "Official Furniture Seller or Fundi account required"));
         }
         return ResponseEntity.ok(new ApiResponse<>(true, repository.findByOwnerId(currentUser.getId()), "Seller shops retrieved"));
     }
@@ -263,6 +263,7 @@ public class ShopController {
                 m.setBoosted("PRO_SHOP".equalsIgnoreCase(s.getSellerPlan()));
                 m.setImageUrl(!s.getImages().isEmpty() ? s.getImages().get(0) : s.getLogoUrl());
                 m.setShopId(s.getId());
+                m.setSellerUserId(s.getOwnerId());
                 m.setSellerName(s.getName());
                 m.setContactPhone(s.getContactPhone());
                 m.setWhatsappPhone(s.getWhatsappPhone() != null ? s.getWhatsappPhone() : s.getContactPhone());
@@ -335,6 +336,7 @@ public class ShopController {
                 m.setBoosted(f.isBoosted());
                 m.setImageUrl(!f.getImages().isEmpty() ? f.getImages().get(0) : null);
                 m.setShopId(f.getShopId());
+                m.setSellerUserId(f.getPostedBy() != null ? f.getPostedBy() : (linkedShop != null ? linkedShop.getOwnerId() : null));
                 m.setSellerName(f.getOwnerName() != null ? f.getOwnerName() : (linkedShop != null ? linkedShop.getName() : null));
                 m.setContactPhone(f.getContactPhone() != null ? f.getContactPhone() : (linkedShop != null ? linkedShop.getContactPhone() : null));
                 m.setWhatsappPhone(linkedShop != null && linkedShop.getWhatsappPhone() != null ? linkedShop.getWhatsappPhone() : m.getContactPhone());
@@ -379,7 +381,7 @@ public class ShopController {
         }
         if (!currentUserService.canPostMarketplace(currentUser)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(new ApiResponse<>(false, null, "Only registered Furniture Sellers can create shops"));
+                    .body(new ApiResponse<>(false, null, "Only registered Furniture Sellers or Fundis can create profiles"));
         }
         if (shop.getName() == null || shop.getName().isBlank()) {
             return ResponseEntity.badRequest()

@@ -41,8 +41,8 @@ fun ChatScreen(
     roomTitle: String? = null,
     onBack: () -> Unit
 ) {
-    var messageText by remember { mutableStateOf("") }
-    var messages = remember { mutableStateListOf<ChatMessage>() }
+    var messageText by remember(otherUserId, roomId) { mutableStateOf("") }
+    val messages = remember(otherUserId, roomId) { mutableStateListOf<ChatMessage>() }
     val scope = rememberCoroutineScope()
     
     LaunchedEffect(otherUserId, roomId) {

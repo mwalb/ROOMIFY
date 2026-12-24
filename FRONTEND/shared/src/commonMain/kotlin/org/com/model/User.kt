@@ -86,7 +86,7 @@ data class User(
 
 /** Roles a User can have. */
 enum class UserRole {
-    TENANT, OWNER, DALALI, FURNITURE_SELLER, ADMIN, SUPER_ADMIN, UNKNOWN
+    TENANT, OWNER, DALALI, FURNITURE_SELLER, FUNDI, ADMIN, SUPER_ADMIN, UNKNOWN
 }
 
 enum class VerificationStatus {
@@ -101,6 +101,9 @@ val User.userRole: UserRole
         role.equals("owner", ignoreCase = true) -> UserRole.OWNER
         role.equals("dalali", ignoreCase = true) -> UserRole.DALALI
         role.equals("furniture_seller", ignoreCase = true) -> UserRole.FURNITURE_SELLER
+        role.equals("fundi", ignoreCase = true) ||
+            role.equals("service_assistant", ignoreCase = true) ||
+            role.equals("service_provider", ignoreCase = true) -> UserRole.FUNDI
         role.equals("admin", ignoreCase = true) -> UserRole.ADMIN
         role.equals("super_admin", ignoreCase = true) -> UserRole.SUPER_ADMIN
         else -> UserRole.UNKNOWN
@@ -110,9 +113,11 @@ fun User.isTenant(): Boolean = userRole == UserRole.TENANT
 fun User.isOwner(): Boolean = userRole == UserRole.OWNER
 fun User.isDalali(): Boolean = userRole == UserRole.DALALI
 fun User.isFurnitureSeller(): Boolean = userRole == UserRole.FURNITURE_SELLER
+fun User.isFundi(): Boolean = userRole == UserRole.FUNDI
 fun User.isAdmin(): Boolean = userRole == UserRole.ADMIN
 fun User.isSuperAdmin(): Boolean = userRole == UserRole.SUPER_ADMIN
-fun User.canManageMarketplace(): Boolean = isFurnitureSeller() || isAdmin() || isSuperAdmin()
+fun User.canManageMarketplace(): Boolean = isFurnitureSeller() || isFundi() || isAdmin() || isSuperAdmin()
+fun User.canManageFundiWorkspace(): Boolean = isFundi() || isAdmin() || isSuperAdmin()
 fun User.isUserSuspended(): Boolean = isSuspended || status.equals("SUSPENDED", ignoreCase = true)
 
 val User.verification: VerificationStatus
@@ -126,7 +131,7 @@ fun User.isVerified(): Boolean = verification == VerificationStatus.VERIFIED
 fun User.isPending(): Boolean = verification == VerificationStatus.PENDING
 
 val User.displayName: String
-    get() = if (!businessName.isNullOrEmpty() && (isOwner() || isFurnitureSeller())) businessName else name
+    get() = if (!businessName.isNullOrEmpty() && (isOwner() || isFurnitureSeller() || isFundi())) businessName else name
 
 val User.initials: String
     get() {

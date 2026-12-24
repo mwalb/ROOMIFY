@@ -5,8 +5,10 @@ import com.ROOMIFY.Roomify.dto.ApiResponse;
 import com.ROOMIFY.Roomify.dto.AuthResponse;
 import com.ROOMIFY.Roomify.dto.GoogleRegisterRequest;
 import com.ROOMIFY.Roomify.dto.RegisterRequest;
+import com.ROOMIFY.Roomify.model.Shop;
 import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.model.UserRole;
+import com.ROOMIFY.Roomify.repository.ShopRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
 import com.ROOMIFY.Roomify.service.UserService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -57,6 +59,9 @@ public class AuthController {
 
     @Autowired
     private com.ROOMIFY.Roomify.service.NotificationService notificationService;
+
+    @Autowired(required = false)
+    private ShopRepository shopRepository;
 
     @Value("${google.client.id:}")
     private String googleClientId;
@@ -118,14 +123,7 @@ public class AuthController {
 
         UserRole role;
         try {
-            String normalizedRole = request.getRole() != null
-                    ? request.getRole().trim().toUpperCase(Locale.ROOT)
-                    : "";
-            if ("SELLER".equals(normalizedRole)) {
-                role = UserRole.FURNITURE_SELLER;
-            } else {
-                role = UserRole.valueOf(normalizedRole);
-            }
+            role = parseRegistrationRole(request.getRole());
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(
                     Map.of("success", false, "message", "Choose a valid account role")
@@ -136,7 +134,7 @@ public class AuthController {
                     Map.of("success", false, "message", "Supportive agents (Dalali) are added by Property Owners from the Owner Dashboard and log in with their phone number.")
             );
         }
-        if (role != UserRole.TENANT && role != UserRole.OWNER && role != UserRole.FURNITURE_SELLER) {
+        if (role != UserRole.TENANT && role != UserRole.OWNER && role != UserRole.FURNITURE_SELLER && role != UserRole.FUNDI) {
             return ResponseEntity.badRequest().body(
                     Map.of("success", false, "message", "This role cannot be registered with Google")
             );
@@ -193,6 +191,7 @@ public class AuthController {
             user.setLastLoginAt(LocalDateTime.now());
 
             User savedUser = userRepository.saveAndFlush(user);
+            ensureInitialFundiProfile(savedUser, request.getLatitude(), request.getLongitude());
             try {
                 notificationService.notifyUserRegistered(savedUser);
             } catch (Throwable notifEx) {
@@ -244,6 +243,51 @@ public class AuthController {
         return (e.getMessage() != null && !e.getMessage().isBlank()) ? e.getMessage() : fallback;
     }
 
+    private UserRole parseRegistrationRole(String rawRole) {
+        String normalizedRole = rawRole != null
+                ? rawRole.trim().toUpperCase(Locale.ROOT)
+                : "";
+        return switch (normalizedRole) {
+            case "SELLER" -> UserRole.FURNITURE_SELLER;
+            case "FUNDI", "SERVICE_ASSISTANT", "SERVICE_PROVIDER", "FUNDI_SERVICE" -> UserRole.FUNDI;
+            default -> UserRole.valueOf(normalizedRole);
+        };
+    }
+
+    private void ensureInitialFundiProfile(User savedUser, Double lat, Double lng) {
+        if (savedUser == null || savedUser.getRole() != UserRole.FUNDI || shopRepository == null || savedUser.getId() == null) {
+            return;
+        }
+        try {
+            if (!shopRepository.findByOwnerId(savedUser.getId()).isEmpty()) {
+                return;
+            }
+            Shop fundiProfile = new Shop();
+            String displayName = hasText(savedUser.getBusinessName()) ? savedUser.getBusinessName().trim() : savedUser.getName();
+            fundiProfile.setName(displayName);
+            fundiProfile.setOwnerId(savedUser.getId());
+            fundiProfile.setSellerCategory(displayName.toLowerCase(Locale.ROOT).contains("fundi")
+                    ? displayName
+                    : "Fundi / Service");
+            fundiProfile.setDescription("Official Roomify Fundi & Service Assistant profile for " + displayName + ".");
+            fundiProfile.setAddress(hasText(savedUser.getLocationArea()) ? savedUser.getLocationArea().trim() : "Dar es Salaam");
+            fundiProfile.setContactPhone(savedUser.getPhone());
+            fundiProfile.setWhatsappPhone(savedUser.getPhone());
+            fundiProfile.setContactEmail(savedUser.getEmail());
+            fundiProfile.setLatitude(lat != null ? lat : 0.0);
+            fundiProfile.setLongitude(lng != null ? lng : 0.0);
+            fundiProfile.setVerified(false);
+            fundiProfile.setSellerPlan("FREE_TIER");
+            fundiProfile.setDeliveryAvailable(true);
+            fundiProfile.setStorePickup(false);
+            fundiProfile.setCreatedAt(LocalDateTime.now());
+            fundiProfile.setUpdatedAt(LocalDateTime.now());
+            shopRepository.save(fundiProfile);
+        } catch (Throwable ex) {
+            log.warn("Could not auto-create initial Fundi profile for userId={}: {}", savedUser.getId(), ex.getMessage());
+        }
+    }
+
     private boolean hasRequiredGoogleRegistrationDetails(GoogleRegisterRequest request, UserRole role) {
         if (!hasText(request.getPhone())) {
             return false;
@@ -251,7 +295,7 @@ public class AuthController {
         if (role == UserRole.TENANT) {
             return true;
         }
-        if (role == UserRole.FURNITURE_SELLER) {
+        if (role == UserRole.FURNITURE_SELLER || role == UserRole.FUNDI) {
             return hasText(request.getBusinessName());
         }
         boolean hasCommonDetails = hasText(request.getBusinessName())
@@ -339,13 +383,13 @@ public class AuthController {
     private ResponseEntity<?> processGoogleUser(String email, String name, HttpServletRequest httpRequest) {
         User user = findUserByEmail(email).orElse(null);
         if (user == null) {
-            // Do NOT auto-assign TENANT for new Google users; require explicit role selection (TENANT, OWNER, or FURNITURE_SELLER).
+            // Do NOT auto-assign TENANT for new Google users; require explicit role selection (TENANT, OWNER, FURNITURE_SELLER, or FUNDI).
             Map<String, Object> rolePrompt = new HashMap<>();
             rolePrompt.put("success", false);
             rolePrompt.put("requiresRoleSelection", true);
             rolePrompt.put("email", email.trim());
             rolePrompt.put("name", (name != null && !name.isBlank()) ? name.trim() : email.substring(0, email.indexOf('@')));
-            rolePrompt.put("message", "Please choose your exact Roomify role (Tenant, Property Owner, or Furniture Seller) to complete sign-up.");
+            rolePrompt.put("message", "Please choose your exact Roomify role (Tenant, Property Owner, Furniture Seller, or Fundi / Service Assistant) to complete sign-up.");
             log.info("Google sign-in requires role selection for new email={}", email.trim());
             return ResponseEntity.ok(rolePrompt);
         }
@@ -448,14 +492,14 @@ public class AuthController {
             user.setEmail(request.getEmail());
             user.setPassword(passwordEncoder.encode(request.getPassword()));
 
-            UserRole userRole = UserRole.valueOf(request.getRole().trim().toUpperCase(Locale.ROOT));
+            UserRole userRole = parseRegistrationRole(request.getRole());
             if (userRole == UserRole.DALALI) {
                 return ResponseEntity
                         .status(HttpStatus.BAD_REQUEST)
                         .body(new AuthResponse(false, null, null,
                                 "Supportive agents (Dalali) cannot self-register. A Property Owner can add their supportive agent from the Owner Dashboard."));
             }
-            if (userRole != UserRole.TENANT && userRole != UserRole.OWNER && userRole != UserRole.FURNITURE_SELLER) {
+            if (userRole != UserRole.TENANT && userRole != UserRole.OWNER && userRole != UserRole.FURNITURE_SELLER && userRole != UserRole.FUNDI) {
                 return ResponseEntity
                         .status(HttpStatus.FORBIDDEN)
                         .body(new AuthResponse(false, null, null, "This role cannot self-register."));
@@ -477,7 +521,7 @@ public class AuthController {
                 user.setLocalAuthorityWard(request.getLocalAuthorityWard() != null ? request.getLocalAuthorityWard() : request.getBaloziWard());
                 user.setLocalAuthorityDistrict(request.getLocalAuthorityDistrict() != null ? request.getLocalAuthorityDistrict() : request.getBaloziDistrict());
                 user.setLocalAuthorityRegion(request.getLocalAuthorityRegion() != null ? request.getLocalAuthorityRegion() : request.getBaloziRegion());
-            } else if (userRole == UserRole.FURNITURE_SELLER) {
+            } else if (userRole == UserRole.FURNITURE_SELLER || userRole == UserRole.FUNDI) {
                 if (request.getBusinessName() != null && !request.getBusinessName().isBlank()) {
                     user.setBusinessName(request.getBusinessName().trim());
                 }
@@ -495,6 +539,7 @@ public class AuthController {
             user.setLastLoginAt(LocalDateTime.now());
 
             User savedUser = userService.save(user);
+            ensureInitialFundiProfile(savedUser, request.getLatitude(), request.getLongitude());
             try {
                 notificationService.notifyUserRegistered(savedUser);
             } catch (Exception notifEx) {

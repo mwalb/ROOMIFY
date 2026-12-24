@@ -11,8 +11,12 @@ import org.com.model.RegisterRequest
 import org.com.model.SeasonalTheme
 import org.com.model.Shop
 import org.com.model.User
+import org.com.model.UserRole
+import org.com.model.canManageFundiWorkspace
 import org.com.model.canManageMarketplace
+import org.com.model.isFundi
 import org.com.model.isFurnitureSeller
+import org.com.model.userRole
 import org.com.ui.AddressResult
 import org.com.ui.PlaceSuggestionEngine
 import org.com.ui.components.SeasonalCalendarFallback
@@ -404,5 +408,59 @@ class RoomifyMarketTest {
         val failed = pending.copy(isSubmitting = false, errorMessage = "Email already registered. Please login instead.")
         assertEquals("furniture_seller", failed.preferredRole)
         assertEquals("Email already registered. Please login instead.", failed.errorMessage)
+    }
+
+    @Test
+    fun testFundiRoleRegistrationAndMarketMarkerOwnership() {
+        val fundi = User(
+            id = 99L,
+            name = "Fundi Hamza",
+            email = "hamza@fundi.tz",
+            role = "FUNDI",
+            businessName = "Hamza Electricals",
+            locationArea = "Kinondoni"
+        )
+        val aliasFundi = User(id = 100L, name = "Asha", email = "asha@service.tz", role = "service_assistant")
+        val seller = User(id = 101L, name = "Juma", email = "juma@shop.tz", role = "FURNITURE_SELLER")
+
+        assertEquals(UserRole.FUNDI, fundi.userRole)
+        assertEquals(UserRole.FUNDI, aliasFundi.userRole)
+        assertTrue(fundi.isFundi())
+        assertTrue(aliasFundi.isFundi())
+        assertTrue(fundi.canManageFundiWorkspace())
+        assertTrue(fundi.canManageMarketplace())
+        assertFalse(fundi.isFurnitureSeller())
+        assertFalse(seller.isFundi())
+        assertFalse(seller.canManageFundiWorkspace())
+
+        val req = RegisterRequest.createFundi(
+            name = "Fundi Hamza",
+            email = "hamza@fundi.tz",
+            password = "StrongPassword1!",
+            phone = "0712999888",
+            businessName = "Hamza Electricals",
+            locationArea = "Kinondoni",
+            latitude = -6.78,
+            longitude = 39.26
+        )
+        assertTrue(req.isFundi())
+        assertEquals("fundi", req.role)
+        assertEquals("Hamza Electricals", req.businessName)
+        assertEquals("Kinondoni", req.locationArea)
+
+        val fundiMarker = MarketMapMarker(
+            id = "shop_77",
+            type = "FUNDI",
+            name = "Hamza Electricals",
+            category = "Fundi Umeme (Electrical)",
+            area = "Kinondoni",
+            latitude = -6.78,
+            longitude = 39.26,
+            shopId = 77L,
+            sellerUserId = 99L,
+            verified = true
+        )
+        assertEquals(99L, fundiMarker.sellerUserId)
+        assertEquals(77L, fundiMarker.shopId)
     }
 }

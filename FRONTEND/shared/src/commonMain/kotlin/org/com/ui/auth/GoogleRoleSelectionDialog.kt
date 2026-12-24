@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,6 +86,7 @@ fun GoogleRoleSelectionDialog(
     val defaultRole = when (pending.preferredRole?.lowercase()) {
         "owner" -> "owner"
         "furniture_seller", "seller" -> "furniture_seller"
+        "fundi", "service_assistant", "service_provider" -> "fundi"
         else -> "tenant"
     }
     var selectedRole by remember(pending.idToken, pending.preferredRole) { mutableStateOf(defaultRole) }
@@ -107,7 +110,7 @@ fun GoogleRoleSelectionDialog(
 
     val roleDetailsValid = when (selectedRole) {
         "tenant" -> phone.isNotBlank()
-        "furniture_seller" -> phone.isNotBlank() && businessName.isNotBlank()
+        "furniture_seller", "fundi" -> phone.isNotBlank() && businessName.isNotBlank()
         "owner" -> phone.isNotBlank() &&
                 businessName.isNotBlank() &&
                 nidaNumber.isNotBlank() &&
@@ -215,34 +218,52 @@ fun GoogleRoleSelectionDialog(
                     color = DialogTextDark
                 )
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    GoogleRoleOptionChip(
-                        label = "Tenant",
-                        subtitle = "Find rooms",
-                        icon = Icons.Default.Person,
-                        selected = selectedRole == "tenant",
-                        onClick = { if (!effectiveLoading) selectedRole = "tenant" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    GoogleRoleOptionChip(
-                        label = "Owner",
-                        subtitle = "List rooms",
-                        icon = Icons.Default.Business,
-                        selected = selectedRole == "owner",
-                        onClick = { if (!effectiveLoading) selectedRole = "owner" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    GoogleRoleOptionChip(
-                        label = "Seller",
-                        subtitle = "Furniture shop",
-                        icon = Icons.Default.Storefront,
-                        selected = selectedRole == "furniture_seller",
-                        onClick = { if (!effectiveLoading) selectedRole = "furniture_seller" },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GoogleRoleOptionChip(
+                            label = "Tenant",
+                            subtitle = "Find rooms",
+                            icon = Icons.Default.Person,
+                            selected = selectedRole == "tenant",
+                            onClick = { if (!effectiveLoading) selectedRole = "tenant" },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GoogleRoleOptionChip(
+                            label = "Owner",
+                            subtitle = "List rooms",
+                            icon = Icons.Default.Business,
+                            selected = selectedRole == "owner",
+                            onClick = { if (!effectiveLoading) selectedRole = "owner" },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GoogleRoleOptionChip(
+                            label = "Seller",
+                            subtitle = "Furniture shop",
+                            icon = Icons.Default.Storefront,
+                            selected = selectedRole == "furniture_seller",
+                            onClick = { if (!effectiveLoading) selectedRole = "furniture_seller" },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GoogleRoleOptionChip(
+                            label = "Fundi",
+                            subtitle = "Service / Ufundi",
+                            icon = Icons.Default.Build,
+                            selected = selectedRole == "fundi",
+                            onClick = { if (!effectiveLoading) selectedRole = "fundi" },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 Text(
@@ -263,12 +284,49 @@ fun GoogleRoleSelectionDialog(
                     shape = RoundedCornerShape(12.dp)
                 )
 
-                if (selectedRole == "furniture_seller") {
+                if (selectedRole == "furniture_seller" || selectedRole == "fundi") {
+                    if (selectedRole == "fundi") {
+                        Text(
+                            text = "Quick Trade / Huduma Specialty",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DialogTextSecondary
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("Fundi Umeme", "Fundi Bomba", "Fundi Mbao").forEach { trade ->
+                                FilterChip(
+                                    selected = businessName.contains(trade, ignoreCase = true),
+                                    onClick = {
+                                        if (!effectiveLoading) {
+                                            businessName = if (pending.name.isNotBlank()) "$trade - ${pending.name}" else trade
+                                        }
+                                    },
+                                    label = { Text(trade, fontSize = 10.5.sp) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = businessName,
                         onValueChange = { businessName = it },
-                        label = { Text("Shop / Business Name *") },
-                        leadingIcon = { Icon(Icons.Default.Storefront, contentDescription = null, tint = DialogPrimary) },
+                        label = {
+                            Text(
+                                if (selectedRole == "fundi") "Trade / Service Workshop Name *"
+                                else "Shop / Business Name *"
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (selectedRole == "fundi") Icons.Default.Build else Icons.Default.Storefront,
+                                contentDescription = null,
+                                tint = DialogPrimary
+                            )
+                        },
                         singleLine = true,
                         enabled = !effectiveLoading,
                         modifier = Modifier.fillMaxWidth(),
@@ -284,8 +342,9 @@ fun GoogleRoleSelectionDialog(
                         Icon(Icons.Default.LocationOn, contentDescription = null, tint = DialogPrimary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (selectedMapAddress.isNotBlank()) "Shop Map: $selectedMapAddress"
-                            else if (locationArea.isNotBlank()) "Shop Area: $locationArea"
+                            text = if (selectedMapAddress.isNotBlank()) "Map: $selectedMapAddress"
+                            else if (locationArea.isNotBlank()) "Area: $locationArea"
+                            else if (selectedRole == "fundi") "Pin Service Coverage Area on Map (Optional)"
                             else "Pick Shop Location on Map (Optional)",
                             fontSize = 12.5.sp,
                             color = DialogPrimary
@@ -405,6 +464,7 @@ fun GoogleRoleSelectionDialog(
                             val roleLabel = when (selectedRole) {
                                 "owner" -> "Owner"
                                 "furniture_seller" -> "Seller"
+                                "fundi" -> "Fundi"
                                 else -> "Tenant"
                             }
                             Text("Continue as $roleLabel", color = Color.White, fontWeight = FontWeight.Bold)

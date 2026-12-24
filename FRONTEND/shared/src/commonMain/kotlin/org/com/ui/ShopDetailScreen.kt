@@ -47,11 +47,16 @@ fun ShopDetailScreen(
     shop: Shop,
     shopFurniture: List<Furniture>,
     onBack: () -> Unit,
-    onViewFurniture: (Furniture) -> Unit
+    onViewFurniture: (Furniture) -> Unit,
+    onChatWithOwner: ((Shop) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+    val isFundiProfile = remember(shop.sellerCategory) {
+        shop.sellerCategory?.contains("fundi", ignoreCase = true) == true ||
+            shop.sellerCategory?.contains("service", ignoreCase = true) == true
+    }
 
     fun trackAction(event: String) {
         if (shop.id != null) {
@@ -101,7 +106,7 @@ fun ShopDetailScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "ROOMIFY MARKET SHOP",
+                                    text = if (isFundiProfile) "ROOMIFY FUNDI & SERVICE" else "ROOMIFY MARKET SHOP",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Black,
                                     letterSpacing = 1.2.sp,
@@ -255,8 +260,10 @@ fun ShopDetailScreen(
                             ) {
                                 ShopInfoCard(
                                     shop = shop,
+                                    isFundiProfile = isFundiProfile,
                                     uriHandler = uriHandler,
-                                    onTrackAction = { trackAction(it) }
+                                    onTrackAction = { trackAction(it) },
+                                    onChatWithOwner = onChatWithOwner
                                 )
                             }
                         }
@@ -265,8 +272,10 @@ fun ShopDetailScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                             ShopInfoCard(
                                 shop = shop,
+                                isFundiProfile = isFundiProfile,
                                 uriHandler = uriHandler,
-                                onTrackAction = { trackAction(it) }
+                                onTrackAction = { trackAction(it) },
+                                onChatWithOwner = onChatWithOwner
                             )
 
                             ShopCatalogSection(
@@ -469,8 +478,10 @@ private fun ShopCatalogCard(
 @Composable
 private fun ShopInfoCard(
     shop: Shop,
+    isFundiProfile: Boolean,
     uriHandler: androidx.compose.ui.platform.UriHandler,
-    onTrackAction: (String) -> Unit
+    onTrackAction: (String) -> Unit,
+    onChatWithOwner: ((Shop) -> Unit)? = null
 ) {
     Surface(
         color = Color.White,
@@ -483,7 +494,7 @@ private fun ShopInfoCard(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                "Taarifa za Duka & Huduma",
+                if (isFundiProfile) "Taarifa za Fundi & Huduma" else "Taarifa za Duka & Huduma",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Black,
                 color = BrandNavy
@@ -566,6 +577,28 @@ private fun ShopInfoCard(
 
             // Direct Contact & Navigation Actions
             Text("Mawasiliano na Elekezo", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+
+            // 0. Direct In-App Roomify Chat
+            if (onChatWithOwner != null && shop.ownerId != null && shop.ownerId > 0) {
+                Button(
+                    onClick = {
+                        onTrackAction("chat")
+                        onChatWithOwner(shop)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandIndigo),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Rounded.Forum, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (isFundiProfile) "Chat na Fundi Ndani ya App" else "Chat na Mmiliki Ndani ya App",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        color = Color.White
+                    )
+                }
+            }
 
             // 1. Google Maps Directions
             if (shop.latitude != 0.0 && shop.longitude != 0.0) {

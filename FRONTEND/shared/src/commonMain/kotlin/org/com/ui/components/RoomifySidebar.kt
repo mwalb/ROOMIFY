@@ -31,6 +31,7 @@ import org.com.model.User
 import org.com.model.isTenant
 import org.com.model.isOwner
 import org.com.model.isDalali
+import org.com.model.isFundi
 import org.com.model.isFurnitureSeller
 import org.com.model.isAdmin
 import org.com.model.isSuperAdmin
@@ -615,6 +616,7 @@ fun RoomifySidebar(
                     val (dashboardTitle, dashboardRoute) = when {
                         user.isOwner() -> "Owner Dashboard" to "ownerdashboard"
                         user.isDalali() -> "Dalali Dashboard" to "dalalidashboard"
+                        user.isFundi() -> "Fundi Workspace" to "fundi_dashboard"
                         user.isFurnitureSeller() -> "Seller Dashboard" to "seller_dashboard"
                         user.isAdmin() || user.isSuperAdmin() -> "Admin Dashboard" to "admindashboard"
                         else -> "Dashboard" to "tenant"

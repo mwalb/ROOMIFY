@@ -2084,6 +2084,7 @@ fun UnifiedUsersContent(
     val ownersCount = users.count { it.role.equals("OWNER", true) }
     val dalalisCount = users.count { it.role.equals("DALALI", true) }
     val sellersCount = users.count { it.role.equals("FURNITURE_SELLER", true) }
+    val fundisCount = users.count { it.role.equals("FUNDI", true) }
     val suspendedCount = users.count { it.isUserSuspended() }
 
     val filteredUsers = users.filter { u ->
@@ -2092,6 +2093,7 @@ fun UnifiedUsersContent(
             "OWNER" -> u.role.equals("OWNER", true)
             "DALALI" -> u.role.equals("DALALI", true)
             "FURNITURE_SELLER" -> u.role.equals("FURNITURE_SELLER", true)
+            "FUNDI" -> u.role.equals("FUNDI", true)
             "SUSPENDED" -> u.isUserSuspended()
             else -> true
         }
@@ -2155,6 +2157,7 @@ fun UnifiedUsersContent(
                 item { UserRoleFilterPill("Owners ($ownersCount)", selectedRoleFilter == "OWNER") { selectedRoleFilter = "OWNER" } }
                 item { UserRoleFilterPill("Dalalis ($dalalisCount)", selectedRoleFilter == "DALALI") { selectedRoleFilter = "DALALI" } }
                 item { UserRoleFilterPill("Sellers ($sellersCount)", selectedRoleFilter == "FURNITURE_SELLER") { selectedRoleFilter = "FURNITURE_SELLER" } }
+                item { UserRoleFilterPill("Fundis ($fundisCount)", selectedRoleFilter == "FUNDI") { selectedRoleFilter = "FUNDI" } }
                 item { UserRoleFilterPill("Suspended ($suspendedCount)", selectedRoleFilter == "SUSPENDED") { selectedRoleFilter = "SUSPENDED" } }
             }
 

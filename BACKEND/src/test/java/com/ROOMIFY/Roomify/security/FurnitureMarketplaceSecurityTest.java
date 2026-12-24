@@ -198,4 +198,74 @@ public class FurnitureMarketplaceSecurityTest {
         mockMvc.perform(post("/api/shops/" + shopId + "/track?event=whatsapp"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @DisplayName("4. Official FUNDI can manage service profile, rate cards, appear on Market Map with sellerUserId, and chat directly with tenants")
+    void fundiWorkspaceMarketMapAndDirectChat() throws Exception {
+        User fundiUser = ensureUser("fundi.umeme@roomify.com", "Hassan Fundi", UserRole.FUNDI);
+        String fundiToken = jwtUtil.generateToken(fundiUser.getEmail(), UserRole.FUNDI.name());
+        String tenantToken = jwtUtil.generateToken(tenantUser.getEmail(), UserRole.TENANT.name());
+
+        // Fundi creates their official service profile
+        MvcResult shopRes = mockMvc.perform(post("/api/shops")
+                        .header("Authorization", "Bearer " + fundiToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Hassan Fundi Umeme\",\"sellerCategory\":\"Fundi Umeme\",\"contactPhone\":\"0718888999\",\"address\":\"Mwenge\",\"latitude\":-6.771,\"longitude\":39.228}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        long fundiProfileId = objectMapper.readTree(shopRes.getResponse().getContentAsString()).path("data").path("id").asLong();
+        assertTrue(fundiProfileId > 0);
+
+        // Fundi publishes a service rate card under their profile
+        mockMvc.perform(post("/api/furniture")
+                        .header("Authorization", "Bearer " + fundiToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Full House Electrical Wiring\",\"price\":120000,\"category\":\"Fundi Umeme\",\"shopId\":" + fundiProfileId + "}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/shops/my").header("Authorization", "Bearer " + fundiToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/furniture/my").header("Authorization", "Bearer " + fundiToken))
+                .andExpect(status().isOk());
+
+        // Market map returns FUNDI marker with sellerUserId for direct in-app chat
+        MvcResult mapRes = mockMvc.perform(get("/api/shops/map-markers?listingType=FUNDI"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode markers = objectMapper.readTree(mapRes.getResponse().getContentAsString()).path("data");
+        assertTrue(markers.isArray() && markers.size() >= 1);
+        boolean foundFundiMarker = false;
+        for (JsonNode m : markers) {
+            if (m.path("shopId").asLong() == fundiProfileId) {
+                foundFundiMarker = true;
+                assertEquals("FUNDI", m.path("type").asText());
+                assertEquals(fundiUser.getId().longValue(), m.path("sellerUserId").asLong());
+            }
+        }
+        assertTrue(foundFundiMarker, "Expected FUNDI marker with sellerUserId in /api/shops/map-markers");
+
+        // Tenant sends a direct non-room inquiry message to Fundi
+        String msgPayload = "{\"receiverId\":" + fundiUser.getId() + ",\"content\":\"Habari Fundi, nahitaji huduma ya umeme\",\"roomId\":0,\"roomTitle\":\"Service: Fundi Umeme\"}";
+        mockMvc.perform(post("/api/chat/send")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(msgPayload))
+                .andExpect(status().isOk());
+
+        // Fundi retrieves conversations & direct chat history without roomId
+        MvcResult convRes = mockMvc.perform(get("/api/chat/conversations/" + fundiUser.getId())
+                        .header("Authorization", "Bearer " + fundiToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode convs = objectMapper.readTree(convRes.getResponse().getContentAsString()).path("data");
+        assertTrue(convs.isArray() && convs.size() >= 1);
+        assertEquals("Service: Fundi Umeme", convs.get(0).path("roomTitle").asText());
+
+        MvcResult histRes = mockMvc.perform(get("/api/chat/history?user1=" + fundiUser.getId() + "&user2=" + tenantUser.getId() + "&roomId=0")
+                        .header("Authorization", "Bearer " + fundiToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode hist = objectMapper.readTree(histRes.getResponse().getContentAsString()).path("data");
+        assertTrue(hist.isArray() && hist.size() == 1);
+    }
 }

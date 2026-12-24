@@ -106,6 +106,11 @@ data class RegisterRequest(
     fun isFurnitureSeller(): Boolean =
         role.equals("furniture_seller", ignoreCase = true)
 
+    fun isFundi(): Boolean =
+        role.equals("fundi", ignoreCase = true) ||
+            role.equals("service_assistant", ignoreCase = true) ||
+            role.equals("service_provider", ignoreCase = true)
+
     /*
      * ============================================================
      * FACTORIES
@@ -150,6 +155,29 @@ data class RegisterRequest(
                 email = email,
                 password = password,
                 role = "furniture_seller",
+                phone = phone,
+                businessName = businessName,
+                locationArea = locationArea.ifBlank { null },
+                latitude = latitude,
+                longitude = longitude
+            )
+        }
+
+        fun createFundi(
+            name: String,
+            email: String,
+            password: String,
+            phone: String,
+            businessName: String,
+            locationArea: String = "",
+            latitude: Double? = null,
+            longitude: Double? = null
+        ): RegisterRequest {
+            return RegisterRequest(
+                name = name,
+                email = email,
+                password = password,
+                role = "fundi",
                 phone = phone,
                 businessName = businessName,
                 locationArea = locationArea.ifBlank { null },

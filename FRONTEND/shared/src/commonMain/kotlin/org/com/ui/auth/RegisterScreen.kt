@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContactPhone
@@ -178,7 +181,7 @@ fun RegisterScreen(
 
     val roleFieldsValid = when (selectedRole) {
         "tenant" -> true
-        "furniture_seller" -> businessName.isNotBlank()
+        "furniture_seller", "fundi" -> businessName.isNotBlank()
         "owner" -> businessName.isNotBlank() &&
                 nidaNumber.isNotBlank() &&
                 localAuthorityName.isNotBlank() &&
@@ -436,34 +439,52 @@ fun RegisterScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // ROLE CHIPS (Tenant, Property Owner & Furniture Seller; Supportive Agents are added by Owners)
-                Row(
+                // ROLE CHIPS (Tenant, Property Owner, Furniture Seller & Fundi / Service Assistant)
+                Column(
                     modifier = Modifier.width(contentWidth),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    RegisterRoleChip(
-                        label = "Tenant",
-                        icon = Icons.Default.Person,
-                        isSelected = selectedRole == "tenant",
-                        onClick = { selectedRole = "tenant" },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RegisterRoleChip(
+                            label = "Tenant",
+                            icon = Icons.Default.Person,
+                            isSelected = selectedRole == "tenant",
+                            onClick = { selectedRole = "tenant" },
+                            modifier = Modifier.weight(1f)
+                        )
 
-                    RegisterRoleChip(
-                        label = "Owner",
-                        icon = Icons.Default.Business,
-                        isSelected = selectedRole == "owner",
-                        onClick = { selectedRole = "owner" },
-                        modifier = Modifier.weight(1f)
-                    )
+                        RegisterRoleChip(
+                            label = "Owner",
+                            icon = Icons.Default.Business,
+                            isSelected = selectedRole == "owner",
+                            onClick = { selectedRole = "owner" },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
-                    RegisterRoleChip(
-                        label = "Seller",
-                        icon = Icons.Default.Storefront,
-                        isSelected = selectedRole == "furniture_seller",
-                        onClick = { selectedRole = "furniture_seller" },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RegisterRoleChip(
+                            label = "Seller",
+                            icon = Icons.Default.Storefront,
+                            isSelected = selectedRole == "furniture_seller",
+                            onClick = { selectedRole = "furniture_seller" },
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        RegisterRoleChip(
+                            label = "Fundi",
+                            icon = Icons.Default.Build,
+                            isSelected = selectedRole == "fundi",
+                            onClick = { selectedRole = "fundi" },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -488,6 +509,23 @@ fun RegisterScreen(
                     exit = fadeOut()
                 ) {
                     FurnitureSellerDetailsSection(
+                        businessName = businessName,
+                        onBusinessNameChange = { businessName = it },
+                        locationArea = locationArea,
+                        selectedLatitude = selectedLatitude,
+                        selectedLongitude = selectedLongitude,
+                        onOpenMapPicker = { showLocationPicker = true },
+                        loading = loading,
+                        contentWidth = contentWidth
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = selectedRole == "fundi",
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 3 }),
+                    exit = fadeOut()
+                ) {
+                    FundiDetailsSection(
                         businessName = businessName,
                         onBusinessNameChange = { businessName = it },
                         locationArea = locationArea,
@@ -553,6 +591,16 @@ fun RegisterScreen(
                                 phone = phone.trim()
                             )
                             "furniture_seller" -> RegisterRequest.createFurnitureSeller(
+                                name = name.trim(),
+                                email = email.trim(),
+                                password = password,
+                                phone = phone.trim(),
+                                businessName = businessName.trim(),
+                                locationArea = locationArea.trim(),
+                                latitude = selectedLatitude,
+                                longitude = selectedLongitude
+                            )
+                            "fundi" -> RegisterRequest.createFundi(
                                 name = name.trim(),
                                 email = email.trim(),
                                 password = password,
@@ -701,6 +749,7 @@ fun RegisterScreen(
                     val googleRoleLabel = when (selectedRole) {
                         "owner" -> "Owner"
                         "furniture_seller" -> "Seller"
+                        "fundi" -> "Fundi"
                         else -> "Tenant"
                     }
                     Text(
@@ -827,7 +876,7 @@ fun RegisterScreen(
                 selectedLatitude = resolved.latitude
                 selectedLongitude = resolved.longitude
                 selectedMapAddress = resolved.displayAddress
-                if (selectedRole == "furniture_seller") {
+                if (selectedRole == "furniture_seller" || selectedRole == "fundi") {
                     locationArea = resolved.displayAddress
                 } else {
                     localAuthorityArea = resolved.area
@@ -1139,6 +1188,81 @@ private fun FurnitureSellerDetailsSection(
         MapLocationPickerCard(
             title = "Business Map Location (Optional)",
             emptyHint = "Pin your shop or showroom location on the map.",
+            selectedAddress = locationArea,
+            area = locationArea,
+            village = "",
+            ward = "",
+            district = "",
+            region = "",
+            latitude = selectedLatitude,
+            longitude = selectedLongitude,
+            enabled = !loading,
+            onPickLocation = onOpenMapPicker,
+            contentWidth = contentWidth
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FundiDetailsSection(
+    businessName: String,
+    onBusinessNameChange: (String) -> Unit,
+    locationArea: String,
+    selectedLatitude: Double?,
+    selectedLongitude: Double?,
+    onOpenMapPicker: () -> Unit,
+    loading: Boolean,
+    contentWidth: androidx.compose.ui.unit.Dp
+) {
+    val trades = listOf(
+        "Fundi Umeme",
+        "Fundi Bomba",
+        "Fundi Mbao",
+        "Paka Rangi",
+        "Mapambo / Decor",
+        "AC & Fridge"
+    )
+    Column(
+        modifier = Modifier.width(contentWidth),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        RoleWelcomeCard(
+            icon = Icons.Default.Build,
+            title = "Official Fundi & Service Assistant",
+            description = "Get your dedicated Fundi workspace to manage services, rate cards, Market Map visibility, and direct client chats.",
+            contentWidth = contentWidth
+        )
+        Text(
+            text = "Select Trade / Service Specialty",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = RegisterColors.TextSecondary
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            trades.forEach { trade ->
+                val isSelected = businessName.contains(trade, ignoreCase = true)
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onBusinessNameChange(trade) },
+                    label = { Text(trade, fontSize = 11.sp) }
+                )
+            }
+        }
+        RegisterTextField(
+            value = businessName,
+            onValueChange = onBusinessNameChange,
+            placeholder = "Service Specialty / Workshop Name *",
+            icon = Icons.Default.Build,
+            enabled = !loading,
+            contentWidth = contentWidth
+        )
+        MapLocationPickerCard(
+            title = "Service Coverage Location (Optional)",
+            emptyHint = "Pin your base area on the map so nearby clients can find and message you.",
             selectedAddress = locationArea,
             area = locationArea,
             village = "",

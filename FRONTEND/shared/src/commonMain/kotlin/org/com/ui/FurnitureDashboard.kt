@@ -38,6 +38,7 @@ import org.com.model.PromoCampaign
 import org.com.model.Shop
 import org.com.model.User
 import org.com.model.canManageMarketplace
+import org.com.model.isFundi
 import org.com.network.RoomifyApi
 import org.com.ui.components.AIRoomArrangerDialog
 import org.com.ui.components.SeasonalPromoBanner
@@ -74,6 +75,7 @@ fun FurnitureDashboard(
     onEditFurniture: ((Furniture) -> Unit)? = null,
     onDeleteFurniture: ((Furniture) -> Unit)? = null,
     onToggleStatus: ((Furniture) -> Unit)? = null,
+    onChatWithFundi: ((Shop) -> Unit)? = null,
     onNavigate: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -123,11 +125,13 @@ fun FurnitureDashboard(
     }
 
     fun handlePostProductClick() {
-        if (currentUser?.canManageMarketplace() == true) {
-            onNavigate("seller_dashboard")
+        when {
+            currentUser?.isFundi() == true -> onNavigate("fundi_dashboard")
+            currentUser?.canManageMarketplace() == true -> onNavigate("seller_dashboard")
         }
     }
 
+    val isOfficialFundi = currentUser?.isFundi() == true
     val isOfficialSeller = currentUser?.canManageMarketplace() == true
     val sellerListingCount = remember(furnitures, currentUser, sellerProfile) {
         if (currentUser == null) 0
@@ -162,7 +166,11 @@ fun FurnitureDashboard(
                         onSelectSection = { section ->
                             when (section) {
                                 MarketSection.MARKET_MAP -> onNavigate("market_map")
-                                MarketSection.MY_LISTINGS -> if (isOfficialSeller) onNavigate("seller_dashboard") else activeSection = section
+                                MarketSection.MY_LISTINGS -> when {
+                                    isOfficialFundi -> onNavigate("fundi_dashboard")
+                                    isOfficialSeller -> onNavigate("seller_dashboard")
+                                    else -> activeSection = section
+                                }
                                 else -> activeSection = section
                             }
                         },
@@ -218,7 +226,7 @@ fun FurnitureDashboard(
                             }
                         }
 
-                        // Seller Portal Trigger Button (strictly for official sellers/admins)
+                        // Official Workspace Trigger Button (Fundi Workspace or Seller Dashboard)
                         if (isOfficialSeller) {
                             Button(
                                 onClick = { handlePostProductClick() },
@@ -227,13 +235,18 @@ fun FurnitureDashboard(
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                             ) {
                                 Icon(
-                                    Icons.Rounded.Storefront,
+                                    if (isOfficialFundi) Icons.Rounded.Handyman else Icons.Rounded.Storefront,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (isMobile) "Seller Hub" else "Seller Dashboard",
+                                    text = when {
+                                        isOfficialFundi && isMobile -> "Fundi Hub"
+                                        isOfficialFundi -> "Fundi Workspace"
+                                        isMobile -> "Seller Hub"
+                                        else -> "Seller Dashboard"
+                                    },
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -294,6 +307,7 @@ fun FurnitureDashboard(
                             MarketShopsView(
                                 shops = shops,
                                 onViewShop = onViewShop,
+                                onChatWithFundi = onChatWithFundi,
                                 onOpenMarketMap = { onNavigate("market_map") }
                             )
                         }
@@ -396,7 +410,11 @@ fun FurnitureDashboard(
                             isMobileDrawerOpen = false
                             when (section) {
                                 MarketSection.MARKET_MAP -> onNavigate("market_map")
-                                MarketSection.MY_LISTINGS -> if (isOfficialSeller) onNavigate("seller_dashboard") else activeSection = section
+                                MarketSection.MY_LISTINGS -> when {
+                                    isOfficialFundi -> onNavigate("fundi_dashboard")
+                                    isOfficialSeller -> onNavigate("seller_dashboard")
+                                    else -> activeSection = section
+                                }
                                 else -> activeSection = section
                             }
                         },
@@ -570,11 +588,12 @@ private fun MarketSidebarContent(
                     onClick = { onSelectSection(MarketSection.AI_ARRANGER) }
                 )
                 if (currentUser?.canManageMarketplace() == true) {
+                    val isFundiUser = currentUser.isFundi()
                     SidebarNavItem(
-                        title = "Seller Dashboard ($myListingsCount)",
-                        icon = Icons.Rounded.Storefront,
+                        title = if (isFundiUser) "Fundi Workspace ($myListingsCount)" else "Seller Dashboard ($myListingsCount)",
+                        icon = if (isFundiUser) Icons.Rounded.Handyman else Icons.Rounded.Storefront,
                         isActive = activeSection == MarketSection.MY_LISTINGS,
-                        badgeText = "PRO",
+                        badgeText = if (isFundiUser) "FUNDI" else "PRO",
                         onClick = { onSelectSection(MarketSection.MY_LISTINGS) }
                     )
                 }
@@ -888,8 +907,10 @@ enum class MarketShopsMode {
 private fun MarketShopsView(
     shops: List<Shop>,
     onViewShop: (Shop) -> Unit,
+    onChatWithFundi: ((Shop) -> Unit)? = null,
     onOpenMarketMap: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     var currentMode by remember { mutableStateOf(MarketShopsMode.MADUKA) }
     var shopSearchQuery by remember { mutableStateOf("") }
     var selectedTradeFilter by remember { mutableStateOf("Zote") }
@@ -1158,6 +1179,7 @@ private fun MarketShopsView(
                 ) {
                     items(filteredMafundi) { fundi ->
                         Card(
+                            onClick = { onViewShop(fundi) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1169,53 +1191,83 @@ private fun MarketShopsView(
                                         modifier = Modifier.size(52.dp).clip(CircleShape).background(BrandAmber.copy(alpha = 0.15f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Rounded.Handyman, contentDescription = null, tint = BrandAmber, modifier = Modifier.size(26.dp))
+                                        if (fundi.fullImageUrls.isNotEmpty()) {
+                                            KamelImage(
+                                                resource = { asyncPainterResource(fundi.fullImageUrls.first()) },
+                                                contentDescription = fundi.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Icon(Icons.Rounded.Handyman, contentDescription = null, tint = BrandAmber, modifier = Modifier.size(26.dp))
+                                        }
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(fundi.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1)
+                                            Text(fundi.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             if (fundi.verified) {
                                                 Spacer(Modifier.width(4.dp))
                                                 Icon(Icons.Default.Verified, contentDescription = "Verified Service Provider", tint = Color(0xFF10B981), modifier = Modifier.size(14.dp))
                                             }
                                         }
-                                        Text("🔧 ${fundi.sellerCategory ?: "Fundi / Service Provider"}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandAmber)
-                                        Text("📍 ${fundi.address ?: "Dar es Salaam"}", fontSize = 11.sp, color = Color(0xFF64748B))
+                                        Text("🔧 ${fundi.sellerCategory ?: "Fundi / Service Provider"}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandAmber, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("📍 ${fundi.address ?: "Dar es Salaam"}", fontSize = 11.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
+                                    Icon(Icons.Default.ChevronRight, contentDescription = "View Fundi Profile", tint = Color(0xFF94A3B8))
                                 }
 
-                                if (!fundi.description.isNullOrBlank()) {
-                                    Text(fundi.description, fontSize = 12.sp, color = Color(0xFF475569), maxLines = 2)
+                                if (fundi.description.isNotBlank()) {
+                                    Text(fundi.description, fontSize = 12.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (onChatWithFundi != null && fundi.ownerId != null && fundi.ownerId > 0) {
+                                        Button(
+                                            onClick = { onChatWithFundi(fundi) },
+                                            modifier = Modifier.weight(1f).height(36.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Forum, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Chat", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                        }
+                                    }
+
                                     val phoneNum = fundi.whatsappPhone?.ifBlank { fundi.contactPhone } ?: fundi.contactPhone
                                     if (!phoneNum.isNullOrBlank()) {
                                         val cleanNum = phoneNum.replace("+", "").replace(" ", "").replace("-", "")
                                         Button(
                                             onClick = {
+                                                fundi.id?.let { id -> scope.launch { try { RoomifyApi.trackShopEvent(id, "whatsapp") } catch (_: Exception) {} } }
                                                 uriHandler.openUri("https://wa.me/$cleanNum?text=Habari%20${fundi.name}%2C%20naomba%20huduma%20yako%20kutoka%20Roomify.")
                                             },
-                                            modifier = Modifier.weight(1f).height(36.dp),
+                                            modifier = Modifier.weight(1.1f).height(36.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
-                                            shape = RoundedCornerShape(8.dp)
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp)
                                         ) {
                                             Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("Omba Huduma", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                            Text("WhatsApp", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                                         }
                                     }
 
                                     if (!fundi.contactPhone.isNullOrBlank()) {
                                         OutlinedButton(
-                                            onClick = { uriHandler.openUri("tel:${fundi.contactPhone}") },
+                                            onClick = {
+                                                fundi.id?.let { id -> scope.launch { try { RoomifyApi.trackShopEvent(id, "call") } catch (_: Exception) {} } }
+                                                uriHandler.openUri("tel:${fundi.contactPhone}")
+                                            },
                                             modifier = Modifier.weight(1f).height(36.dp),
                                             shape = RoundedCornerShape(8.dp),
-                                            border = BorderStroke(1.dp, BrandNavy)
+                                            border = BorderStroke(1.dp, BrandNavy),
+                                            contentPadding = PaddingValues(horizontal = 8.dp)
                                         ) {
                                             Icon(Icons.Default.Call, null, tint = BrandNavy, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("Piga Simu", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+                                            Text("Piga", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy, maxLines = 1)
                                         }
                                     }
                                 }

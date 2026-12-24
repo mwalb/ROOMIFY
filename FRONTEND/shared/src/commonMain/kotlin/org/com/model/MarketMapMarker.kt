@@ -30,6 +30,8 @@ data class MarketMapMarker(
     val imageUrl: String? = null,
     @SerialName("shopId")
     val shopId: Long? = null,
+    @SerialName("sellerUserId")
+    val sellerUserId: Long? = null,
     @SerialName("sellerName")
     val sellerName: String? = null,
     @SerialName("contactPhone")

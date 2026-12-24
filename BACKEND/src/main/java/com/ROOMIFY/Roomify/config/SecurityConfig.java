@@ -58,8 +58,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/public/**").permitAll()
 
-                        // Marketplace seller-scoped reads require official seller or admin role
-                        .requestMatchers(HttpMethod.GET, "/api/furniture/my", "/api/shops/my").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+                        // Marketplace seller & fundi-scoped reads require official seller, fundi or admin role
+                        .requestMatchers(HttpMethod.GET, "/api/furniture/my", "/api/shops/my").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
 
                         // Marketplace public browse & anonymous buyer interaction tracking
                         .requestMatchers(HttpMethod.GET, "/api/furniture/**").permitAll()
@@ -67,14 +67,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/furniture/*/track").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/shops/*/track").permitAll()
 
-                        // Marketplace administration & seller mutations
+                        // Marketplace administration & seller/fundi mutations
                         .requestMatchers(HttpMethod.PUT, "/api/shops/*/verify").hasAnyRole("ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
 
                         .requestMatchers("/api/properties/**").permitAll()
                         .requestMatchers("/api/reviews/**").permitAll()
@@ -121,8 +121,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/users/profile", "/api/users/profile/**", "/api/users/change-password", "/api/users/delete-account").authenticated()
                         .requestMatchers("/api/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
 
-                        // Analytics available strictly to authenticated Owners, Dalalis, Furniture Sellers, and Admins
-                        .requestMatchers("/api/analytics/**").hasAnyRole("OWNER", "DALALI", "FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+                        // Analytics available strictly to authenticated Owners, Dalalis, Furniture Sellers, Fundis, and Admins
+                        .requestMatchers("/api/analytics/**").hasAnyRole("OWNER", "DALALI", "FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
                         .requestMatchers("/api/system/audit/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
 
                         // Promotional & Seasonal Campaigns

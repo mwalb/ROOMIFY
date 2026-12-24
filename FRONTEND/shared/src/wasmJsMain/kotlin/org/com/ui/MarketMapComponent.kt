@@ -63,7 +63,7 @@ private fun String.escapeJson(): String =
 private fun List<MarketMapMarker>.toMarketJsonString(): String {
     val items = joinToString(",") { m ->
         val img = m.imageUrl?.let { "\"${it.escapeJson()}\"" } ?: "null"
-        "{\"id\":\"${m.id.escapeJson()}\",\"type\":\"${m.type.escapeJson()}\",\"name\":\"${m.name.escapeJson()}\",\"category\":\"${m.category.escapeJson()}\",\"area\":\"${m.area.escapeJson()}\",\"latitude\":${m.latitude},\"longitude\":${m.longitude},\"price\":${m.price},\"verified\":${m.verified},\"boosted\":${m.boosted},\"imageUrl\":$img,\"shopId\":${m.shopId ?: "null"}}"
+        "{\"id\":\"${m.id.escapeJson()}\",\"type\":\"${m.type.escapeJson()}\",\"name\":\"${m.name.escapeJson()}\",\"category\":\"${m.category.escapeJson()}\",\"area\":\"${m.area.escapeJson()}\",\"latitude\":${m.latitude},\"longitude\":${m.longitude},\"price\":${m.price},\"verified\":${m.verified},\"boosted\":${m.boosted},\"imageUrl\":$img,\"shopId\":${m.shopId ?: "null"},\"sellerUserId\":${m.sellerUserId ?: "null"}}"
     }
     return "[$items]"
 }

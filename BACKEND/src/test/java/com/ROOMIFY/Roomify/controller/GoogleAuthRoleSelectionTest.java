@@ -191,10 +191,35 @@ public class GoogleAuthRoleSelectionTest {
         JsonNode aliasJson = objectMapper.readTree(aliasRes.getResponse().getContentAsString());
         assertTrue(aliasJson.path("success").asBoolean(false));
         assertEquals("furniture_seller", aliasJson.path("user").path("role").asText().toLowerCase());
+
+        // FUNDI registration via Google also succeeds and provisions initial Fundi profile
+        String fundiEmail = "google.fundi@roomify.tz";
+        String fundiToken = "mock-google-token-fundi";
+        Mockito.doReturn(new AuthController.VerifiedGoogleProfile(fundiEmail, "Juma Fundi", true))
+                .when(authController).verifyGoogleProfile(fundiToken);
+        String fundiPayload = """
+                {
+                  "idToken": "mock-google-token-fundi",
+                  "role": "fundi",
+                  "phone": "0716000444",
+                  "businessName": "Juma Fundi Umeme",
+                  "locationArea": "Mwenge",
+                  "latitude": -6.771,
+                  "longitude": 39.228
+                }
+                """;
+        MvcResult fundiRes = mockMvc.perform(post("/api/auth/google/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(fundiPayload))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode fundiJson = objectMapper.readTree(fundiRes.getResponse().getContentAsString());
+        assertTrue(fundiJson.path("success").asBoolean(false));
+        assertEquals("fundi", fundiJson.path("user").path("role").asText().toLowerCase());
     }
 
     @Test
-    @DisplayName("Database users_role_check constraint accepts every UserRole value including FURNITURE_SELLER")
+    @DisplayName("Database users_role_check constraint accepts every UserRole value including FURNITURE_SELLER and FUNDI")
     void testUsersRoleCheckConstraintAcceptsAllRoles() {
         for (UserRole role : UserRole.values()) {
             User u = new User();

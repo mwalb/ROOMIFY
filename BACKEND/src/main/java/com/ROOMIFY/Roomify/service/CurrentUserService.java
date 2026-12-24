@@ -47,8 +47,12 @@ public class CurrentUserService {
         return user != null && UserRole.FURNITURE_SELLER.equals(user.getRole());
     }
 
+    public boolean isFundi(User user) {
+        return user != null && UserRole.FUNDI.equals(user.getRole());
+    }
+
     public boolean canPostMarketplace(User user) {
-        return user != null && (isFurnitureSeller(user) || isAdmin(user));
+        return user != null && (isFurnitureSeller(user) || isFundi(user) || isAdmin(user));
     }
 
     /** True when the user is the given account holder or an administrator. */
@@ -72,7 +76,7 @@ public class CurrentUserService {
                 || (room.getDalaliId() != null && room.getDalaliId().equals(uid));
     }
 
-    /** True when the user owns the shop or is an administrator. */
+    /** True when the user owns the shop/service profile or is an administrator. */
     public boolean canManageShop(User user, Shop shop) {
         if (user == null || shop == null) {
             return false;
@@ -80,12 +84,12 @@ public class CurrentUserService {
         if (isAdmin(user)) {
             return true;
         }
-        return isFurnitureSeller(user)
+        return (isFurnitureSeller(user) || isFundi(user))
                 && shop.getOwnerId() != null
                 && shop.getOwnerId().equals(user.getId());
     }
 
-    /** True when the user posted the furniture item, owns its linked shop, or is an administrator. */
+    /** True when the user posted the furniture/service item, owns its linked shop, or is an administrator. */
     public boolean canManageFurniture(User user, Furniture furniture, Shop linkedShop) {
         if (user == null || furniture == null) {
             return false;
@@ -93,7 +97,7 @@ public class CurrentUserService {
         if (isAdmin(user)) {
             return true;
         }
-        if (!isFurnitureSeller(user)) {
+        if (!isFurnitureSeller(user) && !isFundi(user)) {
             return false;
         }
         Long uid = user.getId();

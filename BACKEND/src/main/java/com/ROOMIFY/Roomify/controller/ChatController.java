@@ -4,10 +4,12 @@ import com.ROOMIFY.Roomify.dto.ApiResponse;
 import com.ROOMIFY.Roomify.model.ChatMessage;
 import com.ROOMIFY.Roomify.model.Room;
 import com.ROOMIFY.Roomify.model.User;
+import com.ROOMIFY.Roomify.model.UserRole;
 import com.ROOMIFY.Roomify.repository.ChatMessageRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
 import com.ROOMIFY.Roomify.service.CurrentUserService;
+import com.ROOMIFY.Roomify.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +36,9 @@ public class ChatController {
     @Autowired
     private CurrentUserService currentUserService;
 
+    @Autowired(required = false)
+    private NotificationService notificationService;
+
     private <T> ResponseEntity<ApiResponse<T>> denied(User user) {
         HttpStatus status = user == null ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
         return ResponseEntity.status(status)
@@ -56,14 +61,36 @@ public class ChatController {
             message.setTimestamp(LocalDateTime.now());
             message.setRead(false);
 
-            // Obey 3NF: If roomId is provided, resolve real-time room title to avoid desync
+            // Normalize direct non-room chats (roomId <= 0 -> 0L) for consistent history/grouping
             if (message.getRoomId() != null && message.getRoomId() > 0) {
                 roomRepository.findById(message.getRoomId()).ifPresent(room -> {
                     message.setRoomTitle(room.getTitle());
                 });
+            } else {
+                message.setRoomId(0L);
             }
 
             ChatMessage saved = chatRepository.save(message);
+
+            if (notificationService != null) {
+                try {
+                    String preview = saved.getContent() != null && saved.getContent().length() > 80
+                            ? saved.getContent().substring(0, 80) + "..."
+                            : saved.getContent();
+                    String senderName = currentUser.getName() != null && !currentUser.getName().isBlank()
+                            ? currentUser.getName()
+                            : "Roomify User";
+                    notificationService.sendInAppAndPush(
+                            saved.getReceiverId(),
+                            "New message from " + senderName,
+                            preview != null ? preview : "You have a new message",
+                            "CHAT",
+                            saved.getId()
+                    );
+                } catch (Exception ignored) {
+                }
+            }
+
             return ResponseEntity.ok(new ApiResponse<>(true, saved, "Message sent"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
@@ -82,14 +109,16 @@ public class ChatController {
         }
 
         List<ChatMessage> history;
-        if (roomId != null) {
+        if (roomId != null && roomId > 0) {
             history = chatRepository.findConversationForRoom(user1, user2, roomId);
+        } else if (roomId != null && roomId == 0L) {
+            history = chatRepository.findDirectConversation(user1, user2);
         } else {
             history = chatRepository.findConversation(user1, user2);
         }
 
         // Dynamically resolve room title in real time (3NF compliant)
-        if (roomId != null) {
+        if (roomId != null && roomId > 0) {
             roomRepository.findById(roomId).ifPresent(room -> {
                 for (ChatMessage m : history) {
                     m.setRoomTitle(room.getTitle());
@@ -106,21 +135,37 @@ public class ChatController {
         if (!currentUserService.isSelfOrAdmin(currentUser, userId)) {
             return denied(currentUser);
         }
-        List<ChatMessage> latest = chatRepository.findLatestMessagesGrouped(userId);
+        List<ChatMessage> allMessages = chatRepository.findAllForUserOrderByNewest(userId);
+        java.util.Map<String, ChatMessage> latestByThread = new java.util.LinkedHashMap<>();
+        for (ChatMessage msg : allMessages) {
+            Long otherId = msg.getSenderId().equals(userId) ? msg.getReceiverId() : msg.getSenderId();
+            Long normRoomId = (msg.getRoomId() != null && msg.getRoomId() > 0) ? msg.getRoomId() : 0L;
+            String threadKey = otherId + ":" + normRoomId;
+            latestByThread.putIfAbsent(threadKey, msg);
+        }
+        List<ChatMessage> latest = new java.util.ArrayList<>(latestByThread.values());
 
         List<Map<String, Object>> result = latest.stream().map(msg -> {
             Long otherId = msg.getSenderId().equals(userId) ? msg.getReceiverId() : msg.getSenderId();
             User otherUser = userRepository.findById(otherId).orElse(null);
 
-            // Dynamically resolve room title from Room table
-            String roomTitle = "Property Inquiry";
+            // Dynamically resolve room title from Room table, or preserve service/product context
+            String roomTitle;
             if (msg.getRoomId() != null && msg.getRoomId() > 0) {
                 Room r = roomRepository.findById(msg.getRoomId()).orElse(null);
                 if (r != null && r.getTitle() != null && !r.getTitle().isBlank()) {
                     roomTitle = r.getTitle();
                 } else if (msg.getRoomTitle() != null && !msg.getRoomTitle().isBlank()) {
                     roomTitle = msg.getRoomTitle();
+                } else {
+                    roomTitle = "Property Inquiry";
                 }
+            } else if (msg.getRoomTitle() != null && !msg.getRoomTitle().isBlank()) {
+                roomTitle = msg.getRoomTitle();
+            } else if (otherUser != null && (UserRole.FUNDI.equals(otherUser.getRole()) || UserRole.FURNITURE_SELLER.equals(otherUser.getRole()))) {
+                roomTitle = "Service & Marketplace Inquiry";
+            } else {
+                roomTitle = "Direct Inquiry";
             }
 
             java.util.Map<String, Object> convMap = new java.util.HashMap<>();

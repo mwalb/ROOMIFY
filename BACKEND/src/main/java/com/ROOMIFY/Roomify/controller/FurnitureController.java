@@ -94,7 +94,7 @@ public class FurnitureController {
         }
         if (!currentUserService.canPostMarketplace(currentUser)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(new ApiResponse<>(false, null, "Official Furniture Seller account required"));
+                    .body(new ApiResponse<>(false, null, "Official Furniture Seller or Fundi account required"));
         }
 
         Map<Long, Furniture> owned = new LinkedHashMap<>();
@@ -190,7 +190,7 @@ public class FurnitureController {
         }
         if (!currentUserService.canPostMarketplace(currentUser)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(new ApiResponse<>(false, null, "Only registered Furniture Sellers can post marketplace items"));
+                    .body(new ApiResponse<>(false, null, "Only registered Furniture Sellers or Fundis can post marketplace listings"));
         }
 
         furniture.setId(null);

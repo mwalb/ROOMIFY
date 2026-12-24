@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,7 +49,8 @@ private val BrandGreen = Color(0xFF10B981)
 fun FurnitureDetailScreen(
     furniture: Furniture,
     onBack: () -> Unit,
-    onViewShop: ((Long) -> Unit)? = null
+    onViewShop: ((Long) -> Unit)? = null,
+    onChatWithSeller: ((Furniture) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -107,6 +109,21 @@ fun FurnitureDetailScreen(
                                     fontSize = 18.sp,
                                     color = BrandNavy
                                 )
+                            }
+
+                            if (onChatWithSeller != null && furniture.postedBy != null && furniture.postedBy > 0) {
+                                OutlinedButton(
+                                    onClick = { onChatWithSeller(furniture) },
+                                    modifier = Modifier.height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.5.dp, BrandNavy),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandNavy),
+                                    contentPadding = PaddingValues(horizontal = 14.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Forum, null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Chat", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
                             }
 
                             // Order / Inquiry via WhatsApp

@@ -19,6 +19,7 @@ public class MarketMapMarkerDTO {
     private boolean boosted;
     private String imageUrl;
     private Long shopId;
+    private Long sellerUserId;
     private String sellerName;
     private String contactPhone;
     private String whatsappPhone;

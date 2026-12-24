@@ -69,6 +69,7 @@ public class AdminManagementController {
         long owners = users.stream().filter(u -> UserRole.OWNER.equals(u.getRole())).count();
         long dalalis = users.stream().filter(u -> UserRole.DALALI.equals(u.getRole())).count();
         long furnitureSellers = users.stream().filter(u -> UserRole.FURNITURE_SELLER.equals(u.getRole())).count();
+        long fundis = users.stream().filter(u -> UserRole.FUNDI.equals(u.getRole())).count();
         long admins = users.stream().filter(u -> UserRole.ADMIN.equals(u.getRole()) || UserRole.SUPER_ADMIN.equals(u.getRole())).count();
         long suspendedUsers = users.stream().filter(u -> "SUSPENDED".equalsIgnoreCase(u.getStatus())).count();
 
@@ -93,6 +94,7 @@ public class AdminManagementController {
         stats.put("owners", owners);
         stats.put("dalalis", dalalis);
         stats.put("furnitureSellers", furnitureSellers);
+        stats.put("fundis", fundis);
         stats.put("admins", admins);
         stats.put("suspendedUsers", suspendedUsers);
         stats.put("activeUsers", totalUsers - suspendedUsers);
