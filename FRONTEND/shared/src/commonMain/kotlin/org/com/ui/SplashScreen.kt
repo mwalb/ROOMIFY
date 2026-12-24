@@ -1,16 +1,10 @@
 package org.com.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,11 +22,8 @@ import io.github.alexzhirkevich.compottie.*
 import kotlinx.coroutines.delay
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.SeasonalTheme
-import org.com.ui.components.ChristmasSparkTreeCanvas
 import org.com.ui.components.SeasonalRainfallOverlay
-import org.com.ui.components.parseHexColorOrDefault
 import org.com.ui.components.rememberActiveSeasonalCampaign
-import org.com.ui.components.seasonalThemeIcon
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import roomifytz.shared.generated.resources.Res
 
@@ -52,28 +43,7 @@ fun SplashScreen(
     val strings = LocalRoomifyStrings.current
     val activeSplashCampaign = rememberActiveSeasonalCampaign("SPLASH")
     val seasonalTheme = remember(activeSplashCampaign?.themeKey) {
-        activeSplashCampaign?.let { SeasonalTheme.fromKey(it.themeKey) }
-    }
-
-    val gradientStart = remember(activeSplashCampaign, seasonalTheme) {
-        when {
-            seasonalTheme == SeasonalTheme.CHRISTMAS -> Color(0xFF040814)
-            activeSplashCampaign != null -> parseHexColorOrDefault(activeSplashCampaign.primaryHex, AppColors.SplashGradientStart)
-            else -> AppColors.SplashGradientStart
-        }
-    }
-    val gradientEnd = remember(activeSplashCampaign, seasonalTheme) {
-        when (seasonalTheme) {
-            SeasonalTheme.CHRISTMAS -> Color(0xFF0B2F23)
-            SeasonalTheme.NEW_YEAR -> Color(0xFF312E81)
-            SeasonalTheme.VALENTINE -> Color(0xFF9F1239)
-            SeasonalTheme.EID -> Color(0xFF065F46)
-            SeasonalTheme.BLACK_FRIDAY -> Color(0xFF1F2937)
-            else -> AppColors.SplashGradientEnd
-        }
-    }
-    val seasonalAccent = remember(activeSplashCampaign) {
-        parseHexColorOrDefault(activeSplashCampaign?.accentHex, Color(0xFFF59E0B))
+        activeSplashCampaign?.let { SeasonalTheme.fromKey(it.themeKey) } ?: SeasonalTheme.CUSTOM
     }
 
     // Load Lottie composition
@@ -83,16 +53,12 @@ fun SplashScreen(
         )
     }
 
-    // Track if composition is ready (or Christmas canvas is immediately ready)
-    var isReady by remember { mutableStateOf(seasonalTheme == SeasonalTheme.CHRISTMAS) }
+    // Track if composition is ready
+    var isReady by remember { mutableStateOf(false) }
 
     // Start timer once animation is ready
-    LaunchedEffect(composition, seasonalTheme) {
-        if (seasonalTheme == SeasonalTheme.CHRISTMAS) {
-            isReady = true
-            delay(3400)
-            onLoadingComplete()
-        } else if (composition != null) {
+    LaunchedEffect(composition) {
+        if (composition != null) {
             isReady = true
             delay(3000) // 3 seconds of actual play time
             onLoadingComplete()
@@ -104,7 +70,10 @@ fun SplashScreen(
             .fillMaxSize()
             .background(
                 brush = Brush.verticalGradient(
-                    colors = listOf(gradientStart, gradientEnd)
+                    colors = listOf(
+                        AppColors.SplashGradientStart,
+                        AppColors.SplashGradientEnd
+                    )
                 )
             )
     ) {
@@ -142,25 +111,16 @@ fun SplashScreen(
                 .align(Alignment.BottomEnd)
         )
 
-        // Full-screen night-sky fireworks & stars for Christmas
-        if (seasonalTheme == SeasonalTheme.CHRISTMAS) {
-            ChristmasSparkTreeCanvas(
-                modifier = Modifier.fillMaxSize(),
-                showTree = false,
-                showSkyFireworks = true,
-                compact = false
-            )
-        }
-
-        // Animated Seasonal Rainfall (flowers, snowflakes, petals & sparkles)
-        if (seasonalTheme != null) {
-            SeasonalRainfallOverlay(
-                theme = seasonalTheme,
-                modifier = Modifier.fillMaxSize(),
-                particleCount = 54,
-                alphaMultiplier = 0.95f
-            )
-        }
+        // Subtle, small falling flowers in the background without disturbing the splash screen
+        SeasonalRainfallOverlay(
+            theme = seasonalTheme,
+            modifier = Modifier.fillMaxSize(),
+            particleCount = 14,
+            alphaMultiplier = 0.45f,
+            minRadiusDp = 2.0f,
+            maxRadiusDp = 3.8f,
+            flowersOnly = true
+        )
 
         // Center content
         Column(
@@ -170,15 +130,8 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Centerpiece Hero Animation (Glowing Particle Christmas Tree on Christmas, Lottie City otherwise)
-            if (seasonalTheme == SeasonalTheme.CHRISTMAS) {
-                ChristmasSparkTreeCanvas(
-                    modifier = Modifier.size(width = 290.dp, height = 270.dp),
-                    showTree = true,
-                    showSkyFireworks = false,
-                    compact = false
-                )
-            } else if (isReady) {
+            // Original Lottie City Animation
+            if (isReady) {
                 Image(
                     painter = rememberLottiePainter(
                         composition = composition,
@@ -230,54 +183,6 @@ fun SplashScreen(
                 fontFamily = FontFamily.SansSerif,
                 textAlign = TextAlign.Center
             )
-
-            // Festive / Seasonal Announcement Pill
-            AnimatedVisibility(
-                visible = activeSplashCampaign != null && seasonalTheme != null,
-                enter = fadeIn() + scaleIn(initialScale = 0.9f)
-            ) {
-                val campaign = activeSplashCampaign
-                val theme = seasonalTheme
-                if (campaign != null && theme != null) {
-                    Surface(
-                        color = Color.White.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, seasonalAccent.copy(alpha = 0.8f))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = seasonalThemeIcon(theme),
-                                    contentDescription = null,
-                                    tint = Color(0xFFFDE68A),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = (campaign.badgeText?.takeIf { it.isNotBlank() } ?: theme.label).uppercase(),
-                                    color = Color(0xFFFDE68A),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 0.8.sp
-                                )
-                            }
-                            Text(
-                                text = campaign.title,
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
         }
 
         // Loading text

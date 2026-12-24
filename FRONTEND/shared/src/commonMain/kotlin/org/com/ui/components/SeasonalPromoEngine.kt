@@ -253,7 +253,10 @@ fun SeasonalRainfallOverlay(
     theme: SeasonalTheme,
     modifier: Modifier = Modifier,
     particleCount: Int = 44,
-    alphaMultiplier: Float = 1f
+    alphaMultiplier: Float = 1f,
+    minRadiusDp: Float = 4.5f,
+    maxRadiusDp: Float = 12.0f,
+    flowersOnly: Boolean = false
 ) {
     val palette = remember(theme) {
         when (theme) {
@@ -302,7 +305,8 @@ fun SeasonalRainfallOverlay(
         }
     }
 
-    val particles = remember(particleCount, theme) {
+    val radiusSpan = (maxRadiusDp - minRadiusDp).coerceAtLeast(0.5f)
+    val particles = remember(particleCount, theme, minRadiusDp, maxRadiusDp, flowersOnly) {
         List(particleCount) { idx ->
             val seed = (idx + 1) * 7919
             fun rand(salt: Int): Float {
@@ -313,17 +317,21 @@ fun SeasonalRainfallOverlay(
                 xFraction = rand(1),
                 yOffset = rand(2),
                 speedPerSec = 0.085f + rand(3) * 0.135f,
-                radiusDp = 4.5f + rand(4) * 7.5f,
+                radiusDp = minRadiusDp + rand(4) * radiusSpan,
                 swayAmplitudeDp = 8f + rand(5) * 18f,
                 swayFrequency = 1.1f + rand(6) * 1.4f,
                 swayPhase = rand(7) * (2f * PI.toFloat()),
                 rotationSpeedDeg = (if (idx % 2 == 0) 1f else -1f) * (25f + rand(8) * 55f),
-                shapeKind = when (theme) {
-                    SeasonalTheme.CHRISTMAS -> idx % 4 // mix of poinsettia flowers, snowflakes, petals, sparkles
-                    SeasonalTheme.NEW_YEAR -> if (idx % 3 == 0) 1 else if (idx % 2 == 0) 0 else 2
-                    SeasonalTheme.VALENTINE -> if (idx % 3 == 0) 2 else 0 // mostly flowers & petals
-                    SeasonalTheme.EID -> if (idx % 2 == 0) 1 else 0
-                    else -> idx % 4
+                shapeKind = if (flowersOnly) {
+                    0
+                } else {
+                    when (theme) {
+                        SeasonalTheme.CHRISTMAS -> idx % 4 // mix of poinsettia flowers, snowflakes, petals, sparkles
+                        SeasonalTheme.NEW_YEAR -> if (idx % 3 == 0) 1 else if (idx % 2 == 0) 0 else 2
+                        SeasonalTheme.VALENTINE -> if (idx % 3 == 0) 2 else 0 // mostly flowers & petals
+                        SeasonalTheme.EID -> if (idx % 2 == 0) 1 else 0
+                        else -> idx % 4
+                    }
                 },
                 colorIdx = idx % 4,
                 alpha = (0.38f + rand(9) * 0.48f)
