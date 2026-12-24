@@ -34,11 +34,14 @@ import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.launch
 import org.com.model.Furniture
+import org.com.model.PromoCampaign
 import org.com.model.Shop
 import org.com.model.User
 import org.com.model.canManageMarketplace
 import org.com.network.RoomifyApi
 import org.com.ui.components.AIRoomArrangerDialog
+import org.com.ui.components.SeasonalPromoBanner
+import org.com.ui.components.rememberActiveSeasonalCampaign
 import org.com.ui.components.roomifyAmbientBackground
 
 private val BrandNavy = Color(0xFF142170)
@@ -263,7 +266,17 @@ fun FurnitureDashboard(
                                 onViewDetail = onViewDetail,
                                 onViewShop = onViewShop,
                                 onNavigateSection = { activeSection = it },
-                                onPostProductClick = { handlePostProductClick() }
+                                onPostProductClick = { handlePostProductClick() },
+                                onPromoClick = { promo ->
+                                    if (!promo.targetCategory.isNullOrBlank()) {
+                                        selectedCategory = promo.targetCategory
+                                        activeSection = MarketSection.PRODUCTS
+                                    } else if (promo.targetRoute.equals("map", ignoreCase = true)) {
+                                        onNavigate("map")
+                                    } else {
+                                        activeSection = MarketSection.PRODUCTS
+                                    }
+                                }
                             )
                         }
                         MarketSection.PRODUCTS -> {
@@ -324,7 +337,17 @@ fun FurnitureDashboard(
                                 onViewDetail = onViewDetail,
                                 onViewShop = onViewShop,
                                 onNavigateSection = { activeSection = it },
-                                onPostProductClick = { handlePostProductClick() }
+                                onPostProductClick = { handlePostProductClick() },
+                                onPromoClick = { promo ->
+                                    if (!promo.targetCategory.isNullOrBlank()) {
+                                        selectedCategory = promo.targetCategory
+                                        activeSection = MarketSection.PRODUCTS
+                                    } else if (promo.targetRoute.equals("map", ignoreCase = true)) {
+                                        onNavigate("map")
+                                    } else {
+                                        activeSection = MarketSection.PRODUCTS
+                                    }
+                                }
                             )
                         }
                     }
@@ -599,12 +622,24 @@ private fun MarketOverviewView(
     onViewDetail: (Furniture) -> Unit,
     onViewShop: (Shop) -> Unit,
     onNavigateSection: (MarketSection) -> Unit,
-    onPostProductClick: () -> Unit
+    onPostProductClick: () -> Unit,
+    onPromoClick: (PromoCampaign) -> Unit
 ) {
+    val activePromo = rememberActiveSeasonalCampaign("FURNITURE_MARKET")
+
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        if (activePromo != null) {
+            SeasonalPromoBanner(
+                campaign = activePromo,
+                compact = false,
+                dismissible = false,
+                onActionClick = onPromoClick
+            )
+        }
+
         // Banner
         Card(
             modifier = Modifier.fillMaxWidth(),

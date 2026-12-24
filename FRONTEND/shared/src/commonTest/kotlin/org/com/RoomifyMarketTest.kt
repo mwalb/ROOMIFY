@@ -3,13 +3,16 @@ package org.com
 import org.com.model.Furniture
 import org.com.model.MarketMapMarker
 import org.com.model.ProductVariant
+import org.com.model.PromoCampaign
 import org.com.model.RegisterRequest
+import org.com.model.SeasonalTheme
 import org.com.model.Shop
 import org.com.model.User
 import org.com.model.canManageMarketplace
 import org.com.model.isFurnitureSeller
 import org.com.ui.AddressResult
 import org.com.ui.PlaceSuggestionEngine
+import org.com.ui.components.SeasonalCalendarFallback
 import org.com.util.CurrencyUtils
 import kotlin.test.*
 
@@ -235,5 +238,87 @@ class RoomifyMarketTest {
         assertEquals("Dar es Salaam", ownerReq.localAuthorityRegion)
         assertEquals(-6.7824, ownerReq.latitude)
         assertEquals(39.2341, ownerReq.longitude)
+    }
+
+    @Test
+    fun testSeasonalCalendarFallbackAndThemeResolution() {
+        val christmas = SeasonalCalendarFallback.getBuiltInCampaignForDate(12, 24)
+        assertNotNull(christmas)
+        assertEquals("CHRISTMAS", christmas.themeKey)
+
+        val newYearDec = SeasonalCalendarFallback.getBuiltInCampaignForDate(12, 31)
+        assertNotNull(newYearDec)
+        assertEquals("NEW_YEAR", newYearDec.themeKey)
+
+        val newYearJan = SeasonalCalendarFallback.getBuiltInCampaignForDate(1, 2)
+        assertNotNull(newYearJan)
+        assertEquals("NEW_YEAR", newYearJan.themeKey)
+
+        val valentine = SeasonalCalendarFallback.getBuiltInCampaignForDate(2, 14)
+        assertNotNull(valentine)
+        assertEquals("VALENTINE", valentine.themeKey)
+
+        val studentIntake = SeasonalCalendarFallback.getBuiltInCampaignForDate(10, 1)
+        assertNotNull(studentIntake)
+        assertEquals("STUDENT_INTAKE", studentIntake.themeKey)
+
+        val blackFriday = SeasonalCalendarFallback.getBuiltInCampaignForDate(11, 25)
+        assertNotNull(blackFriday)
+        assertEquals("BLACK_FRIDAY", blackFriday.themeKey)
+
+        val offSeason = SeasonalCalendarFallback.getBuiltInCampaignForDate(6, 15)
+        assertNull(offSeason)
+
+        assertEquals(SeasonalTheme.CHRISTMAS, SeasonalTheme.fromKey("christmas"))
+        assertEquals(SeasonalTheme.NEW_YEAR, SeasonalTheme.fromKey("NEW_YEAR"))
+        assertEquals(SeasonalTheme.CUSTOM, SeasonalTheme.fromKey("UNKNOWN_HOLIDAY"))
+    }
+
+    @Test
+    fun testSeasonalCampaignPriorityAndPlacementResolution() {
+        val lowPrioritySplash = PromoCampaign(
+            id = 1L,
+            title = "General Splash",
+            themeKey = "CUSTOM",
+            placement = "SPLASH",
+            priority = 20,
+            active = true
+        )
+        val highPrioritySplash = PromoCampaign(
+            id = 2L,
+            title = "Eid Splash Celebration",
+            themeKey = "EID",
+            placement = "SPLASH",
+            priority = 150,
+            active = true
+        )
+        val pausedCampaign = PromoCampaign(
+            id = 3L,
+            title = "Paused Campaign",
+            themeKey = "BLACK_FRIDAY",
+            placement = "ALL",
+            priority = 999,
+            active = false
+        )
+
+        val splashWinner = SeasonalCalendarFallback.resolveEffectiveCampaign(
+            remoteCampaigns = listOf(lowPrioritySplash, highPrioritySplash, pausedCampaign),
+            placement = "SPLASH",
+            month = 6,
+            dayOfMonth = 15
+        )
+        assertNotNull(splashWinner)
+        assertEquals(2L, splashWinner.id)
+        assertEquals("EID", splashWinner.themeKey)
+
+        // Placement mismatch falls back to calendar date
+        val marketFallback = SeasonalCalendarFallback.resolveEffectiveCampaign(
+            remoteCampaigns = listOf(highPrioritySplash, pausedCampaign),
+            placement = "FURNITURE_MARKET",
+            month = 12,
+            dayOfMonth = 24
+        )
+        assertNotNull(marketFallback)
+        assertEquals("CHRISTMAS", marketFallback.themeKey)
     }
 }

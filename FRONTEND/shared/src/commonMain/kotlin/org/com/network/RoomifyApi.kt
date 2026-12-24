@@ -1104,4 +1104,64 @@ object RoomifyApi {
             ApiResponse.failure(e.message ?: "Password reset failed")
         }
     }
+
+    // ============================================================
+    // SEASONAL & PROMOTIONAL ADVERTISEMENT CAMPAIGNS
+    // ============================================================
+
+    suspend fun getActiveCampaigns(placement: String = "ALL"): ApiResponse<List<PromoCampaign>> {
+        return try {
+            ApiClient.get("campaigns/active?placement=${placement.encodeURLParameter()}")
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to load active campaigns")
+        }
+    }
+
+    suspend fun trackCampaignEvent(id: Long, eventType: String = "impression"): ApiResponse<Unit> {
+        return try {
+            ApiClient.post("campaigns/$id/track?eventType=${eventType.encodeURLParameter()}", Unit)
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to track campaign event")
+        }
+    }
+
+    suspend fun getAdminCampaigns(): ApiResponse<List<PromoCampaign>> {
+        return try {
+            ApiClient.get("admin/campaigns")
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to load campaigns")
+        }
+    }
+
+    suspend fun createAdminCampaign(campaign: PromoCampaign): ApiResponse<PromoCampaign> {
+        return try {
+            ApiClient.post("admin/campaigns", campaign)
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to create campaign")
+        }
+    }
+
+    suspend fun updateAdminCampaign(id: Long, campaign: PromoCampaign): ApiResponse<PromoCampaign> {
+        return try {
+            ApiClient.put("admin/campaigns/$id", campaign)
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to update campaign")
+        }
+    }
+
+    suspend fun toggleAdminCampaign(id: Long): ApiResponse<PromoCampaign> {
+        return try {
+            ApiClient.put("admin/campaigns/$id/toggle", Unit)
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to toggle campaign")
+        }
+    }
+
+    suspend fun deleteAdminCampaign(id: Long): ApiResponse<Unit> {
+        return try {
+            ApiClient.delete("admin/campaigns/$id")
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to delete campaign")
+        }
+    }
 }

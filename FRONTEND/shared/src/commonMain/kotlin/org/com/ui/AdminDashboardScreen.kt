@@ -37,7 +37,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.com.model.AdminStats
 import org.com.model.Booking
 import org.com.model.Furniture
+import org.com.model.PromoCampaign
 import org.com.model.Room
+import org.com.model.SeasonalTheme
 import org.com.model.Shop
 import org.com.model.SystemLog
 import org.com.model.User
@@ -45,7 +47,9 @@ import org.com.model.isUserSuspended
 import org.com.model.isVerified
 import org.com.network.RoomifyApi
 import org.com.util.CurrencyUtils
+import org.com.ui.components.parseHexColorOrDefault
 import org.com.ui.components.roomifyAmbientBackground
+import org.com.ui.components.seasonalThemeIcon
 import org.com.ui.theme.RoomifyColors
 
 // Theme Colors for Admin Portal
@@ -88,6 +92,7 @@ fun AdminDashboardScreen(
             AdminMenuItem("Overview", Icons.Default.Dashboard),
             AdminMenuItem("Properties", Icons.Default.Home),
             AdminMenuItem("Marketplace", Icons.Default.Storefront),
+            AdminMenuItem("Promos & Ads", Icons.Default.Campaign),
             AdminMenuItem("Users", Icons.Default.People),
             AdminMenuItem("Bookings", Icons.Default.BookOnline),
             AdminMenuItem("Reports", Icons.Default.Assessment),
@@ -493,6 +498,7 @@ fun AdminMainShell(
                             "Overview" -> "Property performance overview"
                             "Properties" -> "Manage verified and pending properties"
                             "Marketplace" -> "Verify furniture shops & moderate listings"
+                            "Promos & Ads" -> "Automate seasonal ads, holiday promos & splash effects"
                             "Users" -> "Manage user accounts and roles"
                             "Bookings" -> "Review system-wide booking requests"
                             "Reports" -> "System audits, logs, and activity reports"
@@ -575,7 +581,7 @@ fun AdminMainShell(
                     AdminBottomNavItem("Properties", Icons.Default.Home, selectedSection == "Properties") { onSelectSection("Properties") }
                     AdminBottomNavItem("Users", Icons.Default.People, selectedSection == "Users") { onSelectSection("Users") }
                     AdminBottomNavItem("Bookings", Icons.Default.BookOnline, selectedSection == "Bookings") { onSelectSection("Bookings") }
-                    AdminBottomNavItem("More", Icons.Default.Menu, selectedSection in listOf("Marketplace", "Reports", "Administrators")) { showAdminMoreSheet = true }
+                    AdminBottomNavItem("More", Icons.Default.Menu, selectedSection in listOf("Marketplace", "Promos & Ads", "Reports", "Administrators")) { showAdminMoreSheet = true }
                 }
             }
         }
@@ -610,6 +616,23 @@ fun AdminMainShell(
                         Icon(Icons.Default.Storefront, null, tint = NavySidebarBg, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(12.dp))
                         Text("Marketplace Shops & Furniture", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryTextDark)
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showAdminMoreSheet = false
+                            onSelectSection("Promos & Ads")
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF8FAFC)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Campaign, null, tint = NavySidebarBg, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Seasonal Promos & Ads", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryTextDark)
                     }
                 }
 
@@ -737,6 +760,8 @@ fun AdminSectionSwitcher(
         )
 
         "Marketplace" -> AdminMarketplaceContent()
+
+        "Promos & Ads" -> AdminPromosContent()
 
         "Users" -> UnifiedUsersContent(
             initialRoleFilter = selectedUserRoleFilter,
@@ -3732,3 +3757,499 @@ fun AdminMarketplaceContent() {
         }
     }
 }
+
+@Composable
+fun AdminPromosContent() {
+    val scope = rememberCoroutineScope()
+    var campaigns by remember { mutableStateOf<List<PromoCampaign>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var editingCampaign by remember { mutableStateOf<PromoCampaign?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+
+    fun loadCampaigns() {
+        scope.launch {
+            isLoading = true
+            errorMessage = null
+            try {
+                val res = RoomifyApi.getAdminCampaigns()
+                if (res.success && res.data != null) {
+                    campaigns = res.data
+                } else {
+                    errorMessage = res.message ?: "Failed to load seasonal campaigns"
+                }
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "Network error"
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadCampaigns()
+    }
+
+    val totalImpressions = campaigns.sumOf { it.impressionsCount }
+    val totalClicks = campaigns.sumOf { it.clicksCount }
+    val activeCount = campaigns.count { it.active }
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Seasonal Campaigns & Splash Themes (${campaigns.size})",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryTextDark
+                )
+                Text(
+                    text = "Controls annual holiday banners and animated splash rainfall across all apps.",
+                    fontSize = 12.sp,
+                    color = MutedTextGray
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { loadCampaigns() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = NavySidebarBg)
+                }
+                Button(
+                    onClick = {
+                        editingCampaign = null
+                        showCreateDialog = true
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = NavySidebarBg),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("New Campaign", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Metrics Strip
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                Triple("Active Campaigns", "$activeCount / ${campaigns.size}", SuccessGreen),
+                Triple("Total Impressions", "$totalImpressions", InfoBlue),
+                Triple("Total Clicks", "$totalClicks", WarningAmber)
+            ).forEach { (label, value, tint) ->
+                Card(
+                    modifier = Modifier.weight(1f),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BorderGray)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(label, fontSize = 11.sp, color = MutedTextGray, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(4.dp))
+                        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Black, color = tint)
+                    }
+                }
+            }
+        }
+
+        if (!errorMessage.isNullOrBlank()) {
+            Surface(
+                color = DangerRedLight,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    errorMessage!!,
+                    color = DangerRed,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+
+        if (isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NavySidebarBg)
+            }
+        } else if (campaigns.isEmpty()) {
+            EmptyStateBlock(
+                Icons.Default.Campaign,
+                "No seasonal campaigns yet",
+                "Create a holiday or seasonal promo to display banners and splash rainfall effects."
+            )
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(campaigns, key = { it.id ?: it.title.hashCode() }) { camp ->
+                    val theme = SeasonalTheme.fromKey(camp.themeKey)
+                    val swatch = parseHexColorOrDefault(camp.primaryHex, NavySidebarBg)
+                    val accentSwatch = parseHexColorOrDefault(camp.accentHex, WarningAmber)
+                    val ctrText = if (camp.impressionsCount > 0) {
+                        val pct = (camp.clicksCount * 1000 / camp.impressionsCount) / 10.0
+                        "${pct}% CTR"
+                    } else "0% CTR"
+
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, BorderGray)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Brush.linearGradient(listOf(swatch, accentSwatch))),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = seasonalThemeIcon(theme),
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(camp.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryTextDark)
+                                        if (!camp.subtitle.isNullOrBlank()) {
+                                            Text(
+                                                camp.subtitle,
+                                                fontSize = 12.sp,
+                                                color = MutedTextGray,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    color = if (camp.active) SuccessGreenLight else DangerRedLight,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        if (camp.active) "ACTIVE" else "PAUSED",
+                                        color = if (camp.active) SuccessGreen else DangerRed,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val scheduleText = when (camp.recurrenceType.uppercase()) {
+                                    "ANNUAL_FIXED_DATE" -> "Annual: ${camp.startMonthDay ?: "?"} → ${camp.endMonthDay ?: "?"}"
+                                    "DATE_RANGE" -> "Window: ${camp.startAt ?: "?"} → ${camp.endAt ?: "?"}"
+                                    else -> "Always Active"
+                                }
+                                Text(
+                                    "$scheduleText • Placement: ${camp.placement} • Priority: ${camp.priority}",
+                                    fontSize = 11.5.sp,
+                                    color = MutedTextGray,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "${camp.impressionsCount} views • ${camp.clicksCount} clicks ($ctrText)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NavySidebarBg
+                                )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        camp.id?.let { cid ->
+                                            scope.launch {
+                                                val res = RoomifyApi.toggleAdminCampaign(cid)
+                                                if (res.success && res.data != null) {
+                                                    campaigns = campaigns.map { if (it.id == cid) res.data else it }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (camp.active) WarningAmber else SuccessGreen
+                                    ),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(if (camp.active) "Pause" else "Resume", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        editingCampaign = camp
+                                        showCreateDialog = true
+                                    },
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Edit", fontSize = 12.sp, color = NavySidebarBg)
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        camp.id?.let { cid ->
+                                            scope.launch {
+                                                val res = RoomifyApi.deleteAdminCampaign(cid)
+                                                if (res.success) {
+                                                    campaigns = campaigns.filter { it.id != cid }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.4f)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Delete", fontSize = 12.sp, color = DangerRed)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog) {
+        PromoCampaignEditorDialog(
+            initial = editingCampaign,
+            onDismiss = {
+                showCreateDialog = false
+                editingCampaign = null
+            },
+            onSave = { draft ->
+                scope.launch {
+                    val res = if (draft.id != null) {
+                        RoomifyApi.updateAdminCampaign(draft.id, draft)
+                    } else {
+                        RoomifyApi.createAdminCampaign(draft)
+                    }
+                    if (res.success && res.data != null) {
+                        val saved = res.data
+                        campaigns = if (draft.id != null) {
+                            campaigns.map { if (it.id == saved.id) saved else it }
+                        } else {
+                            listOf(saved) + campaigns
+                        }
+                        showCreateDialog = false
+                        editingCampaign = null
+                    } else {
+                        errorMessage = res.message ?: "Failed to save campaign"
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PromoCampaignEditorDialog(
+    initial: PromoCampaign?,
+    onDismiss: () -> Unit,
+    onSave: (PromoCampaign) -> Unit
+) {
+    var title by remember(initial) { mutableStateOf(initial?.title ?: "") }
+    var subtitle by remember(initial) { mutableStateOf(initial?.subtitle ?: "") }
+    var badgeText by remember(initial) { mutableStateOf(initial?.badgeText ?: "SEASONAL OFFER") }
+    var ctaLabel by remember(initial) { mutableStateOf(initial?.ctaLabel ?: "Explore Deals") }
+    var themeKey by remember(initial) { mutableStateOf(initial?.themeKey ?: "CHRISTMAS") }
+    var primaryHex by remember(initial) { mutableStateOf(initial?.primaryHex ?: "#14532D") }
+    var accentHex by remember(initial) { mutableStateOf(initial?.accentHex ?: "#DC2626") }
+    var placement by remember(initial) { mutableStateOf(initial?.placement ?: "ALL") }
+    var targetRoute by remember(initial) { mutableStateOf(initial?.targetRoute ?: "furniture_dashboard") }
+    var recurrenceType by remember(initial) { mutableStateOf(initial?.recurrenceType ?: "ANNUAL_FIXED_DATE") }
+    var startMonthDay by remember(initial) { mutableStateOf(initial?.startMonthDay ?: "12-20") }
+    var endMonthDay by remember(initial) { mutableStateOf(initial?.endMonthDay ?: "12-26") }
+    var priorityText by remember(initial) { mutableStateOf((initial?.priority ?: 90).toString()) }
+
+    fun applyThemeDefaults(selected: SeasonalTheme) {
+        themeKey = selected.name
+        when (selected) {
+            SeasonalTheme.CHRISTMAS -> { primaryHex = "#14532D"; accentHex = "#DC2626"; badgeText = "CHRISTMAS SPECIAL" }
+            SeasonalTheme.NEW_YEAR -> { primaryHex = "#1E1B4B"; accentHex = "#F59E0B"; badgeText = "NEW YEAR" }
+            SeasonalTheme.EID -> { primaryHex = "#065F46"; accentHex = "#FACC15"; badgeText = "EID MUBARAK" }
+            SeasonalTheme.VALENTINE -> { primaryHex = "#881337"; accentHex = "#FB7185"; badgeText = "FLORAL & COZY" }
+            SeasonalTheme.STUDENT_INTAKE -> { primaryHex = "#1A237E"; accentHex = "#0EA5E9"; badgeText = "STUDENT INTAKE" }
+            SeasonalTheme.BLACK_FRIDAY -> { primaryHex = "#111827"; accentHex = "#F59E0B"; badgeText = "BLACK FRIDAY" }
+            SeasonalTheme.CUSTOM -> { primaryHex = "#1A237E"; accentHex = "#3949AB"; badgeText = "SPECIAL OFFER" }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (initial == null) "Create Seasonal Campaign" else "Edit Seasonal Campaign",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Campaign Title *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = subtitle,
+                    onValueChange = { subtitle = it },
+                    label = { Text("Subtitle / Offer Description") },
+                    minLines = 2,
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = badgeText,
+                        onValueChange = { badgeText = it },
+                        label = { Text("Badge") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = ctaLabel,
+                        onValueChange = { ctaLabel = it },
+                        label = { Text("CTA Button") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Text("Seasonal Theme & Splash Rainfall", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(SeasonalTheme.entries) { st ->
+                        val selected = themeKey.equals(st.name, ignoreCase = true)
+                        FilterChip(
+                            selected = selected,
+                            onClick = { applyThemeDefaults(st) },
+                            label = { Text(st.label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                Text("Placement", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("ALL", "SPLASH", "HOME_SIDEBAR", "FURNITURE_MARKET", "TENANT_DASHBOARD")) { pl ->
+                        FilterChip(
+                            selected = placement == pl,
+                            onClick = { placement = pl },
+                            label = { Text(pl, fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                Text("Target Route", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("furniture_dashboard", "map", "seller_dashboard")) { rt ->
+                        FilterChip(
+                            selected = targetRoute == rt,
+                            onClick = { targetRoute = rt },
+                            label = { Text(rt, fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                Text("Schedule Type", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = recurrenceType == "ANNUAL_FIXED_DATE",
+                        onClick = { recurrenceType = "ANNUAL_FIXED_DATE" },
+                        label = { Text("Annual MM-dd", fontSize = 11.sp) }
+                    )
+                    FilterChip(
+                        selected = recurrenceType == "NONE",
+                        onClick = { recurrenceType = "NONE" },
+                        label = { Text("Always Active", fontSize = 11.sp) }
+                    )
+                }
+
+                if (recurrenceType == "ANNUAL_FIXED_DATE") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = startMonthDay,
+                            onValueChange = { startMonthDay = it },
+                            label = { Text("Start (MM-dd)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = endMonthDay,
+                            onValueChange = { endMonthDay = it },
+                            label = { Text("End (MM-dd)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = priorityText,
+                    onValueChange = { priorityText = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Priority (higher shows first)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        PromoCampaign(
+                            id = initial?.id,
+                            title = title.trim(),
+                            subtitle = subtitle.trim().ifBlank { null },
+                            badgeText = badgeText.trim().ifBlank { null },
+                            ctaLabel = ctaLabel.trim().ifBlank { "Explore" },
+                            targetRoute = targetRoute,
+                            targetCategory = initial?.targetCategory,
+                            themeKey = themeKey,
+                            primaryHex = primaryHex,
+                            accentHex = accentHex,
+                            placement = placement,
+                            recurrenceType = recurrenceType,
+                            startMonthDay = if (recurrenceType == "ANNUAL_FIXED_DATE") startMonthDay.trim() else null,
+                            endMonthDay = if (recurrenceType == "ANNUAL_FIXED_DATE") endMonthDay.trim() else null,
+                            priority = priorityText.toIntOrNull() ?: 50,
+                            active = initial?.active ?: true
+                        )
+                    )
+                },
+                enabled = title.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = NavySidebarBg)
+            ) {
+                Text(if (initial == null) "Create Campaign" else "Save Changes")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+

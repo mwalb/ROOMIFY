@@ -125,6 +125,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/analytics/**").hasAnyRole("OWNER", "DALALI", "FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
                         .requestMatchers("/api/system/audit/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
 
+                        // Promotional & Seasonal Campaigns
+                        .requestMatchers(HttpMethod.GET, "/api/campaigns/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/campaigns/*/track").permitAll()
+                        .requestMatchers("/api/admin/campaigns/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+
                         // Admin management
                         .requestMatchers("/api/admin-management/admins/**").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/admin-management/users/*/role").hasRole("SUPER_ADMIN")

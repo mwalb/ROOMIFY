@@ -44,6 +44,8 @@ import org.com.model.Booking
 import org.com.model.Conversation
 import org.com.model.Room
 import org.com.model.User
+import org.com.ui.components.SeasonalPromoBanner
+import org.com.ui.components.rememberActiveSeasonalCampaign
 import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.theme.RoomifyColors
 
@@ -381,6 +383,7 @@ fun TenantScreen(
                                     scrollState = scrollState,
                                     onNavigateToSection = { activeSection = it },
                                     onExploreRooms = onExploreRooms,
+                                    onNavigate = onNavigate,
                                     onViewProperty = onViewProperty
                                 )
                             }
@@ -431,6 +434,7 @@ fun TenantScreen(
                                     scrollState = scrollState,
                                     onNavigateToSection = { activeSection = it },
                                     onExploreRooms = onExploreRooms,
+                                    onNavigate = onNavigate,
                                     onViewProperty = onViewProperty
                                 )
                             }
@@ -473,8 +477,12 @@ private fun CustomerDashboardPane(
     scrollState: androidx.compose.foundation.ScrollState,
     onNavigateToSection: (String) -> Unit,
     onExploreRooms: () -> Unit,
+    onNavigate: (String) -> Unit,
     onViewProperty: (Room) -> Unit
 ) {
+    val activePromo = rememberActiveSeasonalCampaign("TENANT_DASHBOARD")
+    var promoDismissed by remember(activePromo?.id) { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .widthIn(max = 1200.dp)
@@ -486,6 +494,23 @@ private fun CustomerDashboardPane(
             ),
         verticalArrangement = Arrangement.spacedBy(if (isMobile) 20.dp else 24.dp)
     ) {
+        if (activePromo != null && !promoDismissed) {
+            SeasonalPromoBanner(
+                campaign = activePromo,
+                compact = isMobile,
+                dismissible = true,
+                onDismiss = { promoDismissed = true },
+                onActionClick = { campaign ->
+                    val route = campaign.targetRoute
+                    if (route.isNullOrBlank() || route.equals("map", ignoreCase = true)) {
+                        onExploreRooms()
+                    } else {
+                        onNavigate(route)
+                    }
+                }
+            )
+        }
+
         // A. COMPACT SUMMARY METRICS
         val unreadMessagesCount = remember(conversations) {
             conversations.sumOf { it.unreadCount }

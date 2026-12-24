@@ -132,7 +132,27 @@ fun RoomifySidebar(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val activePromo = rememberActiveSeasonalCampaign("HOME_SIDEBAR")
+                var promoDismissed by remember(activePromo?.id) { mutableStateOf(false) }
 
+                if (activePromo != null && !promoDismissed) {
+                    SeasonalPromoBanner(
+                        campaign = activePromo,
+                        compact = true,
+                        dismissible = true,
+                        onDismiss = { promoDismissed = true },
+                        onActionClick = { campaign ->
+                            val target = campaign.targetRoute
+                            if (!target.isNullOrBlank() && !target.equals("map", ignoreCase = true)) {
+                                onClose()
+                                onNavigate(target)
+                            } else {
+                                onClose()
+                            }
+                        }
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
 
                 // 1. Nearby Me Button
                 OutlinedButton(
