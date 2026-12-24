@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.SeasonalTheme
 import org.com.ui.components.SeasonalRainfallOverlay
+import org.com.ui.components.SplashChristmasHorizonCanvas
 import org.com.ui.components.rememberActiveSeasonalCampaign
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import roomifytz.shared.generated.resources.Res
@@ -60,7 +61,7 @@ fun SplashScreen(
     LaunchedEffect(composition) {
         if (composition != null) {
             isReady = true
-            delay(3000) // 3 seconds of actual play time
+            delay(3200)
             onLoadingComplete()
         }
     }
@@ -111,15 +112,23 @@ fun SplashScreen(
                 .align(Alignment.BottomEnd)
         )
 
-        // Subtle, small falling flowers in the background without disturbing the splash screen
+        // Pop-up Christmas trees, spiking small trees, and striking fireworks on the outer flanks/sky
+        if (seasonalTheme == SeasonalTheme.CHRISTMAS) {
+            SplashChristmasHorizonCanvas(
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // Subtle, small falling flowers & butterflies without disturbing the splash screen
         SeasonalRainfallOverlay(
             theme = seasonalTheme,
             modifier = Modifier.fillMaxSize(),
-            particleCount = 14,
-            alphaMultiplier = 0.45f,
-            minRadiusDp = 2.0f,
-            maxRadiusDp = 3.8f,
-            flowersOnly = true
+            particleCount = 18,
+            alphaMultiplier = 0.48f,
+            minRadiusDp = 2.1f,
+            maxRadiusDp = 4.0f,
+            flowersOnly = true,
+            includeButterflies = true
         )
 
         // Center content

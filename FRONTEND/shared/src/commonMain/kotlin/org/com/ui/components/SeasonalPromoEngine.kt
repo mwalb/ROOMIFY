@@ -256,7 +256,8 @@ fun SeasonalRainfallOverlay(
     alphaMultiplier: Float = 1f,
     minRadiusDp: Float = 4.5f,
     maxRadiusDp: Float = 12.0f,
-    flowersOnly: Boolean = false
+    flowersOnly: Boolean = false,
+    includeButterflies: Boolean = false
 ) {
     val palette = remember(theme) {
         when (theme) {
@@ -306,7 +307,7 @@ fun SeasonalRainfallOverlay(
     }
 
     val radiusSpan = (maxRadiusDp - minRadiusDp).coerceAtLeast(0.5f)
-    val particles = remember(particleCount, theme, minRadiusDp, maxRadiusDp, flowersOnly) {
+    val particles = remember(particleCount, theme, minRadiusDp, maxRadiusDp, flowersOnly, includeButterflies) {
         List(particleCount) { idx ->
             val seed = (idx + 1) * 7919
             fun rand(salt: Int): Float {
@@ -323,7 +324,9 @@ fun SeasonalRainfallOverlay(
                 swayPhase = rand(7) * (2f * PI.toFloat()),
                 rotationSpeedDeg = (if (idx % 2 == 0) 1f else -1f) * (25f + rand(8) * 55f),
                 shapeKind = if (flowersOnly) {
-                    0
+                    if (includeButterflies && idx % 2 == 1) 4 else 0
+                } else if (includeButterflies && idx % 5 == 4) {
+                    4
                 } else {
                     when (theme) {
                         SeasonalTheme.CHRISTMAS -> idx % 4 // mix of poinsettia flowers, snowflakes, petals, sparkles
@@ -370,6 +373,7 @@ fun SeasonalRainfallOverlay(
                 0 -> drawFlowerBlossom(Offset(x, y), r, angle, drawColor)
                 1 -> drawSnowflakeStar(Offset(x, y), r, angle, drawColor)
                 2 -> drawFallingPetal(Offset(x, y), r, angle, drawColor)
+                4 -> drawButterfly(Offset(x, y), r * 1.15f, sin(elapsedSeconds * 1.6f + p.swayPhase) * 18f, elapsedSeconds * 7.5f + p.swayPhase, drawColor)
                 else -> {
                     drawCircle(color = drawColor.copy(alpha = drawColor.alpha * 0.35f), radius = r * 0.9f, center = Offset(x, y))
                     drawCircle(color = drawColor, radius = r * 0.42f, center = Offset(x, y))
@@ -457,6 +461,290 @@ private fun DrawScope.drawFallingPetal(
             close()
         }
         drawPath(path = path, color = color)
+    }
+}
+
+private fun DrawScope.drawButterfly(
+    center: Offset,
+    radius: Float,
+    tiltDeg: Float,
+    flutterPhase: Float,
+    color: Color
+) {
+    val wingFlap = 0.42f + 0.58f * kotlin.math.abs(cos(flutterPhase))
+    val wingColor = color
+    val innerGlow = Color(0xFFFEF08A).copy(alpha = (color.alpha * 0.85f).coerceIn(0f, 1f))
+    rotate(degrees = tiltDeg, pivot = center) {
+        val upperSpanX = radius * 0.78f * wingFlap
+        val upperOffsetY = -radius * 0.30f
+        val lowerSpanX = radius * 0.56f * wingFlap
+        val lowerOffsetY = radius * 0.32f
+
+        // Left & Right upper wings
+        drawCircle(color = wingColor, radius = radius * 0.48f * wingFlap.coerceAtLeast(0.55f), center = Offset(center.x - upperSpanX, center.y + upperOffsetY))
+        drawCircle(color = wingColor, radius = radius * 0.48f * wingFlap.coerceAtLeast(0.55f), center = Offset(center.x + upperSpanX, center.y + upperOffsetY))
+        // Left & Right lower wings
+        drawCircle(color = wingColor.copy(alpha = wingColor.alpha * 0.88f), radius = radius * 0.34f * wingFlap.coerceAtLeast(0.55f), center = Offset(center.x - lowerSpanX, center.y + lowerOffsetY))
+        drawCircle(color = wingColor.copy(alpha = wingColor.alpha * 0.88f), radius = radius * 0.34f * wingFlap.coerceAtLeast(0.55f), center = Offset(center.x + lowerSpanX, center.y + lowerOffsetY))
+        // Wing inner highlight dots
+        drawCircle(color = innerGlow, radius = radius * 0.16f, center = Offset(center.x - upperSpanX * 0.75f, center.y + upperOffsetY))
+        drawCircle(color = innerGlow, radius = radius * 0.16f, center = Offset(center.x + upperSpanX * 0.75f, center.y + upperOffsetY))
+        // Delicate center body
+        drawLine(
+            color = Color.White.copy(alpha = (color.alpha + 0.15f).coerceAtMost(1f)),
+            start = Offset(center.x, center.y - radius * 0.46f),
+            end = Offset(center.x, center.y + radius * 0.48f),
+            strokeWidth = (radius * 0.18f).coerceAtLeast(1.1f),
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/* ============================================================
+   SPLASH SCREEN POP-UP & SPIKING CHRISTMAS TREES + FIREWORKS
+   ============================================================ */
+
+private data class SplashTreeSpec(
+    val xFraction: Float,
+    val heightDp: Float,
+    val widthDp: Float,
+    val popDelaySec: Float,
+    val spikePeriodSec: Float,
+    val spikePhaseSec: Float,
+    val isHero: Boolean
+)
+
+@Composable
+fun SplashChristmasHorizonCanvas(
+    modifier: Modifier = Modifier
+) {
+    val treeSpecs = remember {
+        listOf(
+            // Small spiking trees along left flank
+            SplashTreeSpec(xFraction = 0.055f, heightDp = 48f, widthDp = 28f, popDelaySec = 0.05f, spikePeriodSec = 1.6f, spikePhaseSec = 0.0f, isHero = false),
+            SplashTreeSpec(xFraction = 0.115f, heightDp = 64f, widthDp = 36f, popDelaySec = 0.14f, spikePeriodSec = 1.8f, spikePhaseSec = 0.45f, isHero = false),
+            SplashTreeSpec(xFraction = 0.215f, heightDp = 52f, widthDp = 30f, popDelaySec = 0.22f, spikePeriodSec = 1.5f, spikePhaseSec = 0.9f, isHero = false),
+            // Left pop-up hero Christmas tree
+            SplashTreeSpec(xFraction = 0.155f, heightDp = 124f, widthDp = 74f, popDelaySec = 0.0f, spikePeriodSec = 2.1f, spikePhaseSec = 0.2f, isHero = true),
+            // Right pop-up hero Christmas tree
+            SplashTreeSpec(xFraction = 0.845f, heightDp = 136f, widthDp = 80f, popDelaySec = 0.08f, spikePeriodSec = 2.0f, spikePhaseSec = 0.7f, isHero = true),
+            // Small spiking trees along right flank
+            SplashTreeSpec(xFraction = 0.785f, heightDp = 54f, widthDp = 30f, popDelaySec = 0.20f, spikePeriodSec = 1.55f, spikePhaseSec = 0.3f, isHero = false),
+            SplashTreeSpec(xFraction = 0.885f, heightDp = 66f, widthDp = 36f, popDelaySec = 0.12f, spikePeriodSec = 1.75f, spikePhaseSec = 0.8f, isHero = false),
+            SplashTreeSpec(xFraction = 0.945f, heightDp = 48f, widthDp = 28f, popDelaySec = 0.26f, spikePeriodSec = 1.65f, spikePhaseSec = 1.1f, isHero = false)
+        )
+    }
+
+    val skyBursts = remember {
+        listOf(
+            FireworkBurstSeed(0.14f, 0.16f, 0.11f, 2.3f, 0.35f, Color(0xFFFDE047)),
+            FireworkBurstSeed(0.86f, 0.15f, 0.12f, 2.5f, 0.95f, Color(0xFFEF4444)),
+            FireworkBurstSeed(0.22f, 0.26f, 0.085f, 2.7f, 1.55f, Color(0xFF38BDF8)),
+            FireworkBurstSeed(0.78f, 0.25f, 0.09f, 2.4f, 1.95f, Color(0xFF4ADE80))
+        )
+    }
+
+    var elapsedSeconds by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(Unit) {
+        var startNanos = -1L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (startNanos < 0L) startNanos = frameNanos
+                elapsedSeconds = ((frameNanos - startNanos) / 1_000_000_000.0).toFloat()
+            }
+        }
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        val baseY = h * 0.965f
+
+        // 1. Firework rockets & bursts in upper left/right sky corners (never overlapping center content)
+        skyBursts.forEach { fw ->
+            val cycle = ((elapsedSeconds + fw.phaseSec) % fw.periodSec) / fw.periodSec
+            val targetX = fw.cxFraction * w
+            val targetY = fw.cyFraction * h
+            val launchStartY = h * 0.78f
+
+            if (cycle < 0.28f) {
+                // Rising fire streak striking upward
+                val rise = (cycle / 0.28f).coerceIn(0f, 1f)
+                val easedRise = 1f - (1f - rise) * (1f - rise)
+                val ry = launchStartY + (targetY - launchStartY) * easedRise
+                val tailY = (ry + 28f.dp.toPx()).coerceAtMost(launchStartY)
+                drawLine(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFFEF08A), fw.color.copy(alpha = 0.75f), Color.Transparent),
+                        startY = ry,
+                        endY = tailY
+                    ),
+                    start = Offset(targetX, ry),
+                    end = Offset(targetX, tailY),
+                    strokeWidth = 2.4f.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 2.6f.dp.toPx(),
+                    center = Offset(targetX, ry)
+                )
+            } else {
+                // Bursting fire chrysanthemum
+                val burstProgress = ((cycle - 0.28f) / 0.72f).coerceIn(0f, 1f)
+                val eased = 1f - (1f - burstProgress) * (1f - burstProgress)
+                val fade = (1f - burstProgress).coerceIn(0f, 1f)
+                val maxR = minOf(w, h) * fw.radiusFraction
+
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(fw.color.copy(alpha = 0.30f * fade), Color.Transparent),
+                        center = Offset(targetX, targetY),
+                        radius = (maxR * eased * 1.25f).coerceAtLeast(1f)
+                    ),
+                    radius = (maxR * eased * 1.25f).coerceAtLeast(1f),
+                    center = Offset(targetX, targetY)
+                )
+
+                val rays = 16
+                for (ring in 1..2) {
+                    val rDist = maxR * eased * (ring / 2f)
+                    for (k in 0 until rays) {
+                        val a = (k * 2.0 * PI / rays + ring * 0.2).toFloat()
+                        val sx = targetX + cos(a) * rDist
+                        val sy = targetY + sin(a) * rDist + eased * eased * 6f.dp.toPx()
+                        val dotColor = if (ring == 1 && k % 2 == 0) Color(0xFFFEF08A) else fw.color
+                        drawCircle(
+                            color = dotColor.copy(alpha = 0.90f * fade),
+                            radius = (if (ring == 1) 2.2f else 1.5f).dp.toPx(),
+                            center = Offset(sx, sy)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Pop-up hero Christmas trees & spiking small trees with rising fire sparks
+        treeSpecs.forEachIndexed { idx, spec ->
+            val rawPop = ((elapsedSeconds - spec.popDelaySec) / 0.55f).coerceIn(0f, 1f)
+            if (rawPop <= 0f) return@forEachIndexed
+
+            // Springy pop-up overshoot
+            val popScale = if (rawPop < 1f) {
+                val inv = 1f - rawPop
+                1f + kotlin.math.sin(rawPop * PI.toFloat() * 1.4f) * 0.16f * inv - inv * inv * inv
+            } else {
+                1f
+            }.coerceAtLeast(0.05f)
+
+            val spikeRaw = 0.5f + 0.5f * sin(elapsedSeconds * (2f * PI.toFloat() / spec.spikePeriodSec) + spec.spikePhaseSec)
+            val spikeBoost = spikeRaw * spikeRaw * spikeRaw // sharp energetic upward spike
+            val treeH = (spec.heightDp.dp.toPx() * popScale * (1f + (if (spec.isHero) 0.08f else 0.24f) * spikeBoost))
+                .coerceAtMost(h * 0.28f)
+            val treeW = spec.widthDp.dp.toPx() * popScale
+            val cx = spec.xFraction * w
+            val tipY = baseY - treeH
+
+            // Soft emerald glow behind each tree
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF10B981).copy(alpha = if (spec.isHero) 0.28f else 0.20f), Color.Transparent),
+                    center = Offset(cx, baseY - treeH * 0.45f),
+                    radius = (treeW * 1.05f).coerceAtLeast(6f)
+                ),
+                radius = (treeW * 1.05f).coerceAtLeast(6f),
+                center = Offset(cx, baseY - treeH * 0.45f)
+            )
+
+            // 4-tier stylized evergreen triangle silhouette + glowing edge
+            val tiers = if (spec.isHero) 5 else 3
+            for (t in 0 until tiers) {
+                val topFrac = t.toFloat() / tiers.toFloat()
+                val botFrac = (t + 1.15f).coerceAtMost(tiers.toFloat()) / tiers.toFloat()
+                val yTop = tipY + treeH * topFrac * 0.88f
+                val yBot = tipY + treeH * botFrac * 0.94f
+                val halfW = (treeW * 0.5f) * (0.26f + 0.74f * (t + 1).toFloat() / tiers.toFloat())
+                val path = Path().apply {
+                    moveTo(cx, yTop)
+                    lineTo(cx + halfW, yBot)
+                    lineTo(cx - halfW, yBot)
+                    close()
+                }
+                val tierColor = if (t % 2 == 0) Color(0xFF15803D) else Color(0xFF16A34A)
+                drawPath(path = path, color = tierColor.copy(alpha = 0.92f))
+                drawPath(
+                    path = path,
+                    color = Color(0xFF86EFAC).copy(alpha = 0.55f + 0.35f * spikeBoost),
+                    style = Stroke(width = 1.1f.dp.toPx())
+                )
+            }
+
+            // Ornaments on hero & small trees
+            val ornCount = if (spec.isHero) 9 else 4
+            val ornColors = listOf(Color(0xFFEF4444), Color(0xFFFACC15), Color(0xFF38BDF8), Color(0xFFF43F5E))
+            for (o in 0 until ornCount) {
+                val oFrac = (o + 1).toFloat() / (ornCount + 1).toFloat()
+                val oy = tipY + treeH * oFrac * 0.90f
+                val ox = cx + sin((o * 2.4f + idx).toDouble()).toFloat() * (treeW * 0.34f * oFrac)
+                val pulse = 0.75f + 0.35f * sin(elapsedSeconds * 5f + o + idx)
+                drawCircle(
+                    color = ornColors[(o + idx) % ornColors.size],
+                    radius = (if (spec.isHero) 2.3f else 1.5f).dp.toPx() * pulse,
+                    center = Offset(ox, oy)
+                )
+            }
+
+            // Upward Light Spike & Fire Sparks shooting from tree tip!
+            val spikeBeamLen = (if (spec.isHero) 36f else 24f).dp.toPx() * (0.35f + 0.95f * spikeBoost)
+            drawLine(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color(0xFFFDE047).copy(alpha = 0.85f), Color.White),
+                    startY = tipY - spikeBeamLen,
+                    endY = tipY
+                ),
+                start = Offset(cx, tipY - spikeBeamLen),
+                end = Offset(cx, tipY),
+                strokeWidth = (if (spec.isHero) 2.2f else 1.5f).dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            // Radiant tip star
+            val starR = (if (spec.isHero) 4.6f else 2.8f).dp.toPx() * (0.85f + 0.35f * spikeBoost)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White, Color(0xFFFDE047).copy(alpha = 0.85f), Color.Transparent),
+                    center = Offset(cx, tipY),
+                    radius = starR * 2.6f
+                ),
+                radius = starR * 2.6f,
+                center = Offset(cx, tipY)
+            )
+            drawCircle(color = Color.White, radius = starR * 0.55f, center = Offset(cx, tipY))
+
+            // Striking upward fire embers from the star tip
+            val sparkCount = if (spec.isHero) 7 else 4
+            for (f in 0 until sparkCount) {
+                val fCycle = ((elapsedSeconds * 1.15f + f * 0.23f + idx * 0.17f) % 1f)
+                val risePx = fCycle * (if (spec.isHero) 86f else 54f).dp.toPx()
+                val spreadX = sin((f * 3.1f + idx * 1.7f + elapsedSeconds * 2.5f).toDouble()).toFloat() * 14f.dp.toPx() * fCycle
+                val fx = cx + spreadX
+                val fy = tipY - risePx
+                val fAlpha = (1f - fCycle).coerceIn(0f, 1f)
+                val fireColor = when (f % 3) {
+                    0 -> Color(0xFFFDE047)
+                    1 -> Color(0xFFFB923C)
+                    else -> Color(0xFFEF4444)
+                }
+                drawCircle(
+                    color = fireColor.copy(alpha = 0.90f * fAlpha),
+                    radius = ((if (spec.isHero) 2.2f else 1.5f) * (1f - fCycle * 0.45f)).dp.toPx(),
+                    center = Offset(fx, fy)
+                )
+            }
+        }
     }
 }
 
