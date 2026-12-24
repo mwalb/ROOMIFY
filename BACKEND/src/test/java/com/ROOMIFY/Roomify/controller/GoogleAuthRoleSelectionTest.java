@@ -192,4 +192,22 @@ public class GoogleAuthRoleSelectionTest {
         assertTrue(aliasJson.path("success").asBoolean(false));
         assertEquals("furniture_seller", aliasJson.path("user").path("role").asText().toLowerCase());
     }
+
+    @Test
+    @DisplayName("Database users_role_check constraint accepts every UserRole value including FURNITURE_SELLER")
+    void testUsersRoleCheckConstraintAcceptsAllRoles() {
+        for (UserRole role : UserRole.values()) {
+            User u = new User();
+            u.setName("Role Check " + role.name());
+            u.setEmail("rolecheck." + role.name().toLowerCase() + "@roomify.tz");
+            u.setPassword(passwordEncoder.encode("Secret123!"));
+            u.setRole(role);
+            u.setStatus("ACTIVE");
+            u.setEmailVerified(true);
+
+            User saved = userRepository.saveAndFlush(u);
+            assertNotNull(saved.getId(), "Expected role " + role + " to persist under users_role_check");
+            assertEquals(role, saved.getRole());
+        }
+    }
 }

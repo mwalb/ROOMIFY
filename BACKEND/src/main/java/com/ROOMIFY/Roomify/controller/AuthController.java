@@ -19,6 +19,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -101,7 +103,7 @@ public class AuthController {
         } catch (Throwable e) {
             log.error("Google login failed: {}: {}", e.getClass().getSimpleName(), e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
-                    Map.of("success", false, "message", "Google login error: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()))
+                    Map.of("success", false, "message", sanitizeAuthError(e, "Google login failed. Please try again."))
             );
         }
     }
@@ -200,10 +202,46 @@ public class AuthController {
             return ResponseEntity.ok(buildGoogleAuthResponse(savedUser, jwt, "Google registration successful"));
         } catch (Throwable e) {
             log.error("Google registration failed: {}: {}", e.getClass().getSimpleName(), e.getMessage(), e);
+            if (isUniqueEmailViolation(e)) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                        Map.of("success", false, "message", "Email already registered. Please login instead.")
+                );
+            }
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
-                    Map.of("success", false, "message", "Google registration error: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()))
+                    Map.of("success", false, "message", sanitizeAuthError(e, "Could not complete Google registration. Please verify your details and try again."))
             );
         }
+    }
+
+    private boolean isUniqueEmailViolation(Throwable e) {
+        Throwable cur = e;
+        while (cur != null) {
+            String msg = cur.getMessage() != null ? cur.getMessage().toLowerCase(Locale.ROOT) : "";
+            if (msg.contains("users_email_key") || (msg.contains("unique") && msg.contains("email")) || msg.contains("duplicate key")) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
+    }
+
+    private String sanitizeAuthError(Throwable e, String fallback) {
+        if (isUniqueEmailViolation(e)) {
+            return "Email already registered. Please login instead.";
+        }
+        Throwable cur = e;
+        while (cur != null) {
+            String msg = cur.getMessage() != null ? cur.getMessage().toLowerCase(Locale.ROOT) : "";
+            if (msg.contains("users_role_check")) {
+                return "Unable to register this role right now. Please contact support or try again shortly.";
+            }
+            if (cur instanceof DataIntegrityViolationException || cur instanceof DataAccessException
+                    || msg.contains("could not execute statement") || msg.contains("sql [") || msg.contains("failing row contains")) {
+                return fallback;
+            }
+            cur = cur.getCause();
+        }
+        return (e.getMessage() != null && !e.getMessage().isBlank()) ? e.getMessage() : fallback;
     }
 
     private boolean hasRequiredGoogleRegistrationDetails(GoogleRegisterRequest request, UserRole role) {
@@ -476,9 +514,10 @@ public class AuthController {
 
         } catch (Exception e) {
             log.error("Registration failed: {}", e.getMessage(), e);
+            HttpStatus status = isUniqueEmailViolation(e) ? HttpStatus.CONFLICT : HttpStatus.INTERNAL_SERVER_ERROR;
             return ResponseEntity
-                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new AuthResponse(false, null, null, "Registration failed: " + e.getMessage()));
+                    .status(status)
+                    .body(new AuthResponse(false, null, null, sanitizeAuthError(e, "Registration failed. Please check your details and try again.")));
         }
     }
 
