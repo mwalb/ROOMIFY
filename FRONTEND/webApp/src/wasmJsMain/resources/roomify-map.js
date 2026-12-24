@@ -1429,22 +1429,29 @@
             .roomify-popup-container-wrapper {
                 cursor: default;
                 pointer-events: auto;
+                padding-bottom: 18px;
             }
 
             .roomify-popup-container-wrapper * {
                 pointer-events: auto;
             }
 
+            @keyframes roomifyPopupPopIn {
+                0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+                100% { opacity: 1; transform: translateY(0) scale(1); }
+            }
+
             .roomify-popup {
                 font-family: system-ui, -apple-system, sans-serif;
-                padding: 16px;
-                width: 320px;
+                padding: 14px;
+                width: 332px;
                 max-width: 360px;
                 background: #FFFFFF;
                 border-radius: 18px;
-                box-shadow: 0 10px 25px rgba(0,0,0,0.20);
+                box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
                 border: 1px solid #E2E8F0;
                 color: #0F172A;
+                animation: roomifyPopupPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
             }
 
             .roomify-popup-header {
@@ -1783,9 +1790,9 @@
                 flex: 0 0 auto;
                 padding: 5px 10px;
                 border-radius: 9px;
-                background: rgba(255,255,255,0.15);
-                border: 1px solid rgba(255,255,255,0.25);
-                color: #ffffff;
+                background: #EEF2FF;
+                border: 1px solid #C7D2FE;
+                color: #1E293B;
                 font-family: Arial, sans-serif;
                 font-size: 11px;
                 font-weight: 700;
@@ -1794,13 +1801,202 @@
             }
 
             .roomify-unit-chip:hover {
-                background: rgba(255,255,255,0.3);
+                background: #DBEAFE;
                 transform: translateY(-1px);
             }
 
             .roomify-unit-chip.occupied {
-                background: rgba(198,40,40,0.3);
-                border-color: rgba(198,40,40,0.5);
+                background: #FEE2E2;
+                border-color: #FCA5A5;
+                color: #991B1B;
+            }
+
+            @keyframes roomifyRoomBadgeSlideIn {
+                0% { opacity: 0; transform: translateY(6px); }
+                100% { opacity: 1; transform: translateY(0); }
+            }
+
+            .roomify-bulk-rooms-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-top: 8px;
+                margin-bottom: 6px;
+            }
+
+            .roomify-bulk-scroll-hint {
+                font-size: 10px;
+                font-weight: 700;
+                color: #2563EB;
+                background: #EFF6FF;
+                border: 1px solid #BFDBFE;
+                padding: 2px 7px;
+                border-radius: 999px;
+            }
+
+            .roomify-bulk-rooms-scroll {
+                display: flex;
+                flex-direction: column;
+                gap: 7px;
+                max-height: 215px;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                padding: 2px 4px 4px 0;
+                scrollbar-width: thin;
+                scrollbar-color: #94A3B8 #F1F5F9;
+            }
+
+            .roomify-bulk-rooms-scroll::-webkit-scrollbar {
+                width: 6px;
+            }
+
+            .roomify-bulk-rooms-scroll::-webkit-scrollbar-track {
+                background: #F1F5F9;
+                border-radius: 999px;
+            }
+
+            .roomify-bulk-rooms-scroll::-webkit-scrollbar-thumb {
+                background: #94A3B8;
+                border-radius: 999px;
+            }
+
+            .roomify-bulk-rooms-scroll::-webkit-scrollbar-thumb:hover {
+                background: #64748B;
+            }
+
+            .roomify-bulk-room-badge {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+                width: 100%;
+                padding: 8px 10px;
+                border-radius: 12px;
+                background: linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%);
+                border: 1px solid #CBD5E1;
+                text-align: left;
+                cursor: pointer;
+                transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+                animation: roomifyRoomBadgeSlideIn 0.25s ease backwards;
+                box-sizing: border-box;
+            }
+
+            .roomify-bulk-room-badge:hover {
+                transform: translateX(3px);
+                border-color: #2563EB;
+                background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
+                box-shadow: 0 4px 12px rgba(37, 99, 235, 0.16);
+            }
+
+            .roomify-bulk-room-badge.is-occupied {
+                background: #FEF2F2;
+                border-color: #FECACA;
+            }
+
+            .roomify-bulk-room-badge.is-occupied:hover {
+                border-color: #DC2626;
+                background: #FEE2E2;
+            }
+
+            .roomify-bulk-room-badge.is-pending {
+                background: #FFFBEB;
+                border-color: #FDE68A;
+            }
+
+            .roomify-bulk-room-thumb {
+                width: 40px;
+                height: 40px;
+                border-radius: 9px;
+                object-fit: cover;
+                flex-shrink: 0;
+                background: #E2E8F0;
+                border: 1px solid rgba(15, 23, 42, 0.08);
+            }
+
+            .roomify-bulk-room-thumb-fallback {
+                width: 40px;
+                height: 40px;
+                border-radius: 9px;
+                flex-shrink: 0;
+                background: linear-gradient(135deg, #1E3A8A, #2563EB);
+                color: #FFFFFF;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 16px;
+            }
+
+            .roomify-bulk-room-info {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .roomify-bulk-room-title {
+                font-size: 12.5px;
+                font-weight: 800;
+                color: #0F172A;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .roomify-bulk-room-meta {
+                font-size: 10.5px;
+                font-weight: 600;
+                color: #64748B;
+                margin-top: 2px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .roomify-bulk-room-right {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-end;
+                gap: 3px;
+                flex-shrink: 0;
+            }
+
+            .roomify-bulk-room-price {
+                font-size: 12px;
+                font-weight: 900;
+                color: #142170;
+            }
+
+            .roomify-bulk-room-status {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 2px 6px;
+                border-radius: 999px;
+                font-size: 9.5px;
+                font-weight: 800;
+            }
+
+            .roomify-bulk-room-status.is-avail {
+                background: #DCFCE7;
+                color: #15803D;
+            }
+
+            .roomify-bulk-room-status.is-pend {
+                background: #FEF9C3;
+                color: #A16207;
+            }
+
+            .roomify-bulk-room-status.is-rented {
+                background: #FEE2E2;
+                color: #991B1B;
+            }
+
+            .roomify-bulk-room-dot {
+                width: 5px;
+                height: 5px;
+                border-radius: 50%;
+                background: currentColor;
+            }
+
+            .roomify-bulk-room-status.is-avail .roomify-bulk-room-dot {
+                animation: roomifyBldDotBreathe 1.4s infinite ease-in-out;
             }
 
 
@@ -4509,14 +4705,17 @@
                 building.totalRooms,
                 building.availableRooms,
                 selected,
+                false,
                 building.rooms.some(r => window.roomifyViewedRoomIds.has(Number(r.id))),
                 building.rooms.some(r => window.roomifySavedRoomIds.has(Number(r.id)))
             ),
-            optimized: true,
-            animation: google.maps.Animation.DROP
+            optimized: false,
+            animation: google.maps.Animation.DROP,
+            zIndex: selected ? 999 : 250
         });
 
         marker.addListener("mouseover", function () {
+            cancelHoverPopupHide();
             var entry = window.roomifyMarkers.find(m => m.marker === marker);
             if (entry) entry.hovered = true;
             refreshMarkerIcons();
@@ -4528,9 +4727,11 @@
             var entry = window.roomifyMarkers.find(m => m.marker === marker);
             if (entry) entry.hovered = false;
             refreshMarkerIcons();
+            scheduleHoverPopupHide();
         });
 
         marker.addListener("click", function () {
+            cancelHoverPopupHide();
             var primaryRoom = building.rooms.find(r => String(r.status || "").toUpperCase() === "AVAILABLE") || building.rooms[0];
             if (primaryRoom) {
                 window.roomifySelectedRoomId = String(primaryRoom.id);
@@ -4553,6 +4754,7 @@
     }
 
     function showBuildingInfo(marker, building) {
+        cancelHoverPopupHide();
         if (!window.roomifyInfoOverlay) {
             createRoomInfoOverlay();
         }
@@ -4566,22 +4768,23 @@
 
         window.roomifyInfoOverlay.setPosition(position);
         window.roomifyInfoOverlay.show();
-
-        var overlayDiv = window.roomifyInfoOverlay.div;
-        if (overlayDiv) {
-            overlayDiv.onmouseleave = null;
-            overlayDiv.onmouseleave = function () {
-                if (!window.roomifyPopupPinned) {
-                    window.roomifyInfoOverlay.hide();
-                }
-            };
-        }
     }
 
     function buildBuildingPopupContent(building) {
         var title = escapeHtml(building.title || "Multi-Unit Building");
         var address = escapeHtml(formatLocationDisplayJs(building.address, building.rooms ? building.rooms[0] : null));
-        var total = building.totalRooms;
+        var roomsList = Array.isArray(building.rooms) ? building.rooms.slice() : [];
+        roomsList.sort(function(a, b) {
+            var aAvail = String(a.status || "AVAILABLE").toUpperCase() === "AVAILABLE" ? 0 : 1;
+            var bAvail = String(b.status || "AVAILABLE").toUpperCase() === "AVAILABLE" ? 0 : 1;
+            if (aAvail !== bAvail) return aAvail - bAvail;
+            var aFloor = Number(a.floorNumber || 0);
+            var bFloor = Number(b.floorNumber || 0);
+            if (aFloor !== bFloor) return aFloor - bFloor;
+            return String(a.unitNumber || a.id || "").localeCompare(String(b.unitNumber || b.id || ""));
+        });
+
+        var total = building.totalRooms || roomsList.length;
         var available = building.availableRooms;
 
         var priceRangeText = "";
@@ -4595,19 +4798,69 @@
             priceRangeText = "Price on request";
         }
 
-        var chipsHtml = '<div class="roomify-units-chips">';
-        building.rooms.forEach(function(unit) {
-            var unitLabel = unit.unitNumber ? ("Unit " + unit.unitNumber) : ("Room " + unit.id);
-            var isAvail = String(unit.status || "AVAILABLE").toUpperCase() === "AVAILABLE";
-            var chipClass = isAvail ? "roomify-unit-chip" : "roomify-unit-chip occupied";
-            var chipPrice = formatCompactPrice(unit.price);
-            chipsHtml += '<button class="' + chipClass + '" onclick="event.stopPropagation(); window.roomifyOnViewDetailsClick(\'' + escapeHtml(unit.id) + '\', event);">' +
-                escapeHtml(unitLabel) + ' • ' + escapeHtml(chipPrice) +
+        var roomsBadgeHtml = '<div class="roomify-bulk-rooms-scroll">';
+        roomsList.forEach(function(unit, idx) {
+            var unitLabel = unit.unitNumber && String(unit.unitNumber).trim().length > 0
+                ? ("Unit " + String(unit.unitNumber).trim())
+                : (unit.title && String(unit.title).trim().length > 0 ? String(unit.title).trim() : ("Room #" + unit.id));
+            var statusUpper = String(unit.status || "AVAILABLE").toUpperCase();
+            var isAvail = statusUpper === "AVAILABLE";
+            var isPending = statusUpper === "PENDING" || statusUpper === "PROCESSED" || statusUpper === "PROCESSING";
+            var badgeModifier = isAvail ? "" : (isPending ? " is-pending" : " is-occupied");
+            var statusClass = isAvail ? "is-avail" : (isPending ? "is-pend" : "is-rented");
+            var statusLabel = isAvail ? "Available" : (isPending ? "Pending" : "Rented");
+
+            var metaParts = [];
+            if (unit.floorNumber !== undefined && unit.floorNumber !== null && Number(unit.floorNumber) > 0) {
+                metaParts.push("Floor " + unit.floorNumber);
+            }
+            if (Number(unit.roomsCount) > 0) {
+                metaParts.push(Number(unit.roomsCount) + (Number(unit.roomsCount) === 1 ? " Bed" : " Beds"));
+            }
+            if (Number(unit.bathroomsCount) > 0) {
+                metaParts.push(Number(unit.bathroomsCount) + " Bath");
+            }
+            if (metaParts.length === 0) {
+                metaParts.push(unit.propertyType ? String(unit.propertyType) : "Single Unit");
+            }
+
+            var thumbUrl = "";
+            if (Array.isArray(unit.fullImageUrls) && unit.fullImageUrls.length > 0 && unit.fullImageUrls[0]) {
+                thumbUrl = resolveMediaUrl(unit.fullImageUrls[0]);
+            } else if (Array.isArray(unit.images) && unit.images.length > 0 && unit.images[0]) {
+                thumbUrl = resolveMediaUrl(unit.images[0]);
+            } else if (unit.image) {
+                thumbUrl = resolveMediaUrl(unit.image);
+            }
+
+            var thumbHtml = thumbUrl
+                ? '<img src="' + escapeHtml(thumbUrl) + '" class="roomify-bulk-room-thumb" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';" />' +
+                  '<div class="roomify-bulk-room-thumb-fallback" style="display:none;">🏠</div>'
+                : '<div class="roomify-bulk-room-thumb-fallback">🏠</div>';
+
+            var unitPrice = Number(unit.price) > 0 ? (formatCompactPrice(unit.price) + "/mo") : "On request";
+            var animDelay = Math.min(idx * 30, 240);
+
+            roomsBadgeHtml +=
+                '<button type="button" class="roomify-bulk-room-badge' + badgeModifier + '" style="animation-delay:' + animDelay + 'ms;" onclick="event.stopPropagation(); window.roomifyOnViewDetailsClick(\'' + escapeHtml(unit.id) + '\', event);">' +
+                    thumbHtml +
+                    '<div class="roomify-bulk-room-info">' +
+                        '<div class="roomify-bulk-room-title">' + escapeHtml(unitLabel) + '</div>' +
+                        '<div class="roomify-bulk-room-meta">' + escapeHtml(metaParts.join(" • ")) + '</div>' +
+                    '</div>' +
+                    '<div class="roomify-bulk-room-right">' +
+                        '<div class="roomify-bulk-room-price">' + escapeHtml(unitPrice) + '</div>' +
+                        '<span class="roomify-bulk-room-status ' + statusClass + '">' +
+                            '<span class="roomify-bulk-room-dot"></span>' +
+                            escapeHtml(statusLabel) +
+                        '</span>' +
+                    '</div>' +
                 '</button>';
         });
-        chipsHtml += '</div>';
+        roomsBadgeHtml += '</div>';
 
-        var primaryRoomId = escapeHtml(building.rooms[0]?.id || "");
+        var primaryRoom = roomsList.find(function(r) { return String(r.status || "").toUpperCase() === "AVAILABLE"; }) || roomsList[0];
+        var primaryRoomId = escapeHtml(primaryRoom ? primaryRoom.id : "");
 
         return (
             '<div class="roomify-popup-container-wrapper" onclick="event.stopPropagation();" onmousedown="event.stopPropagation();" onmouseup="event.stopPropagation();">' +
@@ -4620,15 +4873,15 @@
                     '🏢' +
                 '</div>' +
                 '<div class="roomify-bld-badge-content">' +
-                    '<div class="roomify-bld-badge-label">RESIDENTIAL COMPLEX • MULTI-UNIT</div>' +
+                    '<div class="roomify-bld-badge-label">BULK HOUSE • MULTI-UNIT</div>' +
                     '<div class="roomify-bld-badge-stats">' +
                         '<span class="roomify-bld-avail-pill ' + (available > 0 ? 'is-available' : 'is-full') + '">' +
                             '<span class="roomify-bld-live-dot"></span>' +
-                            available + ' / ' + total + ' Units Available' +
+                            available + ' / ' + total + ' Rooms Available' +
                         '</span>' +
                     '</div>' +
                 '</div>' +
-                '<div class="roomify-bld-accent-tag">★ COMPLEX</div>' +
+                '<div class="roomify-bld-accent-tag">★ ' + total + '</div>' +
             '</div>' +
             '<div class="roomify-popup-title" title="' + title + '">' + title + '</div>' +
             '</div>' +
@@ -4644,17 +4897,20 @@
             '<div class="roomify-popup-price-label">RENT RANGE</div>' +
             '<div class="roomify-popup-price">' + priceRangeText + '</div>' +
             '</div>' +
-            '<div class="roomify-popup-status">' +
-            '<span class="roomify-popup-status-dot" style="background:' + (available > 0 ? '#4CAF50' : '#C62828') + ';"></span>' +
+            '<div class="roomify-popup-status" style="background:' + (available > 0 ? '#DCFCE7' : '#FEE2E2') + ';color:' + (available > 0 ? '#15803D' : '#991B1B') + ';">' +
+            '<span class="roomify-popup-status-dot" style="background:' + (available > 0 ? '#16A34A' : '#DC2626') + ';"></span>' +
             available + ' / ' + total + ' Available' +
             '</div>' +
             '</div>' +
 
-            '<div class="roomify-popup-price-label" style="margin-top:6px;">SELECTABLE UNITS</div>' +
-            chipsHtml +
+            '<div class="roomify-bulk-rooms-header">' +
+            '<div class="roomify-popup-price-label" style="margin:0;">ALL ROOMS (' + total + ')</div>' +
+            (total > 3 ? '<span class="roomify-bulk-scroll-hint">Scroll ↕</span>' : '') +
+            '</div>' +
+            roomsBadgeHtml +
 
             '<button class="roomify-popup-button" style="cursor:pointer;margin-top:10px;" onclick="window.roomifyOnViewDetailsClick(\'' + primaryRoomId + '\', event);">' +
-            'View Units & Details' +
+            'View Building & All Units' +
             '</button>' +
 
             '</div>' +
@@ -5131,55 +5387,121 @@
      * ============================================================
      */
 
-    function createPriceIcon(
-        price,
-        status,
-        selected,
-        isComplex,
-        isViewed,
-        isSaved
-    ) {
-        var text = formatCompactPrice(price);
+    function buildCompactAnimatedTeardropPin(opts) {
+        var isBulk = !!opts.isBulk;
+        var selected = !!opts.selected;
+        var hovered = !!opts.hovered;
+        var primaryColor = opts.primaryColor || "#16A34A";
+        var secondaryColor = opts.secondaryColor || "#22C55E";
+        var pulseColor = opts.pulseColor || primaryColor;
+        var alpha = opts.alpha !== undefined ? opts.alpha : 1.0;
+        var animatePulse = opts.animatePulse !== false;
+        var countBadge = opts.countBadge || "";
+        var uid = "rmp_" + (isBulk ? "b" : "s") + "_" + String(primaryColor).replace("#", "") + (selected ? "1" : "0") + (hovered ? "1" : "0");
 
-        var color = selected ? ROOMIFY_SELECTED_ORANGE : (isSaved ? ROOMIFY_SAVED_PINK : statusColor(status));
+        var baseW = isBulk ? 44 : 40;
+        var baseH = isBulk ? 52 : 48;
+        var scale = selected ? 1.28 : (hovered ? 1.18 : 1.0);
+        var width = Math.round(baseW * scale);
+        var height = Math.round(baseH * scale);
 
-        var alpha = selected ? 1.0 : statusAlpha(status);
+        // Teardrop geometry in 48x56 viewBox (centered at x=24, circle head cy=22)
+        var auraSvg = animatePulse
+            ? '<circle cx="24" cy="22" r="14" fill="none" stroke="' + pulseColor + '" stroke-width="2.2" opacity="0.55">' +
+                '<animate attributeName="r" values="13;22;13" dur="' + (selected || hovered ? '1.35s' : '2.3s') + '" repeatCount="indefinite"/>' +
+                '<animate attributeName="opacity" values="0.65;0;0.65" dur="' + (selected || hovered ? '1.35s' : '2.3s') + '" repeatCount="indefinite"/>' +
+              '</circle>'
+            : '';
 
-        // Growth effect for selected marker
-        var scale = selected ? 1.35 : 1.0;
-        var width = 120 * scale;
-        var height = 55 * scale;
+        var innerIconSvg = isBulk
+            ? '<g transform="translate(16.5, 14.5)">' +
+                '<path d="M2 14V2.5A1.5 1.5 0 0 1 3.5 1h8A1.5 1.5 0 0 1 13 2.5V14h1.5v1.5H.5V14H2zm2.5-10.5v2h2v-2h-2zm4 0v2h2v-2h-2zm-4 3.5v2h2V7h-2zm4 0v2h2V7h-2zm-4 3.5v3.5h2v-3.5h-2zm4 0v3.5h2v-3.5h-2z" fill="#FFFFFF"/>' +
+              '</g>'
+            : '<g transform="translate(16, 14.5)">' +
+                '<path d="M8 1L1 7h2v7.5A1.5 1.5 0 0 0 4.5 16h7A1.5 1.5 0 0 0 13 14.5V7h2L8 1zm-1.5 13v-4h3v4h-3z" fill="#FFFFFF"/>' +
+              '</g>';
 
-        var vectorIconSvg = isComplex
-            ? '<g transform="translate(19, 15)"><path d="M2 18V3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15H2zm3-13h3v2.5H5V5zm0 4h3v2.5H5V9zm0 4h3v2.5H5V13zm5-8h3v2.5h-3V5zm0 4h3v2.5h-3V9zm0 4h3v2.5h-3V13z" fill="#FFFFFF"/></g>'
-            : '<g transform="translate(19, 15.5)"><path d="M9 1.5L1 8h2.5v8.5a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8H17L9 1.5zM7 15.5v-4h4v4H7z" fill="#FFFFFF"/></g>';
+        var countBadgeSvg = countBadge
+            ? '<g transform="translate(35, 9)">' +
+                '<circle cx="0" cy="0" r="8.2" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.8">' +
+                  '<animateTransform attributeName="transform" type="scale" values="1;1.12;1" dur="1.8s" repeatCount="indefinite"/>' +
+                '</circle>' +
+                '<text x="0" y="3.2" text-anchor="middle" font-family="Arial,sans-serif" font-size="8.8" font-weight="900" fill="#FFFFFF">' + escapeHtml(countBadge) + '</text>' +
+              '</g>'
+            : '';
 
         var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" ' +
-            'width="' + width + '" height="' + height + '" ' +
-            'viewBox="0 0 120 55">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 48 56">' +
             '<defs>' +
-            '<filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">' +
-                '<feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-opacity="0.35"/>' +
-            '</filter>' +
+                '<linearGradient id="g_' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
+                    '<stop offset="0%" stop-color="' + primaryColor + '"/>' +
+                    '<stop offset="100%" stop-color="' + secondaryColor + '"/>' +
+                '</linearGradient>' +
+                '<clipPath id="c_' + uid + '">' +
+                    '<circle cx="24" cy="22" r="11.8"/>' +
+                '</clipPath>' +
+                '<filter id="sh_' + uid + '" x="-35%" y="-35%" width="170%" height="170%">' +
+                    '<feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0F172A" flood-opacity="0.32"/>' +
+                '</filter>' +
             '</defs>' +
-            '<g filter="url(#shadow)" opacity="' + alpha + '">' +
-                '<rect x="5" y="5" rx="18" ry="18" width="110" height="38" fill="' + color + '"/>' +
-                '<path d="M53 43 L60 52 L67 43" fill="' + color + '"/>' +
-                // Subtle background circle for the icon to make it pop
-                '<circle cx="28" cy="24" r="14" fill="rgba(255,255,255,0.18)"/>' +
-                vectorIconSvg +
-                '<text x="72" y="30" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="900" fill="#ffffff">' +
-                    escapeHtml(text) +
-                '</text>' +
+            '<g opacity="' + alpha + '">' +
+                auraSvg +
+                '<path d="M24 5C14.61 5 7 12.61 7 22c0 10.9 14.3 25.4 16.15 27.25a1.2 1.2 0 0 0 1.7 0C26.7 47.4 41 32.9 41 22 41 12.61 33.39 5 24 5z" fill="#FFFFFF" filter="url(#sh_' + uid + ')"/>' +
+                '<circle cx="24" cy="22" r="12.2" fill="url(#g_' + uid + ')"/>' +
+                '<g clip-path="url(#c_' + uid + ')">' +
+                    '<rect x="-14" y="8" width="9" height="30" fill="rgba(255,255,255,0.28)" transform="rotate(24 24 22)">' +
+                        '<animateTransform attributeName="transform" type="translate" values="-10 0; 44 0; 44 0" keyTimes="0;0.45;1" dur="3.2s" repeatCount="indefinite"/>' +
+                    '</rect>' +
+                '</g>' +
+                innerIconSvg +
+                countBadgeSvg +
             '</g>' +
             '</svg>';
 
         return {
             url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
             scaledSize: new google.maps.Size(width, height),
-            anchor: new google.maps.Point(width / 2, height - 2)
+            anchor: new google.maps.Point(width / 2, height - 4)
         };
+    }
+
+    function createPriceIcon(
+        price,
+        status,
+        selected,
+        isComplex,
+        isViewed,
+        isSaved,
+        hovered
+    ) {
+        var normalized = String(status || "AVAILABLE").toUpperCase();
+        var primary = statusColor(status);
+        var secondary = "#22C55E";
+        if (normalized === "PENDING" || normalized === "PROCESSED" || normalized === "PROCESSING") {
+            secondary = "#FACC15";
+        } else if (normalized === "RENTED") {
+            secondary = "#EF4444";
+        }
+        if (isSaved) {
+            primary = ROOMIFY_SAVED_PINK;
+            secondary = "#FB7185";
+        }
+        if (selected || hovered) {
+            primary = "#EA580C";
+            secondary = "#F59E0B";
+        }
+
+        return buildCompactAnimatedTeardropPin({
+            isBulk: !!isComplex,
+            selected: selected,
+            hovered: hovered,
+            primaryColor: primary,
+            secondaryColor: secondary,
+            pulseColor: primary,
+            alpha: statusAlpha(status),
+            animatePulse: normalized !== "RENTED" || selected || hovered,
+            countBadge: ""
+        });
     }
 
     function createBuildingPriceIcon(
@@ -5187,51 +5509,40 @@
         totalRooms,
         availableRooms,
         selected,
+        hovered,
         isViewed,
         isSaved
     ) {
-        var priceText = formatCompactPrice(minPrice);
-        var availText = (availableRooms > 0 ? (availableRooms + "/" + totalRooms + " Avail") : ("Full (" + totalRooms + ")"));
+        var primary = "#142170";
+        var secondary = "#2563EB";
+        var pulse = "#38BDF8";
+        if (availableRooms <= 0) {
+            primary = "#475569";
+            secondary = "#64748B";
+            pulse = "#94A3B8";
+        }
+        if (isSaved) {
+            primary = ROOMIFY_SAVED_PINK;
+            secondary = "#FB7185";
+            pulse = ROOMIFY_SAVED_PINK;
+        }
+        if (selected || hovered) {
+            primary = "#EA580C";
+            secondary = "#F59E0B";
+            pulse = "#F59E0B";
+        }
 
-        var color = selected ? ROOMIFY_SELECTED_ORANGE : (isSaved ? ROOMIFY_SAVED_PINK : (availableRooms > 0 ? "#16A34A" : "#64748B"));
-        var scale = selected ? 1.35 : 1.0;
-        var width = 120 * scale;
-        var height = 55 * scale;
-
-        // Building vector icon
-        var buildingIconSvg = '<g transform="translate(17, 15)"><path d="M2 18V3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15H2zm3-13h3v2.5H5V5zm0 4h3v2.5H5V9zm0 4h3v2.5H5V13zm5-8h3v2.5h-3V5zm0 4h3v2.5h-3V9zm0 4h3v2.5h-3V13z" fill="#FFFFFF"/></g>';
-
-        var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" ' +
-            'width="' + width + '" height="' + height + '" ' +
-            'viewBox="0 0 120 55">' +
-            '<defs>' +
-            '<filter id="bld_shadow" x="-50%" y="-50%" width="200%" height="200%">' +
-                '<feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-opacity="0.35"/>' +
-            '</filter>' +
-            '</defs>' +
-            '<g filter="url(#bld_shadow)">' +
-                '<rect x="5" y="5" rx="18" ry="18" width="110" height="38" fill="' + color + '"/>' +
-                '<path d="M53 43 L60 52 L67 43" fill="' + color + '"/>' +
-                // Background circle for the building icon
-                '<circle cx="26" cy="24" r="13" fill="rgba(255,255,255,0.22)"/>' +
-                buildingIconSvg +
-                // Price text (Line 1)
-                '<text x="71" y="21" text-anchor="middle" font-family="Arial,sans-serif" font-size="11.5" font-weight="900" fill="#ffffff">' +
-                    escapeHtml(priceText) +
-                '</text>' +
-                // Units availability badge (Line 2)
-                '<text x="71" y="33" text-anchor="middle" font-family="Arial,sans-serif" font-size="8.5" font-weight="800" fill="rgba(255,255,255,0.92)" letter-spacing="0.2">' +
-                    escapeHtml(availText) +
-                '</text>' +
-            '</g>' +
-            '</svg>';
-
-        return {
-            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
-            scaledSize: new google.maps.Size(width, height),
-            anchor: new google.maps.Point(width / 2, height - 2)
-        };
+        return buildCompactAnimatedTeardropPin({
+            isBulk: true,
+            selected: selected,
+            hovered: hovered,
+            primaryColor: primary,
+            secondaryColor: secondary,
+            pulseColor: pulse,
+            alpha: 1.0,
+            animatePulse: true,
+            countBadge: String(totalRooms > 99 ? "99+" : totalRooms)
+        });
     }
 
     function createDotIcon(status, selected, hovered, isViewed, isSaved) {
@@ -5488,6 +5799,27 @@
      * ============================================================
      */
 
+    window.roomifyHoverHideTimer = null;
+    window.roomifyIsPointerOverPopup = false;
+
+    function cancelHoverPopupHide() {
+        if (window.roomifyHoverHideTimer) {
+            clearTimeout(window.roomifyHoverHideTimer);
+            window.roomifyHoverHideTimer = null;
+        }
+    }
+
+    function scheduleHoverPopupHide() {
+        cancelHoverPopupHide();
+        window.roomifyHoverHideTimer = setTimeout(function() {
+            if (!window.roomifyPopupPinned && !window.roomifyIsPointerOverPopup) {
+                if (window.roomifyInfoOverlay) {
+                    window.roomifyInfoOverlay.hide();
+                }
+            }
+        }, 260);
+    }
+
     function createRoomInfoOverlay() {
 
         if (
@@ -5575,7 +5907,7 @@
                     point.x + "px";
 
                 this.div.style.top =
-                    (point.y - 15) + "px";
+                    (point.y - 34) + "px";
 
                 this.div.style.transform =
                     "translate(-50%, -100%)";
@@ -5680,6 +6012,8 @@
 
             hide() {
 
+                window.roomifyIsPointerOverPopup = false;
+
                 if (
                     this.div
                 ) {
@@ -5698,21 +6032,47 @@
                     return;
                 }
 
-                // Prevent clicks on the entire popup from bubbling to the map
-                this.div.addEventListener('click', function(event) {
-                    event.stopPropagation();
-                    event.cancelBubble = true;
-                });
+                this.div.onmouseenter = function() {
+                    window.roomifyIsPointerOverPopup = true;
+                    cancelHoverPopupHide();
+                };
 
-                this.div.addEventListener('mousedown', function(event) {
-                    event.stopPropagation();
-                    event.cancelBubble = true;
-                });
+                this.div.onmouseleave = function() {
+                    window.roomifyIsPointerOverPopup = false;
+                    scheduleHoverPopupHide();
+                };
 
-                this.div.addEventListener('mouseup', function(event) {
-                    event.stopPropagation();
-                    event.cancelBubble = true;
-                });
+                if (!this.div.dataset.roomifyBound) {
+                    this.div.dataset.roomifyBound = "true";
+
+                    this.div.addEventListener('click', function(event) {
+                        event.stopPropagation();
+                        event.cancelBubble = true;
+                    });
+
+                    this.div.addEventListener('mousedown', function(event) {
+                        event.stopPropagation();
+                        event.cancelBubble = true;
+                    });
+
+                    this.div.addEventListener('mouseup', function(event) {
+                        event.stopPropagation();
+                        event.cancelBubble = true;
+                    });
+
+                    // Allow smooth wheel/touch scrolling inside bulk room lists without zooming or dragging the map
+                    this.div.addEventListener('wheel', function(event) {
+                        event.stopPropagation();
+                    }, { passive: true });
+
+                    this.div.addEventListener('touchstart', function(event) {
+                        event.stopPropagation();
+                    }, { passive: true });
+
+                    this.div.addEventListener('touchmove', function(event) {
+                        event.stopPropagation();
+                    }, { passive: true });
+                }
 
                 // Close button listener
                 var closeBtn =
@@ -5735,6 +6095,7 @@
 
                             window.roomifyPopupPinned =
                                 false;
+                            window.roomifyIsPointerOverPopup = false;
 
                             if (
                                 window.roomifyInfoOverlay
@@ -5781,6 +6142,7 @@
 
     function closeInfoWindow() {
 
+        cancelHoverPopupHide();
         window.roomifyPopupPinned = false;
 
         if (
@@ -5796,6 +6158,7 @@
         marker,
         room
     ) {
+        cancelHoverPopupHide();
 
         if (
             !window.roomifyInfoOverlay
@@ -5836,34 +6199,6 @@
         );
 
         window.roomifyInfoOverlay.show();
-
-        /*
-         * IMPORTANT:
-         *
-         * Add mouse leave listener to hide popup when cursor leaves.
-         */
-        var overlayDiv = window.roomifyInfoOverlay.div;
-
-        if (overlayDiv) {
-
-            // Remove any existing listeners to prevent duplicates
-            overlayDiv.onmouseleave = null;
-
-            overlayDiv.onmouseleave = function () {
-
-                console.log(
-                    "Roomify: mouse left popup, hiding"
-                );
-
-                // Only hide if not clicked (selected)
-                // If a marker was clicked, we want to keep it open
-                // until user clicks elsewhere
-                if (!window.roomifyPopupPinned) {
-
-                    window.roomifyInfoOverlay.hide();
-                }
-            };
-        }
     }
 
 
@@ -5944,6 +6279,7 @@
                     entry.building.totalRooms,
                     entry.building.availableRooms,
                     selected,
+                    hovered,
                     isViewed,
                     isSaved
                 );
@@ -5954,11 +6290,13 @@
                     selected,
                     !!entry.room.propertyId,
                     isViewed,
-                    isSaved
+                    isSaved,
+                    hovered
                 );
             }
 
             entry.marker.setIcon(icon);
+            entry.marker.setZIndex(selected ? 999 : (hovered ? 850 : (isBuilding ? 250 : 120)));
         });
 
         // MarkerClusterer handling: active when zoom <= 14
@@ -5994,12 +6332,12 @@
                 render: function(cluster, stats) {
                     var count = cluster.count;
                     var color = ROOMIFY_BLUE;
-                    var size = 50;
+                    var size = 44;
 
                     var svg =
                         '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '">' +
-                        '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + (size/2 - 2) + '" fill="' + color + '" stroke="#FFFFFF" stroke-width="3"/>' +
-                        '<text x="50%" y="50%" text-anchor="middle" dy=".3em" font-family="Arial,sans-serif" font-size="16" font-weight="900" fill="#FFFFFF">' + count + '</text>' +
+                        '<circle cx="' + size/2 + '" cy="' + size/2 + '" r="' + (size/2 - 2) + '" fill="' + color + '" stroke="#FFFFFF" stroke-width="2.5"/>' +
+                        '<text x="50%" y="50%" text-anchor="middle" dy=".32em" font-family="Arial,sans-serif" font-size="14" font-weight="900" fill="#FFFFFF">' + count + '</text>' +
                         '</svg>';
 
                     return new google.maps.Marker({
@@ -6122,13 +6460,16 @@
                             selected,
                             !!room.propertyId,
                             window.roomifyViewedRoomIds.has(Number(room.id)),
-                            window.roomifySavedRoomIds.has(Number(room.id))
+                            window.roomifySavedRoomIds.has(Number(room.id)),
+                            false
                         ),
 
                     optimized:
-                        true,
+                        false,
 
-                    animation: google.maps.Animation.DROP
+                    animation: google.maps.Animation.DROP,
+
+                    zIndex: selected ? 999 : 120
                 }
             );
 
@@ -6140,6 +6481,7 @@
         marker.addListener(
             "mouseover",
             function () {
+                cancelHoverPopupHide();
                 var entry = window.roomifyMarkers.find(m => m.marker === marker);
                 if (entry) entry.hovered = true;
                 refreshMarkerIcons();
@@ -6157,6 +6499,7 @@
                 var entry = window.roomifyMarkers.find(m => m.marker === marker);
                 if (entry) entry.hovered = false;
                 refreshMarkerIcons();
+                scheduleHoverPopupHide();
             }
         );
 
@@ -6168,6 +6511,7 @@
         marker.addListener(
             "click",
             function () {
+                cancelHoverPopupHide();
 
                 console.log(
                     "Roomify: marker clicked:",
@@ -7112,33 +7456,53 @@
         });
     }
 
+    window.roomifyInspectCache = window.roomifyInspectCache || new Map();
+
     function createMarkerFromDto(dto) {
         var lat = Number(dto.latitude);
         var lng = Number(dto.longitude);
         if (!isFinite(lat) || !isFinite(lng) || lat === 0 || lng === 0) return null;
 
         var pos = new google.maps.LatLng(lat, lng);
-        var icon = createMarkerIconFromDto(dto);
+        var icon = createMarkerIconFromDto(dto, false);
 
         var marker = new google.maps.Marker({
             position: pos,
             map: window.roomifyMap,
             title: dto.title || "Roomify Property",
             icon: icon,
-            optimized: true
+            optimized: false
+        });
+
+        marker.addListener("mouseover", function() {
+            cancelHoverPopupHide();
+            marker.setIcon(createMarkerIconFromDto(dto, true));
+            marker.setZIndex(850);
+            if (dto.markerType === "BUILDING" || (dto.markerType === "CLUSTER" && window.roomifyMap.getZoom() >= 15)) {
+                inspectClusterOrBuilding(dto, marker, false);
+            }
+        });
+
+        marker.addListener("mouseout", function() {
+            marker.setIcon(createMarkerIconFromDto(dto, false));
+            marker.setZIndex(dto.markerType === "BUILDING" ? 250 : 120);
+            scheduleHoverPopupHide();
         });
 
         marker.addListener("click", function() {
+            cancelHoverPopupHide();
             if (dto.markerType === "CLUSTER") {
                 var z = window.roomifyMap.getZoom();
                 if (z < 15) {
                     window.roomifyMap.setCenter(pos);
                     window.roomifyMap.setZoom(z + 2);
                 } else {
-                    inspectClusterOrBuilding(dto, marker);
+                    window.roomifyPopupPinned = true;
+                    inspectClusterOrBuilding(dto, marker, true);
                 }
             } else if (dto.markerType === "BUILDING") {
-                inspectClusterOrBuilding(dto, marker);
+                window.roomifyPopupPinned = true;
+                inspectClusterOrBuilding(dto, marker, true);
             } else {
                 if (dto.roomId) {
                     window.roomifySelectedRoomId = String(dto.roomId);
@@ -7152,49 +7516,49 @@
         return marker;
     }
 
-    function createMarkerIconFromDto(dto) {
+    function createMarkerIconFromDto(dto, hovered) {
         if (dto.markerType === "CLUSTER") {
             var count = dto.availableUnitCount || 1;
-            var minRentStr = dto.startingRent ? formatCompactPrice(dto.startingRent) : "";
-            var label = count + (minRentStr ? " • " + minRentStr : "");
-
-            var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="42" viewBox="0 0 100 42">' +
-                '<rect x="2" y="2" width="96" height="38" rx="19" fill="#1A237E" stroke="#FFFFFF" stroke-width="2"/>' +
-                '<text x="50" y="24" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle">' + escapeXml(label) + '</text>' +
+            var size = hovered ? 48 : 42;
+            var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 46 46">' +
+                '<circle cx="23" cy="23" r="16" fill="none" stroke="#38BDF8" stroke-width="2" opacity="0.5">' +
+                    '<animate attributeName="r" values="15;21;15" dur="2.2s" repeatCount="indefinite"/>' +
+                    '<animate attributeName="opacity" values="0.6;0;0.6" dur="2.2s" repeatCount="indefinite"/>' +
+                '</circle>' +
+                '<circle cx="23" cy="23" r="16" fill="#1A237E" stroke="#FFFFFF" stroke-width="2.5"/>' +
+                '<text x="23" y="24" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="13" font-weight="900" text-anchor="middle" dominant-baseline="middle">' + escapeXml(String(count)) + '</text>' +
                 '</svg>';
 
             return {
                 url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
-                scaledSize: new google.maps.Size(100, 42),
-                anchor: new google.maps.Point(50, 21)
+                scaledSize: new google.maps.Size(size, size),
+                anchor: new google.maps.Point(size / 2, size / 2)
             };
         } else if (dto.markerType === "BUILDING") {
-            var avail = dto.availableUnitCount || 1;
-            var rentStr = dto.startingRent ? formatCompactPrice(dto.startingRent) : "View";
-            var bldLabel = "🏢 " + avail + " Units • " + rentStr;
-
-            var bldSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="130" height="40" viewBox="0 0 130 40">' +
-                '<rect x="2" y="2" width="126" height="36" rx="18" fill="#3949AB" stroke="#FFFFFF" stroke-width="2"/>' +
-                '<text x="65" y="22" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11" font-weight="bold" text-anchor="middle" dominant-baseline="middle">' + escapeXml(bldLabel) + '</text>' +
-                '</svg>';
-
-            return {
-                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(bldSvg),
-                scaledSize: new google.maps.Size(130, 40),
-                anchor: new google.maps.Point(65, 20)
-            };
+            var total = dto.totalUnitCount || dto.availableUnitCount || 1;
+            return buildCompactAnimatedTeardropPin({
+                isBulk: true,
+                selected: false,
+                hovered: !!hovered,
+                primaryColor: hovered ? "#EA580C" : "#142170",
+                secondaryColor: hovered ? "#F59E0B" : "#2563EB",
+                pulseColor: hovered ? "#F59E0B" : "#38BDF8",
+                alpha: 1.0,
+                animatePulse: true,
+                countBadge: String(total > 99 ? "99+" : total)
+            });
         } else {
-            var priceStr = dto.startingRent ? formatCompactPrice(dto.startingRent) : "TZS";
-            var singleSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="36" viewBox="0 0 90 36">' +
-                '<rect x="2" y="2" width="86" height="32" rx="16" fill="#16A34A" stroke="#FFFFFF" stroke-width="2"/>' +
-                '<text x="45" y="20" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle" dominant-baseline="middle">' + escapeXml(priceStr) + '</text>' +
-                '</svg>';
-
-            return {
-                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(singleSvg),
-                scaledSize: new google.maps.Size(90, 36),
-                anchor: new google.maps.Point(45, 18)
-            };
+            return buildCompactAnimatedTeardropPin({
+                isBulk: false,
+                selected: false,
+                hovered: !!hovered,
+                primaryColor: hovered ? "#EA580C" : "#16A34A",
+                secondaryColor: hovered ? "#F59E0B" : "#22C55E",
+                pulseColor: hovered ? "#F59E0B" : "#16A34A",
+                alpha: 1.0,
+                animatePulse: true,
+                countBadge: ""
+            });
         }
     }
 
@@ -7203,7 +7567,54 @@
         return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    function inspectClusterOrBuilding(dto, marker) {
+    function inspectClusterOrBuilding(dto, marker, isClick) {
+        var cacheKey = dto.buildingId ? ("bld_" + dto.buildingId) : String(dto.id || "");
+        var renderRoomsFromInspection = function(roomsArr) {
+            if (!Array.isArray(roomsArr) || roomsArr.length === 0) return;
+            if (roomsArr.length > 1 || dto.markerType === "BUILDING") {
+                var minP = Infinity;
+                var maxP = 0;
+                var availCnt = 0;
+                roomsArr.forEach(function(r) {
+                    var p = Number(r.price || 0);
+                    if (p > 0) {
+                        if (p < minP) minP = p;
+                        if (p > maxP) maxP = p;
+                    }
+                    if (String(r.status || "AVAILABLE").toUpperCase() === "AVAILABLE") availCnt++;
+                });
+                if (minP === Infinity) minP = 0;
+                var first = roomsArr[0];
+                var bld = {
+                    isBuilding: true,
+                    buildingKey: cacheKey,
+                    title: dto.title || first.title || "Multi-Unit Building",
+                    address: first.address || "Location specified",
+                    latitude: Number(first.latitude || dto.latitude || 0),
+                    longitude: Number(first.longitude || dto.longitude || 0),
+                    totalRooms: roomsArr.length,
+                    availableRooms: availCnt,
+                    minPrice: minP,
+                    maxPrice: maxP,
+                    rooms: roomsArr
+                };
+                showBuildingInfo(marker, bld);
+            } else {
+                showRoomInfo(marker, roomsArr[0]);
+            }
+            if (isClick && roomsArr[0] && roomsArr[0].id) {
+                window.roomifySelectedRoomId = String(roomsArr[0].id);
+                window.roomifyViewedRoomIds.add(Number(roomsArr[0].id));
+                refreshMarkerIcons();
+                document.dispatchEvent(new CustomEvent("roomMarkerClicked", { detail: String(roomsArr[0].id) }));
+            }
+        };
+
+        if (cacheKey && window.roomifyInspectCache.has(cacheKey)) {
+            renderRoomsFromInspection(window.roomifyInspectCache.get(cacheKey));
+            return;
+        }
+
         var inspectUrl = getBackendBaseUrl() + "/api/rooms/map/inspect?";
         if (dto.buildingId) {
             inspectUrl += "buildingId=" + dto.buildingId;
@@ -7220,13 +7631,8 @@
             .then(function(r) { return r.json(); })
             .then(function(res) {
                 if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
-                    var first = res.data[0];
-                    if (first && first.id) {
-                        window.roomifySelectedRoomId = String(first.id);
-                        window.roomifyViewedRoomIds.add(Number(first.id));
-                        refreshMarkerIcons();
-                        document.dispatchEvent(new CustomEvent("roomMarkerClicked", { detail: String(first.id) }));
-                    }
+                    if (cacheKey) window.roomifyInspectCache.set(cacheKey, res.data);
+                    renderRoomsFromInspection(res.data);
                 }
             })
             .catch(function(e) {

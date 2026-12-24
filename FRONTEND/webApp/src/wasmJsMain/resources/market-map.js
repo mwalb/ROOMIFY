@@ -403,50 +403,51 @@
         window.marketMarkers = [];
     };
 
-    function createMarketPriceIcon(markerData, selected) {
-        var text =
-            markerData.type === "ITEM"
-                ? formatCompactPrice(markerData.price || 0)
-                : markerData.type === "FUNDI"
-                ? "Fundi"
-                : "Duka";
-        var color = selected ? "#B45309" : markerData.boosted ? "#D97706" : "#F59E0B";
-        var scale = selected ? 1.35 : 1.0;
-        var width = 120 * scale;
-        var height = 55 * scale;
+    function createMarketPriceIcon(markerData, selected, hovered) {
+        var primary = selected ? "#B45309" : (hovered ? "#EA580C" : (markerData.boosted ? "#D97706" : "#F59E0B"));
+        var secondary = selected ? "#D97706" : (markerData.boosted ? "#F59E0B" : "#FBBF24");
+        var scale = selected ? 1.28 : (hovered ? 1.18 : 1.0);
+        var width = Math.round(40 * scale);
+        var height = Math.round(48 * scale);
+        var uid = "mkt_" + String(markerData.type || "I") + "_" + (selected ? "1" : "0") + (hovered ? "1" : "0") + (markerData.boosted ? "1" : "0");
+
         var iconSvg =
             markerData.type === "ITEM"
-                ? '<g transform="translate(19, 15.5)"><path d="M2 18V8a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v10H2zm3-8h8v2H5v-2z" fill="#FFFFFF"/></g>'
+                ? '<g transform="translate(16.5, 14.5)"><path d="M2 12V6a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v6H2zm2-4h7v1.5H4V8z" fill="#FFFFFF"/></g>'
                 : markerData.type === "FUNDI"
-                ? '<g transform="translate(19, 15.5)"><path d="M14.7 13.3l-2.1-2.1 1.4-1.4 2.1 2.1c.4.4.4 1 0 1.4l-1.4 1.4c-.4.4-1 .4-1.4 0zM4 17.5l7.1-7.1 2.1 2.1L6.1 19.6c-.4.4-1 .4-1.4 0l-.7-.7c-.4-.4-.4-1 0-1.4z" fill="#FFFFFF"/></g>'
-                : '<g transform="translate(19, 15.5)"><path d="M17 18H1V8l2-5h12l2 5v10zM3 8v8h12V8H3zm2-3l-1.2 3h12.4L15 5H5z" fill="#FFFFFF"/></g>';
+                ? '<g transform="translate(16, 14)"><path d="M12.7 11.3l-2.1-2.1 1.2-1.2 2.1 2.1c.4.4.4 1 0 1.4l-1.2 1.2c-.4.4-1 .4-1.4 0zM3.5 14.5l5.8-5.8 1.8 1.8-5.8 5.8c-.4.4-1 .4-1.4 0l-.4-.4c-.4-.4-.4-1 0-1.4z" fill="#FFFFFF"/></g>'
+                : '<g transform="translate(16, 14)"><path d="M14.5 15H1.5V7l1.8-4h9.4l1.8 4v8zM3.2 7v6.2h9.6V7H3.2zm1.5-2.4L3.8 6.8h8.4l-.9-2.2H4.7z" fill="#FFFFFF"/></g>';
 
         var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="' +
-            width +
-            '" height="' +
-            height +
-            '" viewBox="0 0 120 55">' +
-            '<defs><filter id="mshadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-opacity="0.35"/></filter></defs>' +
-            '<g filter="url(#mshadow)">' +
-            '<rect x="5" y="5" rx="18" ry="18" width="110" height="38" fill="' +
-            color +
-            '"/>' +
-            '<path d="M53 43 L60 52 L67 43" fill="' +
-            color +
-            '"/>' +
-            '<circle cx="28" cy="24" r="14" fill="rgba(255,255,255,0.2)"/>' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 48 56">' +
+            '<defs>' +
+                '<linearGradient id="mg_' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
+                    '<stop offset="0%" stop-color="' + primary + '"/>' +
+                    '<stop offset="100%" stop-color="' + secondary + '"/>' +
+                '</linearGradient>' +
+                '<clipPath id="mc_' + uid + '"><circle cx="24" cy="22" r="11.8"/></clipPath>' +
+                '<filter id="msh_' + uid + '" x="-35%" y="-35%" width="170%" height="170%">' +
+                    '<feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0F172A" flood-opacity="0.3"/>' +
+                '</filter>' +
+            '</defs>' +
+            '<circle cx="24" cy="22" r="14" fill="none" stroke="' + primary + '" stroke-width="2" opacity="0.55">' +
+                '<animate attributeName="r" values="13;21;13" dur="' + (hovered || selected ? '1.35s' : '2.3s') + '" repeatCount="indefinite"/>' +
+                '<animate attributeName="opacity" values="0.65;0;0.65" dur="' + (hovered || selected ? '1.35s' : '2.3s') + '" repeatCount="indefinite"/>' +
+            '</circle>' +
+            '<path d="M24 5C14.61 5 7 12.61 7 22c0 10.9 14.3 25.4 16.15 27.25a1.2 1.2 0 0 0 1.7 0C26.7 47.4 41 32.9 41 22 41 12.61 33.39 5 24 5z" fill="#FFFFFF" filter="url(#msh_' + uid + ')"/>' +
+            '<circle cx="24" cy="22" r="12.2" fill="url(#mg_' + uid + ')"/>' +
+            '<g clip-path="url(#mc_' + uid + ')">' +
+                '<rect x="-14" y="8" width="9" height="30" fill="rgba(255,255,255,0.28)" transform="rotate(24 24 22)">' +
+                    '<animateTransform attributeName="transform" type="translate" values="-10 0; 44 0; 44 0" keyTimes="0;0.45;1" dur="3.2s" repeatCount="indefinite"/>' +
+                '</rect>' +
+            '</g>' +
             iconSvg +
-            '<text x="72" y="30" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="900" fill="#ffffff">' +
-            escapeHtml(text) +
-            "</text>" +
-            "</g>" +
             "</svg>";
 
         return {
             url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
             scaledSize: new google.maps.Size(width, height),
-            anchor: new google.maps.Point(width / 2, height - 2)
+            anchor: new google.maps.Point(width / 2, height - 4)
         };
     }
 
@@ -555,8 +556,19 @@
                     position: pos,
                     map: window.marketMap,
                     title: item.name || "Market Location",
-                    icon: createMarketPriceIcon(item, false),
+                    icon: createMarketPriceIcon(item, false, false),
+                    optimized: false,
                     animation: google.maps.Animation.DROP
+                });
+
+                marker.addListener("mouseover", function () {
+                    marker.setIcon(createMarketPriceIcon(item, window.marketSelectedMarkerId === item.id, true));
+                    marker.setZIndex(850);
+                });
+
+                marker.addListener("mouseout", function () {
+                    marker.setIcon(createMarketPriceIcon(item, window.marketSelectedMarkerId === item.id, false));
+                    marker.setZIndex(120);
                 });
 
                 marker.addListener("click", function () {

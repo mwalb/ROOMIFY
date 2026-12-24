@@ -255,9 +255,30 @@ private fun List<Room>.toJsonString(): String {
             "\"${it.replace("\\", "\\\\").replace("\"", "\\\"")}\""
         }
 
+        val unitNumber = (room.unitNumber ?: "")
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+        val areaName = (room.mtaa ?: room.district ?: room.region ?: "")
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+        val city = (room.region ?: "")
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+        val propertyIdJson = room.propertyId?.toString() ?: "null"
+        val floorNumberJson = room.floorNumber?.toString() ?: "null"
+
         """
         {
             "id":"${room.id}",
+            "propertyId":$propertyIdJson,
+            "floorNumber":$floorNumberJson,
+            "unitNumber":"$unitNumber",
             "lat":${room.latitude},
             "lng":${room.longitude},
             "title":"$title",
@@ -265,6 +286,8 @@ private fun List<Room>.toJsonString(): String {
             "verificationStatus":"${room.verificationStatus}",
             "price":${room.price},
             "address":"$address",
+            "areaName":"$areaName",
+            "city":"$city",
             "propertyType":"$propertyType",
             "roomsCount":$roomsCount,
             "bathroomsCount":$bathroomsCount,

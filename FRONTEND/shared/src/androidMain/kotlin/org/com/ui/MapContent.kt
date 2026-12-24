@@ -11,6 +11,12 @@ import androidx.compose.ui.layout.ContentScale
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -242,87 +248,96 @@ private fun Double.removeTrailingZeros(): String {
  * ============================================================
  */
 
-private fun createPriceMarker(
-    room: Room,
+private fun drawCompactTeardropPin(
+    colorInt: Int,
     selected: Boolean,
-    isSaved: Boolean = false,
-    isViewed: Boolean = false
+    isBuilding: Boolean,
+    countBadgeText: String? = null
 ): BitmapDescriptor {
-    val color = statusColor(status = room.status, selected = selected, isSaved = isSaved, isViewed = isViewed)
-    val status = room.status?.uppercase() ?: "AVAILABLE"
-    val alpha = 255
-    val text = formatCompactPrice(room.price)
-    
-    // Scale up for selected marker to make it "grow" and more noticeable
-    val scale = if (selected) 1.3f else 1.0f
-    val width = (220 * scale).toInt()
-    val height = (100 * scale).toInt()
-    
+    val scale = if (selected) 1.25f else 1.0f
+    val width = (104 * scale).toInt()
+    val height = (122 * scale).toInt()
+
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    // Shadow/Glow effect for selected
+    val cx = width / 2f
+    val headCy = 46f * scale
+    val outerRadius = 35f * scale
+    val tipY = height - (10f * scale)
+
+    // Soft outer glow halo when selected
     if (selected) {
-        paint.color = android.graphics.Color.argb(40, 0, 0, 0)
-        canvas.drawRoundRect(12f * scale, 12f * scale, width - (8f * scale), height - (33f * scale), 24f * scale, 24f * scale, paint)
+        paint.color = android.graphics.Color.argb(
+            64,
+            android.graphics.Color.red(colorInt),
+            android.graphics.Color.green(colorInt),
+            android.graphics.Color.blue(colorInt)
+        )
+        canvas.drawCircle(cx, headCy, outerRadius + (9f * scale), paint)
     }
 
-    paint.color = android.graphics.Color.argb(
-        alpha,
-        android.graphics.Color.red(color),
-        android.graphics.Color.green(color),
-        android.graphics.Color.blue(color)
-    )
-
-    val left = 10f * scale
-    val top = 10f * scale
-    val right = width - (10f * scale)
-    val bottom = height - (35f * scale)
-    val radius = 22f * scale
-
-    canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint)
-
-    val pointer = Path().apply {
-        moveTo(width / 2f - (15f * scale), bottom)
-        lineTo(width / 2f, height - (10f * scale))
-        lineTo(width / 2f + (15f * scale), bottom)
+    // Teardrop shadow
+    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(55, 15, 23, 42)
+    }
+    val shadowPath = Path().apply {
+        val dy = 4f * scale
+        addArc(
+            RectF(cx - outerRadius, headCy - outerRadius + dy, cx + outerRadius, headCy + outerRadius + dy),
+            150f,
+            240f
+        )
+        quadTo(cx + outerRadius * 0.85f, headCy + outerRadius * 0.8f + dy, cx, tipY + dy)
+        quadTo(cx - outerRadius * 0.85f, headCy + outerRadius * 0.8f + dy, cx - outerRadius * 0.866f, headCy + outerRadius * 0.5f + dy)
         close()
     }
-    canvas.drawPath(pointer, paint)
+    canvas.drawPath(shadowPath, shadowPaint)
 
-    // Draw Icon with a subtle circular background to make it stand out
-    val iconX = 45f * scale
-    val centerY = (top + bottom) / 2f
-    
-    paint.color = android.graphics.Color.argb(50, 255, 255, 255)
-    canvas.drawCircle(iconX, centerY, 19f * scale, paint)
+    // White teardrop outer body
+    paint.color = android.graphics.Color.WHITE
+    val teardropPath = Path().apply {
+        addArc(
+            RectF(cx - outerRadius, headCy - outerRadius, cx + outerRadius, headCy + outerRadius),
+            150f,
+            240f
+        )
+        quadTo(cx + outerRadius * 0.85f, headCy + outerRadius * 0.8f, cx, tipY)
+        quadTo(cx - outerRadius * 0.85f, headCy + outerRadius * 0.8f, cx - outerRadius * 0.866f, headCy + outerRadius * 0.5f)
+        close()
+    }
+    canvas.drawPath(teardropPath, paint)
 
-    val isBuilding = room.propertyId != null
+    // Inner circular badge
+    val innerRadius = 25f * scale
+    paint.color = colorInt
+    canvas.drawCircle(cx, headCy, innerRadius, paint)
+
+    // Subtle gloss ring
+    paint.color = android.graphics.Color.argb(45, 255, 255, 255)
+    canvas.drawCircle(cx - 5f * scale, headCy - 6f * scale, innerRadius * 0.55f, paint)
+
+    // Inner icon
+    paint.color = android.graphics.Color.WHITE
+    paint.style = Paint.Style.FILL
     if (isBuilding) {
-        paint.color = android.graphics.Color.WHITE
-        paint.style = Paint.Style.FILL
+        val bWidth = 18f * scale
+        val bHeight = 24f * scale
+        val bLeft = cx - bWidth / 2f
+        val bTop = headCy - bHeight / 2f + (1f * scale)
+        canvas.drawRoundRect(RectF(bLeft, bTop, bLeft + bWidth, bTop + bHeight), 2.5f * scale, 2.5f * scale, paint)
 
-        val bWidth = 16f * scale
-        val bHeight = 22f * scale
-        val bLeft = iconX - bWidth / 2f
-        val bTop = centerY - bHeight / 2f + (1f * scale)
-        
-        val bRect = RectF(bLeft, bTop, bLeft + bWidth, bTop + bHeight)
-        canvas.drawRoundRect(bRect, 2f * scale, 2f * scale, paint)
-        
-        // Window cutouts using marker background color
         val windowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = android.graphics.Color.argb(alpha, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
-            this.style = Paint.Style.FILL
+            color = colorInt
+            style = Paint.Style.FILL
         }
-        val wWidth = 3f * scale
-        val wHeight = 3.5f * scale
-        val wGapX = 3f * scale
-        val wGapY = 2.5f * scale
-        val wStartLeft = bLeft + 3.5f * scale
-        val wStartTop = bTop + 3f * scale
-
+        val wWidth = 3.5f * scale
+        val wHeight = 3.8f * scale
+        val wGapX = 3.5f * scale
+        val wGapY = 2.8f * scale
+        val wStartLeft = bLeft + 3.8f * scale
+        val wStartTop = bTop + 3.5f * scale
         for (row in 0..2) {
             for (col in 0..1) {
                 val wx = wStartLeft + col * (wWidth + wGapX)
@@ -331,44 +346,62 @@ private fun createPriceMarker(
             }
         }
     } else {
-        paint.color = android.graphics.Color.WHITE
-        paint.style = Paint.Style.FILL
-
-        val hWidth = 20f * scale
-        val hHeight = 13f * scale
-        val hLeft = iconX - hWidth / 2f
-        val hBottom = centerY + 10f * scale
+        val hWidth = 22f * scale
+        val hHeight = 14f * scale
+        val hLeft = cx - hWidth / 2f
+        val hBottom = headCy + 11f * scale
         val hTop = hBottom - hHeight
-        
-        // Roof (Triangle)
         val roofPath = Path().apply {
-            moveTo(iconX, centerY - 12f * scale)
-            lineTo(iconX - hWidth / 2f - 3f * scale, hTop + 1f * scale)
-            lineTo(iconX + hWidth / 2f + 3f * scale, hTop + 1f * scale)
+            moveTo(cx, headCy - 13f * scale)
+            lineTo(cx - hWidth / 2f - 3f * scale, hTop + 1f * scale)
+            lineTo(cx + hWidth / 2f + 3f * scale, hTop + 1f * scale)
             close()
         }
         canvas.drawPath(roofPath, paint)
-        
-        // House body (Rectangle)
         canvas.drawRect(hLeft, hTop + 1f * scale, hLeft + hWidth, hBottom, paint)
-        
-        // Door cutout using marker background color
+
         val doorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = android.graphics.Color.argb(alpha, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
-            this.style = Paint.Style.FILL
+            color = colorInt
+            style = Paint.Style.FILL
         }
-        val doorWidth = 5f * scale
-        val doorHeight = 7f * scale
-        canvas.drawRect(iconX - doorWidth / 2f, hBottom - doorHeight, iconX + doorWidth / 2f, hBottom, doorPaint)
+        canvas.drawRect(cx - 3f * scale, hBottom - 8f * scale, cx + 3f * scale, hBottom, doorPaint)
     }
 
-    // Draw Text with enough spacing to avoid overlap
-    paint.textSize = 22f * scale
-    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    paint.textAlign = Paint.Align.LEFT
-    canvas.drawText(text, iconX + (35f * scale), centerY + (8f * scale), paint)
+    // Small unit-count badge on bulk buildings
+    if (!countBadgeText.isNullOrBlank()) {
+        val bx = cx + outerRadius * 0.72f
+        val by = headCy - outerRadius * 0.68f
+        val br = 15f * scale
+        paint.color = android.graphics.Color.WHITE
+        canvas.drawCircle(bx, by, br + 2.5f * scale, paint)
+        paint.color = 0xFFF59E0B.toInt()
+        canvas.drawCircle(bx, by, br, paint)
+
+        val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 15f * scale
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val textY = by - ((countPaint.descent() + countPaint.ascent()) / 2f)
+        canvas.drawText(countBadgeText, bx, textY, countPaint)
+    }
 
     return BitmapDescriptorFactory.fromBitmap(bitmap)
+}
+
+private fun createPriceMarker(
+    room: Room,
+    selected: Boolean,
+    isSaved: Boolean = false,
+    isViewed: Boolean = false
+): BitmapDescriptor {
+    val color = statusColor(status = room.status, selected = selected, isSaved = isSaved, isViewed = isViewed)
+    return drawCompactTeardropPin(
+        colorInt = color,
+        selected = selected,
+        isBuilding = room.propertyId != null
+    )
 }
 
 /*
@@ -383,90 +416,20 @@ private fun createBuildingPriceMarker(
     isSaved: Boolean = false,
     isViewed: Boolean = false
 ): BitmapDescriptor {
-    val minPrice = buildingRooms.map { it.price }.filter { it > 0 }.minOrNull() ?: 0.0
-    val totalCount = buildingRooms.size
     val availableCount = buildingRooms.count { it.status.equals("AVAILABLE", ignoreCase = true) }
-
-    val labelText = "From ${formatCompactPrice(minPrice)} • $availableCount/$totalCount rooms"
-
-    val color = if (selected) ROOMIFY_ORANGE.toInt() else if (isSaved) ROOMIFY_SAVED_PINK.toInt() else ROOMIFY_BLUE.toInt()
-    val scale = if (selected) 1.3f else 1.0f
-    val width = (260 * scale).toInt()
-    val height = (100 * scale).toInt()
-
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    if (selected) {
-        paint.color = android.graphics.Color.argb(40, 0, 0, 0)
-        canvas.drawRoundRect(12f * scale, 12f * scale, width - (8f * scale), height - (33f * scale), 24f * scale, 24f * scale, paint)
+    val color = when {
+        selected -> ROOMIFY_ORANGE.toInt()
+        isSaved -> ROOMIFY_SAVED_PINK.toInt()
+        availableCount <= 0 -> 0xFF64748B.toInt()
+        else -> ROOMIFY_BLUE.toInt()
     }
-
-    paint.color = color
-
-    val left = 10f * scale
-    val top = 10f * scale
-    val right = width - (10f * scale)
-    val bottom = height - (35f * scale)
-    val radius = 22f * scale
-
-    canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint)
-
-    val pointer = Path().apply {
-        moveTo(width / 2f - (15f * scale), bottom)
-        lineTo(width / 2f, height - (10f * scale))
-        lineTo(width / 2f + (15f * scale), bottom)
-        close()
-    }
-    canvas.drawPath(pointer, paint)
-
-    val iconX = 42f * scale
-    val centerY = (top + bottom) / 2f
-    paint.color = android.graphics.Color.argb(50, 255, 255, 255)
-    canvas.drawCircle(iconX, centerY, 19f * scale, paint)
-
-    // Draw Building Icon
-    paint.color = android.graphics.Color.WHITE
-    paint.style = Paint.Style.FILL
-    val bWidth = 16f * scale
-    val bHeight = 22f * scale
-    val bLeft = iconX - bWidth / 2f
-    val bTop = centerY - bHeight / 2f + (1f * scale)
-    val bRect = RectF(bLeft, bTop, bLeft + bWidth, bTop + bHeight)
-    canvas.drawRoundRect(bRect, 2f * scale, 2f * scale, paint)
-
-    val windowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color
-        this.style = Paint.Style.FILL
-    }
-    val wWidth = 3f * scale
-    val wHeight = 3.5f * scale
-    val wGapX = 3f * scale
-    val wGapY = 2.5f * scale
-    val wStartLeft = bLeft + 3.5f * scale
-    val wStartTop = bTop + 3f * scale
-
-    for (row in 0..2) {
-        for (col in 0..1) {
-            val wx = wStartLeft + col * (wWidth + wGapX)
-            val wy = wStartTop + row * (wHeight + wGapY)
-            canvas.drawRect(wx, wy, wx + wWidth, wy + wHeight, windowPaint)
-        }
-    }
-
-    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = android.graphics.Color.WHITE
-        this.textSize = 12f * scale * 2.1f
-        this.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        this.textAlign = Paint.Align.CENTER
-    }
-
-    val textX = (iconX + right) / 2f
-    val textY = centerY - ((textPaint.descent() + textPaint.ascent()) / 2f)
-    canvas.drawText(labelText, textX, textY, textPaint)
-
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
+    val badgeText = if (buildingRooms.size > 99) "99+" else buildingRooms.size.toString()
+    return drawCompactTeardropPin(
+        colorInt = color,
+        selected = selected,
+        isBuilding = true,
+        countBadgeText = badgeText
+    )
 }
 
 /*
@@ -1038,9 +1001,23 @@ actual fun MapContent(
         )
 
         selectedRoom?.let { room ->
+            val buildingUnits = remember(room.id, rooms) {
+                val propId = room.propertyId
+                val matching = if (propId != null && propId > 0L) {
+                    rooms.filter { it.propertyId == propId }
+                } else {
+                    rooms.filter {
+                        kotlin.math.abs(it.latitude - room.latitude) < 0.0001 &&
+                            kotlin.math.abs(it.longitude - room.longitude) < 0.0001
+                    }
+                }
+                if (matching.size > 1) matching else listOf(room)
+            }
             RoomPropertyPopup(
                 room = room,
+                buildingRooms = buildingUnits,
                 onClose = { onRoomCleared() },
+                onSelectRoom = { unit -> onViewProperty(unit) },
                 onViewProperty = { onViewProperty(room) }
             )
         }
@@ -1426,9 +1403,34 @@ private fun MapHeader(
 @Composable
 private fun RoomPropertyPopup(
     room: Room,
+    buildingRooms: List<Room> = listOf(room),
     onClose: () -> Unit,
+    onSelectRoom: (Room) -> Unit = {},
     onViewProperty: () -> Unit
 ) {
+    val isBulkHouse = buildingRooms.size > 1
+    val availableCount = remember(buildingRooms) {
+        buildingRooms.count { it.status.equals("AVAILABLE", ignoreCase = true) }
+    }
+    val sortedUnits = remember(buildingRooms) {
+        buildingRooms.sortedWith(
+            compareBy<Room> { if (it.status.equals("AVAILABLE", ignoreCase = true)) 0 else 1 }
+                .thenBy { it.floorNumber ?: 0 }
+                .thenBy { it.unitNumber ?: it.id?.toString() ?: "" }
+        )
+    }
+
+    val pulseTransition = rememberInfiniteTransition(label = "bulk_badge_pulse")
+    val dotAlpha by pulseTransition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bulk_dot_alpha"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1455,14 +1457,42 @@ private fun RoomPropertyPopup(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = room.propertyType?.uppercase()?.takeIf { it.isNotBlank() } ?: "APARTMENT",
-                            color = Color(0xFF142170),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.6.sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        if (isBulkHouse) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF0F172A),
+                                modifier = Modifier.padding(bottom = 6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF22C55E).copy(alpha = dotAlpha))
+                                    )
+                                    Text(
+                                        text = "BULK HOUSE • $availableCount/${buildingRooms.size} ROOMS AVAILABLE",
+                                        color = Color(0xFF38BDF8),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = room.propertyType?.uppercase()?.takeIf { it.isNotBlank() } ?: "APARTMENT",
+                                color = Color(0xFF142170),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                        }
                         Text(
                             text = room.title?.takeIf { it.isNotBlank() } ?: "Modern apartment",
                             color = Color(0xFF0F172A),
@@ -1488,72 +1518,74 @@ private fun RoomPropertyPopup(
                     }
                 }
 
-                // Image Preview (150.dp height, RoundedCornerShape(12.dp))
-                val imageUrls = room.fullImageUrls
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFF1F5F9))
-                ) {
-                    if (imageUrls.isNotEmpty()) {
-                        KamelImage(
-                            resource = { asyncPainterResource(imageUrls.first()) },
-                            contentDescription = "Property photo",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                            onFailure = {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
+                if (!isBulkHouse) {
+                    // Image Preview (150.dp height, RoundedCornerShape(12.dp))
+                    val imageUrls = room.fullImageUrls
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(150.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF1F5F9))
+                    ) {
+                        if (imageUrls.isNotEmpty()) {
+                            KamelImage(
+                                resource = { asyncPainterResource(imageUrls.first()) },
+                                contentDescription = "Property photo",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                                onFailure = {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PhotoLibrary,
+                                            contentDescription = null,
+                                            tint = Color(0xFF94A3B8),
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    }
+                                }
+                            )
+
+                            if (imageUrls.size > 1) {
+                                Surface(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(8.dp),
+                                    color = Color(0xCC0F172A),
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
+                                    Text(
+                                        text = "1 / ${imageUrls.size}",
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(
                                         imageVector = Icons.Default.PhotoLibrary,
                                         contentDescription = null,
                                         tint = Color(0xFF94A3B8),
                                         modifier = Modifier.size(36.dp)
                                     )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "No photo available",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
-                            }
-                        )
-
-                        if (imageUrls.size > 1) {
-                            Surface(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(8.dp),
-                                color = Color(0xCC0F172A),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text(
-                                    text = "1 / ${imageUrls.size}",
-                                    color = Color.White,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = Icons.Default.PhotoLibrary,
-                                    contentDescription = null,
-                                    tint = Color(0xFF94A3B8),
-                                    modifier = Modifier.size(36.dp)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "No photo available",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
                             }
                         }
                     }
@@ -1582,33 +1614,134 @@ private fun RoomPropertyPopup(
                     )
                 }
 
-                // Rent & Status Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
+                if (isBulkHouse) {
+                    val minPrice = remember(sortedUnits) { sortedUnits.map { it.price }.filter { it > 0 }.minOrNull() ?: 0.0 }
+                    val maxPrice = remember(sortedUnits) { sortedUnits.map { it.price }.filter { it > 0 }.maxOrNull() ?: 0.0 }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "RENT RANGE",
+                                color = Color(0xFF64748B),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp
+                            )
+                            Text(
+                                text = if (minPrice > 0 && maxPrice > minPrice) {
+                                    "${formatCompactPrice(minPrice)} – ${formatFullPrice(maxPrice)}"
+                                } else {
+                                    formatFullPrice(minPrice)
+                                },
+                                color = Color(0xFF0F172A),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Text(
-                            text = "MONTHLY RENT",
-                            color = Color(0xFF64748B),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.6.sp
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = formatFullPrice(room.price),
-                            color = Color(0xFF0F172A),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
+                            text = "ALL ROOMS (${sortedUnits.size})",
+                            color = Color(0xFF142170),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
 
-                    StatusBadge(status = room.status)
-                }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 195.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        sortedUnits.forEach { unit ->
+                            val isAvail = unit.status.equals("AVAILABLE", ignoreCase = true)
+                            val unitTitle = unit.unitNumber?.takeIf { it.isNotBlank() }?.let { "Unit $it" }
+                                ?: unit.title?.takeIf { it.isNotBlank() }
+                                ?: "Room #${unit.id}"
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelectRoom(unit) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isAvail) Color(0xFFF8FAFC) else Color(0xFFFEF2F2),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isAvail) Color(0xFFCBD5E1) else Color(0xFFFECACA)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = unitTitle,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF0F172A),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = buildString {
+                                                if ((unit.floorNumber ?: 0) > 0) append("Floor ${unit.floorNumber} • ")
+                                                append(if (unit.roomsCount > 0) "${unit.roomsCount} Bed" else (unit.propertyType ?: "Room"))
+                                            },
+                                            fontSize = 10.5.sp,
+                                            color = Color(0xFF64748B)
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = "${formatCompactPrice(unit.price)}/mo",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF142170)
+                                        )
+                                        Text(
+                                            text = statusText(unit.status),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isAvail) Color(0xFF15803D) else Color(0xFFDC2626)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Rent & Status Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = "MONTHLY RENT",
+                                color = Color(0xFF64748B),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.6.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = formatFullPrice(room.price),
+                                color = Color(0xFF0F172A),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
 
-                PopupFeatures(room = room)
+                        StatusBadge(status = room.status)
+                    }
+
+                    PopupFeatures(room = room)
+                }
 
                 Button(
                     onClick = onViewProperty,
@@ -1622,7 +1755,7 @@ private fun RoomPropertyPopup(
                     )
                 ) {
                     Text(
-                        text = "View Property Details",
+                        text = if (isBulkHouse) "View Building & All Units" else "View Property Details",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
