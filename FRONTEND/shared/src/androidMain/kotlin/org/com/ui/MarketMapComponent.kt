@@ -77,6 +77,19 @@ actual fun MarketMapComponent(
     userLocationLat: Double?,
     userLocationLng: Double?,
     activeRadiusKm: Double?,
+    isLoading: Boolean,
+    isNearbyActive: Boolean,
+    isViewportVisible: Boolean,
+    viewportLeftDp: Float,
+    viewportTopDp: Float,
+    viewportWidthDp: Float,
+    viewportHeightDp: Float,
+    emptyTitle: String,
+    emptySubtitle: String,
+    clearFilterLabel: String,
+    errorMessage: String?,
+    onClearFilters: () -> Unit,
+    onClearNearby: () -> Unit,
     onMarketMarkerSelected: (MarketMapMarker) -> Unit,
     onNavigate: (String) -> Unit
 ) {
@@ -85,7 +98,7 @@ actual fun MarketMapComponent(
         position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(defaultPos, 12f)
     }
 
-    LaunchedEffect(marketMarkers) {
+    LaunchedEffect(marketMarkers, userLocationLat, userLocationLng) {
         if (marketMarkers.isNotEmpty()) {
             val boundsBuilder = LatLngBounds.builder()
             var hasValid = false
@@ -104,6 +117,13 @@ actual fun MarketMapComponent(
                     )
                 } catch (_: Exception) {}
             }
+        } else if (userLocationLat != null && userLocationLng != null) {
+            try {
+                cameraPositionState.animate(
+                    update = CameraUpdateFactory.newLatLngZoom(LatLng(userLocationLat, userLocationLng), 13f),
+                    durationMs = 600
+                )
+            } catch (_: Exception) {}
         }
     }
 
@@ -115,6 +135,16 @@ actual fun MarketMapComponent(
             myLocationButtonEnabled = false
         )
     ) {
+        if (userLocationLat != null && userLocationLng != null) {
+            Circle(
+                center = LatLng(userLocationLat, userLocationLng),
+                radius = (activeRadiusKm ?: 5.0) * 1000.0,
+                fillColor = androidx.compose.ui.graphics.Color(0x22D97706),
+                strokeColor = androidx.compose.ui.graphics.Color(0xFFD97706),
+                strokeWidth = 3f
+            )
+        }
+
         marketMarkers.forEach { mm ->
             if (mm.latitude != 0.0 && mm.longitude != 0.0) {
                 val pos = LatLng(mm.latitude, mm.longitude)

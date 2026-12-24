@@ -16,12 +16,34 @@ private external fun marketShowMap()
 private external fun marketHideMap()
 
 @OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => { return typeof window.marketMap !== 'undefined' && window.marketMap !== null; }")
+private external fun marketIsMapReady(): Boolean
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(left, top, width, height, visible) => { if (typeof window.marketSetViewport === 'function') { window.marketSetViewport(left, top, width, height, visible); } }")
+private external fun marketSetViewport(left: Double, top: Double, width: Double, height: Double, visible: Boolean)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(isLoading, isEmpty, isNearbyActive, radiusKm, count, emptyTitle, emptySubtitle, clearLabel, errorMessage) => { if (typeof window.marketUpdateOverlayState === 'function') { window.marketUpdateOverlayState(isLoading, isEmpty, isNearbyActive, radiusKm, count, emptyTitle, emptySubtitle, clearLabel, errorMessage); } }")
+private external fun marketUpdateOverlayState(
+    isLoading: Boolean,
+    isEmpty: Boolean,
+    isNearbyActive: Boolean,
+    radiusKm: Double,
+    count: Int,
+    emptyTitle: String,
+    emptySubtitle: String,
+    clearLabel: String,
+    errorMessage: String
+)
+
+@OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("(markersJson) => { if (typeof window.marketUpdateMarkers === 'function') { window.marketUpdateMarkers(markersJson); } }")
 private external fun marketUpdateMarkers(markersJson: String)
 
 @OptIn(ExperimentalWasmJsInterop::class)
-@JsFun("(lat, lng) => { if (typeof window.marketSetUserLocation === 'function') { window.marketSetUserLocation(lat, lng); } }")
-private external fun marketSetUserLocation(lat: Double, lng: Double)
+@JsFun("(lat, lng, radiusKm) => { if (typeof window.marketSetUserLocation === 'function') { window.marketSetUserLocation(lat, lng, radiusKm); } }")
+private external fun marketSetUserLocation(lat: Double, lng: Double, radiusKm: Double)
 
 @OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("() => { if (typeof window.marketClearUserLocation === 'function') { window.marketClearUserLocation(); } }")
@@ -31,10 +53,17 @@ private external fun marketClearUserLocation()
 @JsFun("(event) => { return event.detail ? String(event.detail) : null; }")
 private external fun getMarketEventDetail(event: Event): String?
 
+private fun String.escapeJson(): String =
+    this.replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+
 private fun List<MarketMapMarker>.toMarketJsonString(): String {
     val items = joinToString(",") { m ->
-        val img = m.imageUrl?.let { "\"${it.replace("\"", "\\\"")}\"" } ?: "null"
-        "{\"id\":\"${m.id}\",\"type\":\"${m.type}\",\"name\":\"${m.name.replace("\"", "\\\"")}\",\"category\":\"${m.category.replace("\"", "\\\"")}\",\"area\":\"${m.area.replace("\"", "\\\"")}\",\"latitude\":${m.latitude},\"longitude\":${m.longitude},\"price\":${m.price},\"verified\":${m.verified},\"boosted\":${m.boosted},\"imageUrl\":$img,\"shopId\":${m.shopId ?: "null"}}"
+        val img = m.imageUrl?.let { "\"${it.escapeJson()}\"" } ?: "null"
+        "{\"id\":\"${m.id.escapeJson()}\",\"type\":\"${m.type.escapeJson()}\",\"name\":\"${m.name.escapeJson()}\",\"category\":\"${m.category.escapeJson()}\",\"area\":\"${m.area.escapeJson()}\",\"latitude\":${m.latitude},\"longitude\":${m.longitude},\"price\":${m.price},\"verified\":${m.verified},\"boosted\":${m.boosted},\"imageUrl\":$img,\"shopId\":${m.shopId ?: "null"}}"
     }
     return "[$items]"
 }
@@ -46,9 +75,26 @@ actual fun MarketMapComponent(
     userLocationLat: Double?,
     userLocationLng: Double?,
     activeRadiusKm: Double?,
+    isLoading: Boolean,
+    isNearbyActive: Boolean,
+    isViewportVisible: Boolean,
+    viewportLeftDp: Float,
+    viewportTopDp: Float,
+    viewportWidthDp: Float,
+    viewportHeightDp: Float,
+    emptyTitle: String,
+    emptySubtitle: String,
+    clearFilterLabel: String,
+    errorMessage: String?,
+    onClearFilters: () -> Unit,
+    onClearNearby: () -> Unit,
     onMarketMarkerSelected: (MarketMapMarker) -> Unit,
     onNavigate: (String) -> Unit
 ) {
+    val currentOnClearFilters by rememberUpdatedState(onClearFilters)
+    val currentOnClearNearby by rememberUpdatedState(onClearNearby)
+    val currentOnMarkerSelected by rememberUpdatedState(onMarketMarkerSelected)
+
     DisposableEffect(Unit) {
         marketShowMap()
         onDispose {
@@ -56,35 +102,87 @@ actual fun MarketMapComponent(
         }
     }
 
-    LaunchedEffect(marketMarkers) {
-        repeat(20) {
-            marketShowMap()
-            marketUpdateMarkers(marketMarkers.toMarketJsonString())
-            delay(200)
-        }
+    SideEffect {
+        marketSetViewport(
+            left = viewportLeftDp.toDouble(),
+            top = viewportTopDp.toDouble(),
+            width = viewportWidthDp.toDouble(),
+            height = viewportHeightDp.toDouble(),
+            visible = isViewportVisible
+        )
     }
 
-    LaunchedEffect(userLocationLat, userLocationLng) {
+    LaunchedEffect(
+        isLoading,
+        marketMarkers.size,
+        isNearbyActive,
+        activeRadiusKm,
+        emptyTitle,
+        emptySubtitle,
+        clearFilterLabel,
+        errorMessage
+    ) {
+        marketUpdateOverlayState(
+            isLoading = isLoading,
+            isEmpty = marketMarkers.isEmpty(),
+            isNearbyActive = isNearbyActive,
+            radiusKm = activeRadiusKm ?: 5.0,
+            count = marketMarkers.size,
+            emptyTitle = emptyTitle,
+            emptySubtitle = emptySubtitle,
+            clearLabel = clearFilterLabel,
+            errorMessage = errorMessage ?: ""
+        )
+    }
+
+    LaunchedEffect(marketMarkers) {
+        repeat(25) {
+            if (marketIsMapReady()) {
+                marketUpdateMarkers(marketMarkers.toMarketJsonString())
+                return@LaunchedEffect
+            }
+            marketShowMap()
+            delay(200)
+        }
+        marketUpdateMarkers(marketMarkers.toMarketJsonString())
+    }
+
+    LaunchedEffect(userLocationLat, userLocationLng, activeRadiusKm) {
         if (userLocationLat != null && userLocationLng != null) {
-            marketSetUserLocation(userLocationLat, userLocationLng)
+            for (attempt in 0 until 15) {
+                if (marketIsMapReady()) break
+                delay(150)
+            }
+            marketSetUserLocation(userLocationLat, userLocationLng, activeRadiusKm ?: 5.0)
         } else {
             marketClearUserLocation()
         }
     }
 
     DisposableEffect(marketMarkers) {
-        val listener: (Event) -> Unit = { event ->
+        val markerListener: (Event) -> Unit = { event ->
             val detail = getMarketEventDetail(event)
             if (!detail.isNullOrBlank()) {
-                val marker = marketMarkers.find { m -> detail.contains(m.id) }
+                val marker = marketMarkers.find { m -> detail.contains("\"id\":\"${m.id}\"") }
+                    ?: marketMarkers.find { m -> detail.contains(m.id) }
                 if (marker != null) {
-                    onMarketMarkerSelected(marker)
+                    currentOnMarkerSelected(marker)
                 }
             }
         }
-        document.addEventListener("marketMarkerClicked", listener)
+        val clearFiltersListener: (Event) -> Unit = { _ ->
+            currentOnClearFilters()
+        }
+        val clearNearbyListener: (Event) -> Unit = { _ ->
+            currentOnClearNearby()
+        }
+        document.addEventListener("marketMarkerClicked", markerListener)
+        document.addEventListener("marketClearFilters", clearFiltersListener)
+        document.addEventListener("marketClearNearby", clearNearbyListener)
         onDispose {
-            document.removeEventListener("marketMarkerClicked", listener)
+            document.removeEventListener("marketMarkerClicked", markerListener)
+            document.removeEventListener("marketClearFilters", clearFiltersListener)
+            document.removeEventListener("marketClearNearby", clearNearbyListener)
         }
     }
 }

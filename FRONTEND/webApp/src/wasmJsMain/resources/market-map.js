@@ -14,7 +14,16 @@
     window.marketInfoOverlay = null;
     window.marketSelectedMarkerId = null;
     window.marketUserLocationMarker = null;
+    window.marketUserRadiusCircle = null;
     window.marketIsMapPage = false;
+    window.marketViewport = {
+        left: 310,
+        top: 64,
+        width: 0,
+        height: 0,
+        visible: true,
+        hasViewport: false
+    };
 
     function escapeHtml(str) {
         if (!str) return "";
@@ -28,11 +37,17 @@
 
     function resolveMediaUrl(path) {
         if (!path) return "";
-        if (path.indexOf("http://") === 0 || path.indexOf("https://") === 0 || path.indexOf("data:") === 0) {
-            return path;
+        var clean = String(path).trim();
+        if (clean.indexOf("http://") === 0 || clean.indexOf("https://") === 0 || clean.indexOf("data:") === 0) {
+            return clean;
         }
-        var base = window.roomifyRemoteApiBaseUrl || "https://roomify-api3.fly.dev";
-        var cleanPath = path.indexOf("/") === 0 ? path : "/" + path;
+        var base;
+        if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
+            base = "http://" + window.location.hostname + ":8080";
+        } else {
+            base = window.roomifyRemoteApiBaseUrl || "https://roomify-api3.fly.dev";
+        }
+        var cleanPath = clean.indexOf("/") === 0 ? clean : "/" + clean;
         return base + cleanPath;
     }
 
@@ -45,7 +60,7 @@
         }
         if (n >= 1000) {
             var k = n / 1000;
-            return (k % 1 === 0 ? k.toFixed(0) : k.toFixed(0)) + "k TZS";
+            return Math.round(k) + "k TZS";
         }
         return n.toFixed(0) + " TZS";
     }
@@ -56,8 +71,87 @@
         return n.toLocaleString("en-US") + " TZS";
     }
 
+    function ensureMarketStyles() {
+        if (document.getElementById("roomify-market-map-styles")) return;
+        var style = document.createElement("style");
+        style.id = "roomify-market-map-styles";
+        style.textContent =
+            "@keyframes marketLoadingSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }" +
+            "#market-map-container { background: #e5e3df; overflow: hidden; }" +
+            "#market-map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }" +
+            "#market-map-overlay { position: absolute; inset: 0; z-index: 25; pointer-events: none; font-family: 'Inter', Arial, sans-serif; }";
+        document.head.appendChild(style);
+    }
+
+    function ensureMarketContainerAndCanvas() {
+        ensureMarketStyles();
+        var container = document.getElementById("market-map-container");
+        if (!container) {
+            container = document.createElement("div");
+            container.id = "market-map-container";
+            document.body.appendChild(container);
+        }
+
+        var canvas = document.getElementById("market-map-canvas");
+        if (!canvas) {
+            canvas = document.createElement("div");
+            canvas.id = "market-map-canvas";
+            container.appendChild(canvas);
+        }
+
+        var overlay = document.getElementById("market-map-overlay");
+        if (!overlay) {
+            overlay = document.createElement("div");
+            overlay.id = "market-map-overlay";
+            container.appendChild(overlay);
+        }
+
+        return { container: container, canvas: canvas, overlay: overlay };
+    }
+
+    function applyContainerLayout() {
+        var parts = ensureMarketContainerAndCanvas();
+        var container = parts.container;
+        var vp = window.marketViewport;
+
+        if (!window.marketIsMapPage || !vp.visible) {
+            container.style.display = "none";
+            container.style.visibility = "hidden";
+            container.style.opacity = "0";
+            container.style.pointerEvents = "none";
+            container.style.zIndex = "-1";
+            return;
+        }
+
+        container.style.position = "fixed";
+        container.style.display = "block";
+        container.style.visibility = "visible";
+        container.style.opacity = "1";
+        container.style.pointerEvents = "auto";
+        container.style.zIndex = "20";
+
+        if (vp.hasViewport && vp.width > 0 && vp.height > 0) {
+            container.style.left = Math.round(vp.left) + "px";
+            container.style.top = Math.round(vp.top) + "px";
+            container.style.width = Math.round(vp.width) + "px";
+            container.style.height = Math.round(vp.height) + "px";
+        } else {
+            var isSmall = window.innerWidth < 600;
+            var leftFallback = isSmall ? 0 : 310;
+            var topFallback = 64;
+            container.style.left = leftFallback + "px";
+            container.style.top = topFallback + "px";
+            container.style.width = "calc(100vw - " + leftFallback + "px)";
+            container.style.height = "calc(100dvh - " + topFallback + "px)";
+        }
+
+        if (window.marketMap && window.google && window.google.maps) {
+            google.maps.event.trigger(window.marketMap, "resize");
+        }
+    }
+
     /*
-     * Custom Market Info Overlay OverlayView
+     * Custom Market Info OverlayView
      */
     function MarketInfoOverlay() {
         this.container = document.createElement("div");
@@ -68,17 +162,6 @@
         this.container.style.transform = "translate(-50%, -100%)";
         this.container.style.marginTop = "-15px";
         this.position = null;
-    }
-
-    if (window.google && window.google.maps) {
-        setupOverlayPrototype();
-    } else {
-        var checkGoogle = setInterval(function () {
-            if (window.google && window.google.maps) {
-                clearInterval(checkGoogle);
-                setupOverlayPrototype();
-            }
-        }, 200);
     }
 
     function setupOverlayPrototype() {
@@ -137,17 +220,26 @@
         };
     }
 
+    if (window.google && window.google.maps) {
+        setupOverlayPrototype();
+    } else {
+        var checkGoogle = setInterval(function () {
+            if (window.google && window.google.maps) {
+                clearInterval(checkGoogle);
+                setupOverlayPrototype();
+                if (window.marketIsMapPage && !window.marketMap) {
+                    window.marketCreateMap();
+                }
+            }
+        }, 200);
+    }
+
     window.marketCreateMap = function () {
-        var container = document.getElementById("market-map-container");
-        if (!container) {
-            container = document.createElement("div");
-            container.id = "market-map-container";
-            container.setAttribute(
-                "style",
-                "position:fixed;top:0;left:0;width:100vw;height:100vh;display:none;visibility:hidden;opacity:0;touch-action:none;z-index:-1;"
-            );
-            document.body.appendChild(container);
+        var parts = ensureMarketContainerAndCanvas();
+        if (!(window.google && window.google.maps)) {
+            return;
         }
+        setupOverlayPrototype();
 
         if (window.marketMap) {
             google.maps.event.trigger(window.marketMap, "resize");
@@ -155,9 +247,9 @@
         }
 
         var defaultPos = { lat: -6.7924, lng: 39.2083 }; // Dar es Salaam
-        window.marketMap = new google.maps.Map(container, {
+        window.marketMap = new google.maps.Map(parts.canvas, {
             center: defaultPos,
-            zoom: 13,
+            zoom: 12,
             disableDefaultUI: false,
             zoomControl: true,
             mapTypeControl: false,
@@ -172,10 +264,8 @@
             ]
         });
 
-        if (window.google && window.google.maps) {
-            window.marketInfoOverlay = new MarketInfoOverlay();
-            window.marketInfoOverlay.setMap(window.marketMap);
-        }
+        window.marketInfoOverlay = new MarketInfoOverlay();
+        window.marketInfoOverlay.setMap(window.marketMap);
 
         google.maps.event.addListener(window.marketMap, "click", function () {
             if (window.marketInfoOverlay) {
@@ -183,14 +273,25 @@
             }
         });
 
-        console.log("[MARKET MAP] Dedicated Google Map initialized");
+        console.log("[MARKET MAP] Dedicated Google Map initialized inside #market-map-canvas");
+    };
+
+    window.marketSetViewport = function (left, top, width, height, visible) {
+        window.marketViewport = {
+            left: Number(left) || 0,
+            top: Number(top) || 0,
+            width: Number(width) || 0,
+            height: Number(height) || 0,
+            visible: visible !== false,
+            hasViewport: Number(width) > 0 && Number(height) > 0
+        };
+        if (window.marketIsMapPage) {
+            applyContainerLayout();
+        }
     };
 
     window.marketShowMap = function () {
-        var container = document.getElementById("market-map-container");
-        var compose = document.getElementById("ComposeTarget");
         var roomsMap = document.getElementById("google-map-container");
-
         if (roomsMap) {
             roomsMap.style.zIndex = "-1";
             roomsMap.style.display = "none";
@@ -198,48 +299,93 @@
             roomsMap.style.opacity = "0";
         }
 
-        if (container) {
-            container.style.zIndex = "5";
-            container.style.display = "block";
-            container.style.visibility = "visible";
-            container.style.opacity = "1";
-        }
-
-        if (compose) {
-            compose.classList.add("map-mode");
-        }
-
         window.marketIsMapPage = true;
+        applyContainerLayout();
 
         if (!window.marketMap && window.google && window.google.maps) {
             window.marketCreateMap();
-        } else if (window.marketMap) {
-            google.maps.event.trigger(window.marketMap, "resize");
         }
+
+        setTimeout(function () {
+            if (window.marketMap && window.google && window.google.maps) {
+                google.maps.event.trigger(window.marketMap, "resize");
+            }
+        }, 80);
     };
 
     window.marketHideMap = function () {
-        var container = document.getElementById("market-map-container");
-        var compose = document.getElementById("ComposeTarget");
-
-        if (container) {
-            container.style.zIndex = "-1";
-            container.style.display = "none";
-            container.style.visibility = "hidden";
-            container.style.opacity = "0";
-        }
-
-        if (compose) {
-            compose.classList.remove("map-mode");
-            compose.style.zIndex = "10";
-            compose.style.visibility = "visible";
-            compose.style.opacity = "1";
-            compose.style.pointerEvents = "auto";
-        }
-
         window.marketIsMapPage = false;
+        applyContainerLayout();
         if (window.marketInfoOverlay) {
             window.marketInfoOverlay.hide();
+        }
+    };
+
+    window.marketUpdateOverlayState = function (
+        isLoading,
+        isEmpty,
+        isNearbyActive,
+        radiusKm,
+        count,
+        emptyTitle,
+        emptySubtitle,
+        clearLabel,
+        errorMessage
+    ) {
+        var parts = ensureMarketContainerAndCanvas();
+        var overlay = parts.overlay;
+        if (!overlay) return;
+
+        var html = "";
+
+        if (isLoading) {
+            html +=
+                '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:rgba(217,119,6,0.18);overflow:hidden;">' +
+                '<div style="width:35%;height:100%;background:#D97706;animation:marketLoadingSlide 1.2s infinite ease-in-out;"></div>' +
+                "</div>";
+        }
+
+        if (isNearbyActive) {
+            html +=
+                '<div style="position:absolute;top:14px;left:50%;transform:translateX(-50%);pointer-events:auto;">' +
+                '<div style="display:flex;align-items:center;gap:8px;background:#142170;color:#FFFFFF;padding:8px 14px;border-radius:999px;box-shadow:0 6px 18px rgba(20,33,112,0.28);font-size:12.5px;font-weight:700;white-space:nowrap;">' +
+                '<span style="color:#F59E0B;">◎</span>' +
+                "<span>Nearby • " + Math.round(Number(radiusKm) || 5) + " km • " + (Number(count) || 0) + " results</span>" +
+                '<button id="market-clear-nearby-btn" style="background:rgba(255,255,255,0.15);border:none;color:#FFFFFF;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;">✕</button>' +
+                "</div></div>";
+        }
+
+        if (!isLoading && (isEmpty || (errorMessage && String(errorMessage).length > 0))) {
+            var titleText = errorMessage && String(errorMessage).length > 0 ? "Connection Issue" : (emptyTitle || "No Shops or Products Found");
+            var subText = errorMessage && String(errorMessage).length > 0 ? errorMessage : (emptySubtitle || "Try changing your area, category, or budget filters.");
+            var btnText = clearLabel || "Clear Filter";
+            html +=
+                '<div style="position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:min(380px, calc(100% - 32px));pointer-events:auto;">' +
+                '<div style="background:rgba(255,255,255,0.96);backdrop-filter:blur(8px);border:1px solid #E2E8F0;border-radius:16px;padding:16px 18px;box-shadow:0 12px 28px rgba(15,23,42,0.16);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;">' +
+                '<div style="font-size:14.5px;font-weight:800;color:#142170;">' + escapeHtml(titleText) + "</div>" +
+                '<div style="font-size:12px;color:#64748B;line-height:1.4;">' + escapeHtml(subText) + "</div>" +
+                '<button id="market-clear-filters-btn" style="margin-top:4px;width:100%;background:#1E298B;color:#FFFFFF;border:none;border-radius:10px;padding:9px 14px;font-size:12.5px;font-weight:700;cursor:pointer;">' +
+                escapeHtml(btnText) +
+                "</button>" +
+                "</div></div>";
+        }
+
+        overlay.innerHTML = html;
+
+        var clearBtn = document.getElementById("market-clear-filters-btn");
+        if (clearBtn) {
+            clearBtn.onclick = function (e) {
+                if (e) e.stopPropagation();
+                document.dispatchEvent(new CustomEvent("marketClearFilters"));
+            };
+        }
+
+        var clearNearbyBtn = document.getElementById("market-clear-nearby-btn");
+        if (clearNearbyBtn) {
+            clearNearbyBtn.onclick = function (e) {
+                if (e) e.stopPropagation();
+                document.dispatchEvent(new CustomEvent("marketClearNearby"));
+            };
         }
     };
 
@@ -335,7 +481,7 @@
 
         return (
             '<div class="roomify-popup-container-wrapper" onclick="event.stopPropagation();">' +
-            '<div class="roomify-popup" style="border-top:4px solid #D97706;background:#FFFFFF;border-radius:16px;padding:16px;box-shadow:0 12px 28.dp rgba(0,0,0,0.18);min-width:240px;max-width:300px;">' +
+            '<div class="roomify-popup" style="border-top:4px solid #D97706;background:#FFFFFF;border-radius:16px;padding:16px;box-shadow:0 12px 28px rgba(0,0,0,0.18);min-width:240px;max-width:300px;">' +
             '<div class="roomify-popup-header" style="display:flex;justify-content:space-between;align-items:flex-start;">' +
             '<div style="flex:1;min-width:0;">' +
             '<div style="font-size:10px;font-weight:800;color:#D97706;letter-spacing:0.5px;text-transform:uppercase;">' +
@@ -432,13 +578,16 @@
                 if (validCount === 1) {
                     window.marketMap.setZoom(15);
                 }
+            } else if (window.marketMap && !window.marketUserLocationMarker) {
+                window.marketMap.setCenter({ lat: -6.7924, lng: 39.2083 });
+                window.marketMap.setZoom(12);
             }
         } catch (e) {
             console.warn("[MARKET MAP] Error parsing market markers:", e);
         }
     };
 
-    window.marketSetUserLocation = function (lat, lng) {
+    window.marketSetUserLocation = function (lat, lng, radiusKm) {
         if (!window.marketMap || !isFinite(lat) || !isFinite(lng)) return;
         var pos = { lat: Number(lat), lng: Number(lng) };
 
@@ -450,7 +599,7 @@
                 '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
                 '<circle cx="24" cy="24" r="18" fill="rgba(217, 119, 6, 0.2)"/>' +
                 '<circle cx="24" cy="24" r="10" fill="#D97706" stroke="#FFFFFF" stroke-width="3"/>' +
-                '</svg>';
+                "</svg>";
 
             window.marketUserLocationMarker = new google.maps.Marker({
                 position: pos,
@@ -464,12 +613,34 @@
                 zIndex: 9999
             });
         }
+
+        var radiusMeters = (Number(radiusKm) || 5) * 1000;
+        if (window.marketUserRadiusCircle) {
+            window.marketUserRadiusCircle.setCenter(pos);
+            window.marketUserRadiusCircle.setRadius(radiusMeters);
+            window.marketUserRadiusCircle.setMap(window.marketMap);
+        } else {
+            window.marketUserRadiusCircle = new google.maps.Circle({
+                map: window.marketMap,
+                center: pos,
+                radius: radiusMeters,
+                fillColor: "#D97706",
+                fillOpacity: 0.12,
+                strokeColor: "#D97706",
+                strokeOpacity: 0.7,
+                strokeWeight: 2
+            });
+        }
     };
 
     window.marketClearUserLocation = function () {
         if (window.marketUserLocationMarker) {
             window.marketUserLocationMarker.setMap(null);
             window.marketUserLocationMarker = null;
+        }
+        if (window.marketUserRadiusCircle) {
+            window.marketUserRadiusCircle.setMap(null);
+            window.marketUserRadiusCircle = null;
         }
     };
 

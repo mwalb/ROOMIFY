@@ -857,6 +857,16 @@ fun App() {
                                 if (shop != null) {
                                     pendingShop = shop
                                     currentRoute = "shop_detail"
+                                } else {
+                                    scope.launch {
+                                        try {
+                                            val res = RoomifyApi.getShopById(shopId)
+                                            if (res.success && res.data != null) {
+                                                pendingShop = res.data
+                                                currentRoute = "shop_detail"
+                                            }
+                                        } catch (_: Exception) {}
+                                    }
                                 }
                             },
                             onViewFurniture = { furnitureId ->
@@ -864,6 +874,16 @@ fun App() {
                                 if (item != null) {
                                     pendingFurniture = item
                                     currentRoute = "furniture_detail"
+                                } else {
+                                    scope.launch {
+                                        try {
+                                            val res = RoomifyApi.getFurnitureById(furnitureId)
+                                            if (res.success && res.data != null) {
+                                                pendingFurniture = res.data
+                                                currentRoute = "furniture_detail"
+                                            }
+                                        } catch (_: Exception) {}
+                                    }
                                 }
                             },
                             onNavigate = ::navigateTo

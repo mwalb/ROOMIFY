@@ -76,6 +76,68 @@ public class ShopController {
         return R * c;
     }
 
+    private static boolean matchesMarketCategory(String itemCategory, String filterCategory, String title, String description, boolean isShop) {
+        if (filterCategory == null || filterCategory.isBlank() ||
+                "Zote".equalsIgnoreCase(filterCategory) ||
+                "All".equalsIgnoreCase(filterCategory)) {
+            return true;
+        }
+        String fLow = filterCategory.trim().toLowerCase();
+        String iLow = itemCategory != null ? itemCategory.trim().toLowerCase() : "";
+        String tLow = title != null ? title.toLowerCase() : "";
+        String dLow = description != null ? description.toLowerCase() : "";
+        String combined = (iLow + " " + tLow + " " + dLow).trim();
+
+        if (!iLow.isEmpty() && (iLow.equals(fLow) || iLow.contains(fLow) || fLow.contains(iLow))) {
+            return true;
+        }
+
+        // Furniture subcategories <-> English/Swahili & general "Samani"/"Furniture"
+        if (fLow.contains("bed") || fLow.contains("mattress") || fLow.contains("vitanda") || fLow.contains("magodoro")) {
+            if (isShop && (iLow.contains("furniture") || iLow.contains("samani"))) return true;
+            return combined.contains("bed") || combined.contains("mattress") || combined.contains("kitanda") || combined.contains("vitanda") || combined.contains("godoro") || combined.contains("magodoro");
+        }
+        if (fLow.contains("sofa") || fLow.contains("seating") || fLow.contains("viti")) {
+            if (isShop && (iLow.contains("furniture") || iLow.contains("samani"))) return true;
+            return combined.contains("sofa") || combined.contains("couch") || combined.contains("chair") || combined.contains("kiti") || combined.contains("viti") || combined.contains("seating");
+        }
+        if (fLow.contains("table") || fLow.contains("desk") || fLow.contains("meza") || fLow.contains("dawati") || fLow.contains("wardrobe") || fLow.contains("storage") || fLow.contains("kabati") || fLow.contains("hifadhi")) {
+            if (isShop && (iLow.contains("furniture") || iLow.contains("samani"))) return true;
+            return combined.contains("table") || combined.contains("desk") || combined.contains("meza") || combined.contains("dawati") || combined.contains("kabati") || combined.contains("makabati") || combined.contains("wardrobe") || combined.contains("storage");
+        }
+        if (fLow.contains("curtain") || fLow.contains("carpet") || fLow.contains("pazia") || fLow.contains("mazulia")) {
+            if (isShop && (iLow.contains("decor") || iLow.contains("mapambo"))) return true;
+            return combined.contains("curtain") || combined.contains("carpet") || combined.contains("rug") || combined.contains("pazia") || combined.contains("zulia") || combined.contains("mazulia") || combined.contains("mapambo") || combined.contains("decor");
+        }
+        if (fLow.contains("kitchen") || fLow.contains("jikoni")) {
+            if (isShop && (iLow.contains("home") || iLow.contains("nyumbani") || iLow.contains("accessories"))) return true;
+            return combined.contains("kitchen") || combined.contains("jiko") || combined.contains("jikoni") || combined.contains("sahani") || combined.contains("cook") || combined.contains("vifaa vya ndani");
+        }
+        if (fLow.contains("bath") || fLow.contains("sanitary") || fLow.contains("bafu") || fLow.contains("usafi")) {
+            if (isShop && (iLow.contains("home") || iLow.contains("nyumbani") || iLow.contains("accessories"))) return true;
+            return combined.contains("bath") || combined.contains("sanitary") || combined.contains("bafu") || combined.contains("sinki") || combined.contains("toilet") || combined.contains("usafi");
+        }
+        if (fLow.contains("light") || fLow.contains("taa") || fLow.contains("mwanga")) {
+            return combined.contains("light") || combined.contains("lamp") || combined.contains("taa") || combined.contains("mwanga");
+        }
+        if (fLow.contains("electronic") || fLow.contains("appliance") || fLow.contains("umeme") || fLow.contains("nyumbani")) {
+            if (isShop && (iLow.contains("home") || iLow.contains("appliance") || iLow.contains("nyumbani") || iLow.contains("electronic"))) return true;
+            return combined.contains("electronic") || combined.contains("appliance") || combined.contains("tv") || combined.contains("fridge") || combined.contains("umeme") || combined.contains("vifaa vya nyumbani") || combined.contains("vifaa vya ndani");
+        }
+        if (fLow.contains("office") || fLow.contains("workspace") || fLow.contains("ofisi") || fLow.contains("fremu") || fLow.contains("frame")) {
+            if (isShop && (iLow.contains("furniture") || iLow.contains("samani") || iLow.contains("office"))) return true;
+            return combined.contains("office") || combined.contains("workspace") || combined.contains("ofisi") || combined.contains("fremu") || combined.contains("frame") || combined.contains("desk") || combined.contains("dawati");
+        }
+        if (fLow.contains("craft") || fLow.contains("fundi") || fLow.contains("service") || fLow.contains("huduma")) {
+            return combined.contains("fundi") || combined.contains("service") || combined.contains("craft") || combined.contains("huduma");
+        }
+        if (fLow.contains("furniture") || fLow.contains("samani")) {
+            return combined.contains("furniture") || combined.contains("samani") || combined.contains("bed") || combined.contains("kitanda") || combined.contains("sofa") || combined.contains("table") || combined.contains("meza") || combined.contains("kabati");
+        }
+
+        return iLow.isEmpty();
+    }
+
     /**
      * Dedicated Market Map Viewport & Filter Marker Endpoint.
      * Strictly isolated from Rooms Map queries.
@@ -88,6 +150,7 @@ public class ShopController {
             @RequestParam(required = false) Double maxLng,
             @RequestParam(required = false) String listingType, // ALL, SHOPS, FUNDI, ITEMS
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) Double minBudget,
             @RequestParam(required = false) Double maxBudget,
             @RequestParam(required = false, defaultValue = "false") Boolean verifiedOnly,
             @RequestParam(required = false, defaultValue = "false") Boolean boostedOnly,
@@ -98,28 +161,36 @@ public class ShopController {
     ) {
         List<MarketMapMarkerDTO> markers = new ArrayList<>();
 
-        boolean includeShops = listingType == null || listingType.isBlank() || 
-                "ALL".equalsIgnoreCase(listingType) || 
-                "SHOPS".equalsIgnoreCase(listingType) || 
+        boolean includeShops = listingType == null || listingType.isBlank() ||
+                "ALL".equalsIgnoreCase(listingType) ||
+                "SHOPS".equalsIgnoreCase(listingType) ||
                 "SHOP".equalsIgnoreCase(listingType) ||
                 "MARKET".equalsIgnoreCase(listingType);
-        boolean includeFundi = listingType == null || listingType.isBlank() || 
-                "ALL".equalsIgnoreCase(listingType) || 
+        boolean includeFundi = listingType == null || listingType.isBlank() ||
+                "ALL".equalsIgnoreCase(listingType) ||
                 "FUNDI".equalsIgnoreCase(listingType) ||
                 "MARKET".equalsIgnoreCase(listingType);
-        boolean includeItems = listingType == null || listingType.isBlank() || 
-                "ALL".equalsIgnoreCase(listingType) || 
-                "ITEMS".equalsIgnoreCase(listingType) || 
-                "BIDHAA".equalsIgnoreCase(listingType) || 
-                "FURNITURE".equalsIgnoreCase(listingType) || 
+        boolean includeItems = listingType == null || listingType.isBlank() ||
+                "ALL".equalsIgnoreCase(listingType) ||
+                "ITEMS".equalsIgnoreCase(listingType) ||
+                "BIDHAA".equalsIgnoreCase(listingType) ||
+                "FURNITURE".equalsIgnoreCase(listingType) ||
                 "SAMANI".equalsIgnoreCase(listingType) ||
                 "MARKET".equalsIgnoreCase(listingType);
 
+        List<Shop> allShops = repository.findAll();
+        Map<Long, Shop> shopById = new HashMap<>();
+        for (Shop s : allShops) {
+            if (s.getId() != null) {
+                shopById.put(s.getId(), s);
+            }
+        }
+
         // 1. Fetch Shops & Fundi Profiles
         if (includeShops || includeFundi) {
-            List<Shop> shops = repository.findAll();
-            for (Shop s : shops) {
-                boolean isFundi = "Fundi / Service".equalsIgnoreCase(s.getSellerCategory());
+            for (Shop s : allShops) {
+                String sellerCat = s.getSellerCategory() != null ? s.getSellerCategory().toLowerCase() : "";
+                boolean isFundi = sellerCat.contains("fundi") || sellerCat.contains("service");
                 String typeStr = isFundi ? "FUNDI" : "SHOP";
 
                 if (isFundi && !includeFundi) continue;
@@ -128,8 +199,9 @@ public class ShopController {
                 double lat = s.getLatitude();
                 double lng = s.getLongitude();
                 if (lat == 0.0 || lng == 0.0) {
-                    lat = -6.7924 + ((s.getId() % 100) * 0.001);
-                    lng = 39.2083 + ((s.getId() % 100) * 0.001);
+                    long idSeed = s.getId() != null ? s.getId() : 1L;
+                    lat = -6.7924 + ((idSeed % 100) * 0.001);
+                    lng = 39.2083 + ((idSeed % 100) * 0.001);
                 }
 
                 // Viewport filter
@@ -145,12 +217,16 @@ public class ShopController {
 
                 // Filters
                 if (verifiedOnly && !s.isVerified()) continue;
+                if (boostedOnly && !"PRO_SHOP".equalsIgnoreCase(s.getSellerPlan())) continue;
                 if (area != null && !area.isBlank() && !"All Areas".equalsIgnoreCase(area)) {
-                    if (s.getAddress() == null || !s.getAddress().toLowerCase().contains(area.toLowerCase())) continue;
+                    String addr = s.getAddress() != null ? s.getAddress().toLowerCase() : "";
+                    String name = s.getName() != null ? s.getName().toLowerCase() : "";
+                    String aLow = area.trim().toLowerCase();
+                    if (!addr.contains(aLow) && !name.contains(aLow)) continue;
                 }
 
-                if (category != null && !category.isBlank() && !"Zote".equalsIgnoreCase(category)) {
-                    if (s.getSellerCategory() != null && !s.getSellerCategory().equalsIgnoreCase(category)) continue;
+                if (!matchesMarketCategory(s.getSellerCategory(), category, s.getName(), s.getDescription(), true)) {
+                    continue;
                 }
 
                 MarketMapMarkerDTO m = new MarketMapMarkerDTO();
@@ -158,7 +234,7 @@ public class ShopController {
                 m.setType(typeStr);
                 m.setName(s.getName() != null ? s.getName() : "Shop");
                 m.setCategory(s.getSellerCategory() != null ? s.getSellerCategory() : (isFundi ? "Fundi & Huduma" : "Maduka"));
-                m.setArea(s.getAddress() != null ? s.getAddress() : "Dar es Salaam");
+                m.setArea(s.getAddress() != null && !s.getAddress().isBlank() ? s.getAddress() : "Dar es Salaam");
                 m.setLatitude(lat);
                 m.setLongitude(lng);
                 m.setVerified(s.isVerified());
@@ -177,13 +253,20 @@ public class ShopController {
         if (includeItems) {
             List<Furniture> items = furnitureRepository.findAll();
             for (Furniture f : items) {
-                if (!"AVAILABLE".equalsIgnoreCase(f.getStatus())) continue;
+                if (f.getStatus() != null && !"AVAILABLE".equalsIgnoreCase(f.getStatus())) continue;
+
+                Shop linkedShop = f.getShopId() != null ? shopById.get(f.getShopId()) : null;
 
                 double lat = f.getLatitude();
                 double lng = f.getLongitude();
+                if ((lat == 0.0 || lng == 0.0) && linkedShop != null) {
+                    lat = linkedShop.getLatitude();
+                    lng = linkedShop.getLongitude();
+                }
                 if (lat == 0.0 || lng == 0.0) {
-                    lat = -6.7924 + ((f.getId() % 100) * 0.001);
-                    lng = 39.2083 + ((f.getId() % 100) * 0.001);
+                    long idSeed = f.getId() != null ? f.getId() : 1L;
+                    lat = -6.7924 + ((idSeed % 100) * 0.001);
+                    lng = 39.2083 + ((idSeed % 100) * 0.001);
                 }
 
                 if (minLat != null && lat < minLat) continue;
@@ -195,10 +278,24 @@ public class ShopController {
                     if (haversineKm(latitude, longitude, lat, lng) > radiusKm) continue;
                 }
 
+                if (minBudget != null && minBudget > 0 && f.getPrice() < minBudget) continue;
                 if (maxBudget != null && maxBudget > 0 && f.getPrice() > maxBudget) continue;
 
-                if (category != null && !category.isBlank() && !"Zote".equalsIgnoreCase(category)) {
-                    if (f.getCategory() != null && !f.getCategory().equalsIgnoreCase(category)) continue;
+                boolean itemVerified = linkedShop != null && linkedShop.isVerified();
+                if (verifiedOnly && !itemVerified) continue;
+
+                String itemArea = (f.getAddress() != null && !f.getAddress().isBlank())
+                        ? f.getAddress()
+                        : (linkedShop != null && linkedShop.getAddress() != null && !linkedShop.getAddress().isBlank() ? linkedShop.getAddress() : "Dar es Salaam");
+
+                if (area != null && !area.isBlank() && !"All Areas".equalsIgnoreCase(area)) {
+                    String aLow = area.trim().toLowerCase();
+                    String titleLow = f.getTitle() != null ? f.getTitle().toLowerCase() : "";
+                    if (!itemArea.toLowerCase().contains(aLow) && !titleLow.contains(aLow)) continue;
+                }
+
+                if (!matchesMarketCategory(f.getCategory(), category, f.getTitle(), f.getDescription(), false)) {
+                    continue;
                 }
 
                 if (boostedOnly && !f.isBoosted()) continue;
@@ -208,21 +305,19 @@ public class ShopController {
                 m.setType("ITEM");
                 m.setName(f.getTitle() != null ? f.getTitle() : "Bidhaa");
                 m.setCategory(f.getCategory() != null ? f.getCategory() : "Samani");
-                m.setArea(f.getAddress() != null ? f.getAddress() : "Dar es Salaam");
+                m.setArea(itemArea);
                 m.setLatitude(lat);
                 m.setLongitude(lng);
                 m.setPrice(f.getPrice());
-                m.setVerified(false);
+                m.setVerified(itemVerified);
                 m.setBoosted(f.isBoosted());
                 m.setImageUrl(!f.getImages().isEmpty() ? f.getImages().get(0) : null);
                 m.setShopId(f.getShopId());
-                m.setSellerName(f.getOwnerName());
-                m.setContactPhone(f.getContactPhone());
-                m.setWhatsappPhone(f.getContactPhone());
+                m.setSellerName(f.getOwnerName() != null ? f.getOwnerName() : (linkedShop != null ? linkedShop.getName() : null));
+                m.setContactPhone(f.getContactPhone() != null ? f.getContactPhone() : (linkedShop != null ? linkedShop.getContactPhone() : null));
+                m.setWhatsappPhone(linkedShop != null && linkedShop.getWhatsappPhone() != null ? linkedShop.getWhatsappPhone() : m.getContactPhone());
 
                 markers.add(m);
-            }
-        }
             }
         }
 

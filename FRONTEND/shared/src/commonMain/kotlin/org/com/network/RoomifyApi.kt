@@ -16,6 +16,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import io.ktor.http.encodeURLParameter
 import org.com.model.*
 
 @kotlinx.serialization.Serializable
@@ -254,6 +255,7 @@ object RoomifyApi {
         maxLng: Double? = null,
         listingType: String? = null,
         category: String? = null,
+        minBudget: Double? = null,
         maxBudget: Double? = null,
         verifiedOnly: Boolean = false,
         boostedOnly: Boolean = false,
@@ -268,12 +270,13 @@ object RoomifyApi {
             if (maxLat != null) params.add("maxLat=$maxLat")
             if (minLng != null) params.add("minLng=$minLng")
             if (maxLng != null) params.add("maxLng=$maxLng")
-            if (!listingType.isNullOrBlank()) params.add("listingType=$listingType")
-            if (!category.isNullOrBlank()) params.add("category=$category")
+            if (!listingType.isNullOrBlank()) params.add("listingType=${listingType.encodeURLParameter()}")
+            if (!category.isNullOrBlank()) params.add("category=${category.encodeURLParameter()}")
+            if (minBudget != null && minBudget > 0) params.add("minBudget=$minBudget")
             if (maxBudget != null && maxBudget > 0) params.add("maxBudget=$maxBudget")
             if (verifiedOnly) params.add("verifiedOnly=true")
             if (boostedOnly) params.add("boostedOnly=true")
-            if (!area.isNullOrBlank()) params.add("area=$area")
+            if (!area.isNullOrBlank()) params.add("area=${area.encodeURLParameter()}")
             if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
                 params.add("latitude=$latitude")
                 params.add("longitude=$longitude")
@@ -403,6 +406,10 @@ object RoomifyApi {
 
     suspend fun getAllFurniture(): ApiResponse<List<Furniture>> {
         return ApiClient.get("furniture")
+    }
+
+    suspend fun getFurnitureById(id: Long): ApiResponse<Furniture> {
+        return ApiClient.get("furniture/$id")
     }
 
     suspend fun createFurniture(furniture: Furniture): ApiResponse<Furniture> {

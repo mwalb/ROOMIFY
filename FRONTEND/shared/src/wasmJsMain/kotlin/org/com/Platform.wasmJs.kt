@@ -100,6 +100,9 @@ actual fun openVideoPlayerModal(videoUrl: String): Boolean = jsOpenVideoModal(vi
 (isMapRoute) => {
     console.log('[ROOMIFY ROUTE SYNC] isMapRoute=' + isMapRoute);
     if (isMapRoute) {
+        if (typeof window.marketHideMap === 'function') {
+            window.marketHideMap();
+        }
         if (typeof window.roomifyShowMap === 'function') {
             window.roomifyShowMap();
         }

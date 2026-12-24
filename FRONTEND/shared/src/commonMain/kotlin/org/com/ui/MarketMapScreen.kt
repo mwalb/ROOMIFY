@@ -23,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +57,8 @@ fun MarketMapScreen(
 ) {
     val scope = rememberCoroutineScope()
     val strings = LocalRoomifyStrings.current
+    val density = LocalDensity.current.density.coerceAtLeast(1f)
+    val isWasmWeb = remember { getPlatform().name.contains("Wasm", ignoreCase = true) }
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedListingType by remember { mutableStateOf("ALL") }
@@ -73,20 +78,31 @@ fun MarketMapScreen(
 
     var markers by remember { mutableStateOf<List<MarketMapMarker>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var apiError by remember { mutableStateOf<String?>(null) }
+    var latestRequestId by remember { mutableStateOf(0) }
     var selectedMarker by remember { mutableStateOf<MarketMapMarker?>(null) }
-    var isFilterSidebarOpen by remember { mutableStateOf(true) }
+    var isFilterSidebarOpen by remember { mutableStateOf(false) }
+
+    var viewportLeftDp by remember { mutableStateOf(0f) }
+    var viewportTopDp by remember { mutableStateOf(0f) }
+    var viewportWidthDp by remember { mutableStateOf(0f) }
+    var viewportHeightDp by remember { mutableStateOf(0f) }
 
     fun loadMarkers() {
+        val reqId = ++latestRequestId
         scope.launch {
             isLoading = true
+            apiError = null
             try {
-                val budget = maxBudgetInput.toDoubleOrNull()
+                val minBudget = minBudgetInput.toDoubleOrNull()
+                val maxBudget = maxBudgetInput.toDoubleOrNull()
                 val areaFilter = if (selectedArea == "All Areas") searchQuery.ifBlank { null } else selectedArea
-                val catFilter = if (selectedCategory == strings.catAll || selectedCategory == "Zote") null else selectedCategory
+                val catFilter = if (selectedCategory == strings.catAll || selectedCategory == "Zote" || selectedCategory.equals("All", ignoreCase = true)) null else selectedCategory
                 val res = RoomifyApi.getMarketMapMarkers(
                     listingType = selectedListingType,
                     category = catFilter,
-                    maxBudget = budget,
+                    minBudget = minBudget,
+                    maxBudget = maxBudget,
                     verifiedOnly = verifiedOnly,
                     boostedOnly = boostedOnly,
                     area = areaFilter,
@@ -94,13 +110,22 @@ fun MarketMapScreen(
                     longitude = if (isNearbyActive) userLocationLng else null,
                     radiusKm = if (isNearbyActive) activeRadiusKm else null
                 )
-                if (res.success && res.data != null) {
-                    markers = res.data
+                if (reqId == latestRequestId) {
+                    if (res.success && res.data != null) {
+                        markers = res.data
+                    } else {
+                        apiError = res.message.ifBlank { "Failed to load market map" }
+                    }
                 }
             } catch (e: Exception) {
+                if (reqId == latestRequestId) {
+                    apiError = e.message ?: "Failed to load market map"
+                }
                 println("MarketMap: Error loading markers: ${e.message}")
             } finally {
-                isLoading = false
+                if (reqId == latestRequestId) {
+                    isLoading = false
+                }
             }
         }
     }
@@ -501,13 +526,43 @@ fun MarketMapScreen(
                 }
 
                 // Main Native Google Maps Workspace View
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                val isMapViewportVisible = !isMobile || !isFilterSidebarOpen
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInWindow()
+                            viewportLeftDp = pos.x / density
+                            viewportTopDp = pos.y / density
+                            viewportWidthDp = coords.size.width / density
+                            viewportHeightDp = coords.size.height / density
+                        }
+                ) {
                     MarketMapComponent(
                         marketMarkers = markers,
                         selectedMarketMarker = selectedMarker,
                         userLocationLat = userLocationLat,
                         userLocationLng = userLocationLng,
                         activeRadiusKm = activeRadiusKm,
+                        isLoading = isLoading,
+                        isNearbyActive = isNearbyActive,
+                        isViewportVisible = isMapViewportVisible,
+                        viewportLeftDp = viewportLeftDp,
+                        viewportTopDp = viewportTopDp,
+                        viewportWidthDp = viewportWidthDp,
+                        viewportHeightDp = viewportHeightDp,
+                        emptyTitle = strings.noMarketResults,
+                        emptySubtitle = strings.tryChangingMarketFilters,
+                        clearFilterLabel = strings.clearFilter,
+                        errorMessage = apiError,
+                        onClearFilters = { clearFilters() },
+                        onClearNearby = {
+                            isNearbyActive = false
+                            userLocationLat = null
+                            userLocationLng = null
+                            loadMarkers()
+                        },
                         onMarketMarkerSelected = { mm ->
                             selectedMarker = mm
                             if (mm.type == "ITEM") {
@@ -519,97 +574,89 @@ fun MarketMapScreen(
                         onNavigate = onNavigate
                     )
 
-                    if (isLoading) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter), color = MarketAmber)
-                    }
+                    if (!isWasmWeb) {
+                        if (isLoading) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter), color = MarketAmber)
+                        }
 
-                    // Floating Nearby Status Bar
-                    if (isNearbyActive) {
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 16.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            color = DeepNavyDark,
-                            shadowElevation = 6.dp
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        // Floating Nearby Status Bar
+                        if (isNearbyActive) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 16.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                color = DeepNavyDark,
+                                shadowElevation = 6.dp
                             ) {
-                                Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = MarketAmber, modifier = Modifier.size(16.dp))
-                                Text(
-                                    "Nearby • ${activeRadiusKm.toInt()} km • ${markers.size} results",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp
-                                )
-                                Text(
-                                    "✕",
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.clip(CircleShape).clickable {
-                                        isNearbyActive = false
-                                        userLocationLat = null
-                                        userLocationLng = null
-                                        loadMarkers()
-                                    }.padding(4.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = MarketAmber, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        "Nearby • ${activeRadiusKm.toInt()} km • ${markers.size} results",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp
+                                    )
+                                    Text(
+                                        "✕",
+                                        color = Color.White.copy(alpha = 0.7f),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.clip(CircleShape).clickable {
+                                            isNearbyActive = false
+                                            userLocationLat = null
+                                            userLocationLng = null
+                                            loadMarkers()
+                                        }.padding(4.dp)
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    // Zero Results Feedback Card
-                    if (!isLoading && markers.isEmpty()) {
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .widthIn(max = 380.dp)
-                                .padding(24.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, BorderColor),
-                            shadowElevation = 8.dp
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                        // Zero Results / Error Feedback Card (non-blocking at bottom so map stays visible)
+                        if (!isLoading && (markers.isEmpty() || apiError != null)) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .widthIn(max = 380.dp)
+                                    .padding(20.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.White.copy(alpha = 0.96f),
+                                border = BorderStroke(1.dp, BorderColor),
+                                shadowElevation = 8.dp
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(CircleShape)
-                                        .background(PrimaryNavy.copy(alpha = 0.08f)),
-                                    contentAlignment = Alignment.Center
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = PrimaryNavy, modifier = Modifier.size(28.dp))
-                                }
+                                    Text(
+                                        if (apiError != null) "Connection Issue" else strings.noMarketResults,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = DeepNavyDark,
+                                        textAlign = TextAlign.Center
+                                    )
 
-                                Text(
-                                    strings.noMarketResults,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
-                                    color = DeepNavyDark,
-                                    textAlign = TextAlign.Center
-                                )
+                                    Text(
+                                        apiError ?: strings.tryChangingMarketFilters,
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF64748B),
+                                        textAlign = TextAlign.Center
+                                    )
 
-                                Text(
-                                    strings.tryChangingMarketFilters,
-                                    fontSize = 12.5.sp,
-                                    color = Color(0xFF64748B),
-                                    textAlign = TextAlign.Center
-                                )
-
-                                Button(
-                                    onClick = { clearFilters() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
-                                    shape = RoundedCornerShape(10.dp)
-                                ) {
-                                    Text(strings.clearFilter, fontWeight = FontWeight.Bold)
+                                    Button(
+                                        onClick = { clearFilters() },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Text(strings.clearFilter, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }

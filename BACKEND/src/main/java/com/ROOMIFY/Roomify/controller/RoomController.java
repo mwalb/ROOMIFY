@@ -1011,7 +1011,7 @@ public class RoomController {
                 Double cleanBudget = (maxBudget != null && maxBudget > 0) ? maxBudget : null;
 
                 List<Room> matching = repo.findRoomsInViewport(
-                        minLat, maxLat, minLng, maxLng, cleanCategory, cleanBudget, cleanStatus
+                        minLat, maxLat, minLng, maxLng, cleanCategory, cleanBudget, cleanStatus, VerificationStatus.VERIFIED
                 );
 
                 int start = Math.min(page * size, matching.size());
