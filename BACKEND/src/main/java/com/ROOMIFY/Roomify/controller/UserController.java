@@ -4,6 +4,8 @@ import com.ROOMIFY.Roomify.Component.JwtUtil;
 import com.ROOMIFY.Roomify.dto.ApiResponse;
 import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -13,14 +15,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
+
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
 
     @Autowired
     private UserRepository userRepository;
@@ -98,7 +99,7 @@ public class UserController {
             User savedUser = userRepository.saveAndFlush(user);
             return ResponseEntity.ok(new ApiResponse<>(true, savedUser, "Profile updated successfully"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to update user profile: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Failed to update profile: " + e.getMessage()));
         }
@@ -133,7 +134,7 @@ public class UserController {
 
             return ResponseEntity.ok(new ApiResponse<>(true, fileUrl, "Image uploaded successfully"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to upload profile image: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Upload failed: " + e.getMessage()));
         }

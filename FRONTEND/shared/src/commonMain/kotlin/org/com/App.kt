@@ -76,6 +76,7 @@ import org.com.ui.MyBookingsScreen
 import org.com.ui.FavouriteScreen
 import org.com.ui.MapContent
 import org.com.ui.AdminDashboardScreen
+import org.com.ui.FurnitureSellerDashboardScreen
 import org.com.ui.auth.LoginScreen
 import org.com.ui.auth.RegisterScreen
 import org.com.viewmodel.MapViewModel
@@ -462,6 +463,11 @@ fun App() {
                     currentRoute = "tenant"
                     postLoginDestination = null
                 }
+                authenticatedState.user.role.equals("FURNITURE_SELLER", ignoreCase = true) -> {
+                    println("App: 🛋️ Furniture Seller logged in - Navigating to Official Seller Dashboard")
+                    currentRoute = "seller_dashboard"
+                    postLoginDestination = null
+                }
                 authenticatedState.user.role.equals("ADMIN", ignoreCase = true) || authenticatedState.user.role.equals("SUPER_ADMIN", ignoreCase = true) -> {
                     println("App: ⚡ Admin logged in - Navigating to Admin Dashboard")
                     currentRoute = "admindashboard"
@@ -493,6 +499,7 @@ fun App() {
             user.role.equals("OWNER", ignoreCase = true) -> "ownerdashboard"
             user.role.equals("DALALI", ignoreCase = true) -> "dalalidashboard"
             user.role.equals("TENANT", ignoreCase = true) -> "tenant"
+            user.role.equals("FURNITURE_SELLER", ignoreCase = true) -> "seller_dashboard"
             user.role.equals("ADMIN", ignoreCase = true) || user.role.equals("SUPER_ADMIN", ignoreCase = true) -> "admindashboard"
             else -> "map"
         }
@@ -583,6 +590,11 @@ fun App() {
             "admindashboard" -> {
                 currentRoute = "admindashboard"
             }
+            "seller_dashboard" -> {
+                withAuth("seller_dashboard") {
+                    currentRoute = "seller_dashboard"
+                }
+            }
             "postroom" -> {
                 withAuth("postroom") {
                     if (postRoomViewModel.uiState.value.successMessage != null) {
@@ -593,7 +605,12 @@ fun App() {
             }
             "post_furniture", "post_shop" -> {
                 withAuth(route) {
-                    currentRoute = route
+                    val user = (authManager.authState.value as? AuthState.Authenticated)?.user
+                    currentRoute = if (user != null && user.canManageMarketplace()) {
+                        route
+                    } else {
+                        "seller_dashboard"
+                    }
                 }
             }
             "profile" -> {
@@ -779,7 +796,7 @@ fun App() {
                                 currentRoute = "furniture_dashboard"
                             },
                             onOption2 = {
-                                currentRoute = "post_furniture"
+                                navigateTo("seller_dashboard")
                             },
                             onBack = {
                                 navigateBack()
@@ -927,88 +944,127 @@ fun App() {
                     activeRoute == "post_furniture" -> {
                         val ctx = platformContext
                         val authUser = (authState as? AuthState.Authenticated)?.user
-                        org.com.ui.PostFurniture(
-                            shops = shopList,
-                            onBack = { currentRoute = "furniture_dashboard" },
-                            onSubmit = { furniture, files, videoFile ->
-                                scope.launch {
-                                    try {
-                                        val furnitureToCreate = furniture.copy(
-                                            postedBy = authUser?.id ?: furniture.postedBy,
-                                            ownerName = authUser?.name ?: furniture.ownerName,
-                                            contactEmail = authUser?.email ?: furniture.contactEmail,
-                                            contactPhone = if (furniture.contactPhone.isNullOrBlank()) authUser?.phone else furniture.contactPhone
+                        if (authUser == null || !authUser.canManageMarketplace()) {
+                            LaunchedEffect(Unit) {
+                                navigateTo("seller_dashboard")
+                            }
+                            Box(Modifier.fillMaxSize())
+                        } else {
+                            val myOwnedShops = remember(shopList, authUser.id) {
+                                shopList.filter { it.ownerId == authUser.id }
+                            }
+                            var postError by remember { mutableStateOf<String?>(null) }
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                postError?.let { err ->
+                                    Surface(
+                                        color = Color(0xFFFEE2E2),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = err,
+                                            color = Color(0xFFDC2626),
+                                            modifier = Modifier.padding(12.dp),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
                                         )
-
-                                        // 1. Create Furniture Entry
-                                        val createResponse = RoomifyApi.createFurniture(furnitureToCreate)
-                                        if (createResponse.success && createResponse.data?.id != null) {
-                                            val furnitureId = createResponse.data!!.id!!
-                                            
-                                            // 2. Upload Images if any
-                                            if (files.isNotEmpty()) {
-                                                val imageBytes = files.map { it.readByteArray(ctx) }
-                                                RoomifyApi.uploadFurnitureImages(furnitureId, imageBytes)
-                                            }
-
-                                            // 3. Upload Video if any
-                                            videoFile?.let {
-                                                val videoBytes = it.readByteArray(ctx)
-                                                RoomifyApi.uploadFurnitureVideo(furnitureId, videoBytes)
-                                            }
-                                            
-                                            // 3. Refresh List and Redirect
-                                            val refreshResponse = RoomifyApi.getAllFurniture()
-                                            if (refreshResponse.success && refreshResponse.data != null) {
-                                                furnitureList = refreshResponse.data!!
-                                            }
-                                            currentRoute = "furniture_dashboard"
-                                        }
-                                    } catch (e: Exception) {
-                                        println("App: Furniture posting failed: ${e.message}")
                                     }
                                 }
+                                org.com.ui.PostFurniture(
+                                    shops = myOwnedShops,
+                                    onBack = { currentRoute = "seller_dashboard" },
+                                    onSubmit = { furniture, files, videoFile ->
+                                        scope.launch {
+                                            postError = null
+                                            try {
+                                                val furnitureToCreate = furniture.copy(
+                                                    postedBy = authUser.id,
+                                                    ownerName = authUser.businessName?.takeIf { it.isNotBlank() } ?: authUser.name,
+                                                    contactEmail = authUser.email,
+                                                    contactPhone = if (furniture.contactPhone.isNullOrBlank()) authUser.phone else furniture.contactPhone
+                                                )
+
+                                                // 1. Create Furniture Entry
+                                                val createResponse = RoomifyApi.createFurniture(furnitureToCreate)
+                                                if (createResponse.success && createResponse.data?.id != null) {
+                                                    val furnitureId = createResponse.data!!.id!!
+
+                                                    // 2. Upload Images if any
+                                                    if (files.isNotEmpty()) {
+                                                        val imageBytes = files.map { it.readByteArray(ctx) }
+                                                        RoomifyApi.uploadFurnitureImages(furnitureId, imageBytes)
+                                                    }
+
+                                                    // 3. Upload Video if any
+                                                    videoFile?.let {
+                                                        val videoBytes = it.readByteArray(ctx)
+                                                        RoomifyApi.uploadFurnitureVideo(furnitureId, videoBytes)
+                                                    }
+
+                                                    // 4. Refresh List and Redirect to Seller Dashboard
+                                                    val refreshResponse = RoomifyApi.getAllFurniture()
+                                                    if (refreshResponse.success && refreshResponse.data != null) {
+                                                        furnitureList = refreshResponse.data!!
+                                                    }
+                                                    currentRoute = "seller_dashboard"
+                                                } else {
+                                                    postError = createResponse.message.ifBlank { "Failed to publish product" }
+                                                }
+                                            } catch (e: Exception) {
+                                                postError = e.message ?: "Furniture posting failed"
+                                                println("App: Furniture posting failed: ${e.message}")
+                                            }
+                                        }
+                                    }
+                                )
                             }
-                        )
+                        }
                     }
 
                     activeRoute == "post_shop" -> {
                         val ctx = platformContext
-                        var isShopSubmitting by remember { mutableStateOf(false) }
-                        org.com.ui.PostShop(
-                            onBack = { currentRoute = "furniture_dashboard" },
-                            onSubmit = { shop, images, video ->
-                                if (isShopSubmitting) return@PostShop
-                                isShopSubmitting = true
-                                scope.launch {
-                                    try {
-                                        val createResponse = RoomifyApi.createShop(shop.copy(ownerId = (authState as? AuthState.Authenticated)?.user?.id))
-                                        if (createResponse.success && createResponse.data?.id != null) {
-                                            val shopId = createResponse.data!!.id!!
-                                            
-                                            if (images.isNotEmpty()) {
-                                                val bytes = images.map { it.readByteArray(ctx) }
-                                                RoomifyApi.uploadShopImages(shopId, bytes)
+                        val authUser = (authState as? AuthState.Authenticated)?.user
+                        if (authUser == null || !authUser.canManageMarketplace()) {
+                            LaunchedEffect(Unit) {
+                                navigateTo("seller_dashboard")
+                            }
+                            Box(Modifier.fillMaxSize())
+                        } else {
+                            var isShopSubmitting by remember { mutableStateOf(false) }
+                            org.com.ui.PostShop(
+                                onBack = { currentRoute = "seller_dashboard" },
+                                onSubmit = { shop, images, video ->
+                                    if (isShopSubmitting) return@PostShop
+                                    isShopSubmitting = true
+                                    scope.launch {
+                                        try {
+                                            val createResponse = RoomifyApi.createShop(shop.copy(ownerId = authUser.id))
+                                            if (createResponse.success && createResponse.data?.id != null) {
+                                                val shopId = createResponse.data!!.id!!
+
+                                                if (images.isNotEmpty()) {
+                                                    val bytes = images.map { it.readByteArray(ctx) }
+                                                    RoomifyApi.uploadShopImages(shopId, bytes)
+                                                }
+
+                                                video?.let {
+                                                    RoomifyApi.uploadShopVideo(shopId, it.readByteArray(ctx))
+                                                }
+
+                                                val refreshResponse = RoomifyApi.getAllShops()
+                                                if (refreshResponse.success && refreshResponse.data != null) {
+                                                    shopList = refreshResponse.data!!.distinctBy { it.id }
+                                                }
+                                                currentRoute = "seller_dashboard"
                                             }
-                                            
-                                            video?.let {
-                                                RoomifyApi.uploadShopVideo(shopId, it.readByteArray(ctx))
-                                            }
-                                            
-                                            val refreshResponse = RoomifyApi.getAllShops()
-                                            if (refreshResponse.success && refreshResponse.data != null) {
-                                                shopList = refreshResponse.data!!.distinctBy { it.id }
-                                            }
-                                            currentRoute = "furniture_dashboard"
+                                        } catch (e: Exception) {
+                                            println("App: Shop posting failed: ${e.message}")
+                                        } finally {
+                                            isShopSubmitting = false
                                         }
-                                    } catch (e: Exception) {
-                                        println("App: Shop posting failed: ${e.message}")
-                                    } finally {
-                                        isShopSubmitting = false
                                     }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
 
                     activeRoute == "booking" && pendingRoom != null && authState is AuthState.Authenticated -> {
@@ -1478,6 +1534,33 @@ fun App() {
                                         onNavigate = { route -> navigateTo(route) }
                                     )
                                 }
+                                "seller_dashboard" -> {
+                                    FurnitureSellerDashboardScreen(
+                                        user = user,
+                                        allFurniture = furnitureList,
+                                        allShops = shopList,
+                                        onBack = { currentRoute = "map" },
+                                        onLogout = {
+                                            scope.launch {
+                                                authManager.logout()
+                                                currentRoute = "map"
+                                            }
+                                        },
+                                        onNavigate = { route -> navigateTo(route) },
+                                        onViewFurniture = { item ->
+                                            pendingFurniture = item
+                                            currentRoute = "furniture_detail"
+                                        },
+                                        onViewShop = { shop ->
+                                            pendingShop = shop
+                                            currentRoute = "shop_detail"
+                                        },
+                                        onMarketplaceDataUpdated = { updatedFurn, updatedShops ->
+                                            furnitureList = updatedFurn
+                                            shopList = updatedShops
+                                        }
+                                    )
+                                }
                                 "admindashboard" -> {
                                     AdminDashboardScreen(
                                         user = user,
@@ -1631,11 +1714,11 @@ fun App() {
                         isVisible = showFurnitureDialog,
                         onSearchFurniture = {
                             showFurnitureDialog = false
-                            currentRoute = "furniture_choice"
+                            currentRoute = "furniture_dashboard"
                         },
                         onPostFurniture = {
                             showFurnitureDialog = false
-                            currentRoute = "post_furniture"
+                            navigateTo("seller_dashboard")
                         }
                     )
                 }

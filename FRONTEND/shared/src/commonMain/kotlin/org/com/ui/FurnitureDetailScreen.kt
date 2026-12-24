@@ -27,8 +27,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
+import kotlinx.coroutines.launch
 import org.com.model.Furniture
 import org.com.model.ProductVariant
+import org.com.network.RoomifyApi
 import org.com.ui.components.AIRoomArrangerDialog
 import org.com.util.CurrencyUtils
 
@@ -49,8 +51,18 @@ fun FurnitureDetailScreen(
     onViewShop: ((Long) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     var showAIArranger by remember { mutableStateOf(false) }
+
+    LaunchedEffect(furniture.id) {
+        val fid = furniture.id
+        if (fid != null) {
+            try {
+                RoomifyApi.trackFurnitureEvent(fid, "view")
+            } catch (_: Exception) {}
+        }
+    }
 
     // Selected Variant & Quantity State
     var selectedVariant by remember { mutableStateOf<ProductVariant?>(furniture.variants.firstOrNull()) }
@@ -103,6 +115,9 @@ fun FurnitureDetailScreen(
                                 val cleanNum = whatsappPhone.replace("+", "").replace(" ", "").replace("-", "")
                                 Button(
                                     onClick = {
+                                        furniture.id?.let { fid ->
+                                            scope.launch { RoomifyApi.trackFurnitureEvent(fid, "whatsapp") }
+                                        }
                                         val variantInfo = selectedVariant?.let { " (Variant: ${it.name})" } ?: ""
                                         val message = "Habari%20${furniture.ownerName}%2C%20nataka%20kuagiza%20${furniture.title}$variantInfo%20-%20Quantity%3A%20$quantity%20(Total%3A%20${CurrencyUtils.formatTzs(totalPrice)})."
                                         uriHandler.openUri("https://wa.me/$cleanNum?text=$message")
@@ -123,7 +138,12 @@ fun FurnitureDetailScreen(
                                 }
                             } else if (!furniture.contactPhone.isNullOrBlank()) {
                                 Button(
-                                    onClick = { uriHandler.openUri("tel:${furniture.contactPhone}") },
+                                    onClick = {
+                                        furniture.id?.let { fid ->
+                                            scope.launch { RoomifyApi.trackFurnitureEvent(fid, "call") }
+                                        }
+                                        uriHandler.openUri("tel:${furniture.contactPhone}")
+                                    },
                                     enabled = isAvailable,
                                     modifier = Modifier.weight(1.5f).height(50.dp),
                                     shape = RoundedCornerShape(14.dp),

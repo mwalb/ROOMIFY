@@ -1,8 +1,12 @@
 package com.ROOMIFY.Roomify.Component;
 
-import io.jsonwebtoken.*;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +16,8 @@ import java.util.Date;
 
 @Component
 public class JwtUtil {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtUtil.class);
 
     @Value("${jwt.secret}")
     private String secret;
@@ -23,36 +29,28 @@ public class JwtUtil {
 
     @PostConstruct
     public void init() {
-        // Ensure secret is at least 64 bytes for HS512
-        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+        byte[] keyBytes = secret != null ? secret.getBytes(StandardCharsets.UTF_8) : new byte[0];
         if (keyBytes.length < 64) {
-            throw new RuntimeException("JWT secret must be at least 64 characters for HS512. Current length: " + keyBytes.length);
+            throw new IllegalStateException("JWT secret must be at least 64 bytes for HS512");
         }
         this.key = Keys.hmacShaKeyFor(keyBytes);
-
-        System.out.println("=== JWT initialized successfully ===");
-        System.out.println("Secret length: " + keyBytes.length + " bytes (>=64 required for HS512)");
-        System.out.println("Algorithm: HS512");
-        System.out.println("Expiration: " + expiration + " ms (" + (expiration / 1000 / 60 / 60) + " hours)");
+        log.info("JWT signing key initialized (algorithm=HS512, expirationMs={})", expiration);
     }
 
-    // Generate JWT token with role
     public String generateToken(String email, String role) {
         return Jwts.builder()
                 .setSubject(email)
                 .claim("role", role)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + expiration))
-                .signWith(key, SignatureAlgorithm.HS512) // Use HS512
+                .signWith(key, SignatureAlgorithm.HS512)
                 .compact();
     }
 
-    // Keep original method for compatibility if needed, but preferably use the one with role
     public String generateToken(String email) {
         return generateToken(email, "USER");
     }
 
-    // Extract claim from token
     public String extractClaim(String token, String claimName) {
         return Jwts.parser()
                 .setSigningKey(key)
@@ -62,26 +60,24 @@ public class JwtUtil {
                 .get(claimName, String.class);
     }
 
-    // Extract email/username from token
     public String extractEmail(String token) {
         return Jwts.parser()
                 .setSigningKey(key)
                 .build()
-                .parseClaimsJws(token) // parses & verifies signature
+                .parseClaimsJws(token)
                 .getBody()
                 .getSubject();
     }
 
-    // Validate token (expiration & signature)
     public boolean validateToken(String token) {
         try {
             Jwts.parser()
                     .setSigningKey(key)
                     .build()
-                    .parseClaimsJws(token); // will throw exception if invalid
+                    .parseClaimsJws(token);
             return true;
-        } catch (JwtException e) {
-            System.out.println("Token validation failed: " + e.getClass().getSimpleName() + " - " + e.getMessage());
+        } catch (JwtException | IllegalArgumentException e) {
+            log.debug("Token validation failed: {}", e.getClass().getSimpleName());
             return false;
         }
     }

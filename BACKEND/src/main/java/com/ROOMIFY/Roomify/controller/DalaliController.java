@@ -7,6 +7,8 @@ import com.ROOMIFY.Roomify.model.Room;
 import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -17,6 +19,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/dalali")
 public class DalaliController {
+
+    private static final Logger log = LoggerFactory.getLogger(DalaliController.class);
 
     @Autowired
     private RoomRepository roomRepository;
@@ -38,7 +42,7 @@ public class DalaliController {
             List<Room> properties = roomRepository.findByDalaliId(userId);
             return ResponseEntity.ok(new ApiResponse<>(true, properties, "Properties retrieved"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to retrieve dalali properties: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }
@@ -51,7 +55,7 @@ public class DalaliController {
             List<Room> properties = roomRepository.findPendingPropertiesByDalali(userId);
             return ResponseEntity.ok(new ApiResponse<>(true, properties, "Pending properties retrieved"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to retrieve pending dalali properties: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }
@@ -64,7 +68,7 @@ public class DalaliController {
             List<Room> properties = roomRepository.findRentedPropertiesByDalali(userId);
             return ResponseEntity.ok(new ApiResponse<>(true, properties, "Rented properties retrieved"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to retrieve rented dalali properties: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }
@@ -108,7 +112,7 @@ public class DalaliController {
 
             return ResponseEntity.ok(new ApiResponse<>(true, stats, "Stats retrieved"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to retrieve dalali stats: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }
@@ -125,7 +129,7 @@ public class DalaliController {
                 return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "User not found"));
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to retrieve dalali profile: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }
@@ -152,7 +156,7 @@ public class DalaliController {
 
             return ResponseEntity.ok(new ApiResponse<>(true, null, "Property marked as rented"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to mark propertyId={} as rented: {}", propertyId, e.getMessage(), e);
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }
@@ -461,7 +465,7 @@ public class DalaliController {
             }
             return null;
         } catch (Exception e) {
-            e.printStackTrace();
+            log.warn("Failed to resolve user ID from security context/header: {}", e.getMessage());
             return null;
         }
     }

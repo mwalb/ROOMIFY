@@ -10,6 +10,8 @@ import com.ROOMIFY.Roomify.repository.NotificationTokenRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
 import com.ROOMIFY.Roomify.service.FCMService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +25,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/notifications")
 public class NotificationController {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationController.class);
 
     @Autowired
     private FCMService fcmService;
@@ -221,7 +225,7 @@ public class NotificationController {
 
             return ResponseEntity.ok(new ApiResponse<>(true, null, "Successfully subscribed to availability notifications"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to subscribe to propertyId={}: {}", propertyId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
         }

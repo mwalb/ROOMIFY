@@ -3,6 +3,8 @@ package com.ROOMIFY.Roomify.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.MimeMessage;
 import okhttp3.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -15,6 +17,8 @@ import java.util.concurrent.TimeUnit;
 
 @Service
 public class EmailService {
+
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
 
     @Autowired(required = false)
     private JavaMailSender mailSender;
@@ -40,7 +44,7 @@ public class EmailService {
     @Value("${app.api.base-url:https://roomify-api3.fly.dev}")
     private String apiBaseUrl;
 
-    @Value("${jwt.secret:defaultSecretKeyForRoomifyJwtSigningKeyMustBeLongEnough}")
+    @Value("${jwt.secret}")
     private String jwtSecret;
 
     private final OkHttpClient httpClient = new OkHttpClient.Builder()
@@ -69,7 +73,9 @@ public class EmailService {
                         return map.get("api_key").toString().trim();
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                log.debug("Brevo API key base64 decode skipped: {}", e.getMessage());
+            }
         }
         return key;
     }
@@ -89,7 +95,7 @@ public class EmailService {
      */
     public boolean sendEmail(String toEmail, String toName, String subject, String htmlContent) {
         if (toEmail == null || toEmail.trim().isEmpty() || !toEmail.contains("@")) {
-            System.err.println("⚠️ EmailService: Invalid recipient email: " + toEmail);
+            log.warn("Invalid recipient email provided; skipping email delivery");
             return false;
         }
 
@@ -102,7 +108,7 @@ public class EmailService {
             if (restOk) {
                 return true;
             }
-            System.err.println("⚠️ EmailService: Brevo REST API delivery failed. Attempting SMTP fallback...");
+            log.warn("Brevo REST API delivery failed; attempting SMTP fallback");
         }
 
         // Priority 2: Configured JavaMailSender (smtp-relay.brevo.com:587)
@@ -116,10 +122,10 @@ public class EmailService {
                 helper.setText(htmlContent, true);
 
                 mailSender.send(message);
-                System.out.println("✅ EmailService: Sent via Brevo SMTP to " + toEmail + " | Subject: " + subject);
+                log.info("Email sent via Brevo SMTP (subject={})", subject);
                 return true;
             } catch (Exception smtpEx) {
-                System.err.println("⚠️ EmailService: Primary SMTP delivery failed (" + smtpEx.getMessage() + "). Trying fallback credentials and hosts...");
+                log.warn("Primary SMTP delivery failed: {}; trying fallback hosts", smtpEx.getMessage());
             }
         }
 
@@ -157,10 +163,10 @@ public class EmailService {
                     helper.setText(htmlContent, true);
 
                     customSender.send(message);
-                    System.out.println("✅ EmailService: Sent via Brevo SMTP fallback (" + host + " with user " + user + ") to " + toEmail);
+                    log.info("Email sent via fallback SMTP host={}", host);
                     return true;
                 } catch (Exception ex) {
-                    System.err.println("⚠️ EmailService: Fallback SMTP host " + host + " (user: " + user + ") failed: " + ex.getMessage());
+                    log.warn("Fallback SMTP host={} failed: {}", host, ex.getMessage());
                 }
             }
         }
@@ -198,20 +204,19 @@ public class EmailService {
 
             try (Response response = httpClient.newCall(request).execute()) {
                 String responseBody = response.body() != null ? response.body().string() : "";
-                System.out.println(">>> [BREVO REST API] HTTP " + response.code() + " Response: " + responseBody);
-                lastDeliveryStatus = "HTTP " + response.code() + ": " + responseBody;
+                log.debug("Brevo REST API response HTTP {}", response.code());
+                lastDeliveryStatus = "HTTP " + response.code();
                 if (response.isSuccessful()) {
-                    System.out.println("✅ EmailService: Sent via Brevo REST API to " + toEmail);
+                    log.info("Email sent via Brevo REST API (subject={})", subject);
                     return true;
                 } else {
-                    System.err.println("❌ EmailService: Brevo REST API error (HTTP " + response.code() + "): " + responseBody);
+                    log.warn("Brevo REST API returned HTTP {}", response.code());
                     return false;
                 }
             }
         } catch (Exception e) {
             lastDeliveryStatus = "Exception: " + e.getMessage();
-            System.err.println("❌ EmailService: Failed to send via Brevo REST API: " + e.getMessage());
-            e.printStackTrace();
+            log.error("Failed to send email via Brevo REST API: {}", e.getMessage(), e);
             return false;
         }
     }
@@ -264,11 +269,14 @@ public class EmailService {
 
     public String generateActionToken(Long bookingId, String action) {
         if (bookingId == null || action == null) return "";
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException("jwt.secret must be configured to generate booking action tokens");
+        }
         try {
             String data = "roomify-booking-" + bookingId + "-" + action.trim().toUpperCase(Locale.ROOT);
             javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
             javax.crypto.spec.SecretKeySpec secretKey = new javax.crypto.spec.SecretKeySpec(
-                    (jwtSecret != null ? jwtSecret : "roomifyDefaultKey").getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
+                    jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
             mac.init(secretKey);
             byte[] raw = mac.doFinal(data.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
@@ -277,13 +285,17 @@ public class EmailService {
             }
             return sb.substring(0, 32);
         } catch (Exception e) {
-            return Integer.toHexString((bookingId + "-" + action + "-" + jwtSecret).hashCode());
+            throw new IllegalStateException("Failed to generate booking action token", e);
         }
     }
 
     public boolean isValidActionToken(Long bookingId, String action, String token) {
         if (bookingId == null || action == null || token == null) return false;
-        return token.trim().equalsIgnoreCase(generateActionToken(bookingId, action));
+        byte[] expected = generateActionToken(bookingId, action).toLowerCase(Locale.ROOT)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] actual = token.trim().toLowerCase(Locale.ROOT)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return java.security.MessageDigest.isEqual(expected, actual);
     }
 
     public String buildBookingRequestEmail(String recipientName, String tenantName, String roomTitle, String startDate, String endDate, double totalAmount) {

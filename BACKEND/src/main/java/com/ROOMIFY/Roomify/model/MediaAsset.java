@@ -16,27 +16,29 @@ public class MediaAsset {
     @Column(nullable = false, unique = true, length = 512)
     private String path;
 
-    @Column(nullable = false, length = 128)
+    @Column(name = "content_type", nullable = false, length = 128)
     private String contentType;
 
-    @Column(nullable = false)
-    private Long fileSize;
+    @Column(name = "file_size", nullable = false)
+    private Long fileSize = 0L;
 
-    @Lob
-    @Basic(fetch = FetchType.LAZY)
-    @Column(nullable = false)
-    private byte[] data;
+    @Column(name = "storage_provider", nullable = false, length = 32)
+    private String storageProvider = "VOLUME";
 
-    @Column(nullable = false)
+    @Column(name = "storage_key", nullable = false, length = 512)
+    private String storageKey;
+
+    @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
     public MediaAsset() {}
 
-    public MediaAsset(String path, String contentType, byte[] data) {
+    public MediaAsset(String path, String contentType, Long fileSize, String storageProvider, String storageKey) {
         this.path = path;
         this.contentType = contentType != null ? contentType : "application/octet-stream";
-        this.data = data;
-        this.fileSize = data != null ? (long) data.length : 0L;
+        this.fileSize = fileSize != null ? fileSize : 0L;
+        this.storageProvider = storageProvider != null ? storageProvider : "VOLUME";
+        this.storageKey = storageKey != null ? storageKey : path;
         this.createdAt = LocalDateTime.now();
     }
 
@@ -72,13 +74,20 @@ public class MediaAsset {
         this.fileSize = fileSize;
     }
 
-    public byte[] getData() {
-        return data;
+    public String getStorageProvider() {
+        return storageProvider;
     }
 
-    public void setData(byte[] data) {
-        this.data = data;
-        this.fileSize = data != null ? (long) data.length : 0L;
+    public void setStorageProvider(String storageProvider) {
+        this.storageProvider = storageProvider;
+    }
+
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    public void setStorageKey(String storageKey) {
+        this.storageKey = storageKey;
     }
 
     public LocalDateTime getCreatedAt() {

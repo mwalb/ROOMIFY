@@ -17,27 +17,41 @@ actual fun currentTimeMillis(): Long = dateNow().toLong()
 
 @OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("""
-(url) => {
+(remoteFallback, resolvedUrl) => {
     try {
-        window.roomifyRemoteApiBaseUrl = url;
+        window.roomifyRemoteApiBaseUrl = remoteFallback;
+        window.roomifyApiBaseUrl = resolvedUrl;
     } catch (e) {}
 }
 """)
-private external fun jsPublishRemoteApiBaseUrl(url: String)
+private external fun jsPublishApiBaseUrls(remoteFallback: String, resolvedUrl: String)
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => { try { return window.roomifyApiBaseUrlOverride || ''; } catch (e) { return ''; } }")
+private external fun jsReadRuntimeApiBaseUrl(): String
+
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("() => { try { return window.roomifyApiEnvironment || ''; } catch (e) { return ''; } }")
+private external fun jsReadRuntimeApiEnvironment(): String
 
 actual fun getPlatformBaseUrl(): String {
-    jsPublishRemoteApiBaseUrl(AppConfig.REMOTE_API_BASE_URL)
-    val hostname = kotlinx.browser.window.location.hostname
-    val isLocal = hostname == "localhost" ||
-                  hostname == "127.0.0.1" ||
-                  hostname.startsWith("192.168.") ||
-                  hostname.startsWith("10.") ||
-                  hostname.startsWith("172.")
-    return if (isLocal) {
-        "http://$hostname:8080"
-    } else {
-        AppConfig.REMOTE_API_BASE_URL
-    }
+    val runtimeOverride = runCatching { jsReadRuntimeApiBaseUrl().takeIf { it.isNotBlank() } }.getOrNull()
+    val runtimeEnv = runCatching { jsReadRuntimeApiEnvironment().takeIf { it.isNotBlank() } }.getOrNull()
+    val hostname = runCatching { kotlinx.browser.window.location.hostname }.getOrNull()
+
+    val resolved = AppConfig.resolveBaseUrl(
+        platformDefaultLocalUrl = "http://localhost:${AppConfig.LOCAL_PORT}",
+        runtimeOverrideUrl = runtimeOverride,
+        runtimeEnvironment = runtimeEnv,
+        hostHint = hostname,
+        autoDetectLocalHost = true
+    )
+
+    jsPublishApiBaseUrls(
+        remoteFallback = AppConfig.resolveRemoteFallbackUrl(runtimeEnv),
+        resolvedUrl = resolved
+    )
+    return resolved
 }
 
 @OptIn(ExperimentalWasmJsInterop::class)

@@ -43,6 +43,11 @@ public class Shop {
     private LocalDateTime planExpiresAt;
     private int listingQuota = 5;
 
+    private boolean deliveryAvailable = true;
+    private boolean storePickup = true;
+    private double rating = 0.0;
+    private int ratingCount = 0;
+
     // Seller performance analytics
     private long viewsCount = 0;
     private long whatsappClicks = 0;

@@ -29,12 +29,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Business
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContactPhone
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Storefront
@@ -56,6 +58,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,14 +77,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import org.com.auth.AuthState
 import org.com.auth.rememberGoogleSignInLauncher
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.GoogleRegisterRequest
 import org.com.model.RegisterRequest
 import org.com.ui.AppColors
+import org.com.ui.PlaceSuggestionEngine
+import org.com.ui.components.LocationPickerModal
 
 
 /* ============================================================
@@ -145,9 +152,13 @@ fun RegisterScreen(
     var localAuthorityDistrict by remember { mutableStateOf("") }
     var localAuthorityRegion by remember { mutableStateOf("") }
 
-    // Dalali fields
+    // Dalali & Map location fields
     var licenseNumber by remember { mutableStateOf("") }
     var locationArea by remember { mutableStateOf("") }
+    var selectedLatitude by remember { mutableStateOf<Double?>(null) }
+    var selectedLongitude by remember { mutableStateOf<Double?>(null) }
+    var selectedMapAddress by remember { mutableStateOf("") }
+    var showLocationPicker by remember { mutableStateOf(false) }
 
     val loading = authState is AuthState.Loading
     var googleSignInError by remember { mutableStateOf<String?>(null) }
@@ -165,6 +176,7 @@ fun RegisterScreen(
 
     val roleFieldsValid = when (selectedRole) {
         "tenant" -> true
+        "furniture_seller" -> businessName.isNotBlank()
         "owner" -> businessName.isNotBlank() &&
                 nidaNumber.isNotBlank() &&
                 localAuthorityName.isNotBlank() &&
@@ -399,7 +411,7 @@ fun RegisterScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // ROLE CHIPS (Tenant & Property Owner only; Supportive Agents are added by Owners)
+                // ROLE CHIPS (Tenant, Property Owner & Furniture Seller; Supportive Agents are added by Owners)
                 Row(
                     modifier = Modifier.width(contentWidth),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -414,9 +426,17 @@ fun RegisterScreen(
 
                     RegisterRoleChip(
                         label = "Owner",
-                        icon = Icons.Default.Storefront,
+                        icon = Icons.Default.Business,
                         isSelected = selectedRole == "owner",
                         onClick = { selectedRole = "owner" },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    RegisterRoleChip(
+                        label = "Seller",
+                        icon = Icons.Default.Storefront,
+                        isSelected = selectedRole == "furniture_seller",
+                        onClick = { selectedRole = "furniture_seller" },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -433,6 +453,23 @@ fun RegisterScreen(
                         icon = Icons.Default.Home,
                         title = "Tenant Account",
                         description = "Find rooms, apartments and comfortable places to stay.",
+                        contentWidth = contentWidth
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = selectedRole == "furniture_seller",
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 3 }),
+                    exit = fadeOut()
+                ) {
+                    FurnitureSellerDetailsSection(
+                        businessName = businessName,
+                        onBusinessNameChange = { businessName = it },
+                        locationArea = locationArea,
+                        selectedLatitude = selectedLatitude,
+                        selectedLongitude = selectedLongitude,
+                        onOpenMapPicker = { showLocationPicker = true },
+                        loading = loading,
                         contentWidth = contentWidth
                     )
                 }
@@ -456,15 +493,14 @@ fun RegisterScreen(
                         localAuthorityPhone = localAuthorityPhone,
                         onLocalAuthorityPhoneChange = { localAuthorityPhone = it },
                         localAuthorityArea = localAuthorityArea,
-                        onLocalAuthorityAreaChange = { localAuthorityArea = it },
                         localAuthorityVillage = localAuthorityVillage,
-                        onLocalAuthorityVillageChange = { localAuthorityVillage = it },
                         localAuthorityWard = localAuthorityWard,
-                        onLocalAuthorityWardChange = { localAuthorityWard = it },
                         localAuthorityDistrict = localAuthorityDistrict,
-                        onLocalAuthorityDistrictChange = { localAuthorityDistrict = it },
                         localAuthorityRegion = localAuthorityRegion,
-                        onLocalAuthorityRegionChange = { localAuthorityRegion = it },
+                        selectedLatitude = selectedLatitude,
+                        selectedLongitude = selectedLongitude,
+                        selectedMapAddress = selectedMapAddress,
+                        onOpenMapPicker = { showLocationPicker = true },
                         loading = loading,
                         contentWidth = contentWidth
                     )
@@ -491,6 +527,16 @@ fun RegisterScreen(
                                 password = password,
                                 phone = phone.trim()
                             )
+                            "furniture_seller" -> RegisterRequest.createFurnitureSeller(
+                                name = name.trim(),
+                                email = email.trim(),
+                                password = password,
+                                phone = phone.trim(),
+                                businessName = businessName.trim(),
+                                locationArea = locationArea.trim(),
+                                latitude = selectedLatitude,
+                                longitude = selectedLongitude
+                            )
                             "owner" -> RegisterRequest.createOwner(
                                 name = name.trim(),
                                 email = email.trim(),
@@ -505,7 +551,9 @@ fun RegisterScreen(
                                 localAuthorityWard = localAuthorityWard.trim(),
                                 localAuthorityDistrict = localAuthorityDistrict.trim(),
                                 localAuthorityRegion = localAuthorityRegion.trim(),
-                                licenseNumber = licenseNumber.trim()
+                                licenseNumber = licenseNumber.trim(),
+                                latitude = selectedLatitude,
+                                longitude = selectedLongitude
                             )
                             else -> RegisterRequest.createTenant(
                                 name = name.trim(),
@@ -600,7 +648,9 @@ fun RegisterScreen(
                                                 localAuthorityDistrict = localAuthorityDistrict.trim().ifBlank { null },
                                                 localAuthorityRegion = localAuthorityRegion.trim().ifBlank { null },
                                                 licenseNumber = licenseNumber.trim().ifBlank { null },
-                                                locationArea = locationArea.trim().ifBlank { null }
+                                                locationArea = locationArea.trim().ifBlank { null },
+                                                latitude = selectedLatitude,
+                                                longitude = selectedLongitude
                                             )
                                         )
                                     }
@@ -731,6 +781,35 @@ fun RegisterScreen(
                 }
             }
         }
+    }
+
+    if (showLocationPicker) {
+        LocationPickerModal(
+            currentLat = selectedLatitude?.toString(),
+            currentLng = selectedLongitude?.toString(),
+            initialSearch = selectedMapAddress.ifBlank {
+                listOf(localAuthorityArea, localAuthorityDistrict, localAuthorityRegion, locationArea)
+                    .firstOrNull { it.isNotBlank() }
+            },
+            onConfirmed = { result ->
+                val resolved = PlaceSuggestionEngine.resolveLocationDetails(result)
+                selectedLatitude = resolved.latitude
+                selectedLongitude = resolved.longitude
+                selectedMapAddress = resolved.displayAddress
+                if (selectedRole == "furniture_seller") {
+                    locationArea = resolved.displayAddress
+                } else {
+                    localAuthorityArea = resolved.area
+                    localAuthorityVillage = resolved.villageOrStreet
+                    localAuthorityWard = resolved.ward
+                    localAuthorityDistrict = resolved.district
+                    localAuthorityRegion = resolved.region
+                    locationArea = resolved.displayAddress
+                }
+                showLocationPicker = false
+            },
+            onDismiss = { showLocationPicker = false }
+        )
     }
 }
 
@@ -998,6 +1077,53 @@ private fun RoleWelcomeCard(
 
 
 @Composable
+private fun FurnitureSellerDetailsSection(
+    businessName: String,
+    onBusinessNameChange: (String) -> Unit,
+    locationArea: String,
+    selectedLatitude: Double?,
+    selectedLongitude: Double?,
+    onOpenMapPicker: () -> Unit,
+    loading: Boolean,
+    contentWidth: androidx.compose.ui.unit.Dp
+) {
+    Column(
+        modifier = Modifier.width(contentWidth),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        RoleWelcomeCard(
+            icon = Icons.Default.Storefront,
+            title = "Official Furniture & Shop Seller",
+            description = "Open your official seller dashboard to manage your shop, inventory, pricing, boosts & buyer inquiries.",
+            contentWidth = contentWidth
+        )
+        RegisterTextField(
+            value = businessName,
+            onValueChange = onBusinessNameChange,
+            placeholder = "Shop / Business Name *",
+            icon = Icons.Default.Storefront,
+            enabled = !loading,
+            contentWidth = contentWidth
+        )
+        MapLocationPickerCard(
+            title = "Business Map Location (Optional)",
+            emptyHint = "Pin your shop or showroom location on the map.",
+            selectedAddress = locationArea,
+            area = locationArea,
+            village = "",
+            ward = "",
+            district = "",
+            region = "",
+            latitude = selectedLatitude,
+            longitude = selectedLongitude,
+            enabled = !loading,
+            onPickLocation = onOpenMapPicker,
+            contentWidth = contentWidth
+        )
+    }
+}
+
+@Composable
 private fun OwnerDetailsSection(
     businessName: String,
     onBusinessNameChange: (String) -> Unit,
@@ -1012,15 +1138,14 @@ private fun OwnerDetailsSection(
     localAuthorityPhone: String,
     onLocalAuthorityPhoneChange: (String) -> Unit,
     localAuthorityArea: String,
-    onLocalAuthorityAreaChange: (String) -> Unit,
     localAuthorityVillage: String,
-    onLocalAuthorityVillageChange: (String) -> Unit,
     localAuthorityWard: String,
-    onLocalAuthorityWardChange: (String) -> Unit,
     localAuthorityDistrict: String,
-    onLocalAuthorityDistrictChange: (String) -> Unit,
     localAuthorityRegion: String,
-    onLocalAuthorityRegionChange: (String) -> Unit,
+    selectedLatitude: Double?,
+    selectedLongitude: Double?,
+    selectedMapAddress: String,
+    onOpenMapPicker: () -> Unit,
     loading: Boolean,
     contentWidth: androidx.compose.ui.unit.Dp
 ) {
@@ -1071,108 +1196,235 @@ private fun OwnerDetailsSection(
         )
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Mtendaji/Mwenyekiti wa Mtaa Card
-        Card(
-            modifier = Modifier
-                .width(contentWidth)
-                .padding(vertical = 4.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = RegisterColors.InfoBackground
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        LocalAuthorityVerificationCard(
+            subtitle = "Property location verification",
+            localAuthorityName = localAuthorityName,
+            onLocalAuthorityNameChange = onLocalAuthorityNameChange,
+            localAuthorityPhone = localAuthorityPhone,
+            onLocalAuthorityPhoneChange = onLocalAuthorityPhoneChange,
+            localAuthorityArea = localAuthorityArea,
+            localAuthorityVillage = localAuthorityVillage,
+            localAuthorityWard = localAuthorityWard,
+            localAuthorityDistrict = localAuthorityDistrict,
+            localAuthorityRegion = localAuthorityRegion,
+            selectedLatitude = selectedLatitude,
+            selectedLongitude = selectedLongitude,
+            selectedMapAddress = selectedMapAddress,
+            onOpenMapPicker = onOpenMapPicker,
+            loading = loading,
+            contentWidth = contentWidth
+        )
+    }
+}
+
+@Composable
+private fun LocalAuthorityVerificationCard(
+    subtitle: String,
+    localAuthorityName: String,
+    onLocalAuthorityNameChange: (String) -> Unit,
+    localAuthorityPhone: String,
+    onLocalAuthorityPhoneChange: (String) -> Unit,
+    localAuthorityArea: String,
+    localAuthorityVillage: String,
+    localAuthorityWard: String,
+    localAuthorityDistrict: String,
+    localAuthorityRegion: String,
+    selectedLatitude: Double?,
+    selectedLongitude: Double?,
+    selectedMapAddress: String,
+    onOpenMapPicker: () -> Unit,
+    loading: Boolean,
+    contentWidth: androidx.compose.ui.unit.Dp
+) {
+    Card(
+        modifier = Modifier
+            .width(contentWidth)
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = RegisterColors.InfoBackground
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp)
+            Text(
+                text = "Mtendaji/Mwenyekiti wa Mtaa Details",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = RegisterColors.InfoText
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = RegisterColors.TextSecondary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            RegisterTextField(
+                value = localAuthorityName,
+                onValueChange = onLocalAuthorityNameChange,
+                placeholder = "Full Name",
+                icon = Icons.Default.Person,
+                enabled = !loading,
+                contentWidth = contentWidth
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            RegisterTextField(
+                value = localAuthorityPhone,
+                onValueChange = onLocalAuthorityPhoneChange,
+                placeholder = "Phone Number",
+                icon = Icons.Default.ContactPhone,
+                enabled = !loading,
+                contentWidth = contentWidth
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            MapLocationPickerCard(
+                title = "Location on Map *",
+                emptyHint = "Select property / Mtaa location on the map to auto-fill area, street, ward, district & region.",
+                selectedAddress = selectedMapAddress.ifBlank {
+                    listOf(localAuthorityArea, localAuthorityDistrict, localAuthorityRegion)
+                        .filter { it.isNotBlank() }
+                        .joinToString(", ")
+                },
+                area = localAuthorityArea,
+                village = localAuthorityVillage,
+                ward = localAuthorityWard,
+                district = localAuthorityDistrict,
+                region = localAuthorityRegion,
+                latitude = selectedLatitude,
+                longitude = selectedLongitude,
+                enabled = !loading,
+                onPickLocation = onOpenMapPicker,
+                contentWidth = contentWidth
+            )
+        }
+    }
+}
+
+@Composable
+private fun MapLocationPickerCard(
+    title: String,
+    emptyHint: String,
+    selectedAddress: String,
+    area: String,
+    village: String,
+    ward: String,
+    district: String,
+    region: String,
+    latitude: Double?,
+    longitude: Double?,
+    enabled: Boolean,
+    onPickLocation: () -> Unit,
+    contentWidth: androidx.compose.ui.unit.Dp
+) {
+    val hasLocation = selectedAddress.isNotBlank() || (area.isNotBlank() && village.isNotBlank())
+
+    Surface(
+        modifier = Modifier.width(contentWidth),
+        shape = RoundedCornerShape(12.dp),
+        color = if (hasLocation) Color(0xFFECFDF5) else Color.White,
+        border = BorderStroke(
+            1.dp,
+            if (hasLocation) Color(0xFF34D399) else RegisterColors.Border
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Mtendaji/Mwenyekiti wa Mtaa Details",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = RegisterColors.InfoText
+                Icon(
+                    imageVector = if (hasLocation) Icons.Default.CheckCircle else Icons.Default.Map,
+                    contentDescription = null,
+                    tint = if (hasLocation) Color(0xFF059669) else RegisterColors.GradientStart,
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Property location verification",
+                    text = title,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasLocation) Color(0xFF065F46) else RegisterColors.TextDark
+                )
+            }
+
+            if (hasLocation) {
+                Text(
+                    text = selectedAddress.ifBlank { area },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF064E3B),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                val summaryParts = listOfNotNull(
+                    area.takeIf { it.isNotBlank() }?.let { "Area: $it" },
+                    village.takeIf { it.isNotBlank() }?.let { "Street: $it" },
+                    ward.takeIf { it.isNotBlank() }?.let { "Ward: $it" },
+                    district.takeIf { it.isNotBlank() }?.let { "District: $it" },
+                    region.takeIf { it.isNotBlank() }?.let { "Region: $it" }
+                )
+                if (summaryParts.isNotEmpty()) {
+                    Text(
+                        text = summaryParts.joinToString(" • "),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        color = Color(0xFF047857)
+                    )
+                }
+
+                if (latitude != null && longitude != null) {
+                    val shortLat = ((latitude * 10000.0).roundToInt() / 10000.0)
+                    val shortLng = ((longitude * 10000.0).roundToInt() / 10000.0)
+                    Text(
+                        text = "GPS: $shortLat, $shortLng",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF059669)
+                    )
+                }
+            } else {
+                Text(
+                    text = emptyHint,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    lineHeight = 15.sp,
                     color = RegisterColors.TextSecondary
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+            }
 
-                RegisterTextField(
-                    value = localAuthorityName,
-                    onValueChange = onLocalAuthorityNameChange,
-                    placeholder = "Full Name",
-                    icon = Icons.Default.Person,
-                    enabled = !loading,
-                    contentWidth = contentWidth
+            OutlinedButton(
+                onClick = onPickLocation,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, RegisterColors.GradientStart)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = RegisterColors.GradientStart,
+                    modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityPhone,
-                    onValueChange = onLocalAuthorityPhoneChange,
-                    placeholder = "Phone Number",
-                    icon = Icons.Default.ContactPhone,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityArea,
-                    onValueChange = onLocalAuthorityAreaChange,
-                    placeholder = "Area Name",
-                    icon = Icons.Default.LocationOn,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityVillage,
-                    onValueChange = onLocalAuthorityVillageChange,
-                    placeholder = "Village / Street",
-                    icon = Icons.Default.Home,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityWard,
-                    onValueChange = onLocalAuthorityWardChange,
-                    placeholder = "Ward",
-                    icon = Icons.Default.LocationOn,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityDistrict,
-                    onValueChange = onLocalAuthorityDistrictChange,
-                    placeholder = "District",
-                    icon = Icons.Default.LocationOn,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityRegion,
-                    onValueChange = onLocalAuthorityRegionChange,
-                    placeholder = "Region",
-                    icon = Icons.Default.LocationOn,
-                    enabled = !loading,
-                    contentWidth = contentWidth
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (hasLocation) "Change Map Location" else "Pick Location on Map",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = RegisterColors.GradientStart
                 )
             }
         }
     }
 }
-
 
 @Composable
 private fun DalaliDetailsSection(
@@ -1183,7 +1435,6 @@ private fun DalaliDetailsSection(
     nidaNumber: String,
     onNidaNumberChange: (String) -> Unit,
     locationArea: String,
-    onLocationAreaChange: (String) -> Unit,
     licenseNumber: String,
     onLicenseNumberChange: (String) -> Unit,
     localAuthorityName: String,
@@ -1191,15 +1442,14 @@ private fun DalaliDetailsSection(
     localAuthorityPhone: String,
     onLocalAuthorityPhoneChange: (String) -> Unit,
     localAuthorityArea: String,
-    onLocalAuthorityAreaChange: (String) -> Unit,
     localAuthorityVillage: String,
-    onLocalAuthorityVillageChange: (String) -> Unit,
     localAuthorityWard: String,
-    onLocalAuthorityWardChange: (String) -> Unit,
     localAuthorityDistrict: String,
-    onLocalAuthorityDistrictChange: (String) -> Unit,
     localAuthorityRegion: String,
-    onLocalAuthorityRegionChange: (String) -> Unit,
+    selectedLatitude: Double?,
+    selectedLongitude: Double?,
+    selectedMapAddress: String,
+    onOpenMapPicker: () -> Unit,
     loading: Boolean,
     contentWidth: androidx.compose.ui.unit.Dp
 ) {
@@ -1228,16 +1478,6 @@ private fun DalaliDetailsSection(
         Spacer(modifier = Modifier.height(10.dp))
 
         RegisterTextField(
-            value = locationArea,
-            onValueChange = onLocationAreaChange,
-            placeholder = "Working Location",
-            icon = Icons.Default.LocationOn,
-            enabled = !loading,
-            contentWidth = contentWidth
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        RegisterTextField(
             value = businessName,
             onValueChange = onBusinessNameChange,
             placeholder = "Agency / Business Name",
@@ -1258,105 +1498,24 @@ private fun DalaliDetailsSection(
         )
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Mtendaji/Mwenyekiti wa Mtaa Card for Dalali as well
-        Card(
-            modifier = Modifier
-                .width(contentWidth)
-                .padding(vertical = 4.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = RegisterColors.InfoBackground
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp)
-            ) {
-                Text(
-                    text = "Mtendaji/Mwenyekiti wa Mtaa Details",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = RegisterColors.InfoText
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Agent location verification",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = RegisterColors.TextSecondary
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                RegisterTextField(
-                    value = localAuthorityName,
-                    onValueChange = onLocalAuthorityNameChange,
-                    placeholder = "Full Name",
-                    icon = Icons.Default.Person,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityPhone,
-                    onValueChange = onLocalAuthorityPhoneChange,
-                    placeholder = "Phone Number",
-                    icon = Icons.Default.ContactPhone,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityArea,
-                    onValueChange = onLocalAuthorityAreaChange,
-                    placeholder = "Area Name",
-                    icon = Icons.Default.LocationOn,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityVillage,
-                    onValueChange = onLocalAuthorityVillageChange,
-                    placeholder = "Village / Street",
-                    icon = Icons.Default.Home,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityWard,
-                    onValueChange = onLocalAuthorityWardChange,
-                    placeholder = "Ward",
-                    icon = Icons.Default.LocationOn,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityDistrict,
-                    onValueChange = onLocalAuthorityDistrictChange,
-                    placeholder = "District",
-                    icon = Icons.Default.LocationOn,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                RegisterTextField(
-                    value = localAuthorityRegion,
-                    onValueChange = onLocalAuthorityRegionChange,
-                    placeholder = "Region",
-                    icon = Icons.Default.LocationOn,
-                    enabled = !loading,
-                    contentWidth = contentWidth
-                )
-            }
-        }
+        LocalAuthorityVerificationCard(
+            subtitle = "Agent location verification",
+            localAuthorityName = localAuthorityName,
+            onLocalAuthorityNameChange = onLocalAuthorityNameChange,
+            localAuthorityPhone = localAuthorityPhone,
+            onLocalAuthorityPhoneChange = onLocalAuthorityPhoneChange,
+            localAuthorityArea = localAuthorityArea,
+            localAuthorityVillage = localAuthorityVillage,
+            localAuthorityWard = localAuthorityWard,
+            localAuthorityDistrict = localAuthorityDistrict,
+            localAuthorityRegion = localAuthorityRegion,
+            selectedLatitude = selectedLatitude,
+            selectedLongitude = selectedLongitude,
+            selectedMapAddress = selectedMapAddress.ifBlank { locationArea },
+            onOpenMapPicker = onOpenMapPicker,
+            loading = loading,
+            contentWidth = contentWidth
+        )
 
         Card(
             modifier = Modifier

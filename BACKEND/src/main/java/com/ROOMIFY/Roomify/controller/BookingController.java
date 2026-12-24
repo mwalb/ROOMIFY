@@ -9,6 +9,8 @@ import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.repository.BookingRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +32,8 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/bookings")
 public class BookingController {
+
+    private static final Logger log = LoggerFactory.getLogger(BookingController.class);
 
     @Autowired
     private BookingRepository bookingRepository;
@@ -109,7 +113,7 @@ public class BookingController {
             boolean isReservation = bookingRequest.getBookingType() == null || "RESERVATION".equalsIgnoreCase(bookingRequest.getBookingType());
             if (isReservation) {
                 boolean exists = bookingRepository.existsBlockingBookingByRoomId(bookingRequest.getRoomId());
-                System.out.println("Checking for blocking bookings for room " + bookingRequest.getRoomId() + ": " + exists);
+                log.debug("Blocking booking check for roomId={}: exists={}", bookingRequest.getRoomId(), exists);
                 
                 if (exists) {
                     return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -170,7 +174,8 @@ public class BookingController {
             try {
                 notificationService.notifyBookingCreated(savedBooking);
             } catch (Exception notifEx) {
-                System.err.println("Warning: Failed to send booking creation notifications: " + notifEx.getMessage());
+                log.warn("Failed to send booking creation notifications for bookingId={}: {}",
+                        savedBooking.getId(), notifEx.getMessage());
             }
 
             BookingResponseDTO responseDTO = convertToDTO(savedBooking);
@@ -178,7 +183,7 @@ public class BookingController {
             return ResponseEntity.ok(new ApiResponse<>(true, responseDTO, "Booking created successfully"));
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to create booking: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(new ApiResponse<>(false, null, "Failed to create booking: " + e.getMessage()));
         }
@@ -218,7 +223,7 @@ public class BookingController {
 
             return ResponseEntity.ok(new ApiResponse<>(true, dtos, "Bookings retrieved successfully"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to retrieve owner bookings for ownerId={}: {}", ownerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Failed to retrieve bookings: " + e.getMessage()));
         }
@@ -368,7 +373,7 @@ public class BookingController {
                         try {
                             notificationService.notifyBookingStatusUpdated(other, "REJECTED", "Property was booked by another tenant");
                         } catch (Exception notifEx) {
-                            System.err.println("Warning: Failed to notify other tenant: " + notifEx.getMessage());
+                            log.warn("Failed to notify competing tenant for bookingId={}: {}", other.getId(), notifEx.getMessage());
                         }
                     }
                 }
@@ -377,7 +382,7 @@ public class BookingController {
             try {
                 notificationService.notifyBookingStatusUpdated(savedBooking, "ACCEPTED", null);
             } catch (Exception notifEx) {
-                System.err.println("Warning: Failed to send booking acceptance notification: " + notifEx.getMessage());
+                log.warn("Failed to send booking acceptance notification for bookingId={}: {}", bookingId, notifEx.getMessage());
             }
 
             BookingResponseDTO responseDTO = convertToDTO(savedBooking);
@@ -439,7 +444,7 @@ public class BookingController {
             try {
                 notificationService.notifyBookingCancelled(savedBooking);
             } catch (Exception notifEx) {
-                System.err.println("Warning: Failed to send booking cancellation notification: " + notifEx.getMessage());
+                log.warn("Failed to send booking cancellation notification for bookingId={}: {}", bookingId, notifEx.getMessage());
             }
 
             // If an ACCEPTED/CONFIRMED booking is cancelled, room becomes AVAILABLE again
@@ -453,7 +458,7 @@ public class BookingController {
                     try {
                         notificationService.notifyRoomAvailable(room);
                     } catch (Exception availEx) {
-                        System.err.println("Warning: Failed to send availability notification: " + availEx.getMessage());
+                        log.warn("Failed to send availability notification for roomId={}: {}", room.getId(), availEx.getMessage());
                     }
                 }
             }
@@ -585,7 +590,9 @@ public class BookingController {
                         bookingRepository.save(other);
                         try {
                             notificationService.notifyBookingStatusUpdated(other, "REJECTED", "Property was booked by another tenant");
-                        } catch (Exception ignored) {}
+                        } catch (Exception notifEx) {
+                            log.warn("Failed to notify competing tenant for bookingId={}: {}", other.getId(), notifEx.getMessage());
+                        }
                     }
                 }
 
@@ -593,14 +600,16 @@ public class BookingController {
                 if (roomNotifier != null) {
                     try {
                         roomNotifier.notifyRoomUpdate(room);
-                    } catch (Exception ignored) {}
+                    } catch (Exception wsEx) {
+                        log.warn("Failed to broadcast room update for roomId={}: {}", room.getId(), wsEx.getMessage());
+                    }
                 }
             }
 
             try {
                 notificationService.notifyBookingStatusUpdated(savedBooking, "ACCEPTED", null);
             } catch (Exception ex) {
-                System.err.println("Warning: Failed to dispatch acceptance notification: " + ex.getMessage());
+                log.warn("Failed to dispatch acceptance notification for bookingId={}: {}", bookingId, ex.getMessage());
             }
 
             return ResponseEntity.ok(renderEmailActionResultPage(true, "Booking Accepted! 🎉", "You have successfully accepted the booking for '" + roomTitle + "'. The tenant has been notified immediately via email and in-app notification, and the property is now marked as RENTED.", roomTitle));
@@ -613,7 +622,7 @@ public class BookingController {
             try {
                 notificationService.notifyBookingStatusUpdated(savedBooking, "REJECTED", "Declined by property owner via email action");
             } catch (Exception ex) {
-                System.err.println("Warning: Failed to dispatch rejection notification: " + ex.getMessage());
+                log.warn("Failed to dispatch rejection notification for bookingId={}: {}", bookingId, ex.getMessage());
             }
 
             return ResponseEntity.ok(renderEmailActionResultPage(true, "Booking Request Declined", "You have declined this booking request. The listing remains available for other tenants.", roomTitle));

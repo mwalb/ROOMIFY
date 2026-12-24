@@ -23,5 +23,7 @@ data class GoogleRegisterRequest(
     val localAuthorityDistrict: String? = null,
     val localAuthorityRegion: String? = null,
     val licenseNumber: String? = null,
-    val locationArea: String? = null
+    val locationArea: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )

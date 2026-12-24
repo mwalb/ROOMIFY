@@ -57,8 +57,25 @@ public class SecurityConfig {
 
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/public/**").permitAll()
-                        .requestMatchers("/api/furniture/**").permitAll()
-                        .requestMatchers("/api/shops/**").permitAll()
+
+                        // Marketplace seller-scoped reads require official seller or admin role
+                        .requestMatchers(HttpMethod.GET, "/api/furniture/my", "/api/shops/my").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+
+                        // Marketplace public browse & anonymous buyer interaction tracking
+                        .requestMatchers(HttpMethod.GET, "/api/furniture/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/shops/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/furniture/*/track").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/shops/*/track").permitAll()
+
+                        // Marketplace administration & seller mutations
+                        .requestMatchers(HttpMethod.PUT, "/api/shops/*/verify").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
+
                         .requestMatchers("/api/properties/**").permitAll()
                         .requestMatchers("/api/reviews/**").permitAll()
                         // Guests may check subscription status (returns false when anonymous)
@@ -104,8 +121,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/users/profile", "/api/users/profile/**", "/api/users/change-password", "/api/users/delete-account").authenticated()
                         .requestMatchers("/api/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
 
-                        // Analytics available to authenticated Owners, Dalalis, Furniture Sellers, and Admins
-                        .requestMatchers(HttpMethod.GET, "/api/analytics/**").permitAll()
+                        // Analytics available strictly to authenticated Owners, Dalalis, Furniture Sellers, and Admins
                         .requestMatchers("/api/analytics/**").hasAnyRole("OWNER", "DALALI", "FURNITURE_SELLER", "ADMIN", "SUPER_ADMIN")
                         .requestMatchers("/api/system/audit/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
 

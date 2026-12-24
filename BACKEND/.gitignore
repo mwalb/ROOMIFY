@@ -38,4 +38,12 @@ build/
 .env.*.local
 *.key
 *.pem
+**/firebase-admin-sdk.json
+**/*firebase-adminsdk*.json
+
+### Runtime Databases & Uploads ###
+data/
+uploads/
+*.mv.db
+*.trace.db
 

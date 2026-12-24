@@ -16,6 +16,9 @@ FROM eclipse-temurin:21-jre
 
 WORKDIR /app
 
+# Create persistent uploads directory (mounted by Fly.io volume in production)
+RUN mkdir -p /app/uploads
+
 # Copy the compiled Spring Boot executable JAR
 COPY --from=build /app/target/*.jar app.jar
 

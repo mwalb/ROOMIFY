@@ -29,6 +29,7 @@ public class Furniture {
     private Long postedBy;
     private String ownerName;
     private String contactPhone;
+    private String whatsappPhone;
     private String contactEmail;
     
     private double latitude;
@@ -48,6 +49,12 @@ public class Furniture {
     
     private String status = "AVAILABLE"; // AVAILABLE, SOLD, PENDING_PAYMENT, EXPIRED
 
+    private int stockQuantity = 5;
+
+    @Convert(converter = ProductVariantListConverter.class)
+    @Column(name = "variants_json", columnDefinition = "TEXT")
+    private List<ProductVariant> variants = new ArrayList<>();
+
     // Monetization & Promotion
     private String promotionStatus = "NONE"; // NONE, PENDING_PAYMENT, FEATURED_BOOSTED, EXPIRED
     private LocalDateTime boostExpiresAt;
@@ -60,6 +67,7 @@ public class Furniture {
     private long inquiriesCount = 0;
     
     private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime updatedAt = LocalDateTime.now();
 
     public Furniture() {}
 

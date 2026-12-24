@@ -240,6 +240,10 @@ object RoomifyApi {
         return ApiClient.get("shops")
     }
 
+    suspend fun getMyShops(): ApiResponse<List<Shop>> {
+        return ApiClient.get("shops/my")
+    }
+
     suspend fun getShopById(id: Long): ApiResponse<Shop> {
         return ApiClient.get("shops/$id")
     }
@@ -334,6 +338,30 @@ object RoomifyApi {
         }
     }
 
+    suspend fun updateShop(id: Long, shop: Shop): ApiResponse<Shop> {
+        return try {
+            ApiClient.put("shops/$id", shop)
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to update shop")
+        }
+    }
+
+    suspend fun deleteShop(id: Long): ApiResponse<Unit> {
+        return try {
+            ApiClient.delete("shops/$id")
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to delete shop")
+        }
+    }
+
+    suspend fun verifyShop(id: Long, verified: Boolean = true): ApiResponse<Shop> {
+        return try {
+            ApiClient.put("shops/$id/verify?verified=$verified", null)
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to verify shop")
+        }
+    }
+
     suspend fun uploadShopImages(shopId: Long, imageBytes: List<ByteArray>): ApiResponse<List<String>> {
         return try {
             val token = ApiClient.getToken()
@@ -406,6 +434,10 @@ object RoomifyApi {
 
     suspend fun getAllFurniture(): ApiResponse<List<Furniture>> {
         return ApiClient.get("furniture")
+    }
+
+    suspend fun getMyFurniture(): ApiResponse<List<Furniture>> {
+        return ApiClient.get("furniture/my")
     }
 
     suspend fun getFurnitureById(id: Long): ApiResponse<Furniture> {

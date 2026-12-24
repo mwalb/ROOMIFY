@@ -4,6 +4,8 @@ import com.ROOMIFY.Roomify.dto.ai.AIRoomRequest;
 import com.ROOMIFY.Roomify.dto.ai.AIRoomResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
@@ -22,6 +24,8 @@ import java.util.concurrent.*;
 
 @Service
 public class AIService {
+
+    private static final Logger log = LoggerFactory.getLogger(AIService.class);
 
     @Autowired
     private MediaStorageService mediaStorageService;
@@ -160,7 +164,7 @@ public class AIService {
                 } catch (org.springframework.web.client.HttpClientErrorException e) {
                     int code = e.getStatusCode().value();
                     String bodyStr = e.getResponseBodyAsString();
-                    System.err.println("Gemini image model '" + candidateModel + "' failed (HTTP " + code + ")");
+                    log.warn("Gemini image model '{}' failed (HTTP {})", candidateModel, code);
 
                     if (code == 401 || code == 403) {
                         throw new RuntimeException(buildFriendlyGeminiError(code, bodyStr));
@@ -205,7 +209,7 @@ public class AIService {
                 } catch (org.springframework.web.client.HttpClientErrorException e) {
                     int code = e.getStatusCode().value();
                     String bodyStr = e.getResponseBodyAsString();
-                    System.err.println("Gemini text model '" + textModel + "' failed (HTTP " + code + ")");
+                    log.warn("Gemini text model '{}' failed (HTTP {})", textModel, code);
                     if (code == 401 || code == 403) {
                         throw new RuntimeException(buildFriendlyGeminiError(code, bodyStr));
                     }
@@ -235,7 +239,7 @@ public class AIService {
 
     private void logLatency(String path, long startNs) {
         long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
-        System.out.println("⚡ AI Room Arranger completed via [" + path + "] in " + elapsedMs + " ms");
+        log.debug("AI Room Arranger completed via [{}] in {} ms", path, elapsedMs);
     }
 
     /**
@@ -276,9 +280,8 @@ public class AIService {
             if (storedPath != null && !storedPath.isBlank()) {
                 return storedPath;
             }
-        } catch (Exception ignored) {
-            // If downloading onto the server takes >4.5s, return the direct fast turbo URL immediately
-            // so the client receives the response right away and streams the image in KamelImage!
+        } catch (Exception e) {
+            log.debug("Fallback render did not complete within timeout ({}); returning direct URL", e.getMessage());
         }
         return buildDirectTurboRenderUrl(request);
     }
@@ -326,7 +329,7 @@ public class AIService {
                 return persistGeneratedImage(imgResp.getBody(), "image/jpeg");
             }
         } catch (Exception e) {
-            System.err.println("Visual fallback render note (returning direct turbo stream URL): " + e.getMessage());
+            log.debug("Visual fallback render note (returning direct turbo URL): {}", e.getMessage());
         }
         return genUrl;
     }
@@ -394,7 +397,7 @@ public class AIService {
             cachedDiscoveredModels = discovered;
             discoveredModelsTimestamp = now;
         } catch (Exception e) {
-            System.err.println("Note: Could not list Gemini models dynamically: " + e.getMessage());
+            log.debug("Could not list Gemini models dynamically: {}", e.getMessage());
         }
         return discovered;
     }
@@ -433,7 +436,7 @@ public class AIService {
 
         String generatedImageUrl = extractImageUrl(root);
         String recommendation = extractText(root);
-        System.out.println("✅ Gemini succeeded with model '" + targetModel + "' (image=" + (generatedImageUrl != null) + ")");
+        log.info("Gemini succeeded with model='{}' hasImage={}", targetModel, generatedImageUrl != null);
 
         return AIRoomResponse.builder()
                 .generatedImageUrl(generatedImageUrl)
@@ -447,7 +450,7 @@ public class AIService {
      * (never dumping raw JSON to the end user).
      */
     private String buildFriendlyGeminiError(int status, String rawBody) {
-        System.err.println("Gemini HTTP " + status + ": " + rawBody);
+        log.warn("Gemini API returned HTTP {}", status);
         String apiMessage = "";
         String reason = "";
         try {
@@ -459,7 +462,9 @@ public class AIService {
                     break;
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception parseEx) {
+            log.debug("Could not parse Gemini error payload: {}", parseEx.getMessage());
+        }
 
         if (status == 403 || "ACCESS_DENIED".equalsIgnoreCase(reason) || "SERVICE_DISABLED".equalsIgnoreCase(reason)
                 || apiMessage.toLowerCase().contains("permission denied")) {
@@ -541,7 +546,7 @@ public class AIService {
                 }
             }
         } catch (Exception e) {
-            System.err.println("Error extracting image URL: " + e.getMessage());
+            log.warn("Error extracting image URL from AI response: {}", e.getMessage());
         }
         return null;
     }

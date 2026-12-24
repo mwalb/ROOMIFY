@@ -41,11 +41,13 @@
         if (clean.indexOf("http://") === 0 || clean.indexOf("https://") === 0 || clean.indexOf("data:") === 0) {
             return clean;
         }
-        var base;
-        if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
-            base = "http://" + window.location.hostname + ":8080";
-        } else {
-            base = window.roomifyRemoteApiBaseUrl || "https://roomify-api3.fly.dev";
+        var base = window.roomifyApiBaseUrlOverride || window.roomifyApiBaseUrl;
+        if (!base) {
+            if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
+                base = "http://" + window.location.hostname + ":8080";
+            } else {
+                base = window.roomifyRemoteApiBaseUrl || "https://roomify-api3.fly.dev";
+            }
         }
         var cleanPath = clean.indexOf("/") === 0 ? clean : "/" + clean;
         return base + cleanPath;

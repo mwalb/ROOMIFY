@@ -28,6 +28,17 @@ data class PlaceSuggestionBundle(
     val isPopularMode: Boolean = false
 )
 
+data class ResolvedLocationDetails(
+    val displayAddress: String,
+    val area: String,
+    val villageOrStreet: String,
+    val ward: String,
+    val district: String,
+    val region: String,
+    val latitude: Double,
+    val longitude: Double
+)
+
 object PlaceSuggestionEngine {
 
     private val places: List<PlaceNode> = listOf(
@@ -403,6 +414,80 @@ object PlaceSuggestionEngine {
         }
 
         return "Dar es Salaam, Tanzania"
+    }
+
+    fun resolveLocationDetails(result: AddressResult): ResolvedLocationDetails {
+        return resolveLocationDetails(
+            address = result.address,
+            formattedAddress = result.formattedAddress,
+            latitude = result.latitude,
+            longitude = result.longitude
+        )
+    }
+
+    fun resolveLocationDetails(
+        address: String?,
+        formattedAddress: String?,
+        latitude: Double,
+        longitude: Double
+    ): ResolvedLocationDetails {
+        val genericLabels = setOf("selected location", "pinned location", "location", "unknown address")
+        fun cleanToken(raw: String?): String? {
+            val trimmed = raw?.trim()?.removePrefix("Coordinates:")?.trim().orEmpty()
+            if (trimmed.isBlank()) return null
+            if (trimmed.lowercase() in genericLabels) return null
+            if (Regex("^-?[0-9.,\\s]+$").matches(trimmed)) return null
+            return trimmed
+        }
+
+        val nearest = findNearestPlace(latitude, longitude)
+        val formattedParts = formattedAddress.orEmpty()
+            .split(",")
+            .mapNotNull { cleanToken(it) }
+            .filterNot { it.equals("Tanzania", ignoreCase = true) || it.equals("TZ", ignoreCase = true) }
+
+        val cleanPrimary = cleanToken(address)
+        val displayAddress = resolvePlaceName(
+            formattedAddress?.takeIf { cleanToken(it) != null } ?: cleanPrimary,
+            latitude,
+            longitude
+        )
+
+        val region = nearest?.city?.ifBlank { null }
+            ?: formattedParts.lastOrNull()
+            ?: "Dar es Salaam"
+
+        val district = nearest?.district?.ifBlank { null }
+            ?: formattedParts.getOrNull((formattedParts.size - 2).coerceAtLeast(0))
+                ?.takeUnless { it.equals(region, ignoreCase = true) && formattedParts.size > 1 }
+            ?: region
+
+        val area = cleanPrimary
+            ?: nearest?.name?.ifBlank { null }
+            ?: formattedParts.firstOrNull()
+            ?: displayAddress
+
+        val villageOrStreet = formattedParts.firstOrNull()
+            ?: cleanPrimary
+            ?: nearest?.name?.ifBlank { null }
+            ?: area
+
+        val ward = when {
+            formattedParts.size >= 3 -> formattedParts[formattedParts.size - 3]
+            nearest != null && !nearest.name.equals(district, ignoreCase = true) -> nearest.name
+            else -> area
+        }
+
+        return ResolvedLocationDetails(
+            displayAddress = displayAddress,
+            area = area,
+            villageOrStreet = villageOrStreet,
+            ward = ward,
+            district = district,
+            region = region,
+            latitude = latitude,
+            longitude = longitude
+        )
     }
 
     private fun haversineKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {

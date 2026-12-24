@@ -1,6 +1,5 @@
 package com.ROOMIFY.Roomify.controller;
 
-import com.ROOMIFY.Roomify.model.MediaAsset;
 import com.ROOMIFY.Roomify.service.MediaStorageService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,12 +37,12 @@ public class MediaController {
             @RequestHeader(value = HttpHeaders.RANGE, required = false) String rangeHeader) {
 
         String requestUri = request.getRequestURI();
-        Optional<MediaAsset> optAsset = mediaStorageService.findMedia(requestUri);
+        Optional<MediaStorageService.StoredMedia> optAsset = mediaStorageService.findMedia(requestUri);
 
         if (optAsset.isPresent()) {
-            MediaAsset asset = optAsset.get();
-            byte[] data = asset.getData();
-            String contentTypeStr = MediaStorageService.resolveContentType(requestUri, asset.getContentType());
+            MediaStorageService.StoredMedia stored = optAsset.get();
+            byte[] data = stored.bytes();
+            String contentTypeStr = MediaStorageService.resolveContentType(requestUri, stored.contentType());
             MediaType mediaType;
             try {
                 mediaType = MediaType.parseMediaType(contentTypeStr);

@@ -1,44 +1,33 @@
 package com.ROOMIFY.Roomify.service;
 
-import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
-import com.google.firebase.FirebaseOptions;
-import com.google.firebase.messaging.*;
-import org.springframework.core.io.ClassPathResource;
+import com.google.firebase.messaging.BatchResponse;
+import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.messaging.Message;
+import com.google.firebase.messaging.MulticastMessage;
+import com.google.firebase.messaging.Notification;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import javax.annotation.PostConstruct;
-import java.io.InputStream;
+
 import java.util.List;
 import java.util.Map;
 
 @Service
 public class FCMService {
 
-    private boolean isInitialized = false;
+    private static final Logger log = LoggerFactory.getLogger(FCMService.class);
 
-    @PostConstruct
-    public void initialize() {
-        try {
-            InputStream serviceAccount = new ClassPathResource("firebase-admin-sdk.json").getInputStream();
-
-            FirebaseOptions options = FirebaseOptions.builder()
-                    .setCredentials(GoogleCredentials.fromStream(serviceAccount))
-                    .build();
-
-            if (FirebaseApp.getApps().isEmpty()) {
-                FirebaseApp.initializeApp(options);
-                isInitialized = true;
-                System.out.println("✅ Firebase Admin SDK initialized successfully!");
-            }
-        } catch (Exception e) {
-            System.err.println("❌ Failed to initialize Firebase: " + e.getMessage());
-            e.printStackTrace();
-        }
+    private boolean isFirebaseAvailable() {
+        return !FirebaseApp.getApps().isEmpty();
     }
 
     public void sendNotificationToUser(String fcmToken, String title, String body, Map<String, String> data) {
-        if (!isInitialized) {
-            System.out.println("⚠️ Firebase not initialized");
+        if (!isFirebaseAvailable()) {
+            log.debug("Firebase not initialized; skipping push notification");
+            return;
+        }
+        if (fcmToken == null || fcmToken.isBlank()) {
             return;
         }
 
@@ -52,7 +41,6 @@ public class FCMService {
                     .setToken(fcmToken)
                     .setNotification(notification);
 
-            // Add data if present
             if (data != null && !data.isEmpty()) {
                 for (Map.Entry<String, String> entry : data.entrySet()) {
                     messageBuilder.putData(entry.getKey(), entry.getValue());
@@ -60,15 +48,14 @@ public class FCMService {
             }
 
             String response = FirebaseMessaging.getInstance().send(messageBuilder.build());
-            System.out.println("✅ Notification sent: " + response);
-
+            log.debug("FCM notification dispatched (messageId={})", response);
         } catch (Exception e) {
-            System.err.println("❌ Failed to send notification: " + e.getMessage());
+            log.warn("Failed to send FCM notification: {}", e.getMessage());
         }
     }
 
     public void sendMulticastNotification(List<String> fcmTokens, String title, String body, Map<String, String> data) {
-        if (!isInitialized || fcmTokens == null || fcmTokens.isEmpty()) {
+        if (!isFirebaseAvailable() || fcmTokens == null || fcmTokens.isEmpty()) {
             return;
         }
 
@@ -88,11 +75,11 @@ public class FCMService {
                 }
             }
 
-            BatchResponse response = FirebaseMessaging.getInstance().sendMulticast(messageBuilder.build());
-            System.out.println("✅ Sent to " + response.getSuccessCount() + " devices, failed: " + response.getFailureCount());
-
+            BatchResponse response = FirebaseMessaging.getInstance().sendEachForMulticast(messageBuilder.build());
+            log.info("FCM multicast complete: success={}, failure={}",
+                    response.getSuccessCount(), response.getFailureCount());
         } catch (Exception e) {
-            System.err.println("❌ Failed to send multicast: " + e.getMessage());
+            log.warn("Failed to send FCM multicast notification: {}", e.getMessage());
         }
     }
 }

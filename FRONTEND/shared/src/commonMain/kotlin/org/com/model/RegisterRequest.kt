@@ -79,7 +79,13 @@ data class RegisterRequest(
     val baloziDistrict: String? = null,
 
     @SerialName("baloziRegion")
-    val baloziRegion: String? = null
+    val baloziRegion: String? = null,
+
+    @SerialName("latitude")
+    val latitude: Double? = null,
+
+    @SerialName("longitude")
+    val longitude: Double? = null
 ) {
 
     /*
@@ -96,6 +102,9 @@ data class RegisterRequest(
 
     fun isTenant(): Boolean =
         role.equals("tenant", ignoreCase = true)
+
+    fun isFurnitureSeller(): Boolean =
+        role.equals("furniture_seller", ignoreCase = true)
 
     /*
      * ============================================================
@@ -123,6 +132,29 @@ data class RegisterRequest(
                 password = password,
                 role = "tenant",
                 phone = phone
+            )
+        }
+
+        fun createFurnitureSeller(
+            name: String,
+            email: String,
+            password: String,
+            phone: String,
+            businessName: String,
+            locationArea: String = "",
+            latitude: Double? = null,
+            longitude: Double? = null
+        ): RegisterRequest {
+            return RegisterRequest(
+                name = name,
+                email = email,
+                password = password,
+                role = "furniture_seller",
+                phone = phone,
+                businessName = businessName,
+                locationArea = locationArea.ifBlank { null },
+                latitude = latitude,
+                longitude = longitude
             )
         }
 
@@ -161,7 +193,9 @@ data class RegisterRequest(
             localAuthorityWard: String = "",
             localAuthorityDistrict: String = "",
             localAuthorityRegion: String = "",
-            licenseNumber: String? = null
+            licenseNumber: String? = null,
+            latitude: Double? = null,
+            longitude: Double? = null
         ): RegisterRequest {
             return RegisterRequest(
                 name = name,
@@ -186,7 +220,9 @@ data class RegisterRequest(
                 baloziWard = localAuthorityWard,
                 baloziDistrict = localAuthorityDistrict,
                 baloziRegion = localAuthorityRegion,
-                verificationStatus = "pending"
+                verificationStatus = "pending",
+                latitude = latitude,
+                longitude = longitude
             )
         }
 
@@ -211,7 +247,9 @@ data class RegisterRequest(
             localAuthorityWard: String = "",
             localAuthorityDistrict: String = "",
             localAuthorityRegion: String = "",
-            licenseNumber: String? = null
+            licenseNumber: String? = null,
+            latitude: Double? = null,
+            longitude: Double? = null
         ): RegisterRequest {
             return RegisterRequest(
                 name = name,
@@ -237,7 +275,9 @@ data class RegisterRequest(
                 baloziWard = localAuthorityWard,
                 baloziDistrict = localAuthorityDistrict,
                 baloziRegion = localAuthorityRegion,
-                verificationStatus = "pending"
+                verificationStatus = "pending",
+                latitude = latitude,
+                longitude = longitude
             )
         }
 
@@ -256,7 +296,9 @@ data class RegisterRequest(
             localAuthorityWard: String = "",
             localAuthorityDistrict: String = "",
             localAuthorityRegion: String = "",
-            licenseNumber: String? = null
+            licenseNumber: String? = null,
+            latitude: Double? = null,
+            longitude: Double? = null
         ): RegisterRequest {
             return createAgent(
                 name = name,
@@ -273,7 +315,9 @@ data class RegisterRequest(
                 localAuthorityWard = localAuthorityWard,
                 localAuthorityDistrict = localAuthorityDistrict,
                 localAuthorityRegion = localAuthorityRegion,
-                licenseNumber = licenseNumber
+                licenseNumber = licenseNumber,
+                latitude = latitude,
+                longitude = longitude
             )
         }
     }

@@ -19,6 +19,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT b FROM Booking b WHERE b.room.postedBy = :ownerId OR b.room.dalaliId = :ownerId")
     List<Booking> findByOwnerOrDalali(@Param("ownerId") Long ownerId);
 
+    @Query("SELECT b FROM Booking b JOIN FETCH b.room r WHERE b.status IN ('ACCEPTED', 'CONFIRMED')")
+    List<Booking> findAcceptedBookingsWithRoom();
+
+    @Query("SELECT b FROM Booking b JOIN FETCH b.room r WHERE b.status IN ('ACCEPTED', 'CONFIRMED') AND (r.postedBy = :ownerId OR r.dalaliId = :ownerId OR b.dalaliId = :ownerId)")
+    List<Booking> findAcceptedBookingsByOwnerOrDalali(@Param("ownerId") Long ownerId);
+
     List<Booking> findByRoomId(Long roomId);
 
     // ========== ORIGINAL CONSISTENCY METHODS ==========

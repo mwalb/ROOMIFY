@@ -17,6 +17,10 @@ memory = '1gb'
 cpus = 1
 memory_mb = 1024
 
+[[mounts]]
+source = "roomify_uploads"
+destination = "/app/uploads"
+
 [checks.alive]
 grace_period = "300s"
 interval = "30s"

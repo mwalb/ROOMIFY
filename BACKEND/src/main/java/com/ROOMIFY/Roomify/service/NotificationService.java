@@ -2,6 +2,8 @@ package com.ROOMIFY.Roomify.service;
 
 import com.ROOMIFY.Roomify.model.*;
 import com.ROOMIFY.Roomify.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Async;
@@ -11,6 +13,8 @@ import java.util.*;
 
 @Service
 public class NotificationService {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
     @Autowired
     private EmailService emailService;
@@ -49,7 +53,7 @@ public class NotificationService {
                 try {
                     messagingTemplate.convertAndSend("/topic/notifications/" + userId, notification);
                 } catch (Exception wsEx) {
-                    System.err.println("⚠️ WebSocket broadcast warning: " + wsEx.getMessage());
+                    log.warn("WebSocket broadcast warning for userId={}: {}", userId, wsEx.getMessage());
                 }
             }
 
@@ -69,11 +73,11 @@ public class NotificationService {
                     }
                 });
             } catch (Exception pushEx) {
-                System.err.println("⚠️ FCM Push warning: " + pushEx.getMessage());
+                log.warn("FCM push warning for userId={}: {}", userId, pushEx.getMessage());
             }
 
         } catch (Exception e) {
-            System.err.println("⚠️ NotificationService: Failed to save in-app notification: " + e.getMessage());
+            log.warn("Failed to save in-app notification for userId={}: {}", userId, e.getMessage());
         }
 
         return notification;
@@ -107,10 +111,10 @@ public class NotificationService {
             // 3. Mark welcomeSent as true in database
             user.setWelcomeSent(true);
             userRepository.save(user);
-            System.out.println("✅ Welcome notification & email dispatched to: " + user.getEmail());
+            log.info("Welcome notification & email dispatched for userId={}", user.getId());
 
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyUserRegistered: " + e.getMessage());
+            log.error("Error in notifyUserRegistered for userId={}: {}", user.getId(), e.getMessage(), e);
         }
     }
 
@@ -149,7 +153,7 @@ public class NotificationService {
                     html
             );
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyUserLogin: " + e.getMessage());
+            log.error("Error in notifyUserLogin for userId={}: {}", user.getId(), e.getMessage(), e);
         }
     }
 
@@ -164,7 +168,7 @@ public class NotificationService {
             );
             emailService.sendEmail(user.getEmail(), user.getName(), "ROOMIFY - Password Reset Code", html);
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in sendPasswordResetCode: " + e.getMessage());
+            log.error("Error in sendPasswordResetCode for userId={}: {}", user.getId(), e.getMessage(), e);
         }
     }
 
@@ -187,7 +191,7 @@ public class NotificationService {
             emailService.sendEmail(user.getEmail(), user.getName(), title, html);
 
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyUserAccountStatus: " + e.getMessage());
+            log.error("Error in notifyUserAccountStatus for userId={}: {}", user.getId(), e.getMessage(), e);
         }
     }
 
@@ -285,7 +289,7 @@ public class NotificationService {
             }
 
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyBookingCreated: " + e.getMessage());
+            log.error("Error in notifyBookingCreated for bookingId={}: {}", booking.getId(), e.getMessage(), e);
         }
     }
 
@@ -319,7 +323,7 @@ public class NotificationService {
             }
 
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyBookingStatusUpdated: " + e.getMessage());
+            log.error("Error in notifyBookingStatusUpdated for bookingId={}: {}", booking.getId(), e.getMessage(), e);
         }
     }
 
@@ -357,7 +361,7 @@ public class NotificationService {
             }
 
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyBookingCancelled: " + e.getMessage());
+            log.error("Error in notifyBookingCancelled for bookingId={}: {}", booking.getId(), e.getMessage(), e);
         }
     }
 
@@ -393,7 +397,7 @@ public class NotificationService {
             }
 
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyPropertyStatusUpdated: " + e.getMessage());
+            log.error("Error in notifyPropertyStatusUpdated for roomId={}: {}", room.getId(), e.getMessage(), e);
         }
     }
 
@@ -427,7 +431,7 @@ public class NotificationService {
             }
 
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyRoomAvailable: " + e.getMessage());
+            log.error("Error in notifyRoomAvailable for roomId={}: {}", room.getId(), e.getMessage(), e);
         }
     }
 
@@ -454,7 +458,7 @@ public class NotificationService {
                 emailService.sendEmail(ownerEmail, ownerName, title, html);
             }
         } catch (Exception e) {
-            System.err.println("❌ NotificationService: Error in notifyOwnerWaitingTenant: " + e.getMessage());
+            log.error("Error in notifyOwnerWaitingTenant for roomId={}: {}", room.getId(), e.getMessage(), e);
         }
     }
 }

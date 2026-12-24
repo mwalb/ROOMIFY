@@ -3,7 +3,6 @@ package com.ROOMIFY.Roomify.controller;
 import com.ROOMIFY.Roomify.dto.ApiResponse;
 import com.ROOMIFY.Roomify.dto.ai.AIRoomRequest;
 import com.ROOMIFY.Roomify.dto.ai.AIRoomResponse;
-import com.ROOMIFY.Roomify.model.MediaAsset;
 import com.ROOMIFY.Roomify.service.AIService;
 import com.ROOMIFY.Roomify.service.MediaStorageService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,9 +31,9 @@ public class AIController {
             if (sourceUrl != null && !sourceUrl.isBlank()) {
                 int uploadsIdx = sourceUrl.indexOf("/uploads/");
                 String normalizedPath = uploadsIdx >= 0 ? sourceUrl.substring(uploadsIdx) : sourceUrl;
-                Optional<MediaAsset> asset = mediaStorageService.findMedia(normalizedPath);
+                Optional<MediaStorageService.StoredMedia> asset = mediaStorageService.findMedia(normalizedPath);
                 if (asset.isPresent()) {
-                    imageBytes = asset.get().getData();
+                    imageBytes = asset.get().bytes();
                 }
             }
 

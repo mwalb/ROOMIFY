@@ -98,7 +98,8 @@ public class SystemAuditController {
                     deletedCount++;
                 } catch (Exception e) {
                     failedCount++;
-                    System.err.println("Failed to delete orphaned room " + room.getId() + ": " + e.getMessage());
+                    org.slf4j.LoggerFactory.getLogger(SystemAuditController.class)
+                            .warn("Failed to delete orphaned roomId={}: {}", room.getId(), e.getMessage());
                 }
             }
         }

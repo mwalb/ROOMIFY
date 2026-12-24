@@ -3,102 +3,197 @@ package com.ROOMIFY.Roomify.service;
 import com.ROOMIFY.Roomify.dto.AreaBookingDTO;
 import com.ROOMIFY.Roomify.dto.PriceRangeDTO;
 import com.ROOMIFY.Roomify.model.Booking;
-import com.ROOMIFY.Roomify.model.BookingStatus;
+import com.ROOMIFY.Roomify.model.Room;
 import com.ROOMIFY.Roomify.repository.BookingRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 @Service
+@Transactional(readOnly = true)
 public class AnalyticsService {
+
+    private static final DateTimeFormatter YEAR_MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM");
 
     @Autowired
     private BookingRepository bookingRepository;
 
+    private List<Booking> loadScopedAcceptedBookings(Long ownerId) {
+        if (ownerId == null) {
+            return bookingRepository.findAcceptedBookingsWithRoom();
+        }
+        return bookingRepository.findAcceptedBookingsByOwnerOrDalali(ownerId);
+    }
+
     // ========== PRICE RANGE ANALYTICS ==========
 
     public List<PriceRangeDTO> getMostFrequentPriceRanges() {
-        List<Object[]> results = bookingRepository.getBookingCountsByPriceRange();
-        List<PriceRangeDTO> priceRanges = new ArrayList<>();
+        return getMostFrequentPriceRanges(null);
+    }
 
-        for (Object[] result : results) {
+    public List<PriceRangeDTO> getMostFrequentPriceRanges(Long ownerId) {
+        List<Booking> bookings = loadScopedAcceptedBookings(ownerId);
+        Map<String, List<Double>> grouped = new LinkedHashMap<>();
+
+        for (Booking booking : bookings) {
+            Room room = booking.getRoom();
+            if (room == null) continue;
+            double price = room.getPrice();
+            String bucket = classifyPriceRange(price);
+            grouped.computeIfAbsent(bucket, k -> new ArrayList<>()).add(price);
+        }
+
+        List<PriceRangeDTO> priceRanges = new ArrayList<>();
+        for (Map.Entry<String, List<Double>> entry : grouped.entrySet()) {
+            List<Double> prices = entry.getValue();
+            double avg = prices.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
             PriceRangeDTO dto = new PriceRangeDTO();
-            dto.setPriceRange((String) result[0]);
-            dto.setBookingCount(((Number) result[1]).longValue());
-            dto.setAveragePrice(((Number) result[2]).doubleValue());
+            dto.setPriceRange(entry.getKey());
+            dto.setBookingCount((long) prices.size());
+            dto.setAveragePrice(avg);
             priceRanges.add(dto);
         }
 
+        priceRanges.sort(Comparator.comparingLong(PriceRangeDTO::getBookingCount).reversed());
         return priceRanges;
     }
 
-    public List<PriceRangeDTO> getMostFrequentExactPrices() {
-        List<Object[]> results = bookingRepository.getMostFrequentExactPrices();
-        List<PriceRangeDTO> prices = new ArrayList<>();
+    private String classifyPriceRange(double price) {
+        if (price < 50) return "Under $50";
+        if (price <= 100) return "$50 - $100";
+        if (price <= 200) return "$101 - $200";
+        if (price <= 500) return "$201 - $500";
+        return "Over $500";
+    }
 
-        for (Object[] result : results) {
-            PriceRangeDTO dto = new PriceRangeDTO();
-            dto.setPriceRange("$" + ((Number) result[0]).doubleValue());
-            dto.setBookingCount(((Number) result[1]).longValue());
-            dto.setAveragePrice(((Number) result[0]).doubleValue());
-            prices.add(dto);
+    public List<PriceRangeDTO> getMostFrequentExactPrices() {
+        return getMostFrequentExactPrices(null);
+    }
+
+    public List<PriceRangeDTO> getMostFrequentExactPrices(Long ownerId) {
+        List<Booking> bookings = loadScopedAcceptedBookings(ownerId);
+        Map<Double, Long> counts = new HashMap<>();
+
+        for (Booking booking : bookings) {
+            Room room = booking.getRoom();
+            if (room == null) continue;
+            counts.merge(room.getPrice(), 1L, Long::sum);
         }
 
-        return prices;
+        return counts.entrySet().stream()
+                .sorted(Map.Entry.<Double, Long>comparingByValue().reversed())
+                .limit(10)
+                .map(entry -> {
+                    PriceRangeDTO dto = new PriceRangeDTO();
+                    dto.setPriceRange("$" + entry.getKey());
+                    dto.setBookingCount(entry.getValue());
+                    dto.setAveragePrice(entry.getKey());
+                    return dto;
+                })
+                .toList();
     }
 
     // ========== AREA ANALYTICS ==========
 
     public List<AreaBookingDTO> getMostBookedAreas() {
-        List<Object[]> results = bookingRepository.getBookingCountsByArea();
-        List<AreaBookingDTO> areas = new ArrayList<>();
+        return getMostBookedAreas(null);
+    }
 
-        for (Object[] result : results) {
+    public List<AreaBookingDTO> getMostBookedAreas(Long ownerId) {
+        List<Booking> bookings = loadScopedAcceptedBookings(ownerId);
+        Map<String, List<Double>> areaPrices = new HashMap<>();
+        long totalCount = 0;
+
+        for (Booking booking : bookings) {
+            Room room = booking.getRoom();
+            if (room == null) continue;
+            String area = extractArea(room);
+            if (area == null) continue;
+            areaPrices.computeIfAbsent(area, k -> new ArrayList<>()).add(room.getPrice());
+            totalCount++;
+        }
+
+        final long denominator = totalCount;
+        List<AreaBookingDTO> areas = new ArrayList<>();
+        for (Map.Entry<String, List<Double>> entry : areaPrices.entrySet()) {
+            List<Double> prices = entry.getValue();
+            double avg = prices.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+            double occupancy = denominator > 0 ? (prices.size() * 100.0 / denominator) : 0.0;
+
             AreaBookingDTO dto = new AreaBookingDTO();
-            dto.setArea((String) result[0]);
-            dto.setBookingCount(((Number) result[1]).longValue());
-            dto.setAveragePrice(((Number) result[2]).doubleValue());
-            dto.setOccupancyRate(((Number) result[3]).doubleValue());
+            dto.setArea(entry.getKey());
+            dto.setBookingCount((long) prices.size());
+            dto.setAveragePrice(avg);
+            dto.setOccupancyRate(occupancy);
             areas.add(dto);
         }
 
+        areas.sort(Comparator.comparingLong(AreaBookingDTO::getBookingCount).reversed());
         return areas;
     }
 
-    public List<AreaBookingDTO> getAveragePriceByArea() {
-        List<Object[]> results = bookingRepository.getAveragePriceByArea();
-        List<AreaBookingDTO> areas = new ArrayList<>();
-
-        for (Object[] result : results) {
-            AreaBookingDTO dto = new AreaBookingDTO();
-            dto.setArea((String) result[0]);
-            dto.setAveragePrice(((Number) result[1]).doubleValue());
-            dto.setBookingCount(((Number) result[2]).longValue());
-            areas.add(dto);
+    private String extractArea(Room room) {
+        if (room.getAddress() != null && !room.getAddress().isBlank()) {
+            String firstPart = room.getAddress().split(",")[0].trim();
+            if (!firstPart.isEmpty()) return firstPart;
         }
+        if (room.getMtaa() != null && !room.getMtaa().isBlank()) {
+            return room.getMtaa().trim();
+        }
+        if (room.getDistrict() != null && !room.getDistrict().isBlank()) {
+            return room.getDistrict().trim();
+        }
+        return null;
+    }
 
+    public List<AreaBookingDTO> getAveragePriceByArea() {
+        List<AreaBookingDTO> areas = getMostBookedAreas(null);
+        areas.sort(Comparator.comparingDouble(AreaBookingDTO::getAveragePrice).reversed());
         return areas;
     }
 
     // ========== TREND ANALYTICS ==========
 
     public List<Map<String, Object>> getMonthlyBookingTrends() {
-        List<Object[]> results = bookingRepository.getMonthlyBookingTrends();
-        List<Map<String, Object>> trends = new ArrayList<>();
+        return getMonthlyBookingTrends(null);
+    }
 
-        for (Object[] result : results) {
-            Map<String, Object> trend = new HashMap<>();
-            trend.put("month", result[0]);
-            trend.put("bookingCount", ((Number) result[1]).longValue());
-            trend.put("totalRevenue", ((Number) result[2]).doubleValue());
-            trends.add(trend);
+    public List<Map<String, Object>> getMonthlyBookingTrends(Long ownerId) {
+        List<Booking> bookings = loadScopedAcceptedBookings(ownerId);
+        LocalDateTime cutoff = LocalDateTime.now().minusMonths(12);
+        Map<YearMonth, long[]> counts = new HashMap<>();
+        Map<YearMonth, Double> revenues = new HashMap<>();
+
+        for (Booking booking : bookings) {
+            Room room = booking.getRoom();
+            if (room == null || booking.getCreatedAt() == null || booking.getCreatedAt().isBefore(cutoff)) {
+                continue;
+            }
+            YearMonth ym = YearMonth.from(booking.getCreatedAt());
+            counts.computeIfAbsent(ym, k -> new long[1])[0]++;
+            revenues.merge(ym, room.getPrice(), Double::sum);
         }
 
-        return trends;
+        return counts.keySet().stream()
+                .sorted(Comparator.reverseOrder())
+                .map(ym -> {
+                    Map<String, Object> trend = new HashMap<>();
+                    trend.put("month", ym.format(YEAR_MONTH_FORMATTER));
+                    trend.put("bookingCount", counts.get(ym)[0]);
+                    trend.put("totalRevenue", revenues.getOrDefault(ym, 0.0));
+                    return trend;
+                })
+                .toList();
     }
 
     public List<Map<String, Object>> getMonthlyRevenueCurrentYear() {
@@ -118,19 +213,37 @@ public class AnalyticsService {
     // ========== ROOM ANALYTICS ==========
 
     public List<Map<String, Object>> getTopRevenueRooms() {
-        List<Object[]> results = bookingRepository.getTopRevenueRooms();
-        List<Map<String, Object>> topRooms = new ArrayList<>();
+        return getTopRevenueRooms(null);
+    }
 
-        for (Object[] result : results) {
-            Map<String, Object> room = new HashMap<>();
-            room.put("title", result[0]);
-            room.put("roomId", result[1]);
-            room.put("bookingCount", ((Number) result[2]).longValue());
-            room.put("totalRevenue", ((Number) result[3]).doubleValue());
-            topRooms.add(room);
+    public List<Map<String, Object>> getTopRevenueRooms(Long ownerId) {
+        List<Booking> bookings = loadScopedAcceptedBookings(ownerId);
+        Map<Long, Room> roomById = new HashMap<>();
+        Map<Long, Long> bookingCounts = new HashMap<>();
+        Map<Long, Double> revenueSums = new HashMap<>();
+
+        for (Booking booking : bookings) {
+            Room room = booking.getRoom();
+            if (room == null || room.getId() == null) continue;
+            roomById.putIfAbsent(room.getId(), room);
+            bookingCounts.merge(room.getId(), 1L, Long::sum);
+            revenueSums.merge(room.getId(), room.getPrice(), Double::sum);
         }
 
-        return topRooms;
+        return revenueSums.entrySet().stream()
+                .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())
+                .limit(10)
+                .map(entry -> {
+                    Long roomId = entry.getKey();
+                    Room room = roomById.get(roomId);
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("title", room != null ? room.getTitle() : "Room #" + roomId);
+                    item.put("roomId", roomId);
+                    item.put("bookingCount", bookingCounts.getOrDefault(roomId, 0L));
+                    item.put("totalRevenue", entry.getValue());
+                    return item;
+                })
+                .toList();
     }
 
     // ========== STATUS DISTRIBUTION ==========
@@ -244,7 +357,6 @@ public class AnalyticsService {
     }
 
     public long getPendingBookingsCount() {
-        // Count pending bookings using existing repository methods
         List<Booking> allBookings = bookingRepository.findAll();
         return allBookings.stream()
                 .filter(b -> "PENDING".equals(b.getStatus()))
@@ -252,7 +364,6 @@ public class AnalyticsService {
     }
 
     public long getApprovedBookingsCount() {
-        // Count approved bookings using existing methods
         List<Object[]> statusDistribution = bookingRepository.getBookingStatusDistribution();
         for (Object[] status : statusDistribution) {
             String statusName = (String) status[0];
@@ -264,10 +375,10 @@ public class AnalyticsService {
     }
 
     public double getTotalRevenue() {
-        List<Object[]> topRooms = bookingRepository.getTopRevenueRooms();
+        List<Map<String, Object>> topRooms = getTopRevenueRooms();
         double totalRevenue = 0;
-        for (Object[] room : topRooms) {
-            totalRevenue += ((Number) room[3]).doubleValue();
+        for (Map<String, Object> room : topRooms) {
+            totalRevenue += ((Number) room.get("totalRevenue")).doubleValue();
         }
         return totalRevenue;
     }

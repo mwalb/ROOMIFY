@@ -4,23 +4,28 @@ import com.ROOMIFY.Roomify.dto.ApiResponse;
 import com.ROOMIFY.Roomify.dto.MarketMapMarkerDTO;
 import com.ROOMIFY.Roomify.model.Furniture;
 import com.ROOMIFY.Roomify.model.Shop;
+import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.repository.FurnitureRepository;
 import com.ROOMIFY.Roomify.repository.ShopRepository;
+import com.ROOMIFY.Roomify.service.AuditService;
+import com.ROOMIFY.Roomify.service.CurrentUserService;
+import com.ROOMIFY.Roomify.service.MediaStorageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/shops")
 public class ShopController {
+
+    private static final Logger log = LoggerFactory.getLogger(ShopController.class);
 
     @Autowired
     private ShopRepository repository;
@@ -29,10 +34,13 @@ public class ShopController {
     private FurnitureRepository furnitureRepository;
 
     @Autowired
-    private com.ROOMIFY.Roomify.service.MediaStorageService mediaStorageService;
+    private MediaStorageService mediaStorageService;
 
-    @Value("${file.upload.dir:uploads}")
-    private String uploadDir;
+    @Autowired
+    private CurrentUserService currentUserService;
+
+    @Autowired
+    private AuditService auditService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<Shop>>> getAll() {
@@ -42,11 +50,25 @@ public class ShopController {
             if (s.getId() != null) {
                 String normName = s.getName() != null ? s.getName().trim().toLowerCase() : "";
                 String normPhone = s.getContactPhone() != null ? s.getContactPhone().trim().replaceAll("[^0-9]", "") : "";
-                String key = normName.isEmpty() ? ("id_" + s.getId()) : (normName + "_" + normPhone);
+                String key = normName.isEmpty() ? ("id_" + s.getId()) : (normName + "_" + normPhone + "_" + s.getId());
                 unique.putIfAbsent(key, s);
             }
         }
         return ResponseEntity.ok(new ApiResponse<>(true, new ArrayList<>(unique.values()), "Shops retrieved"));
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<ApiResponse<List<Shop>>> getMyShops() {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
+        if (!currentUserService.canPostMarketplace(currentUser)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Official Furniture Seller account required"));
+        }
+        return ResponseEntity.ok(new ApiResponse<>(true, repository.findByOwnerId(currentUser.getId()), "Seller shops retrieved"));
     }
 
     @GetMapping("/{id}")
@@ -350,83 +372,235 @@ public class ShopController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<Shop>> create(@RequestBody Shop shop) {
-        if (shop.getName() != null && !shop.getName().trim().isEmpty()) {
-            String incomingName = shop.getName().trim().toLowerCase();
-            String incomingPhone = shop.getContactPhone() != null ? shop.getContactPhone().trim().replaceAll("[^0-9]", "") : "";
-
-            List<Shop> allShops = repository.findAll();
-            for (Shop existing : allShops) {
-                String existingName = existing.getName() != null ? existing.getName().trim().toLowerCase() : "";
-                String existingPhone = existing.getContactPhone() != null ? existing.getContactPhone().trim().replaceAll("[^0-9]", "") : "";
-
-                boolean nameMatches = incomingName.equals(existingName);
-                boolean phoneMatches = !incomingPhone.isEmpty() && incomingPhone.equals(existingPhone);
-                boolean ownerMatches = shop.getOwnerId() != null && shop.getOwnerId().equals(existing.getOwnerId());
-
-                if (nameMatches && (phoneMatches || ownerMatches || incomingPhone.isEmpty())) {
-                    existing.setName(shop.getName());
-                    if (shop.getDescription() != null) existing.setDescription(shop.getDescription());
-                    if (shop.getAddress() != null) existing.setAddress(shop.getAddress());
-                    if (shop.getContactPhone() != null) existing.setContactPhone(shop.getContactPhone());
-                    if (shop.getWhatsappPhone() != null) existing.setWhatsappPhone(shop.getWhatsappPhone());
-                    if (shop.getContactEmail() != null) existing.setContactEmail(shop.getContactEmail());
-                    if (shop.getWebsiteUrl() != null) existing.setWebsiteUrl(shop.getWebsiteUrl());
-                    if (shop.getSellerCategory() != null) existing.setSellerCategory(shop.getSellerCategory());
-                    if (shop.getLatitude() != 0.0) existing.setLatitude(shop.getLatitude());
-                    if (shop.getLongitude() != 0.0) existing.setLongitude(shop.getLongitude());
-                    if (shop.getLogoUrl() != null) existing.setLogoUrl(shop.getLogoUrl());
-                    if (shop.getVideoUrl() != null) existing.setVideoUrl(shop.getVideoUrl());
-                    if (shop.getImages() != null && !shop.getImages().isEmpty()) {
-                        for (String img : shop.getImages()) {
-                            if (!existing.getImages().contains(img)) {
-                                existing.getImages().add(img);
-                            }
-                        }
-                    }
-                    existing.setUpdatedAt(java.time.LocalDateTime.now());
-                    Shop updated = repository.save(existing);
-                    return ResponseEntity.ok(new ApiResponse<>(true, updated, "Shop updated"));
-                }
-            }
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
         }
+        if (!currentUserService.canPostMarketplace(currentUser)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Only registered Furniture Sellers can create shops"));
+        }
+        if (shop.getName() == null || shop.getName().isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body(new ApiResponse<>(false, null, "Shop name is required"));
+        }
+
+        shop.setId(null);
+        shop.setOwnerId(currentUserService.isAdmin(currentUser) && shop.getOwnerId() != null
+                ? shop.getOwnerId() : currentUser.getId());
+        if (!currentUserService.isAdmin(currentUser)) {
+            shop.setVerified(false);
+            shop.setSellerPlan("FREE_TIER");
+            shop.setListingQuota(5);
+        }
+        if (shop.getContactEmail() == null || shop.getContactEmail().isBlank()) {
+            shop.setContactEmail(currentUser.getEmail());
+        }
+        if (shop.getContactPhone() == null || shop.getContactPhone().isBlank()) {
+            shop.setContactPhone(currentUser.getPhone());
+        }
+        if (shop.getWhatsappPhone() == null || shop.getWhatsappPhone().isBlank()) {
+            shop.setWhatsappPhone(shop.getContactPhone());
+        }
+        shop.setCreatedAt(LocalDateTime.now());
+        shop.setUpdatedAt(LocalDateTime.now());
+
         Shop saved = repository.save(shop);
         return ResponseEntity.ok(new ApiResponse<>(true, saved, "Shop created"));
     }
 
-    private Path getUploadBasePath() {
-        Path path = Paths.get(uploadDir).toAbsolutePath().normalize();
-        if (!Files.exists(path) && Files.exists(Paths.get("BACKEND", uploadDir))) {
-            return Paths.get("BACKEND", uploadDir).toAbsolutePath().normalize();
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<Shop>> update(@PathVariable Long id, @RequestBody Shop updated) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
         }
-        return path;
+
+        Optional<Shop> existingOpt = repository.findById(id);
+        if (existingOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ApiResponse<>(false, null, "Shop not found"));
+        }
+
+        Shop existing = existingOpt.get();
+        if (!currentUserService.canManageShop(currentUser, existing)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "You do not have permission to update this shop"));
+        }
+
+        if (updated.getName() != null && !updated.getName().isBlank()) existing.setName(updated.getName().trim());
+        if (updated.getDescription() != null) existing.setDescription(updated.getDescription());
+        if (updated.getAddress() != null) existing.setAddress(updated.getAddress());
+        if (updated.getContactPhone() != null) existing.setContactPhone(updated.getContactPhone());
+        if (updated.getWhatsappPhone() != null) existing.setWhatsappPhone(updated.getWhatsappPhone());
+        if (updated.getContactEmail() != null) existing.setContactEmail(updated.getContactEmail());
+        if (updated.getWebsiteUrl() != null) existing.setWebsiteUrl(updated.getWebsiteUrl());
+        if (updated.getSellerCategory() != null) existing.setSellerCategory(updated.getSellerCategory());
+        if (updated.getLatitude() != 0.0) existing.setLatitude(updated.getLatitude());
+        if (updated.getLongitude() != 0.0) existing.setLongitude(updated.getLongitude());
+        if (updated.getLogoUrl() != null) existing.setLogoUrl(updated.getLogoUrl());
+        if (updated.getImages() != null) existing.setImages(new ArrayList<>(updated.getImages()));
+        existing.setDeliveryAvailable(updated.isDeliveryAvailable());
+        existing.setStorePickup(updated.isStorePickup());
+        existing.setUpdatedAt(LocalDateTime.now());
+
+        Shop saved = repository.save(existing);
+        return ResponseEntity.ok(new ApiResponse<>(true, saved, "Shop updated"));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
+
+        Optional<Shop> existingOpt = repository.findById(id);
+        if (existingOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ApiResponse<>(false, null, "Shop not found"));
+        }
+
+        Shop existing = existingOpt.get();
+        if (!currentUserService.canManageShop(currentUser, existing)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "You do not have permission to delete this shop"));
+        }
+
+        List<Furniture> linkedFurniture = furnitureRepository.findByShopId(id);
+        for (Furniture item : linkedFurniture) {
+            item.setShopId(null);
+            item.setUpdatedAt(LocalDateTime.now());
+        }
+        if (!linkedFurniture.isEmpty()) {
+            furnitureRepository.saveAll(linkedFurniture);
+        }
+
+        repository.deleteById(id);
+        return ResponseEntity.ok(new ApiResponse<>(true, null, "Shop deleted"));
+    }
+
+    @PutMapping("/{id}/verify")
+    public ResponseEntity<ApiResponse<Shop>> verifyShop(
+            @PathVariable Long id,
+            @RequestParam(required = false) Boolean verified,
+            @RequestBody(required = false) Map<String, Object> body) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
+        if (!currentUserService.isAdmin(currentUser)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Only administrators can verify shops"));
+        }
+
+        Optional<Shop> existingOpt = repository.findById(id);
+        if (existingOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ApiResponse<>(false, null, "Shop not found"));
+        }
+
+        boolean targetVerified = verified != null ? verified
+                : (body != null && body.get("verified") instanceof Boolean b ? b : true);
+
+        Shop existing = existingOpt.get();
+        existing.setVerified(targetVerified);
+        existing.setUpdatedAt(LocalDateTime.now());
+        Shop saved = repository.save(existing);
+
+        auditService.log(targetVerified ? "VERIFY_SHOP" : "UNVERIFY_SHOP",
+                "Shop", id.toString(), "Shop " + existing.getName() + " verified=" + targetVerified);
+
+        return ResponseEntity.ok(new ApiResponse<>(true, saved,
+                targetVerified ? "Shop verified successfully" : "Shop verification revoked"));
     }
 
     @PostMapping("/{id}/images")
     public ResponseEntity<ApiResponse<List<String>>> uploadImages(
             @PathVariable Long id,
             @RequestParam("images") MultipartFile[] files) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
+
+        Optional<Shop> shopOpt = repository.findById(id);
+        if (shopOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ApiResponse<>(false, null, "Shop not found"));
+        }
+
+        Shop shop = shopOpt.get();
+        if (!currentUserService.canManageShop(currentUser, shop)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "You do not have permission to upload images for this shop"));
+        }
+
         try {
-            Shop shop = repository.findById(id)
-                    .orElseThrow(() -> new RuntimeException("Shop not found"));
-
             List<String> imageUrls = new ArrayList<>();
-            Path uploadPath = getUploadBasePath().resolve("shops").resolve(String.valueOf(id));
-            if (!Files.exists(uploadPath)) {
-                Files.createDirectories(uploadPath);
-            }
-
             for (MultipartFile file : files) {
-                String fileName = UUID.randomUUID().toString() + ".jpg";
+                if (file.isEmpty()) continue;
+                String fileName = UUID.randomUUID() + ".jpg";
                 String fileUrl = "/uploads/shops/" + id + "/" + fileName;
                 mediaStorageService.storeMedia(fileUrl, file.getContentType(), file.getBytes());
                 imageUrls.add(fileUrl);
             }
 
             shop.getImages().addAll(imageUrls);
+            shop.setUpdatedAt(LocalDateTime.now());
             repository.save(shop);
 
             return ResponseEntity.ok(new ApiResponse<>(true, imageUrls, "Images uploaded"));
         } catch (Exception e) {
+            log.error("Failed uploading images for shopId={}: {}", id, e.getMessage(), e);
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/video")
+    public ResponseEntity<ApiResponse<String>> uploadVideo(
+            @PathVariable Long id,
+            @RequestParam("video") MultipartFile file) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
+
+        Optional<Shop> shopOpt = repository.findById(id);
+        if (shopOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ApiResponse<>(false, null, "Shop not found"));
+        }
+
+        Shop shop = shopOpt.get();
+        if (!currentUserService.canManageShop(currentUser, shop)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "You do not have permission to upload video for this shop"));
+        }
+
+        try {
+            if (file == null || file.isEmpty()) {
+                return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Video file is empty"));
+            }
+            String fileName = UUID.randomUUID() + ".mp4";
+            String fileUrl = "/uploads/shops/" + id + "/" + fileName;
+            String contentType = file.getContentType() != null ? file.getContentType() : "video/mp4";
+            mediaStorageService.storeMedia(fileUrl, contentType, file.getBytes());
+
+            shop.setVideoUrl(fileUrl);
+            shop.setHasVideo(true);
+            shop.setUpdatedAt(LocalDateTime.now());
+            repository.save(shop);
+
+            return ResponseEntity.ok(new ApiResponse<>(true, fileUrl, "Video uploaded"));
+        } catch (Exception e) {
+            log.error("Failed uploading video for shopId={}: {}", id, e.getMessage(), e);
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }

@@ -3,14 +3,19 @@ package com.ROOMIFY.Roomify.controller;
 import com.ROOMIFY.Roomify.dto.ApiResponse;
 import com.ROOMIFY.Roomify.model.AuditLog;
 import com.ROOMIFY.Roomify.model.Booking;
+import com.ROOMIFY.Roomify.model.Shop;
 import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.model.UserRole;
 import com.ROOMIFY.Roomify.model.VerificationStatus;
 import com.ROOMIFY.Roomify.repository.AuditLogRepository;
 import com.ROOMIFY.Roomify.repository.BookingRepository;
+import com.ROOMIFY.Roomify.repository.FurnitureRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
+import com.ROOMIFY.Roomify.repository.ShopRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
 import com.ROOMIFY.Roomify.service.AuditService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,6 +31,8 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/admin-management")
 public class AdminManagementController {
 
+    private static final Logger log = LoggerFactory.getLogger(AdminManagementController.class);
+
     @Autowired
     private UserRepository userRepository;
 
@@ -34,6 +41,12 @@ public class AdminManagementController {
 
     @Autowired
     private BookingRepository bookingRepository;
+
+    @Autowired
+    private ShopRepository shopRepository;
+
+    @Autowired
+    private FurnitureRepository furnitureRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -55,6 +68,7 @@ public class AdminManagementController {
         long tenants = users.stream().filter(u -> UserRole.TENANT.equals(u.getRole())).count();
         long owners = users.stream().filter(u -> UserRole.OWNER.equals(u.getRole())).count();
         long dalalis = users.stream().filter(u -> UserRole.DALALI.equals(u.getRole())).count();
+        long furnitureSellers = users.stream().filter(u -> UserRole.FURNITURE_SELLER.equals(u.getRole())).count();
         long admins = users.stream().filter(u -> UserRole.ADMIN.equals(u.getRole()) || UserRole.SUPER_ADMIN.equals(u.getRole())).count();
         long suspendedUsers = users.stream().filter(u -> "SUSPENDED".equalsIgnoreCase(u.getStatus())).count();
 
@@ -68,10 +82,17 @@ public class AdminManagementController {
 
         long totalBookings = bookingRepository.count();
 
+        List<Shop> shops = shopRepository.findAll();
+        long totalShops = shops.size();
+        long verifiedShops = shops.stream().filter(Shop::isVerified).count();
+        long pendingShops = totalShops - verifiedShops;
+        long totalFurniture = furnitureRepository.count();
+
         stats.put("totalUsers", totalUsers);
         stats.put("tenants", tenants);
         stats.put("owners", owners);
         stats.put("dalalis", dalalis);
+        stats.put("furnitureSellers", furnitureSellers);
         stats.put("admins", admins);
         stats.put("suspendedUsers", suspendedUsers);
         stats.put("activeUsers", totalUsers - suspendedUsers);
@@ -85,6 +106,10 @@ public class AdminManagementController {
         stats.put("rentedProperties", rentedProperties);
 
         stats.put("totalBookings", totalBookings);
+        stats.put("totalShops", totalShops);
+        stats.put("verifiedShops", verifiedShops);
+        stats.put("pendingShops", pendingShops);
+        stats.put("totalFurniture", totalFurniture);
 
         return ResponseEntity.ok(new ApiResponse<>(true, stats, "Stats retrieved"));
     }
@@ -111,7 +136,7 @@ public class AdminManagementController {
         try {
             notificationService.notifyUserAccountStatus(saved, "VERIFIED", null);
         } catch (Exception notifEx) {
-            System.err.println("Warning: Failed to send user verification notification: " + notifEx.getMessage());
+            log.warn("Failed to send user verification notification for userId={}: {}", id, notifEx.getMessage());
         }
         auditService.log("VERIFY_USER", "User", id.toString(), "User verified: " + user.getEmail());
 
@@ -130,7 +155,7 @@ public class AdminManagementController {
         try {
             notificationService.notifyUserAccountStatus(saved, "REJECTED", reason);
         } catch (Exception notifEx) {
-            System.err.println("Warning: Failed to send user rejection notification: " + notifEx.getMessage());
+            log.warn("Failed to send user rejection notification for userId={}: {}", id, notifEx.getMessage());
         }
         auditService.log("REJECT_USER", "User", id.toString(), "User rejected: " + user.getEmail() + ". Reason: " + reason);
 
@@ -147,7 +172,7 @@ public class AdminManagementController {
         try {
             notificationService.notifyUserAccountStatus(saved, "SUSPENDED", "Account suspended by administrator");
         } catch (Exception notifEx) {
-            System.err.println("Warning: Failed to send user suspension notification: " + notifEx.getMessage());
+            log.warn("Failed to send user suspension notification for userId={}: {}", id, notifEx.getMessage());
         }
         auditService.log("SUSPEND_USER", "User", id.toString(), "User suspended: " + user.getEmail());
 
@@ -164,7 +189,7 @@ public class AdminManagementController {
         try {
             notificationService.notifyUserAccountStatus(saved, "ACTIVE", "Account reinstated by administrator");
         } catch (Exception notifEx) {
-            System.err.println("Warning: Failed to send user unsuspension notification: " + notifEx.getMessage());
+            log.warn("Failed to send user unsuspension notification for userId={}: {}", id, notifEx.getMessage());
         }
         auditService.log("UNSUSPEND_USER", "User", id.toString(), "User unsuspended: " + user.getEmail());
 

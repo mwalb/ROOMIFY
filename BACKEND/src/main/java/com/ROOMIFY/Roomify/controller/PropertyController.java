@@ -9,6 +9,8 @@ import com.ROOMIFY.Roomify.repository.PropertyRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
 import com.ROOMIFY.Roomify.service.CurrentUserService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +24,8 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/properties")
 public class PropertyController {
+
+    private static final Logger log = LoggerFactory.getLogger(PropertyController.class);
 
     @Autowired
     private PropertyRepository repository;
@@ -88,12 +92,13 @@ public class PropertyController {
                 if (currentUser != null) {
                     property.setOwnerId(currentUser.getId());
                 } else {
-                    System.err.println("Property creation rejected: Authentication required / ownerId missing");
+                    log.warn("Property creation rejected: unauthenticated request");
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(new ApiResponse<>(false, null, "Authentication required to create property."));
                 }
             } else if (currentUser != null && !currentUser.getId().equals(property.getOwnerId()) && !currentUserService.isAdmin(currentUser)) {
-                System.err.println("Property creation rejected: User " + currentUser.getId() + " attempted to create property for ownerId=" + property.getOwnerId());
+                log.warn("Property creation rejected: userId={} attempted to create property for ownerId={}",
+                        currentUser.getId(), property.getOwnerId());
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new ApiResponse<>(false, null, "Access denied: You cannot create properties for another user."));
             }
@@ -177,7 +182,7 @@ public class PropertyController {
 
             Property saved = repository.saveAndFlush(property);
             if (saved == null || saved.getId() == null) {
-                System.err.println("Property save failed: Database flush returned null ID for ownerId=" + property.getOwnerId());
+                log.error("Property save failed: database flush returned null ID for ownerId={}", property.getOwnerId());
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                         .body(new ApiResponse<>(false, null, "Database failed to commit property record."));
             }
@@ -189,7 +194,8 @@ public class PropertyController {
                 roomRepository.saveAllAndFlush(saved.getUnits());
             }
 
-            System.out.println("Property " + saved.getId() + " created and committed with " + (saved.getUnits() != null ? saved.getUnits().size() : 0) + " units for ownerId=" + saved.getOwnerId());
+            log.info("Property created: id={} units={} ownerId={}",
+                    saved.getId(), saved.getUnits() != null ? saved.getUnits().size() : 0, saved.getOwnerId());
             return ResponseEntity.ok(new ApiResponse<>(true, PropertyResponseDTO.fromEntity(saved, owner), "Property created successfully"));
 
         } catch (Exception e) {
@@ -197,9 +203,8 @@ public class PropertyController {
             while (rootCause.getCause() != null && rootCause.getCause() != rootCause) {
                 rootCause = rootCause.getCause();
             }
-            System.err.println("ERROR CREATING PROPERTY (Owner ID: " + (property != null ? property.getOwnerId() : "null") + ", Title: '" + (property != null ? property.getTitle() : "null") + "'): " + e.getClass().getName() + " - " + e.getMessage());
-            System.err.println("Root cause: " + rootCause.getClass().getName() + " - " + rootCause.getMessage());
-            e.printStackTrace();
+            log.error("Error creating property (ownerId={}): {}",
+                    property != null ? property.getOwnerId() : null, rootCause.getMessage(), e);
 
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Failed to create property: " + rootCause.getMessage()));
@@ -242,10 +247,12 @@ public class PropertyController {
                     roomRepository.saveAllAndFlush(units);
                 }
             }
-            System.out.println("Shared media synced for property " + propertyId + " from sourceUnitId=" + sourceUnitId + " by user " + currentUserId);
+            log.debug("Shared media synced for propertyId={} sourceUnitId={} userId={}",
+                    propertyId, sourceUnitId, currentUserId);
             return ResponseEntity.ok(new ApiResponse<>(true, null, "Shared media synced across units"));
         } catch (Exception e) {
-            System.err.println("ERROR SYNCING SHARED MEDIA for property " + propertyId + " (User ID: " + currentUserId + "): " + e.getClass().getName() + " - " + e.getMessage());
+            log.error("Error syncing shared media for propertyId={} userId={}: {}",
+                    propertyId, currentUserId, e.getMessage(), e);
             return ResponseEntity.internalServerError().body(new ApiResponse<>(false, null, "Failed to sync shared media: " + e.getMessage()));
         }
     }

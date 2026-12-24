@@ -1,0 +1,122 @@
+name: Roomify CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  backend-test:
+    name: Backend (Java 21 / Spring Boot)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Run Maven tests
+        working-directory: BACKEND
+        run: mvn -B test
+
+  frontend-jvm-desktop:
+    name: Frontend JVM & Desktop
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run JVM tests and assemble Desktop app
+        working-directory: FRONTEND
+        run: ./gradlew :shared:jvmTest :desktopApp:assemble --no-daemon
+
+  frontend-android:
+    name: Frontend Android
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Android host tests and build debug APK
+        working-directory: FRONTEND
+        run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug --no-daemon
+
+  frontend-web-js-wasm:
+    name: Frontend Web (JS & Wasm)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Chrome for Karma browser tests
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run JS browser tests
+        working-directory: FRONTEND
+        run: ./gradlew :shared:jsBrowserTest --no-daemon
+
+      - name: Run WasmJs browser tests
+        working-directory: FRONTEND
+        run: ./gradlew :shared:wasmJsBrowserTest --no-daemon
+
+      - name: Build Web (WasmJs) distribution
+        working-directory: FRONTEND
+        run: ./gradlew :webApp:wasmJsBrowserDistribution --no-daemon
+
+  frontend-ios:
+    name: Frontend iOS (macOS)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run iOS Simulator tests and link framework
+        working-directory: FRONTEND
+        run: ./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosSimulatorArm64 --no-daemon

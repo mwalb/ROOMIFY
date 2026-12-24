@@ -30,10 +30,14 @@ import com.ROOMIFY.Roomify.model.Property;
 import com.ROOMIFY.Roomify.model.VerificationStatus;
 import com.ROOMIFY.Roomify.repository.PropertyRepository;
 import com.ROOMIFY.Roomify.dto.RoomMapMarkerDto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api/rooms")
 public class RoomController {
+
+    private static final Logger log = LoggerFactory.getLogger(RoomController.class);
 
     @Autowired
     private RoomRepository repo;
@@ -84,7 +88,7 @@ public class RoomController {
                 }
             }
         } catch (Exception e) {
-            System.err.println("Error getting authenticated user: " + e.getMessage());
+            log.warn("Error resolving authenticated user", e);
         }
         return null;
     }
@@ -128,7 +132,7 @@ public class RoomController {
     @Transactional
     public ResponseEntity<?> addRoom(@RequestBody Room room) {
         try {
-            System.out.println("Received room: " + room);
+            log.debug("Received room creation request");
 
             if (room == null) {
                 return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Room request payload cannot be null"));
@@ -140,12 +144,12 @@ public class RoomController {
                 if (currentUser != null) {
                     room.setPostedBy(currentUser.getId());
                 } else {
-                    System.err.println("Room creation rejected: Authentication required / postedBy is missing");
+                    log.warn("Room creation rejected: authentication required / postedBy is missing");
                     return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                             .body(new ApiResponse<>(false, null, "Authentication required to publish property."));
                 }
             } else if (currentUser != null && !currentUser.getId().equals(room.getPostedBy()) && !currentUserService.isAdmin(currentUser)) {
-                System.err.println("Room creation rejected: User " + currentUser.getId() + " attempted to post for user " + room.getPostedBy());
+                log.warn("Room creation rejected: user {} attempted to post for user {}", currentUser.getId(), room.getPostedBy());
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new ApiResponse<>(false, null, "Access denied: You cannot publish properties on behalf of another user."));
             }
@@ -185,7 +189,7 @@ public class RoomController {
             // Perform complete validation and sanitization for Wizard fields
             String validationError = validateAndSanitizeWizardSubmission(room);
             if (validationError != null) {
-                System.err.println("Room validation failed for user " + room.getPostedBy() + ": " + validationError);
+                log.warn("Room validation failed for user {}: {}", room.getPostedBy(), validationError);
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiResponse<>(false, null, validationError));
             }
 
@@ -196,15 +200,15 @@ public class RoomController {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ApiResponse<>(false, null, "Contact phone number is required."));
             }
 
-            System.out.println("Attempting to save room with postedBy: " + room.getPostedBy());
+            log.debug("Attempting to save room for user {}", room.getPostedBy());
             Room saved = repo.saveAndFlush(room);
 
             if (saved == null || saved.getId() == null) {
-                System.err.println("Room save failed: Database flush returned null ID for postedBy=" + room.getPostedBy());
+                log.error("Room save failed: database flush returned null ID for user {}", room.getPostedBy());
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(new ApiResponse<>(false, null, "Database failed to generate ID for saved property."));
             }
 
-            System.out.println("Room saved and committed successfully with ID: " + saved.getId());
+            log.info("Room saved successfully with ID {}", saved.getId());
             return ResponseEntity.ok(saved);
 
         } catch (Exception e) {
@@ -212,9 +216,8 @@ public class RoomController {
             while (rootCause.getCause() != null && rootCause.getCause() != rootCause) {
                 rootCause = rootCause.getCause();
             }
-            System.err.println("ERROR SAVING ROOM (User ID: " + (room != null ? room.getPostedBy() : "null") + ", Title: '" + (room != null ? room.getTitle() : "null") + "'): " + e.getClass().getName() + " - " + e.getMessage());
-            System.err.println("Root cause: " + rootCause.getClass().getName() + " - " + rootCause.getMessage());
-            e.printStackTrace();
+            log.error("Error saving room for user {} (root cause: {})",
+                    room != null ? room.getPostedBy() : null, rootCause.getMessage(), e);
 
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error saving property: " + rootCause.getMessage()));
@@ -316,12 +319,12 @@ public class RoomController {
                 try {
                     notificationService.notifyRoomAvailable(updated);
                 } catch (Exception notifEx) {
-                    System.err.println("Warning: Failed to notify room subscribers: " + notifEx.getMessage());
+                    log.warn("Failed to notify room subscribers for room {}: {}", updated.getId(), notifEx.getMessage());
                 }
             }
             return ResponseEntity.ok(updated);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error updating room {}", id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error updating room: " + e.getMessage()));
         }
@@ -603,7 +606,9 @@ public class RoomController {
         if (val != null) {
             try {
                 return Integer.parseInt(val.toString().trim());
-            } catch (Exception ignored) {}
+            } catch (NumberFormatException e) {
+                log.debug("Invalid integer value '{}', using default {}", val, defaultVal);
+            }
         }
         return defaultVal;
     }
@@ -637,7 +642,7 @@ public class RoomController {
             notifier.notifyRoomUpdate(room);
             return ResponseEntity.ok("Deleted");
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error deleting room {}", id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error deleting room");
         }
     }
@@ -676,13 +681,13 @@ public class RoomController {
             try {
                 repo.incrementViewCount(id);
             } catch (Exception e) {
-                System.err.println("Failed to increment view count: " + e.getMessage());
+                log.warn("Failed to increment view count for room {}: {}", id, e.getMessage());
             }
 
             return ResponseEntity.ok(room);
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error getting room {}", id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
         }
@@ -750,7 +755,7 @@ public class RoomController {
             }
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error fetching rooms", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
         }
@@ -969,7 +974,7 @@ public class RoomController {
 
             return ResponseEntity.ok(markers);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error fetching map markers", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error fetching map markers: " + e.getMessage()));
         }
@@ -1023,7 +1028,7 @@ public class RoomController {
 
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Building ID, Room ID, or valid bounds required"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error inspecting map cluster", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error inspecting area: " + e.getMessage()));
         }
@@ -1051,7 +1056,7 @@ public class RoomController {
             }
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error fetching my-properties", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
         }
@@ -1077,7 +1082,7 @@ public class RoomController {
             }
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error fetching rooms for owner {}", postedBy, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
         }
@@ -1091,7 +1096,7 @@ public class RoomController {
             List<Room> rooms = repo.findByIsAvailableTrueAndVerificationStatus(VerificationStatus.VERIFIED);
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error fetching available rooms", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
         }
@@ -1199,7 +1204,7 @@ public class RoomController {
 
             return ResponseEntity.ok(results);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.warn("Error generating location suggestions", e);
             return ResponseEntity.ok(new ArrayList<>());
         }
     }
@@ -1243,7 +1248,7 @@ public class RoomController {
             try {
                 notificationService.notifyPropertyStatusUpdated(room, "VERIFIED", null);
             } catch (Exception notifEx) {
-                System.err.println("Warning: Failed to send property verification notification: " + notifEx.getMessage());
+                log.warn("Failed to send property verification notification for room {}: {}", id, notifEx.getMessage());
             }
             auditService.log("VERIFY_PROPERTY", "Room", id.toString(), "Property verified by admin: " + user.getEmail());
             return ResponseEntity.ok(new ApiResponse<>(true, null, "Property verified successfully"));
@@ -1277,7 +1282,7 @@ public class RoomController {
             try {
                 notificationService.notifyPropertyStatusUpdated(room, "REJECTED", reason);
             } catch (Exception notifEx) {
-                System.err.println("Warning: Failed to send property rejection notification: " + notifEx.getMessage());
+                log.warn("Failed to send property rejection notification for room {}: {}", id, notifEx.getMessage());
             }
             auditService.log("REJECT_PROPERTY", "Room", id.toString(), "Property rejected by admin: " + user.getEmail() + ". Reason: " + reason);
             return ResponseEntity.ok(new ApiResponse<>(true, null, "Property rejected"));
@@ -1334,7 +1339,7 @@ public class RoomController {
             try {
                 notificationService.notifyRoomAvailable(room);
             } catch (Exception notifEx) {
-                System.err.println("Warning: Failed to notify room subscribers: " + notifEx.getMessage());
+                log.warn("Failed to notify room subscribers for room {}: {}", id, notifEx.getMessage());
             }
             auditService.log("UNSUSPEND_PROPERTY", "Room", id.toString(), "Property unsuspended by admin: " + user.getEmail());
             return ResponseEntity.ok(new ApiResponse<>(true, null, "Property unsuspended successfully"));
@@ -1352,7 +1357,7 @@ public class RoomController {
             List<Room> rooms = repo.findByStatus(status);
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error fetching rooms by status {}", status, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
         }
@@ -1387,7 +1392,7 @@ public class RoomController {
             }
             return ResponseEntity.ok(new ApiResponse<>(true, room.getBookingsCount(), "Count retrieved"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error fetching booking count for room {}", roomId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error: " + e.getMessage()));
         }
@@ -1418,7 +1423,7 @@ public class RoomController {
             
             return ResponseEntity.ok(new ArrayList<>(areas));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.warn("Error fetching area suggestions", e);
             return ResponseEntity.ok(new ArrayList<>());
         }
     }
@@ -1761,12 +1766,12 @@ public class RoomController {
             // Save and flush to commit immediately
             repo.saveAndFlush(managedRoom);
 
-            System.out.println("Room " + roomId + " images updated in DB. Total count: " + managedRoom.getImages().size());
+            log.info("Room {} images updated in DB. Total count: {}", roomId, managedRoom.getImages().size());
 
             return ResponseEntity.ok(new ApiResponse<>(true, managedRoom.getImages(), "Images uploaded successfully"));
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to upload images for room {}", roomId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Failed to upload images: " + e.getMessage()));
         }
@@ -1816,7 +1821,7 @@ public class RoomController {
             return ResponseEntity.ok(new ApiResponse<>(true, videoUrl, "Video uploaded successfully"));
 
         } catch (Exception e) {
-            System.err.println("RoomController: Failed to upload video for room " + roomId + ": " + e.getMessage());
+            log.error("Failed to upload video for room {}", roomId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Failed to upload video: " + e.getMessage()));
         }
@@ -1867,7 +1872,7 @@ public class RoomController {
             return ResponseEntity.ok(new ApiResponse<>(true, contractUrl, "Contract uploaded successfully"));
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to upload contract for room {}", roomId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Failed to upload contract: " + e.getMessage()));
         }

@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import org.com.model.Furniture
 import org.com.model.Shop
 import org.com.model.User
+import org.com.model.canManageMarketplace
 import org.com.network.RoomifyApi
 import org.com.ui.components.AIRoomArrangerDialog
 import org.com.ui.components.roomifyAmbientBackground
@@ -123,10 +124,14 @@ fun FurnitureDashboard(
             onNavigate("login")
             return
         }
-        if (sellerProfile == null) {
-            showSellerOnboardingDialog = true
-        } else {
-            onNavigate("post_furniture")
+        onNavigate("seller_dashboard")
+    }
+
+    val isOfficialSeller = currentUser?.canManageMarketplace() == true
+    val sellerListingCount = remember(furnitures, currentUser, sellerProfile) {
+        if (currentUser == null) 0
+        else furnitures.count {
+            it.postedBy == currentUser.id || (sellerProfile?.id != null && it.shopId == sellerProfile?.id)
         }
     }
 
@@ -152,12 +157,12 @@ fun FurnitureDashboard(
                     MarketSidebarContent(
                         activeSection = activeSection,
                         currentUser = currentUser,
-                        myListingsCount = furnitures.count { currentUser != null && it.postedBy == currentUser.id },
+                        myListingsCount = sellerListingCount,
                         onSelectSection = { section ->
-                            if (section == MarketSection.MARKET_MAP) {
-                                onNavigate("market_map")
-                            } else {
-                                activeSection = section
+                            when (section) {
+                                MarketSection.MARKET_MAP -> onNavigate("market_map")
+                                MarketSection.MY_LISTINGS -> if (isOfficialSeller) onNavigate("seller_dashboard") else activeSection = section
+                                else -> activeSection = section
                             }
                         },
                         onPostProductClick = { handlePostProductClick() },
@@ -212,16 +217,29 @@ fun FurnitureDashboard(
                             }
                         }
 
-                        // Single Global Posting Trigger Action Button
+                        // Single Global Posting / Seller Portal Trigger Button
                         Button(
                             onClick = { handlePostProductClick() },
                             colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
                             shape = RoundedCornerShape(10.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                if (isOfficialSeller) Icons.Rounded.Storefront else Icons.Rounded.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isMobile) "Posta" else "+ Posta Bidhaa", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = when {
+                                    isOfficialSeller && isMobile -> "Seller Hub"
+                                    isOfficialSeller -> "Seller Dashboard"
+                                    isMobile -> "Uza"
+                                    else -> "Uza / Posta Bidhaa"
+                                },
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -284,7 +302,9 @@ fun FurnitureDashboard(
                         }
                         MarketSection.MY_LISTINGS -> {
                             MarketMyListingsView(
-                                myListings = furnitures.filter { currentUser != null && it.postedBy == currentUser.id },
+                                myListings = furnitures.filter {
+                                    currentUser != null && (it.postedBy == currentUser.id || (sellerProfile?.id != null && it.shopId == sellerProfile?.id))
+                                },
                                 currentUser = currentUser,
                                 sellerProfile = sellerProfile,
                                 onPostNewProduct = { handlePostProductClick() },
@@ -330,13 +350,13 @@ fun FurnitureDashboard(
                     MarketSidebarContent(
                         activeSection = activeSection,
                         currentUser = currentUser,
-                        myListingsCount = furnitures.count { currentUser != null && it.postedBy == currentUser.id },
+                        myListingsCount = sellerListingCount,
                         onSelectSection = { section ->
                             isMobileDrawerOpen = false
-                            if (section == MarketSection.MARKET_MAP) {
-                                onNavigate("market_map")
-                            } else {
-                                activeSection = section
+                            when (section) {
+                                MarketSection.MARKET_MAP -> onNavigate("market_map")
+                                MarketSection.MY_LISTINGS -> if (isOfficialSeller) onNavigate("seller_dashboard") else activeSection = section
+                                else -> activeSection = section
                             }
                         },
                         onPostProductClick = {
@@ -353,6 +373,60 @@ fun FurnitureDashboard(
         }
     }
 
+    // Edit Modal Dialog
+    itemToEdit?.let { item ->
+        var editTitle by remember(item.id) { mutableStateOf(item.title) }
+        var editPrice by remember(item.id) { mutableStateOf(item.price.toLong().toString()) }
+        var editDesc by remember(item.id) { mutableStateOf(item.description) }
+        AlertDialog(
+            onDismissRequest = { itemToEdit = null },
+            title = { Text("Hariri Bidhaa", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Jina") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editPrice, onValueChange = { editPrice = it.filter { c -> c.isDigit() } }, label = { Text("Bei (TZS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editDesc, onValueChange = { editDesc = it }, label = { Text("Maelezo") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onEditFurniture?.invoke(
+                            item.copy(
+                                title = editTitle.trim(),
+                                price = editPrice.toDoubleOrNull() ?: item.price,
+                                description = editDesc.trim()
+                            )
+                        )
+                        itemToEdit = null
+                    },
+                    enabled = editTitle.isNotBlank() && editPrice.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
+                ) { Text("Hifadhi") }
+            },
+            dismissButton = { OutlinedButton(onClick = { itemToEdit = null }) { Text("Ghairi") } }
+        )
+    }
+
+    // Delete Confirmation Dialog
+    itemToDelete?.let { item ->
+        AlertDialog(
+            onDismissRequest = { itemToDelete = null },
+            title = { Text("Futa Bidhaa?", fontWeight = FontWeight.Bold) },
+            text = { Text("Una uhakika unataka kufuta '${item.title}'?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteFurniture?.invoke(item)
+                        itemToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                ) { Text("Futa") }
+            },
+            dismissButton = { OutlinedButton(onClick = { itemToDelete = null }) { Text("Ghairi") } }
+        )
+    }
+
     // Boost Modal Dialog
     itemToBoost?.let { item ->
         BoostPromotionModal(
@@ -361,7 +435,10 @@ fun FurnitureDashboard(
             onBoostConfirmed = { durationDays, payRef ->
                 scope.launch {
                     try {
-                        RoomifyApi.boostFurnitureItem(item.id ?: 0L, durationDays, payRef)
+                        val res = RoomifyApi.boostFurnitureItem(item.id ?: 0L, durationDays, payRef)
+                        if (res.success && res.data != null) {
+                            onEditFurniture?.invoke(res.data!!)
+                        }
                         itemToBoost = null
                     } catch (e: Exception) {
                         println("Boost error: ${e.message}")
@@ -451,12 +528,15 @@ private fun MarketSidebarContent(
                     badgeText = "AI",
                     onClick = { onSelectSection(MarketSection.AI_ARRANGER) }
                 )
-                SidebarNavItem(
-                    title = "Bidhaa Zangu ($myListingsCount)",
-                    icon = Icons.Rounded.Inventory2,
-                    isActive = activeSection == MarketSection.MY_LISTINGS,
-                    onClick = { onSelectSection(MarketSection.MY_LISTINGS) }
-                )
+                if (currentUser?.canManageMarketplace() == true) {
+                    SidebarNavItem(
+                        title = "Seller Dashboard ($myListingsCount)",
+                        icon = Icons.Rounded.Storefront,
+                        isActive = activeSection == MarketSection.MY_LISTINGS,
+                        badgeText = "PRO",
+                        onClick = { onSelectSection(MarketSection.MY_LISTINGS) }
+                    )
+                }
             }
         }
 
@@ -1221,6 +1301,26 @@ private fun MyListingCard(
                 ItemStatItem("WhatsApp", "${item.whatsappClicks}", Icons.Rounded.Chat)
                 ItemStatItem("Calls", "${item.callClicks}", Icons.Rounded.Call)
                 ItemStatItem("Inquiries", "${item.inquiriesCount}", Icons.Rounded.MarkEmailUnread)
+            }
+
+            HorizontalDivider(color = BorderColor)
+
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = onViewDetail, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text("Tazama", fontSize = 11.5.sp)
+                }
+                OutlinedButton(onClick = onEdit, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text("Hariri", fontSize = 11.5.sp, color = BrandNavy, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(onClick = onToggleStatus, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text(if (item.status == "AVAILABLE") "Mark Sold" else "Mark Available", fontSize = 11.5.sp)
+                }
+                OutlinedButton(onClick = onDelete, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                    Text("Futa", fontSize = 11.5.sp, color = Color(0xFFDC2626))
+                }
             }
         }
     }

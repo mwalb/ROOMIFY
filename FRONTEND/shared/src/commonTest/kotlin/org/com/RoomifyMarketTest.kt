@@ -3,7 +3,13 @@ package org.com
 import org.com.model.Furniture
 import org.com.model.MarketMapMarker
 import org.com.model.ProductVariant
+import org.com.model.RegisterRequest
 import org.com.model.Shop
+import org.com.model.User
+import org.com.model.canManageMarketplace
+import org.com.model.isFurnitureSeller
+import org.com.ui.AddressResult
+import org.com.ui.PlaceSuggestionEngine
 import org.com.util.CurrencyUtils
 import kotlin.test.*
 
@@ -158,5 +164,76 @@ class RoomifyMarketTest {
         assertEquals(180000.0, bundleTotal)
         assertEquals("TZS 180,000", CurrencyUtils.formatTzs(bundleTotal))
         assertEquals("TZS 45,000 / unit", CurrencyUtils.formatPerUnitPrice(bundlePack.price, bundlePack.packSize))
+    }
+
+    @Test
+    fun testFurnitureSellerRoleAndRegistrationFactory() {
+        val seller = User(id = 42L, name = "Amani", email = "amani@shop.tz", role = "furniture_seller", businessName = "Amani Woodworks")
+        val tenant = User(id = 43L, name = "Juma", email = "juma@mail.tz", role = "tenant")
+        val admin = User(id = 44L, name = "Admin", email = "admin@roomify.tz", role = "ADMIN")
+
+        assertTrue(seller.isFurnitureSeller())
+        assertTrue(seller.canManageMarketplace())
+        assertFalse(tenant.isFurnitureSeller())
+        assertFalse(tenant.canManageMarketplace())
+        assertTrue(admin.canManageMarketplace())
+
+        val req = RegisterRequest.createFurnitureSeller(
+            name = "Amani",
+            email = "amani@shop.tz",
+            password = "StrongPassword1!",
+            phone = "0712345678",
+            businessName = "Amani Woodworks",
+            locationArea = "Sinza"
+        )
+        assertTrue(req.isFurnitureSeller())
+        assertEquals("furniture_seller", req.role)
+        assertEquals("Amani Woodworks", req.businessName)
+        assertEquals("Sinza", req.locationArea)
+    }
+
+    @Test
+    fun testMapLocationResolutionForRegistration() {
+        val resolved = PlaceSuggestionEngine.resolveLocationDetails(
+            AddressResult(
+                address = "Sinza Mori",
+                latitude = -6.7824,
+                longitude = 39.2341,
+                formattedAddress = "Sinza Mori, Ubungo, Dar es Salaam, Tanzania"
+            )
+        )
+
+        assertEquals("Sinza Mori", resolved.area)
+        assertEquals("Sinza Mori", resolved.villageOrStreet)
+        assertEquals("Sinza Mori", resolved.ward)
+        assertEquals("Ubungo", resolved.district)
+        assertEquals("Dar es Salaam", resolved.region)
+        assertEquals(-6.7824, resolved.latitude)
+        assertEquals(39.2341, resolved.longitude)
+
+        val ownerReq = RegisterRequest.createOwner(
+            name = "Neema",
+            email = "neema@owner.tz",
+            password = "StrongPassword1!",
+            businessName = "Neema Homes",
+            phone = "0712000111",
+            nidaNumber = "19900101-12345-00001-10",
+            localAuthorityName = "Mwenyekiti Ali",
+            localAuthorityPhone = "0713000222",
+            localAuthorityArea = resolved.area,
+            localAuthorityVillage = resolved.villageOrStreet,
+            localAuthorityWard = resolved.ward,
+            localAuthorityDistrict = resolved.district,
+            localAuthorityRegion = resolved.region,
+            latitude = resolved.latitude,
+            longitude = resolved.longitude
+        )
+
+        assertEquals("owner", ownerReq.role)
+        assertEquals("Sinza Mori", ownerReq.localAuthorityArea)
+        assertEquals("Ubungo", ownerReq.localAuthorityDistrict)
+        assertEquals("Dar es Salaam", ownerReq.localAuthorityRegion)
+        assertEquals(-6.7824, ownerReq.latitude)
+        assertEquals(39.2341, ownerReq.longitude)
     }
 }

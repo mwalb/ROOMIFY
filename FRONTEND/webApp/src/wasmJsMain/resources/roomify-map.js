@@ -30,6 +30,12 @@
     window.roomifySearchQuery = "";
 
     function getBackendBaseUrl() {
+        if (window.roomifyApiBaseUrlOverride) {
+            return window.roomifyApiBaseUrlOverride;
+        }
+        if (window.roomifyApiBaseUrl) {
+            return window.roomifyApiBaseUrl;
+        }
         if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
             return 'http://' + window.location.hostname + ':8080';
         }

@@ -9,6 +9,7 @@ data class AdminStats(
     @SerialName("tenants") val tenants: Long = 0,
     @SerialName("owners") val owners: Long = 0,
     @SerialName("dalalis") val dalalis: Long = 0,
+    @SerialName("furnitureSellers") val furnitureSellers: Long = 0,
     @SerialName("admins") val admins: Long = 0,
     @SerialName("suspendedUsers") val suspendedUsers: Long = 0,
     @SerialName("activeUsers") val activeUsers: Long = 0,
@@ -19,5 +20,9 @@ data class AdminStats(
     @SerialName("suspendedProperties") val suspendedProperties: Long = 0,
     @SerialName("availableProperties") val availableProperties: Long = 0,
     @SerialName("rentedProperties") val rentedProperties: Long = 0,
-    @SerialName("totalBookings") val totalBookings: Long = 0
+    @SerialName("totalBookings") val totalBookings: Long = 0,
+    @SerialName("totalShops") val totalShops: Long = 0,
+    @SerialName("verifiedShops") val verifiedShops: Long = 0,
+    @SerialName("pendingShops") val pendingShops: Long = 0,
+    @SerialName("totalFurniture") val totalFurniture: Long = 0
 )

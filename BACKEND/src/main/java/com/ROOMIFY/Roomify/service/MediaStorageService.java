@@ -2,24 +2,74 @@ package com.ROOMIFY.Roomify.service;
 
 import com.ROOMIFY.Roomify.model.MediaAsset;
 import com.ROOMIFY.Roomify.repository.MediaAssetRepository;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class MediaStorageService {
+
+    private static final Logger log = LoggerFactory.getLogger(MediaStorageService.class);
+    private static final DateTimeFormatter AMZ_DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
+    private static final DateTimeFormatter DATE_STAMP_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
+
+    public record StoredMedia(MediaAsset metadata, byte[] bytes, String contentType) {}
 
     @Autowired
     private MediaAssetRepository repository;
 
     @Value("${file.upload.dir:uploads}")
     private String uploadDir;
+
+    @Value("${media.storage.s3.enabled:false}")
+    private boolean s3Enabled;
+
+    @Value("${media.storage.s3.bucket:}")
+    private String s3Bucket;
+
+    @Value("${media.storage.s3.region:auto}")
+    private String s3Region;
+
+    @Value("${media.storage.s3.endpoint:}")
+    private String s3Endpoint;
+
+    @Value("${media.storage.s3.access-key:}")
+    private String s3AccessKey;
+
+    @Value("${media.storage.s3.secret-key:}")
+    private String s3SecretKey;
+
+    private final OkHttpClient httpClient = new OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .build();
 
     public Path getUploadBasePath() {
         Path path = Paths.get(uploadDir).toAbsolutePath().normalize();
@@ -30,132 +80,320 @@ public class MediaStorageService {
     }
 
     /**
-     * Persists a media asset both on disk (for local fast access) and in the database
-     * (so it survives container restarts and redeployments on ephemeral hosts like Fly.io).
+     * Persists media bytes to either S3-compatible object storage (when enabled) or
+     * the persistent volume directory, and saves metadata only in the database.
      */
     @Transactional
     public String storeMedia(String urlPath, String contentType, byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
-            return urlPath;
+            return normalizeUrlPath(urlPath);
         }
-        String normalizedPath = urlPath.startsWith("/") ? urlPath : ("/" + urlPath);
+        String normalizedPath = normalizeUrlPath(urlPath);
         String resolvedContentType = resolveContentType(normalizedPath, contentType);
+        String storageKey = toRelativeKey(normalizedPath);
 
-        // 1. Write to local disk as primary cache
-        try {
-            String rel = normalizedPath.startsWith("/uploads/")
-                    ? normalizedPath.substring("/uploads/".length())
-                    : (normalizedPath.startsWith("/") ? normalizedPath.substring(1) : normalizedPath);
-            Path diskPath = getUploadBasePath().resolve(rel).normalize();
-            if (diskPath.getParent() != null && !Files.exists(diskPath.getParent())) {
-                Files.createDirectories(diskPath.getParent());
-            }
-            Files.write(diskPath, bytes);
-        } catch (Exception e) {
-            System.err.println("MediaStorageService: Disk write warning for " + normalizedPath + ": " + e.getMessage());
+        String provider = isS3Configured() ? "S3" : "VOLUME";
+        if ("S3".equals(provider)) {
+            putObjectToS3(storageKey, resolvedContentType, bytes);
+        } else {
+            writeToVolume(storageKey, bytes);
         }
 
-        // 2. Persist in database for permanent cloud durability
-        try {
-            MediaAsset asset = repository.findByPath(normalizedPath).orElseGet(MediaAsset::new);
-            asset.setPath(normalizedPath);
-            asset.setContentType(resolvedContentType);
-            asset.setData(bytes);
-            repository.save(asset);
-        } catch (Exception e) {
-            System.err.println("MediaStorageService: DB persist warning for " + normalizedPath + ": " + e.getMessage());
-        }
-
+        saveMetadata(normalizedPath, resolvedContentType, bytes.length, provider, storageKey);
         return normalizedPath;
     }
 
     /**
-     * Persists a media asset directly from an InputStream.
-     * Streams data to disk first to avoid buffering the entire file in JVM heap memory.
+     * Streams an uploaded file directly to persistent volume storage (or uploads to S3)
+     * and stores only metadata in the database.
      */
     @Transactional
-    public String storeMediaStream(String urlPath, String contentType, java.io.InputStream inputStream) {
+    public String storeMediaStream(String urlPath, String contentType, InputStream inputStream) {
         if (inputStream == null) {
-            return urlPath;
+            return normalizeUrlPath(urlPath);
         }
-        String normalizedPath = urlPath.startsWith("/") ? urlPath : ("/" + urlPath);
+        String normalizedPath = normalizeUrlPath(urlPath);
         String resolvedContentType = resolveContentType(normalizedPath, contentType);
+        String storageKey = toRelativeKey(normalizedPath);
 
-        byte[] bytes = null;
-        // 1. Stream input stream directly to disk
         try {
-            String rel = normalizedPath.startsWith("/uploads/")
-                    ? normalizedPath.substring("/uploads/".length())
-                    : (normalizedPath.startsWith("/") ? normalizedPath.substring(1) : normalizedPath);
-            Path diskPath = getUploadBasePath().resolve(rel).normalize();
-            if (diskPath.getParent() != null && !Files.exists(diskPath.getParent())) {
-                Files.createDirectories(diskPath.getParent());
+            if (isS3Configured()) {
+                Path tempFile = Files.createTempFile("roomify-upload-", ".tmp");
+                try {
+                    Files.copy(inputStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
+                    byte[] bytes = Files.readAllBytes(tempFile);
+                    putObjectToS3(storageKey, resolvedContentType, bytes);
+                    saveMetadata(normalizedPath, resolvedContentType, bytes.length, "S3", storageKey);
+                } finally {
+                    Files.deleteIfExists(tempFile);
+                }
+            } else {
+                Path diskPath = resolveSafeDiskPath(storageKey);
+                if (diskPath.getParent() != null && !Files.exists(diskPath.getParent())) {
+                    Files.createDirectories(diskPath.getParent());
+                }
+                long written = Files.copy(inputStream, diskPath, StandardCopyOption.REPLACE_EXISTING);
+                saveMetadata(normalizedPath, resolvedContentType, written, "VOLUME", storageKey);
             }
-            Files.copy(inputStream, diskPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            bytes = Files.readAllBytes(diskPath);
-        } catch (Exception e) {
-            System.err.println("MediaStorageService: Stream write error for " + normalizedPath + ": " + e.getMessage());
-        }
-
-        // 2. Persist in database for cloud durability
-        if (bytes != null && bytes.length > 0) {
-            try {
-                MediaAsset asset = repository.findByPath(normalizedPath).orElseGet(MediaAsset::new);
-                asset.setPath(normalizedPath);
-                asset.setContentType(resolvedContentType);
-                asset.setData(bytes);
-                repository.save(asset);
-            } catch (Exception e) {
-                System.err.println("MediaStorageService: DB persist warning for " + normalizedPath + ": " + e.getMessage());
-            }
+        } catch (IOException e) {
+            log.error("Failed to store media stream for path={}: {}", normalizedPath, e.getMessage(), e);
+            throw new IllegalStateException("Failed to persist uploaded media", e);
         }
 
         return normalizedPath;
     }
 
     @Transactional(readOnly = true)
-    public Optional<MediaAsset> findMedia(String urlPath) {
-        String normalizedPath = urlPath.startsWith("/") ? urlPath : ("/" + urlPath);
-
-        // 1. Check disk first
+    public Optional<StoredMedia> findMedia(String urlPath) {
+        String normalizedPath;
         try {
-            String rel = normalizedPath.startsWith("/uploads/")
-                    ? normalizedPath.substring("/uploads/".length())
-                    : (normalizedPath.startsWith("/") ? normalizedPath.substring(1) : normalizedPath);
-            Path diskPath = getUploadBasePath().resolve(rel).normalize();
+            normalizedPath = normalizeUrlPath(urlPath);
+        } catch (IllegalArgumentException e) {
+            log.warn("Rejected unsafe media lookup path: {}", e.getMessage());
+            return Optional.empty();
+        }
+        String storageKey = toRelativeKey(normalizedPath);
+
+        Optional<MediaAsset> dbMeta = repository.findByPath(normalizedPath);
+        if (dbMeta.isPresent()) {
+            MediaAsset meta = dbMeta.get();
+            if ("S3".equalsIgnoreCase(meta.getStorageProvider()) && isS3Configured()) {
+                Optional<byte[]> s3Bytes = getObjectFromS3(meta.getStorageKey());
+                if (s3Bytes.isPresent()) {
+                    return Optional.of(new StoredMedia(meta, s3Bytes.get(),
+                            resolveContentType(normalizedPath, meta.getContentType())));
+                }
+            }
+        }
+
+        try {
+            Path diskPath = resolveSafeDiskPath(storageKey);
             if (Files.exists(diskPath) && Files.isRegularFile(diskPath)) {
                 byte[] bytes = Files.readAllBytes(diskPath);
-                String contentType = resolveContentType(normalizedPath, Files.probeContentType(diskPath));
-                return Optional.of(new MediaAsset(normalizedPath, contentType, bytes));
+                String detectedType = resolveContentType(normalizedPath, Files.probeContentType(diskPath));
+                MediaAsset meta = dbMeta.orElseGet(() ->
+                        new MediaAsset(normalizedPath, detectedType, (long) bytes.length, "VOLUME", storageKey));
+                return Optional.of(new StoredMedia(meta, bytes,
+                        resolveContentType(normalizedPath, meta.getContentType())));
             }
-        } catch (Exception ignored) {}
+        } catch (IOException e) {
+            log.warn("Failed reading media from volume for path={}: {}", normalizedPath, e.getMessage());
+        }
 
-        // 2. Check database
-        Optional<MediaAsset> dbAsset = repository.findByPath(normalizedPath);
-        if (dbAsset.isPresent()) {
-            MediaAsset asset = dbAsset.get();
-            // Restore back to local disk cache so future reads are instant
-            try {
-                String rel = normalizedPath.startsWith("/uploads/")
-                        ? normalizedPath.substring("/uploads/".length())
-                        : (normalizedPath.startsWith("/") ? normalizedPath.substring(1) : normalizedPath);
-                Path diskPath = getUploadBasePath().resolve(rel).normalize();
-                if (diskPath.getParent() != null && !Files.exists(diskPath.getParent())) {
-                    Files.createDirectories(diskPath.getParent());
-                }
-                Files.write(diskPath, asset.getData());
-            } catch (Exception ignored) {}
-            return Optional.of(asset);
+        if (isS3Configured() && dbMeta.isEmpty()) {
+            Optional<byte[]> s3Bytes = getObjectFromS3(storageKey);
+            if (s3Bytes.isPresent()) {
+                byte[] bytes = s3Bytes.get();
+                String detectedType = resolveContentType(normalizedPath, null);
+                MediaAsset meta = new MediaAsset(normalizedPath, detectedType, (long) bytes.length, "S3", storageKey);
+                return Optional.of(new StoredMedia(meta, bytes, detectedType));
+            }
         }
 
         return Optional.empty();
+    }
+
+    private void saveMetadata(String normalizedPath, String contentType, long sizeBytes, String provider, String storageKey) {
+        MediaAsset asset = repository.findByPath(normalizedPath).orElseGet(MediaAsset::new);
+        asset.setPath(normalizedPath);
+        asset.setContentType(contentType);
+        asset.setFileSize(sizeBytes);
+        asset.setStorageProvider(provider);
+        asset.setStorageKey(storageKey);
+        repository.save(asset);
+    }
+
+    private void writeToVolume(String storageKey, byte[] bytes) {
+        try {
+            Path diskPath = resolveSafeDiskPath(storageKey);
+            if (diskPath.getParent() != null && !Files.exists(diskPath.getParent())) {
+                Files.createDirectories(diskPath.getParent());
+            }
+            Files.write(diskPath, bytes);
+        } catch (IOException e) {
+            log.error("Failed writing media to volume key={}: {}", storageKey, e.getMessage(), e);
+            throw new IllegalStateException("Failed to write media to persistent volume", e);
+        }
+    }
+
+    private Path resolveSafeDiskPath(String storageKey) {
+        Path base = getUploadBasePath();
+        Path resolved = base.resolve(storageKey).normalize();
+        if (!resolved.startsWith(base)) {
+            throw new IllegalArgumentException("Path traversal detected for storage key");
+        }
+        return resolved;
+    }
+
+    private String normalizeUrlPath(String urlPath) {
+        if (urlPath == null || urlPath.isBlank()) {
+            throw new IllegalArgumentException("Media path must not be blank");
+        }
+        String normalized = urlPath.trim().replace("\\", "/");
+        if (!normalized.startsWith("/")) {
+            normalized = "/" + normalized;
+        }
+        if (normalized.contains("..")) {
+            throw new IllegalArgumentException("Invalid relative path segments");
+        }
+        return normalized;
+    }
+
+    private String toRelativeKey(String normalizedPath) {
+        if (normalizedPath.startsWith("/uploads/")) {
+            return normalizedPath.substring("/uploads/".length());
+        }
+        return normalizedPath.startsWith("/") ? normalizedPath.substring(1) : normalizedPath;
+    }
+
+    private boolean isS3Configured() {
+        return s3Enabled
+                && s3Bucket != null && !s3Bucket.isBlank()
+                && s3AccessKey != null && !s3AccessKey.isBlank()
+                && s3SecretKey != null && !s3SecretKey.isBlank();
+    }
+
+    private void putObjectToS3(String objectKey, String contentType, byte[] bytes) {
+        try {
+            URI endpointUri = resolveObjectUri(objectKey);
+            ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+            String amzDate = AMZ_DATE_FMT.format(now);
+            String dateStamp = DATE_STAMP_FMT.format(now);
+            String payloadHash = sha256Hex(bytes);
+            String host = endpointUri.getHost() + (endpointUri.getPort() > 0 ? ":" + endpointUri.getPort() : "");
+
+            String canonicalHeaders = "host:" + host + "\n"
+                    + "x-amz-content-sha256:" + payloadHash + "\n"
+                    + "x-amz-date:" + amzDate + "\n";
+            String signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+
+            String canonicalRequest = "PUT\n"
+                    + endpointUri.getRawPath() + "\n"
+                    + "\n"
+                    + canonicalHeaders + "\n"
+                    + signedHeaders + "\n"
+                    + payloadHash;
+
+            String authorization = buildSigV4Authorization(amzDate, dateStamp, signedHeaders, canonicalRequest);
+            RequestBody body = RequestBody.create(bytes, MediaType.parse(contentType));
+            Request request = new Request.Builder()
+                    .url(endpointUri.toString())
+                    .put(body)
+                    .addHeader("Host", host)
+                    .addHeader("x-amz-date", amzDate)
+                    .addHeader("x-amz-content-sha256", payloadHash)
+                    .addHeader("Authorization", authorization)
+                    .build();
+
+            try (Response response = httpClient.newCall(request).execute()) {
+                if (!response.isSuccessful()) {
+                    throw new IllegalStateException("S3 PUT failed with HTTP " + response.code());
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed uploading media object key={} to S3: {}", objectKey, e.getMessage(), e);
+            throw new IllegalStateException("Failed to upload media to object storage", e);
+        }
+    }
+
+    private Optional<byte[]> getObjectFromS3(String objectKey) {
+        try {
+            URI endpointUri = resolveObjectUri(objectKey);
+            ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+            String amzDate = AMZ_DATE_FMT.format(now);
+            String dateStamp = DATE_STAMP_FMT.format(now);
+            String payloadHash = sha256Hex(new byte[0]);
+            String host = endpointUri.getHost() + (endpointUri.getPort() > 0 ? ":" + endpointUri.getPort() : "");
+
+            String canonicalHeaders = "host:" + host + "\n"
+                    + "x-amz-content-sha256:" + payloadHash + "\n"
+                    + "x-amz-date:" + amzDate + "\n";
+            String signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+
+            String canonicalRequest = "GET\n"
+                    + endpointUri.getRawPath() + "\n"
+                    + "\n"
+                    + canonicalHeaders + "\n"
+                    + signedHeaders + "\n"
+                    + payloadHash;
+
+            String authorization = buildSigV4Authorization(amzDate, dateStamp, signedHeaders, canonicalRequest);
+            Request request = new Request.Builder()
+                    .url(endpointUri.toString())
+                    .get()
+                    .addHeader("Host", host)
+                    .addHeader("x-amz-date", amzDate)
+                    .addHeader("x-amz-content-sha256", payloadHash)
+                    .addHeader("Authorization", authorization)
+                    .build();
+
+            try (Response response = httpClient.newCall(request).execute()) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    if (response.code() != 404) {
+                        log.warn("S3 GET failed for key={} with HTTP {}", objectKey, response.code());
+                    }
+                    return Optional.empty();
+                }
+                return Optional.of(response.body().bytes());
+            }
+        } catch (Exception e) {
+            log.warn("Failed fetching media object key={} from S3: {}", objectKey, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private URI resolveObjectUri(String objectKey) {
+        String cleanKey = objectKey.startsWith("/") ? objectKey.substring(1) : objectKey;
+        String baseEndpoint = (s3Endpoint != null && !s3Endpoint.isBlank())
+                ? s3Endpoint.trim().replaceAll("/+$", "")
+                : "https://s3." + s3Region + ".amazonaws.com";
+        return URI.create(baseEndpoint + "/" + s3Bucket.trim() + "/" + cleanKey);
+    }
+
+    private String buildSigV4Authorization(String amzDate, String dateStamp, String signedHeaders, String canonicalRequest)
+            throws Exception {
+        String region = (s3Region != null && !s3Region.isBlank()) ? s3Region.trim() : "us-east-1";
+        String scope = dateStamp + "/" + region + "/s3/aws4_request";
+        String stringToSign = "AWS4-HMAC-SHA256\n"
+                + amzDate + "\n"
+                + scope + "\n"
+                + sha256Hex(canonicalRequest.getBytes(StandardCharsets.UTF_8));
+
+        byte[] kDate = hmacSha256(("AWS4" + s3SecretKey).getBytes(StandardCharsets.UTF_8), dateStamp);
+        byte[] kRegion = hmacSha256(kDate, region);
+        byte[] kService = hmacSha256(kRegion, "s3");
+        byte[] kSigning = hmacSha256(kService, "aws4_request");
+        String signature = toHex(hmacSha256(kSigning, stringToSign));
+
+        return "AWS4-HMAC-SHA256 Credential=" + s3AccessKey.trim() + "/" + scope
+                + ", SignedHeaders=" + signedHeaders
+                + ", Signature=" + signature;
+    }
+
+    private static byte[] hmacSha256(byte[] key, String data) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(key, "HmacSHA256"));
+        return mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String sha256Hex(byte[] bytes) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        return toHex(digest.digest(bytes));
+    }
+
+    private static String toHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format(Locale.ROOT, "%02x", b));
+        }
+        return sb.toString();
     }
 
     public static String resolveContentType(String path, String providedType) {
         if (providedType != null && !providedType.isBlank() && !providedType.equals("application/octet-stream")) {
             return providedType;
         }
-        String lower = path.toLowerCase();
+        String lower = path.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
         if (lower.endsWith(".png")) return "image/png";
         if (lower.endsWith(".webp")) return "image/webp";

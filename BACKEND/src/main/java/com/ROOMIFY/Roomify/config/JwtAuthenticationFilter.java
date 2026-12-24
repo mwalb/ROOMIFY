@@ -21,7 +21,7 @@ import java.io.IOException;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final Logger logger = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     @Autowired
     private JwtUtil jwtUtil;
@@ -36,50 +36,35 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         final String authHeader = request.getHeader("Authorization");
-        final String jwt;
-        final String userEmail;
-
-        // Log the request path and auth header
-        logger.info("Request path: {}", request.getServletPath());
-        logger.info("Authorization header: {}", authHeader != null ? "Present" : "Missing");
-
-        String requestPath = request.getServletPath();
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        jwt = authHeader.substring(7);
-        logger.info("JWT token extracted, length: {}", jwt.length());
+        final String jwt = authHeader.substring(7);
 
         try {
-            userEmail = jwtUtil.extractEmail(jwt);
-            logger.info("Extracted email from token: {}", userEmail);
+            if (!jwtUtil.validateToken(jwt)) {
+                log.debug("Rejected invalid or expired JWT for path={}", request.getServletPath());
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
 
+            final String userEmail = jwtUtil.extractEmail(jwt);
             if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
-                logger.info("Loaded user details for: {}, authorities: {}", userEmail, userDetails.getAuthorities());
-
-                if (jwtUtil.validateToken(jwt)) {
-                    logger.info("Token validated successfully for: {}", userEmail);
-
-                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                            userDetails,
-                            null,
-                            userDetails.getAuthorities()
-                    );
-                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(authToken);
-
-                    logger.info("Authentication set in SecurityContext for: {}", userEmail);
-                } else {
-                    logger.warn("Token validation failed for: {}", userEmail);
-                    SecurityContextHolder.clearContext();
-                }
+                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+                        userDetails,
+                        null,
+                        userDetails.getAuthorities()
+                );
+                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                SecurityContextHolder.getContext().setAuthentication(authToken);
             }
         } catch (Exception e) {
-            logger.error("Cannot set user authentication: {}", e.getMessage(), e);
+            log.warn("JWT authentication failed for path={}: {}", request.getServletPath(), e.getClass().getSimpleName());
             SecurityContextHolder.clearContext();
         }
 

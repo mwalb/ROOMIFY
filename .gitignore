@@ -96,6 +96,14 @@ FRONTEND/binaryen/
 FRONTEND/nodejs/
 FRONTEND/yarn/
 
-# Local secrets
+# Local secrets & credentials
 BACKEND/.env
 BACKEND/src/main/resources/application-local.properties
+**/firebase-admin-sdk.json
+**/*firebase-adminsdk*.json
+
+# Local runtime databases
+BACKEND/data/
+*.mv.db
+*.trace.db
+*.h2.db

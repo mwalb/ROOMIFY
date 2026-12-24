@@ -15,6 +15,8 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -36,6 +38,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     @Autowired
     private UserRepository userRepository;
@@ -95,8 +99,7 @@ public class AuthController {
 
             return processGoogleUser(profile.email, profile.name, httpRequest);
         } catch (Throwable e) {
-            System.err.println("Google login failed: " + e.getClass().getName() + ": " + e.getMessage());
-            e.printStackTrace();
+            log.error("Google login failed: {}: {}", e.getClass().getSimpleName(), e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
                     Map.of("success", false, "message", "Google login error: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()))
             );
@@ -124,7 +127,7 @@ public class AuthController {
                     Map.of("success", false, "message", "Supportive agents (Dalali) are added by Property Owners from the Owner Dashboard and log in with their phone number.")
             );
         }
-        if (role != UserRole.TENANT && role != UserRole.OWNER) {
+        if (role != UserRole.TENANT && role != UserRole.OWNER && role != UserRole.FURNITURE_SELLER) {
             return ResponseEntity.badRequest().body(
                     Map.of("success", false, "message", "This role cannot be registered with Google")
             );
@@ -184,13 +187,12 @@ public class AuthController {
             try {
                 notificationService.notifyUserRegistered(savedUser);
             } catch (Throwable notifEx) {
-                System.err.println("Warning: Failed to send welcome notification: " + notifEx.getMessage());
+                log.warn("Failed to send welcome notification for userId={}: {}", savedUser.getId(), notifEx.getMessage());
             }
             String jwt = jwtUtil.generateToken(savedUser.getEmail(), savedUser.getRole().name());
             return ResponseEntity.ok(new AuthResponse(true, jwt, savedUser, "Google registration successful"));
         } catch (Throwable e) {
-            System.err.println("Google registration failed: " + e.getClass().getName() + ": " + e.getMessage());
-            e.printStackTrace();
+            log.error("Google registration failed: {}: {}", e.getClass().getSimpleName(), e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
                     Map.of("success", false, "message", "Google registration error: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()))
             );
@@ -203,6 +205,9 @@ public class AuthController {
         }
         if (role == UserRole.TENANT) {
             return true;
+        }
+        if (role == UserRole.FURNITURE_SELLER) {
+            return hasText(request.getBusinessName());
         }
         boolean hasCommonDetails = hasText(request.getBusinessName())
                 && hasText(request.getNidaNumber())
@@ -252,8 +257,8 @@ public class AuthController {
                 );
             }
         } catch (Throwable verifierErr) {
-            System.err.println("GoogleIdTokenVerifier warning (falling back to Google tokeninfo endpoint): "
-                    + verifierErr.getClass().getName() + ": " + verifierErr.getMessage());
+            log.warn("GoogleIdTokenVerifier warning (falling back to Google tokeninfo endpoint): {}",
+                    verifierErr.getClass().getSimpleName());
         }
 
         // Strategy 2: Official Google OAuth2 tokeninfo verification endpoint
@@ -274,7 +279,7 @@ public class AuthController {
                 }
             }
         } catch (Throwable tokenInfoErr) {
-            System.err.println("Google tokeninfo endpoint error: " + tokenInfoErr.getMessage());
+            log.warn("Google tokeninfo endpoint error: {}", tokenInfoErr.getMessage());
         }
 
         return null;
@@ -299,7 +304,7 @@ public class AuthController {
             try {
                 notificationService.notifyUserRegistered(user);
             } catch (Throwable notifEx) {
-                System.err.println("Warning: Failed to send welcome notification: " + notifEx.getMessage());
+                log.warn("Failed to send welcome notification for userId={}: {}", user.getId(), notifEx.getMessage());
             }
         }
         if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
@@ -331,7 +336,7 @@ public class AuthController {
                 String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "Google Sign-In";
                 notificationService.notifyUserLogin(user, clientIp, userAgent);
             } catch (Throwable notifEx) {
-                System.err.println("Warning: Failed to dispatch Google login notification: " + notifEx.getMessage());
+                log.warn("Failed to dispatch Google login notification for userId={}: {}", user.getId(), notifEx.getMessage());
             }
         }
 
@@ -353,7 +358,7 @@ public class AuthController {
             userData.put("verificationStatus", user.getVerificationStatus().name());
         }
 
-        System.out.println("Login successful for: " + email);
+        log.info("Google login successful for userId={}", user.getId());
 
         Map<String, Object> resp = new HashMap<>();
         resp.put("success", true);
@@ -373,12 +378,12 @@ public class AuthController {
             if (user != null) {
                 user.setFcmToken(fcmToken);
                 userRepository.save(user);
-                System.out.println("✅ FCM token saved for user: " + user.getEmail());
+                log.debug("FCM token updated for userId={}", userId);
                 return ResponseEntity.ok(new ApiResponse<>(true, null, "FCM token saved"));
             }
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "User not found"));
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Error saving FCM token for userId={}: {}", userId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Error saving token: " + e.getMessage()));
         }
@@ -399,19 +404,25 @@ public class AuthController {
             user.setEmail(request.getEmail());
             user.setPassword(passwordEncoder.encode(request.getPassword()));
 
-            UserRole userRole = UserRole.valueOf(request.getRole().toUpperCase());
+            UserRole userRole = UserRole.valueOf(request.getRole().trim().toUpperCase(Locale.ROOT));
             if (userRole == UserRole.DALALI) {
                 return ResponseEntity
                         .status(HttpStatus.BAD_REQUEST)
                         .body(new AuthResponse(false, null, null,
                                 "Supportive agents (Dalali) cannot self-register. A Property Owner can add their supportive agent from the Owner Dashboard."));
             }
+            if (userRole != UserRole.TENANT && userRole != UserRole.OWNER && userRole != UserRole.FURNITURE_SELLER) {
+                return ResponseEntity
+                        .status(HttpStatus.FORBIDDEN)
+                        .body(new AuthResponse(false, null, null, "This role cannot self-register."));
+            }
             user.setRole(userRole);
+            user.setStatus("ACTIVE");
 
             user.setPhone(request.getPhone());
             user.setNidaNumber(request.getNidaNumber());
 
-            if ("owner".equalsIgnoreCase(request.getRole())) {
+            if (userRole == UserRole.OWNER) {
                 if (request.getBusinessName() != null && !request.getBusinessName().isEmpty()) {
                     user.setBusinessName(request.getBusinessName());
                 }
@@ -422,6 +433,13 @@ public class AuthController {
                 user.setLocalAuthorityWard(request.getLocalAuthorityWard() != null ? request.getLocalAuthorityWard() : request.getBaloziWard());
                 user.setLocalAuthorityDistrict(request.getLocalAuthorityDistrict() != null ? request.getLocalAuthorityDistrict() : request.getBaloziDistrict());
                 user.setLocalAuthorityRegion(request.getLocalAuthorityRegion() != null ? request.getLocalAuthorityRegion() : request.getBaloziRegion());
+            } else if (userRole == UserRole.FURNITURE_SELLER) {
+                if (request.getBusinessName() != null && !request.getBusinessName().isBlank()) {
+                    user.setBusinessName(request.getBusinessName().trim());
+                }
+                if (request.getLocationArea() != null && !request.getLocationArea().isBlank()) {
+                    user.setLocationArea(request.getLocationArea().trim());
+                }
             }
 
             user.setEmailVerified(false);
@@ -436,7 +454,7 @@ public class AuthController {
             try {
                 notificationService.notifyUserRegistered(savedUser);
             } catch (Exception notifEx) {
-                System.err.println("Warning: Failed to send welcome notification: " + notifEx.getMessage());
+                log.warn("Failed to send welcome notification for userId={}: {}", savedUser.getId(), notifEx.getMessage());
             }
 
             String token = jwtUtil.generateToken(savedUser.getEmail(), savedUser.getRole().name());
@@ -451,7 +469,7 @@ public class AuthController {
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Registration failed: {}", e.getMessage(), e);
             return ResponseEntity
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new AuthResponse(false, null, null, "Registration failed: " + e.getMessage()));
@@ -506,7 +524,7 @@ public class AuthController {
                 String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "Web/Mobile App";
                 notificationService.notifyUserLogin(updatedUser, clientIp, userAgent);
             } catch (Exception ex) {
-                System.err.println("Warning: Failed to dispatch login notification: " + ex.getMessage());
+                log.warn("Failed to dispatch login notification for userId={}: {}", updatedUser.getId(), ex.getMessage());
             }
 
             // Generate token with role
@@ -537,7 +555,7 @@ public class AuthController {
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Login failed: {}", e.getMessage(), e);
             response.put("success", false);
             response.put("message", "Login failed: " + e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
@@ -740,11 +758,11 @@ public class AuthController {
         userRepository.save(user);
 
         // Always sent to the stored email of this user (never to a client-supplied address).
-        System.out.println("Password reset code issued for user id=" + user.getId() + " -> " + maskEmail(user.getEmail()));
+        log.info("Password reset code issued for userId={}", user.getId());
         try {
             notificationService.sendPasswordResetCode(user, resetCode);
         } catch (Exception notifEx) {
-            System.err.println("Warning: Failed to send password reset email: " + notifEx.getMessage());
+            log.warn("Failed to send password reset email for userId={}: {}", user.getId(), notifEx.getMessage());
         }
         return ResponseEntity.ok(new ApiResponse<>(true, null, genericMessage));
     }

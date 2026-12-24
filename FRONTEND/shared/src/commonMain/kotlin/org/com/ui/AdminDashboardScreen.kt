@@ -36,12 +36,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.com.model.AdminStats
 import org.com.model.Booking
+import org.com.model.Furniture
 import org.com.model.Room
+import org.com.model.Shop
 import org.com.model.SystemLog
 import org.com.model.User
 import org.com.model.isUserSuspended
 import org.com.model.isVerified
 import org.com.network.RoomifyApi
+import org.com.util.CurrencyUtils
 import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.theme.RoomifyColors
 
@@ -84,6 +87,7 @@ fun AdminDashboardScreen(
         listOfNotNull(
             AdminMenuItem("Overview", Icons.Default.Dashboard),
             AdminMenuItem("Properties", Icons.Default.Home),
+            AdminMenuItem("Marketplace", Icons.Default.Storefront),
             AdminMenuItem("Users", Icons.Default.People),
             AdminMenuItem("Bookings", Icons.Default.BookOnline),
             AdminMenuItem("Reports", Icons.Default.Assessment),
@@ -488,6 +492,7 @@ fun AdminMainShell(
                         val currentSub = when (selectedSection) {
                             "Overview" -> "Property performance overview"
                             "Properties" -> "Manage verified and pending properties"
+                            "Marketplace" -> "Verify furniture shops & moderate listings"
                             "Users" -> "Manage user accounts and roles"
                             "Bookings" -> "Review system-wide booking requests"
                             "Reports" -> "System audits, logs, and activity reports"
@@ -570,7 +575,7 @@ fun AdminMainShell(
                     AdminBottomNavItem("Properties", Icons.Default.Home, selectedSection == "Properties") { onSelectSection("Properties") }
                     AdminBottomNavItem("Users", Icons.Default.People, selectedSection == "Users") { onSelectSection("Users") }
                     AdminBottomNavItem("Bookings", Icons.Default.BookOnline, selectedSection == "Bookings") { onSelectSection("Bookings") }
-                    AdminBottomNavItem("More", Icons.Default.Menu, selectedSection in listOf("Reports", "Administrators")) { showAdminMoreSheet = true }
+                    AdminBottomNavItem("More", Icons.Default.Menu, selectedSection in listOf("Marketplace", "Reports", "Administrators")) { showAdminMoreSheet = true }
                 }
             }
         }
@@ -590,6 +595,23 @@ fun AdminMainShell(
             ) {
                 Text("More Options", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
                 HorizontalDivider(color = BorderGray)
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showAdminMoreSheet = false
+                            onSelectSection("Marketplace")
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF8FAFC)
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Storefront, null, tint = NavySidebarBg, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Marketplace Shops & Furniture", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryTextDark)
+                    }
+                }
 
                 Surface(
                     modifier = Modifier
@@ -713,6 +735,8 @@ fun AdminSectionSwitcher(
             isLoading = isLoading,
             onUpdateProperties = onUpdateProperties
         )
+
+        "Marketplace" -> AdminMarketplaceContent()
 
         "Users" -> UnifiedUsersContent(
             initialRoleFilter = selectedUserRoleFilter,
@@ -2034,6 +2058,7 @@ fun UnifiedUsersContent(
     val tenantsCount = users.count { it.role.equals("TENANT", true) }
     val ownersCount = users.count { it.role.equals("OWNER", true) }
     val dalalisCount = users.count { it.role.equals("DALALI", true) }
+    val sellersCount = users.count { it.role.equals("FURNITURE_SELLER", true) }
     val suspendedCount = users.count { it.isUserSuspended() }
 
     val filteredUsers = users.filter { u ->
@@ -2041,6 +2066,7 @@ fun UnifiedUsersContent(
             "TENANT" -> u.role.equals("TENANT", true)
             "OWNER" -> u.role.equals("OWNER", true)
             "DALALI" -> u.role.equals("DALALI", true)
+            "FURNITURE_SELLER" -> u.role.equals("FURNITURE_SELLER", true)
             "SUSPENDED" -> u.isUserSuspended()
             else -> true
         }
@@ -2103,6 +2129,7 @@ fun UnifiedUsersContent(
                 item { UserRoleFilterPill("Tenants ($tenantsCount)", selectedRoleFilter == "TENANT") { selectedRoleFilter = "TENANT" } }
                 item { UserRoleFilterPill("Owners ($ownersCount)", selectedRoleFilter == "OWNER") { selectedRoleFilter = "OWNER" } }
                 item { UserRoleFilterPill("Dalalis ($dalalisCount)", selectedRoleFilter == "DALALI") { selectedRoleFilter = "DALALI" } }
+                item { UserRoleFilterPill("Sellers ($sellersCount)", selectedRoleFilter == "FURNITURE_SELLER") { selectedRoleFilter = "FURNITURE_SELLER" } }
                 item { UserRoleFilterPill("Suspended ($suspendedCount)", selectedRoleFilter == "SUSPENDED") { selectedRoleFilter = "SUSPENDED" } }
             }
 
@@ -3501,3 +3528,207 @@ private fun getSampleAdmins(): List<User> = listOf(
         isSuspended = true
     )
 )
+
+@Composable
+fun AdminMarketplaceContent() {
+    val scope = rememberCoroutineScope()
+    var shops by remember { mutableStateOf<List<Shop>>(emptyList()) }
+    var furnitures by remember { mutableStateOf<List<Furniture>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var activeTab by remember { mutableStateOf("PENDING_SHOPS") }
+
+    fun loadMarket() {
+        scope.launch {
+            isLoading = true
+            try {
+                val sRes = RoomifyApi.getAllShops()
+                if (sRes.success && sRes.data != null) shops = sRes.data!!
+                val fRes = RoomifyApi.getAllFurniture()
+                if (fRes.success && fRes.data != null) furnitures = fRes.data!!
+            } catch (_: Exception) {
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loadMarket()
+    }
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Marketplace Moderation (${shops.size} Shops • ${furnitures.size} Items)",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = PrimaryTextDark
+            )
+            IconButton(onClick = { loadMarket() }) {
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = NavySidebarBg)
+            }
+        }
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                UserRoleFilterPill(
+                    "Pending Shops (${shops.count { !it.verified }})",
+                    activeTab == "PENDING_SHOPS"
+                ) { activeTab = "PENDING_SHOPS" }
+            }
+            item {
+                UserRoleFilterPill(
+                    "All Shops (${shops.size})",
+                    activeTab == "ALL_SHOPS"
+                ) { activeTab = "ALL_SHOPS" }
+            }
+            item {
+                UserRoleFilterPill(
+                    "Furniture Listings (${furnitures.size})",
+                    activeTab == "FURNITURE"
+                ) { activeTab = "FURNITURE" }
+            }
+        }
+
+        if (isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NavySidebarBg)
+            }
+        } else if (activeTab == "FURNITURE") {
+            if (furnitures.isEmpty()) {
+                EmptyStateBlock(Icons.Default.Chair, "No furniture listings", "No marketplace listings found.")
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+                    items(furnitures, key = { it.id ?: it.hashCode() }) { item ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, BorderGray)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = PrimaryTextDark)
+                                    Text(
+                                        "${CurrencyUtils.formatTzs(item.price)} • Seller: ${item.ownerName ?: "ID ${item.postedBy}"} • Status: ${item.status}",
+                                        fontSize = 12.sp,
+                                        color = MutedTextGray
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            item.id?.let { fid ->
+                                                val res = RoomifyApi.deleteFurniture(fid)
+                                                if (res.success) {
+                                                    furnitures = furnitures.filter { it.id != fid }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("Remove", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            val filteredShops = if (activeTab == "PENDING_SHOPS") shops.filter { !it.verified } else shops
+            if (filteredShops.isEmpty()) {
+                EmptyStateBlock(Icons.Default.Storefront, "No shops in this queue", "All shops have been reviewed.")
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+                    items(filteredShops, key = { it.id ?: it.hashCode() }) { shop ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, BorderGray)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(shop.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PrimaryTextDark)
+                                        Text(
+                                            "${shop.sellerCategory ?: "Furniture"} • ${shop.address ?: "No address"} • ${shop.contactPhone ?: ""}",
+                                            fontSize = 12.sp,
+                                            color = MutedTextGray
+                                        )
+                                    }
+                                    Surface(
+                                        color = if (shop.verified) SuccessGreenLight else WarningAmberLight,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            if (shop.verified) "VERIFIED" else "PENDING",
+                                            color = if (shop.verified) SuccessGreen else WarningAmber,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                shop.id?.let { sid ->
+                                                    val next = !shop.verified
+                                                    val res = RoomifyApi.verifyShop(sid, next)
+                                                    if (res.success && res.data != null) {
+                                                        shops = shops.map { if (it.id == sid) res.data!! else it }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (shop.verified) WarningAmber else SuccessGreen
+                                        ),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            if (shop.verified) "Revoke Verification" else "Verify Official Shop",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            scope.launch {
+                                                shop.id?.let { sid ->
+                                                    val res = RoomifyApi.deleteShop(sid)
+                                                    if (res.success) {
+                                                        shops = shops.filter { it.id != sid }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.4f)),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text("Delete Shop", fontSize = 12.sp, color = DangerRed)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
