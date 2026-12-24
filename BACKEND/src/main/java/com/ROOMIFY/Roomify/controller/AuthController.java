@@ -116,7 +116,14 @@ public class AuthController {
 
         UserRole role;
         try {
-            role = UserRole.valueOf(request.getRole().trim().toUpperCase(Locale.ROOT));
+            String normalizedRole = request.getRole() != null
+                    ? request.getRole().trim().toUpperCase(Locale.ROOT)
+                    : "";
+            if ("SELLER".equals(normalizedRole)) {
+                role = UserRole.FURNITURE_SELLER;
+            } else {
+                role = UserRole.valueOf(normalizedRole);
+            }
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(
                     Map.of("success", false, "message", "Choose a valid account role")
@@ -166,18 +173,18 @@ public class AuthController {
             user.setRole(role);
             user.setStatus("ACTIVE");
             user.setEmailVerified(true);
-            user.setPhone(request.getPhone());
-            user.setNidaNumber(request.getNidaNumber());
-            user.setBusinessName(request.getBusinessName());
-            user.setLocalAuthorityName(request.getLocalAuthorityName());
-            user.setLocalAuthorityPhone(request.getLocalAuthorityPhone());
-            user.setLocalAuthorityArea(request.getLocalAuthorityArea());
-            user.setLocalAuthorityVillage(request.getLocalAuthorityVillage());
-            user.setLocalAuthorityWard(request.getLocalAuthorityWard());
-            user.setLocalAuthorityDistrict(request.getLocalAuthorityDistrict());
-            user.setLocalAuthorityRegion(request.getLocalAuthorityRegion());
-            user.setLicenseNumber(request.getLicenseNumber());
-            user.setLocationArea(request.getLocationArea());
+            user.setPhone(trimOrNull(request.getPhone()));
+            user.setNidaNumber(trimOrNull(request.getNidaNumber()));
+            user.setBusinessName(trimOrNull(request.getBusinessName()));
+            user.setLocalAuthorityName(trimOrNull(request.getLocalAuthorityName()));
+            user.setLocalAuthorityPhone(trimOrNull(request.getLocalAuthorityPhone()));
+            user.setLocalAuthorityArea(trimOrNull(request.getLocalAuthorityArea()));
+            user.setLocalAuthorityVillage(trimOrNull(request.getLocalAuthorityVillage()));
+            user.setLocalAuthorityWard(trimOrNull(request.getLocalAuthorityWard()));
+            user.setLocalAuthorityDistrict(trimOrNull(request.getLocalAuthorityDistrict()));
+            user.setLocalAuthorityRegion(trimOrNull(request.getLocalAuthorityRegion()));
+            user.setLicenseNumber(trimOrNull(request.getLicenseNumber()));
+            user.setLocationArea(trimOrNull(request.getLocationArea()));
             user.setLatitude(request.getLatitude());
             user.setLongitude(request.getLongitude());
             user.setCreatedAt(LocalDateTime.now());
@@ -190,7 +197,7 @@ public class AuthController {
                 log.warn("Failed to send welcome notification for userId={}: {}", savedUser.getId(), notifEx.getMessage());
             }
             String jwt = jwtUtil.generateToken(savedUser.getEmail(), savedUser.getRole().name());
-            return ResponseEntity.ok(new AuthResponse(true, jwt, savedUser, "Google registration successful"));
+            return ResponseEntity.ok(buildGoogleAuthResponse(savedUser, jwt, "Google registration successful"));
         } catch (Throwable e) {
             log.error("Google registration failed: {}: {}", e.getClass().getSimpleName(), e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
@@ -220,6 +227,12 @@ public class AuthController {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private String trimOrNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     protected VerifiedGoogleProfile verifyGoogleProfile(String idTokenString) {
@@ -330,7 +343,12 @@ public class AuthController {
         }
 
         String jwt = jwtUtil.generateToken(user.getEmail(), effectiveRole.name());
+        log.info("Google login successful for userId={}", user.getId());
+        return ResponseEntity.ok(buildGoogleAuthResponse(user, jwt, "Google login successful"));
+    }
 
+    private Map<String, Object> buildGoogleAuthResponse(User user, String jwt, String message) {
+        UserRole effectiveRole = user.getRole() != null ? user.getRole() : UserRole.TENANT;
         Map<String, Object> userData = new HashMap<>();
         userData.put("id", user.getId());
         userData.put("email", user.getEmail());
@@ -347,15 +365,13 @@ public class AuthController {
             userData.put("verificationStatus", user.getVerificationStatus().name());
         }
 
-        log.info("Google login successful for userId={}", user.getId());
-
         Map<String, Object> resp = new HashMap<>();
         resp.put("success", true);
         resp.put("requiresRoleSelection", false);
-        resp.put("message", "Google login successful");
+        resp.put("message", message);
         resp.put("token", jwt);
         resp.put("user", userData);
-        return ResponseEntity.ok(resp);
+        return resp;
     }
 
 

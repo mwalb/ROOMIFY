@@ -184,6 +184,21 @@ fun AuthScreen(
                     }
                 },
 
+                onGoogleLogin = { idToken, preferredRole ->
+
+                    scope.launch {
+
+                        authManager.googleLogin(
+                            idToken = idToken,
+                            preferredRole = preferredRole
+                        )
+                    }
+                },
+
+                onDismissGoogleRoleSelection = {
+                    authManager.dismissGoogleRoleSelection()
+                },
+
                 onLoginClick = {
 
                     authManager.clearError()

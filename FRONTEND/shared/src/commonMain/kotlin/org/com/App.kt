@@ -1612,6 +1612,12 @@ fun App() {
                                 onGoogleRegister = { request ->
                                     scope.launch { authManager.googleRegister(request) }
                                 },
+                                onGoogleLogin = { idToken, preferredRole ->
+                                    scope.launch { authManager.googleLogin(idToken, preferredRole) }
+                                },
+                                onDismissGoogleRoleSelection = {
+                                    authManager.dismissGoogleRoleSelection()
+                                },
                                 onLoginClick = { currentRoute = "login" },
                                 onBack = { currentRoute = "login" }
                             )
@@ -1664,6 +1670,12 @@ fun App() {
                                     },
                                     onGoogleRegister = { request ->
                                         scope.launch { authManager.googleRegister(request) }
+                                    },
+                                    onGoogleLogin = { idToken, preferredRole ->
+                                        scope.launch { authManager.googleLogin(idToken, preferredRole) }
+                                    },
+                                    onDismissGoogleRoleSelection = {
+                                        authManager.dismissGoogleRoleSelection()
                                     },
                                     onLoginClick = { currentRoute = "login" },
                                     onBack = { currentRoute = "login" }

@@ -126,6 +126,8 @@ fun RegisterScreen(
     authState: AuthState,
     onRegister: (RegisterRequest) -> Unit,
     onGoogleRegister: (GoogleRegisterRequest) -> Unit,
+    onGoogleLogin: (String, String?) -> Unit = { _, _ -> },
+    onDismissGoogleRoleSelection: () -> Unit = {},
     onLoginClick: () -> Unit,
     onBack: () -> Unit
 ) {
@@ -187,6 +189,29 @@ fun RegisterScreen(
     }
 
     val formValid = basicFieldsValid && roleFieldsValid
+
+    if (authState is AuthState.RequiresGoogleRoleSelection) {
+        GoogleRoleSelectionDialog(
+            pending = authState,
+            loading = loading,
+            initialPhone = phone,
+            initialBusinessName = businessName,
+            initialNidaNumber = nidaNumber,
+            initialLocalAuthorityName = localAuthorityName,
+            initialLocalAuthorityPhone = localAuthorityPhone,
+            initialLocalAuthorityArea = localAuthorityArea,
+            initialLocalAuthorityVillage = localAuthorityVillage,
+            initialLocalAuthorityWard = localAuthorityWard,
+            initialLocalAuthorityDistrict = localAuthorityDistrict,
+            initialLocalAuthorityRegion = localAuthorityRegion,
+            initialLocationArea = locationArea,
+            initialLatitude = selectedLatitude,
+            initialLongitude = selectedLongitude,
+            initialMapAddress = selectedMapAddress,
+            onDismiss = onDismissGoogleRoleSelection,
+            onConfirm = onGoogleRegister
+        )
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -618,43 +643,44 @@ fun RegisterScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // GOOGLE BUTTON
+                val googleSectionError = googleSignInError ?: (authState as? AuthState.Error)?.message
+                if (googleSectionError != null) {
+                    ErrorMessageRegister(
+                        message = googleSectionError,
+                        contentWidth = contentWidth
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
                 OutlinedButton(
                     onClick = {
                         googleSignInError = null
-                        when {
-                            phone.isBlank() -> {
-                                googleSignInError = "Enter your phone number before continuing with Google."
-                            }
-                            !roleFieldsValid -> {
-                                googleSignInError = "Complete the required profile details for this role."
-                            }
-                            else -> {
-                                googleSignInLauncher.launchGoogleSignIn { idToken ->
-                                    if (idToken.isNullOrBlank()) {
-                                        googleSignInError = "Google sign-in was cancelled or could not be started."
-                                    } else {
-                                        onGoogleRegister(
-                                            GoogleRegisterRequest(
-                                                idToken = idToken,
-                                                role = selectedRole,
-                                                phone = phone.trim(),
-                                                nidaNumber = nidaNumber.trim().ifBlank { null },
-                                                businessName = businessName.trim().ifBlank { null },
-                                                localAuthorityName = localAuthorityName.trim().ifBlank { null },
-                                                localAuthorityPhone = localAuthorityPhone.trim().ifBlank { null },
-                                                localAuthorityArea = localAuthorityArea.trim().ifBlank { null },
-                                                localAuthorityVillage = localAuthorityVillage.trim().ifBlank { null },
-                                                localAuthorityWard = localAuthorityWard.trim().ifBlank { null },
-                                                localAuthorityDistrict = localAuthorityDistrict.trim().ifBlank { null },
-                                                localAuthorityRegion = localAuthorityRegion.trim().ifBlank { null },
-                                                licenseNumber = licenseNumber.trim().ifBlank { null },
-                                                locationArea = locationArea.trim().ifBlank { null },
-                                                latitude = selectedLatitude,
-                                                longitude = selectedLongitude
-                                            )
-                                        )
-                                    }
-                                }
+                        googleSignInLauncher.launchGoogleSignIn { idToken ->
+                            if (idToken.isNullOrBlank()) {
+                                googleSignInError = "Google sign-in was cancelled or could not be started."
+                            } else if (phone.isNotBlank() && roleFieldsValid) {
+                                onGoogleRegister(
+                                    GoogleRegisterRequest(
+                                        idToken = idToken,
+                                        role = selectedRole,
+                                        phone = phone.trim(),
+                                        nidaNumber = nidaNumber.trim().ifBlank { null },
+                                        businessName = businessName.trim().ifBlank { null },
+                                        localAuthorityName = localAuthorityName.trim().ifBlank { null },
+                                        localAuthorityPhone = localAuthorityPhone.trim().ifBlank { null },
+                                        localAuthorityArea = localAuthorityArea.trim().ifBlank { null },
+                                        localAuthorityVillage = localAuthorityVillage.trim().ifBlank { null },
+                                        localAuthorityWard = localAuthorityWard.trim().ifBlank { null },
+                                        localAuthorityDistrict = localAuthorityDistrict.trim().ifBlank { null },
+                                        localAuthorityRegion = localAuthorityRegion.trim().ifBlank { null },
+                                        licenseNumber = licenseNumber.trim().ifBlank { null },
+                                        locationArea = locationArea.trim().ifBlank { null },
+                                        latitude = selectedLatitude,
+                                        longitude = selectedLongitude
+                                    )
+                                )
+                            } else {
+                                onGoogleLogin(idToken, selectedRole)
                             }
                         }
                     },

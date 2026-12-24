@@ -151,6 +151,45 @@ public class GoogleAuthRoleSelectionTest {
 
         JsonNode sellerJson = objectMapper.readTree(sellerRes.getResponse().getContentAsString());
         assertTrue(sellerJson.path("success").asBoolean(false));
+        assertFalse(sellerJson.path("requiresRoleSelection").asBoolean(true));
         assertEquals("furniture_seller", sellerJson.path("user").path("role").asText().toLowerCase());
+
+        // Subsequent Google sign-in logs straight into the seller account
+        MvcResult sellerRelogin = mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"" + sellerToken + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode sellerReloginJson = objectMapper.readTree(sellerRelogin.getResponse().getContentAsString());
+        assertTrue(sellerReloginJson.path("success").asBoolean(false));
+        assertEquals("furniture_seller", sellerReloginJson.path("user").path("role").asText().toLowerCase());
+
+        // Re-registering an already existing email returns 409 Conflict with a clear message
+        mockMvc.perform(post("/api/auth/google/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(sellerPayload))
+                .andExpect(status().isConflict());
+
+        // Alias "seller" also maps cleanly to FURNITURE_SELLER
+        String aliasSellerEmail = "google.seller.alias@roomify.tz";
+        String aliasSellerToken = "mock-google-token-seller-alias";
+        Mockito.doReturn(new AuthController.VerifiedGoogleProfile(aliasSellerEmail, "Zuri Decor", true))
+                .when(authController).verifyGoogleProfile(aliasSellerToken);
+        String aliasPayload = """
+                {
+                  "idToken": "mock-google-token-seller-alias",
+                  "role": "seller",
+                  "phone": "0715000333",
+                  "businessName": "Zuri Home Decor"
+                }
+                """;
+        MvcResult aliasRes = mockMvc.perform(post("/api/auth/google/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(aliasPayload))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode aliasJson = objectMapper.readTree(aliasRes.getResponse().getContentAsString());
+        assertTrue(aliasJson.path("success").asBoolean(false));
+        assertEquals("furniture_seller", aliasJson.path("user").path("role").asText().toLowerCase());
     }
 }

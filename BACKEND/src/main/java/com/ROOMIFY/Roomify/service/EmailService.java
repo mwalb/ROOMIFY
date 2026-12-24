@@ -229,7 +229,7 @@ public class EmailService {
         String roleDescription = switch (role.toUpperCase()) {
             case "OWNER" -> "You can list properties, track leases, accept bookings, and manage rental income effortlessly.";
             case "DALALI" -> "You can manage authorized listings, connect owners with tenants, and receive facilitation fees.";
-            case "FURNITURE" -> "You can showcase furniture designs, manage orders, and connect with tenants furnishing homes.";
+            case "FURNITURE_SELLER", "FURNITURE" -> "You can showcase furniture designs, manage orders, and connect with tenants furnishing homes.";
             default -> "Find your dream home or room, book with ease, and interact directly with verified owners.";
         };
 

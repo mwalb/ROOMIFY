@@ -34,7 +34,10 @@ sealed class AuthState {
     data class RequiresGoogleRoleSelection(
         val idToken: String,
         val email: String,
-        val name: String
+        val name: String,
+        val preferredRole: String? = null,
+        val isSubmitting: Boolean = false,
+        val errorMessage: String? = null
     ) : AuthState()
 }
 

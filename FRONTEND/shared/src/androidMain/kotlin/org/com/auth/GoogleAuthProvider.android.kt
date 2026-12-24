@@ -14,7 +14,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 
-private const val FALLBACK_WEB_CLIENT_ID = "1041914574744-evaa3p91lu43jr5crr42esqrivkha66m.apps.googleusercontent.com"
+private const val FALLBACK_WEB_CLIENT_ID = "662625007473-omvhko9nmerj4slfrsu7cibeeenl6lt7.apps.googleusercontent.com"
 
 @Composable
 actual fun rememberGoogleSignInLauncher(): GoogleSignInLauncher {
@@ -56,7 +56,10 @@ actual fun rememberGoogleSignInLauncher(): GoogleSignInLauncher {
     return remember(signInClient, activityResultLauncher) {
         GoogleSignInLauncher { onResult ->
             callbackState = onResult
-            activityResultLauncher.launch(signInClient.signInIntent)
+            // Sign out cached client session so the account picker always lets users choose their role account
+            signInClient.signOut().addOnCompleteListener {
+                activityResultLauncher.launch(signInClient.signInIntent)
+            }
         }
     }
 }

@@ -388,4 +388,21 @@ class RoomifyMarketTest {
         assertTrue(admin.canManageMarketplace())
         assertTrue(superAdmin.canManageMarketplace())
     }
+
+    @Test
+    fun testRequiresGoogleRoleSelectionPreservesPreferredRoleAndErrorState() {
+        val pending = org.com.auth.AuthState.RequiresGoogleRoleSelection(
+            idToken = "tok-seller",
+            email = "seller@gmail.com",
+            name = "Neema Seller",
+            preferredRole = "furniture_seller"
+        )
+        assertEquals("furniture_seller", pending.preferredRole)
+        assertFalse(pending.isSubmitting)
+        assertNull(pending.errorMessage)
+
+        val failed = pending.copy(isSubmitting = false, errorMessage = "Email already registered. Please login instead.")
+        assertEquals("furniture_seller", failed.preferredRole)
+        assertEquals("Email already registered. Please login instead.", failed.errorMessage)
+    }
 }

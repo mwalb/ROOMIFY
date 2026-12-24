@@ -205,7 +205,8 @@ public class User {
     }
 
     public String getFormattedCommission() {
-        return String.format("TZS %, .0f", totalCommission);
+        double amount = totalCommission != null ? totalCommission : 0.0;
+        return String.format("TZS %,.0f", amount);
     }
 
     public void addTransaction(double amount) {

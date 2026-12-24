@@ -86,7 +86,7 @@ class AuthManager {
     // GOOGLE LOGIN
     // ============================================================
 
-    suspend fun googleLogin(idToken: String) {
+    suspend fun googleLogin(idToken: String, preferredRole: String? = null) {
         _authState.value = AuthState.Loading
 
         try {
@@ -97,7 +97,8 @@ class AuthManager {
                 _authState.value = AuthState.RequiresGoogleRoleSelection(
                     idToken = idToken,
                     email = response.email.orEmpty(),
-                    name = response.name.orEmpty()
+                    name = response.name.orEmpty(),
+                    preferredRole = preferredRole
                 )
             } else {
                 handleResponse(response)
@@ -105,7 +106,8 @@ class AuthManager {
 
         } catch (e: Exception) {
             println("AuthManager: Google login error: ${e.message}")
-            _authState.value = AuthState.Error("Google login failed. Please try again.")
+            val msg = getUserFriendlyError(e.message?.takeIf { it.isNotBlank() } ?: "Google login failed. Please try again.")
+            _authState.value = AuthState.Error(msg)
         }
     }
 
@@ -114,16 +116,32 @@ class AuthManager {
     // ============================================================
 
     suspend fun googleRegister(request: GoogleRegisterRequest) {
-        _authState.value = AuthState.Loading
+        val pendingSelection = _authState.value as? AuthState.RequiresGoogleRoleSelection
+        _authState.value = pendingSelection?.copy(isSubmitting = true, errorMessage = null)
+            ?: AuthState.Loading
 
         try {
-            println("AuthManager: Google register started")
+            println("AuthManager: Google register started for role=${request.role}")
             val response = RoomifyApi.googleRegister(request)
+            if (!response.success) {
+                val errorMsg = getUserFriendlyError(response.message.ifBlank { "Google registration failed. Please try again." })
+                if (pendingSelection != null) {
+                    _authState.value = pendingSelection.copy(isSubmitting = false, errorMessage = errorMsg)
+                } else {
+                    _authState.value = AuthState.Error(errorMsg)
+                }
+                return
+            }
             handleResponse(response)
 
         } catch (e: Exception) {
             println("AuthManager: Google register error: ${e.message}")
-            _authState.value = AuthState.Error("Google registration failed. Please try again.")
+            val errorMsg = getUserFriendlyError(e.message?.takeIf { it.isNotBlank() } ?: "Google registration failed. Please try again.")
+            if (pendingSelection != null) {
+                _authState.value = pendingSelection.copy(isSubmitting = false, errorMessage = errorMsg)
+            } else {
+                _authState.value = AuthState.Error(errorMsg)
+            }
         }
     }
 
@@ -272,7 +290,9 @@ class AuthManager {
         return when {
             message.contains("Invalid credentials", ignoreCase = true) ||
                     message.contains("Invalid email or password", ignoreCase = true) ||
-                    message.contains("Unauthorized", ignoreCase = true) ->
+                    (message.contains("Unauthorized", ignoreCase = true) &&
+                            !message.contains("Google", ignoreCase = true) &&
+                            !message.contains("token", ignoreCase = true)) ->
                 "Invalid email or password. Please try again."
 
             message.contains("User not found", ignoreCase = true) ->
