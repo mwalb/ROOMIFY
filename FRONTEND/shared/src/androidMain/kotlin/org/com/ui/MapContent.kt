@@ -14,6 +14,7 @@ import kotlin.math.roundToInt
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -90,6 +92,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -255,27 +258,27 @@ private fun drawCompactTeardropPin(
     countBadgeText: String? = null
 ): BitmapDescriptor {
     val scale = if (selected) 1.25f else 1.0f
-    val width = (104 * scale).toInt()
-    val height = (122 * scale).toInt()
+    val width = (118 * scale).toInt()
+    val height = (130 * scale).toInt()
 
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    val cx = width / 2f
-    val headCy = 46f * scale
+    val cx = width / 2f - (4f * scale)
+    val headCy = 52f * scale
     val outerRadius = 35f * scale
     val tipY = height - (10f * scale)
 
-    // Soft outer glow halo when selected
-    if (selected) {
+    // Soft outer glow halo when selected or multi-unit building
+    if (selected || isBuilding) {
         paint.color = android.graphics.Color.argb(
-            64,
+            if (selected) 72 else 46,
             android.graphics.Color.red(colorInt),
             android.graphics.Color.green(colorInt),
             android.graphics.Color.blue(colorInt)
         )
-        canvas.drawCircle(cx, headCy, outerRadius + (9f * scale), paint)
+        canvas.drawCircle(cx, headCy, outerRadius + ((if (selected) 10f else 7f) * scale), paint)
     }
 
     // Teardrop shadow
@@ -367,19 +370,23 @@ private fun drawCompactTeardropPin(
         canvas.drawRect(cx - 3f * scale, hBottom - 8f * scale, cx + 3f * scale, hBottom, doorPaint)
     }
 
-    // Small unit-count badge on bulk buildings
+    // Prominent glowing unit-count badge on bulk buildings
     if (!countBadgeText.isNullOrBlank()) {
-        val bx = cx + outerRadius * 0.72f
-        val by = headCy - outerRadius * 0.68f
-        val br = 15f * scale
+        val bx = cx + outerRadius * 0.78f
+        val by = headCy - outerRadius * 0.72f
+        val br = 16.5f * scale
+        paint.color = android.graphics.Color.argb(80, 245, 158, 11)
+        canvas.drawCircle(bx, by, br + 5f * scale, paint)
         paint.color = android.graphics.Color.WHITE
-        canvas.drawCircle(bx, by, br + 2.5f * scale, paint)
-        paint.color = 0xFFF59E0B.toInt()
+        canvas.drawCircle(bx, by, br + 2.8f * scale, paint)
+        paint.color = 0xFFEA580C.toInt()
         canvas.drawCircle(bx, by, br, paint)
+        paint.color = 0xFFF59E0B.toInt()
+        canvas.drawCircle(bx - 1.5f * scale, by - 1.5f * scale, br * 0.78f, paint)
 
         val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textSize = 15f * scale
+            textSize = 15.5f * scale
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
@@ -1636,65 +1643,195 @@ private fun RoomPropertyPopup(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 195.dp)
+                            .heightIn(max = 215.dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        sortedUnits.forEach { unit ->
+                        sortedUnits.forEachIndexed { idx, unit ->
                             val isAvail = unit.status.equals("AVAILABLE", ignoreCase = true)
+                            val isPend = unit.status.equals("PENDING", ignoreCase = true) ||
+                                unit.status.equals("PROCESSED", ignoreCase = true) ||
+                                unit.status.equals("PROCESSING", ignoreCase = true)
+                            val accentColor = when {
+                                isAvail -> Color(0xFF16A34A)
+                                isPend -> Color(0xFFD97706)
+                                else -> Color(0xFFDC2626)
+                            }
+                            val unitChipLabel = unit.unitNumber?.takeIf { it.isNotBlank() }?.let { "U-${it.trim()}" } ?: "#${idx + 1}"
                             val unitTitle = unit.unitNumber?.takeIf { it.isNotBlank() }?.let { "Unit $it" }
                                 ?: unit.title?.takeIf { it.isNotBlank() }
                                 ?: "Room #${unit.id}"
+                            var revealed by remember(buildingKey, unit.id, idx) { mutableStateOf(false) }
+                            LaunchedEffect(buildingKey, unit.id, idx) {
+                                kotlinx.coroutines.delay((idx.coerceAtMost(8) * 45L))
+                                revealed = true
+                            }
+                            val cardAlpha by animateFloatAsState(
+                                targetValue = if (revealed) 1f else 0f,
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                                label = "unit_alpha_$idx"
+                            )
+                            val cardSlide by animateFloatAsState(
+                                targetValue = if (revealed) 0f else 18f,
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                                label = "unit_slide_$idx"
+                            )
+                            val unitThumb = unit.fullImageUrls.firstOrNull()
+
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .graphicsLayer {
+                                        alpha = cardAlpha
+                                        translationY = cardSlide
+                                    }
                                     .clickable {
                                         inspectedUnit = unit
                                         onSelectRoom(unit)
                                     },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isAvail) Color(0xFFF8FAFC) else Color(0xFFFEF2F2),
+                                shape = RoundedCornerShape(13.dp),
+                                color = when {
+                                    isAvail -> Color(0xFFF8FAFC)
+                                    isPend -> Color(0xFFFFFBEB)
+                                    else -> Color(0xFFFEF2F2)
+                                },
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (isAvail) Color(0xFFCBD5E1) else Color(0xFFFECACA)
-                                )
+                                    1.2.dp,
+                                    when {
+                                        isAvail -> Color(0xFFBFDBFE)
+                                        isPend -> Color(0xFFFDE68A)
+                                        else -> Color(0xFFFECACA)
+                                    }
+                                ),
+                                shadowElevation = 3.dp
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = unitTitle,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF0F172A),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = buildString {
-                                                if ((unit.floorNumber ?: 0) > 0) append("Floor ${unit.floorNumber} • ")
-                                                append(if (unit.roomsCount > 0) "${unit.roomsCount} Bed" else (unit.propertyType ?: "Room"))
-                                            },
-                                            fontSize = 10.5.sp,
-                                            color = Color(0xFF64748B)
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = "${formatCompactPrice(unit.price)}/mo",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFF142170)
-                                        )
-                                        Text(
-                                            text = statusText(unit.status),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isAvail) Color(0xFF15803D) else Color(0xFFDC2626)
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .width(4.5.dp)
+                                            .fillMaxHeight()
+                                            .background(accentColor)
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(9.dp))
+                                                .background(Color(0xFF1E3A8A)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (!unitThumb.isNullOrBlank()) {
+                                                KamelImage(
+                                                    resource = { asyncPainterResource(unitThumb) },
+                                                    contentDescription = unitTitle,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.PhotoLibrary,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = Color(0xFF1E3A8A)
+                                                ) {
+                                                    Text(
+                                                        text = unitChipLabel,
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Black,
+                                                        color = Color.White,
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = unitTitle,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF0F172A),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = buildString {
+                                                    if ((unit.floorNumber ?: 0) > 0) append("Floor ${unit.floorNumber} • ")
+                                                    append(if (unit.roomsCount > 0) "${unit.roomsCount} Bed" else (unit.propertyType ?: "Room"))
+                                                },
+                                                fontSize = 10.5.sp,
+                                                color = Color(0xFF64748B)
+                                            )
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                text = "${formatCompactPrice(unit.price)}/mo",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFF142170)
+                                            )
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = accentColor.copy(alpha = 0.14f)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(5.dp)
+                                                                .clip(CircleShape)
+                                                                .background(accentColor.copy(alpha = if (isAvail) dotAlpha else 1f))
+                                                        )
+                                                        Text(
+                                                            text = statusText(unit.status),
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = accentColor
+                                                        )
+                                                    }
+                                                }
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = Color(0xFFDBEAFE)
+                                                ) {
+                                                    Text(
+                                                        text = "→",
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Black,
+                                                        color = Color(0xFF1D4ED8),
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

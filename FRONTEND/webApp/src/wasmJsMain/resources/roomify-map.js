@@ -1864,70 +1864,130 @@
                 background: #64748B;
             }
 
+            @keyframes roomifyRoomCardShimmer {
+                0% { transform: translateX(-120%); }
+                60%, 100% { transform: translateX(220%); }
+            }
+
+            @keyframes roomifyArrowNudge {
+                0%, 100% { transform: translateX(0); opacity: 0.78; }
+                50% { transform: translateX(3px); opacity: 1; }
+            }
+
+            @keyframes roomifyUnitPillGlow {
+                0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.25); }
+                50% { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.08); }
+            }
+
             .roomify-bulk-room-badge {
+                position: relative;
+                overflow: hidden;
                 display: flex;
                 align-items: center;
-                gap: 9px;
+                gap: 10px;
                 width: 100%;
-                padding: 8px 10px;
-                border-radius: 12px;
-                background: linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%);
-                border: 1px solid #CBD5E1;
+                padding: 9px 10px;
+                border-radius: 13px;
+                background: linear-gradient(135deg, #FFFFFF 0%, #F0F7FF 100%);
+                border: 1.5px solid #BFDBFE;
+                border-left: 4.5px solid #16A34A;
                 text-align: left;
                 cursor: pointer;
-                transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
-                animation: roomifyRoomBadgeSlideIn 0.25s ease backwards;
+                box-shadow: 0 3px 10px rgba(15, 23, 42, 0.07);
+                transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+                animation: roomifyRoomBadgeSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
                 box-sizing: border-box;
             }
 
+            .roomify-bulk-room-badge::after {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 45%;
+                height: 100%;
+                background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+                transform: translateX(-120%);
+                animation: roomifyRoomCardShimmer 4.2s infinite ease-in-out;
+                animation-delay: inherit;
+                pointer-events: none;
+            }
+
             .roomify-bulk-room-badge:hover {
-                transform: translateX(3px);
+                transform: translateY(-1px) translateX(3px);
                 border-color: #2563EB;
+                border-left-color: #1D4ED8;
                 background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%);
-                box-shadow: 0 4px 12px rgba(37, 99, 235, 0.16);
+                box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
             }
 
             .roomify-bulk-room-badge.is-occupied {
-                background: #FEF2F2;
+                background: linear-gradient(135deg, #FFFFFF 0%, #FEF2F2 100%);
                 border-color: #FECACA;
+                border-left-color: #DC2626;
             }
 
             .roomify-bulk-room-badge.is-occupied:hover {
                 border-color: #DC2626;
                 background: #FEE2E2;
+                box-shadow: 0 6px 16px rgba(220, 38, 38, 0.18);
             }
 
             .roomify-bulk-room-badge.is-pending {
-                background: #FFFBEB;
+                background: linear-gradient(135deg, #FFFFFF 0%, #FFFBEB 100%);
                 border-color: #FDE68A;
+                border-left-color: #D97706;
             }
 
             .roomify-bulk-room-thumb {
-                width: 40px;
-                height: 40px;
-                border-radius: 9px;
+                width: 42px;
+                height: 42px;
+                border-radius: 10px;
                 object-fit: cover;
                 flex-shrink: 0;
                 background: #E2E8F0;
-                border: 1px solid rgba(15, 23, 42, 0.08);
+                border: 1.5px solid rgba(255, 255, 255, 0.9);
+                box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
             }
 
             .roomify-bulk-room-thumb-fallback {
-                width: 40px;
-                height: 40px;
-                border-radius: 9px;
+                width: 42px;
+                height: 42px;
+                border-radius: 10px;
                 flex-shrink: 0;
                 background: linear-gradient(135deg, #1E3A8A, #2563EB);
                 color: #FFFFFF;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 16px;
+                font-size: 17px;
+                box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
             }
 
             .roomify-bulk-room-info {
                 flex: 1;
                 min-width: 0;
+            }
+
+            .roomify-bulk-room-top {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                min-width: 0;
+            }
+
+            .roomify-bulk-unit-chip {
+                display: inline-flex;
+                align-items: center;
+                padding: 1px 6px;
+                border-radius: 6px;
+                background: #1E3A8A;
+                color: #FFFFFF;
+                font-size: 9px;
+                font-weight: 900;
+                letter-spacing: 0.4px;
+                flex-shrink: 0;
+                animation: roomifyUnitPillGlow 2.4s infinite ease-in-out;
             }
 
             .roomify-bulk-room-title {
@@ -1943,7 +2003,7 @@
                 font-size: 10.5px;
                 font-weight: 600;
                 color: #64748B;
-                margin-top: 2px;
+                margin-top: 3px;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -1953,7 +2013,7 @@
                 display: flex;
                 flex-direction: column;
                 align-items: flex-end;
-                gap: 3px;
+                gap: 4px;
                 flex-shrink: 0;
             }
 
@@ -1961,6 +2021,22 @@
                 font-size: 12px;
                 font-weight: 900;
                 color: #142170;
+            }
+
+            .roomify-bulk-room-actions {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+            }
+
+            .roomify-bulk-room-open {
+                font-size: 9.5px;
+                font-weight: 900;
+                color: #1D4ED8;
+                background: #DBEAFE;
+                padding: 2px 6px;
+                border-radius: 999px;
+                animation: roomifyArrowNudge 1.8s infinite ease-in-out;
             }
 
             .roomify-bulk-room-status {
@@ -1976,16 +2052,19 @@
             .roomify-bulk-room-status.is-avail {
                 background: #DCFCE7;
                 color: #15803D;
+                border: 0.5px solid #86EFAC;
             }
 
             .roomify-bulk-room-status.is-pend {
                 background: #FEF9C3;
                 color: #A16207;
+                border: 0.5px solid #FDE047;
             }
 
             .roomify-bulk-room-status.is-rented {
                 background: #FEE2E2;
                 color: #991B1B;
+                border: 0.5px solid #FCA5A5;
             }
 
             .roomify-bulk-room-dot {
@@ -4904,22 +4983,31 @@
                 : '<div class="roomify-bulk-room-thumb-fallback">🏠</div>';
 
             var unitPrice = Number(unit.price) > 0 ? (formatCompactPrice(unit.price) + "/mo") : "On request";
-            var animDelay = Math.min(idx * 30, 240);
+            var animDelay = Math.min(idx * 45, 360);
             var bKeySafe = escapeHtml(getBuildingPopupKey(building));
+            var shortChip = unit.unitNumber && String(unit.unitNumber).trim().length > 0
+                ? ("U-" + String(unit.unitNumber).trim())
+                : ("#" + (idx + 1));
 
             roomsBadgeHtml +=
                 '<button type="button" class="roomify-bulk-room-badge' + badgeModifier + '" style="animation-delay:' + animDelay + 'ms;" onclick="event.stopPropagation(); window.roomifySelectBuildingUnit(\'' + bKeySafe + '\', \'' + escapeHtml(unit.id) + '\', event);">' +
                     thumbHtml +
                     '<div class="roomify-bulk-room-info">' +
-                        '<div class="roomify-bulk-room-title">' + escapeHtml(unitLabel) + '</div>' +
+                        '<div class="roomify-bulk-room-top">' +
+                            '<span class="roomify-bulk-unit-chip">' + escapeHtml(shortChip) + '</span>' +
+                            '<div class="roomify-bulk-room-title">' + escapeHtml(unitLabel) + '</div>' +
+                        '</div>' +
                         '<div class="roomify-bulk-room-meta">' + escapeHtml(metaParts.join(" • ")) + '</div>' +
                     '</div>' +
                     '<div class="roomify-bulk-room-right">' +
                         '<div class="roomify-bulk-room-price">' + escapeHtml(unitPrice) + '</div>' +
-                        '<span class="roomify-bulk-room-status ' + statusClass + '">' +
-                            '<span class="roomify-bulk-room-dot"></span>' +
-                            escapeHtml(statusLabel) +
-                        '</span>' +
+                        '<div class="roomify-bulk-room-actions">' +
+                            '<span class="roomify-bulk-room-status ' + statusClass + '">' +
+                                '<span class="roomify-bulk-room-dot"></span>' +
+                                escapeHtml(statusLabel) +
+                            '</span>' +
+                            '<span class="roomify-bulk-room-open">→</span>' +
+                        '</div>' +
                     '</div>' +
                 '</button>';
         });
@@ -5463,48 +5551,63 @@
         var alpha = opts.alpha !== undefined ? opts.alpha : 1.0;
         var animatePulse = opts.animatePulse !== false;
         var countBadge = opts.countBadge || "";
-        var uid = "rmp_" + (isBulk ? "b" : "s") + "_" + String(primaryColor).replace("#", "") + (selected ? "1" : "0") + (hovered ? "1" : "0");
+        var uid = "rmp_" + (isBulk ? "b" : "s") + "_" + String(primaryColor).replace("#", "") + (selected ? "1" : "0") + (hovered ? "1" : "0") + (countBadge ? "c" : "n");
 
-        var baseW = isBulk ? 44 : 40;
-        var baseH = isBulk ? 52 : 48;
-        var scale = selected ? 1.28 : (hovered ? 1.18 : 1.0);
+        var baseW = isBulk ? 52 : 42;
+        var baseH = isBulk ? 58 : 50;
+        var scale = selected ? 1.26 : (hovered ? 1.16 : 1.0);
         var width = Math.round(baseW * scale);
         var height = Math.round(baseH * scale);
 
-        // Teardrop geometry in 48x56 viewBox (centered at x=24, circle head cy=22)
+        // Generous 56x62 viewBox centered at cx=26, cy=26 so top-right animated badge & beacon ring never clip
         var auraSvg = animatePulse
-            ? '<circle cx="24" cy="22" r="14" fill="none" stroke="' + pulseColor + '" stroke-width="2.2" opacity="0.55">' +
-                '<animate attributeName="r" values="13;22;13" dur="' + (selected || hovered ? '1.35s' : '2.3s') + '" repeatCount="indefinite"/>' +
-                '<animate attributeName="opacity" values="0.65;0;0.65" dur="' + (selected || hovered ? '1.35s' : '2.3s') + '" repeatCount="indefinite"/>' +
-              '</circle>'
+            ? '<circle cx="26" cy="26" r="14" fill="none" stroke="' + pulseColor + '" stroke-width="2.2" opacity="0.6">' +
+                '<animate attributeName="r" values="14;24;14" dur="' + (selected || hovered ? '1.3s' : '2.2s') + '" repeatCount="indefinite"/>' +
+                '<animate attributeName="opacity" values="0.72;0;0.72" dur="' + (selected || hovered ? '1.3s' : '2.2s') + '" repeatCount="indefinite"/>' +
+              '</circle>' +
+              (isBulk
+                ? '<circle cx="26" cy="26" r="17" fill="none" stroke="#F59E0B" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.55">' +
+                    '<animateTransform attributeName="transform" type="rotate" from="0 26 26" to="360 26 26" dur="8s" repeatCount="indefinite"/>' +
+                  '</circle>'
+                : '')
             : '';
 
         var innerIconSvg = isBulk
-            ? '<g transform="translate(16.5, 14.5)">' +
+            ? '<g transform="translate(18.5, 18.5)">' +
                 '<path d="M2 14V2.5A1.5 1.5 0 0 1 3.5 1h8A1.5 1.5 0 0 1 13 2.5V14h1.5v1.5H.5V14H2zm2.5-10.5v2h2v-2h-2zm4 0v2h2v-2h-2zm-4 3.5v2h2V7h-2zm4 0v2h2V7h-2zm-4 3.5v3.5h2v-3.5h-2zm4 0v3.5h2v-3.5h-2z" fill="#FFFFFF"/>' +
               '</g>'
-            : '<g transform="translate(16, 14.5)">' +
+            : '<g transform="translate(18, 18.5)">' +
                 '<path d="M8 1L1 7h2v7.5A1.5 1.5 0 0 0 4.5 16h7A1.5 1.5 0 0 0 13 14.5V7h2L8 1zm-1.5 13v-4h3v4h-3z" fill="#FFFFFF"/>' +
               '</g>';
 
         var countBadgeSvg = countBadge
-            ? '<g transform="translate(35, 9)">' +
-                '<circle cx="0" cy="0" r="8.2" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.8">' +
-                  '<animateTransform attributeName="transform" type="scale" values="1;1.12;1" dur="1.8s" repeatCount="indefinite"/>' +
+            ? '<g transform="translate(40, 13)">' +
+                '<circle cx="0" cy="0" r="9.5" fill="none" stroke="#F59E0B" stroke-width="2" opacity="0.85">' +
+                  '<animate attributeName="r" values="9.5;14.5;9.5" dur="1.65s" repeatCount="indefinite"/>' +
+                  '<animate attributeName="opacity" values="0.85;0;0.85" dur="1.65s" repeatCount="indefinite"/>' +
                 '</circle>' +
-                '<text x="0" y="3.2" text-anchor="middle" font-family="Arial,sans-serif" font-size="8.8" font-weight="900" fill="#FFFFFF">' + escapeHtml(countBadge) + '</text>' +
+                '<g>' +
+                  '<animateTransform attributeName="transform" type="scale" values="1;1.14;1" dur="1.65s" repeatCount="indefinite"/>' +
+                  '<circle cx="0" cy="0" r="9.2" fill="url(#bdg_' + uid + ')" stroke="#FFFFFF" stroke-width="2.1"/>' +
+                  '<ellipse cx="-2.4" cy="-3.2" rx="3.4" ry="1.8" fill="rgba(255,255,255,0.38)" transform="rotate(-25 -2.4 -3.2)"/>' +
+                  '<text x="0" y="3.4" text-anchor="middle" font-family="Arial,sans-serif" font-size="9.2" font-weight="900" fill="#FFFFFF">' + escapeHtml(countBadge) + '</text>' +
+                '</g>' +
               '</g>'
             : '';
 
         var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 48 56">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 56 62">' +
             '<defs>' +
                 '<linearGradient id="g_' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
                     '<stop offset="0%" stop-color="' + primaryColor + '"/>' +
                     '<stop offset="100%" stop-color="' + secondaryColor + '"/>' +
                 '</linearGradient>' +
+                '<linearGradient id="bdg_' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
+                    '<stop offset="0%" stop-color="#FBBF24"/>' +
+                    '<stop offset="100%" stop-color="#EA580C"/>' +
+                '</linearGradient>' +
                 '<clipPath id="c_' + uid + '">' +
-                    '<circle cx="24" cy="22" r="11.8"/>' +
+                    '<circle cx="26" cy="26" r="11.8"/>' +
                 '</clipPath>' +
                 '<filter id="sh_' + uid + '" x="-35%" y="-35%" width="170%" height="170%">' +
                     '<feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0F172A" flood-opacity="0.32"/>' +
@@ -5512,11 +5615,11 @@
             '</defs>' +
             '<g opacity="' + alpha + '">' +
                 auraSvg +
-                '<path d="M24 5C14.61 5 7 12.61 7 22c0 10.9 14.3 25.4 16.15 27.25a1.2 1.2 0 0 0 1.7 0C26.7 47.4 41 32.9 41 22 41 12.61 33.39 5 24 5z" fill="#FFFFFF" filter="url(#sh_' + uid + ')"/>' +
-                '<circle cx="24" cy="22" r="12.2" fill="url(#g_' + uid + ')"/>' +
+                '<path d="M26 9C16.61 9 9 16.61 9 26c0 10.9 14.3 25.4 16.15 27.25a1.2 1.2 0 0 0 1.7 0C28.7 51.4 43 36.9 43 26 43 16.61 35.39 9 26 9z" fill="#FFFFFF" filter="url(#sh_' + uid + ')"/>' +
+                '<circle cx="26" cy="26" r="12.2" fill="url(#g_' + uid + ')"/>' +
                 '<g clip-path="url(#c_' + uid + ')">' +
-                    '<rect x="-14" y="8" width="9" height="30" fill="rgba(255,255,255,0.28)" transform="rotate(24 24 22)">' +
-                        '<animateTransform attributeName="transform" type="translate" values="-10 0; 44 0; 44 0" keyTimes="0;0.45;1" dur="3.2s" repeatCount="indefinite"/>' +
+                    '<rect x="-12" y="12" width="9" height="30" fill="rgba(255,255,255,0.3)" transform="rotate(24 26 26)">' +
+                        '<animateTransform attributeName="transform" type="translate" values="-10 0; 46 0; 46 0" keyTimes="0;0.45;1" dur="3.1s" repeatCount="indefinite"/>' +
                     '</rect>' +
                 '</g>' +
                 innerIconSvg +
@@ -5527,7 +5630,7 @@
         return {
             url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
             scaledSize: new google.maps.Size(width, height),
-            anchor: new google.maps.Point(width / 2, height - 4)
+            anchor: new google.maps.Point(Math.round(width * 26 / 56), height - Math.round(6 * height / 62))
         };
     }
 

@@ -28,6 +28,7 @@ import io.github.alexzhirkevich.compottie.*
 import kotlinx.coroutines.delay
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.SeasonalTheme
+import org.com.ui.components.ChristmasSparkTreeCanvas
 import org.com.ui.components.SeasonalRainfallOverlay
 import org.com.ui.components.parseHexColorOrDefault
 import org.com.ui.components.rememberActiveSeasonalCampaign
@@ -54,16 +55,16 @@ fun SplashScreen(
         activeSplashCampaign?.let { SeasonalTheme.fromKey(it.themeKey) }
     }
 
-    val gradientStart = remember(activeSplashCampaign) {
-        if (activeSplashCampaign != null) {
-            parseHexColorOrDefault(activeSplashCampaign.primaryHex, AppColors.SplashGradientStart)
-        } else {
-            AppColors.SplashGradientStart
+    val gradientStart = remember(activeSplashCampaign, seasonalTheme) {
+        when {
+            seasonalTheme == SeasonalTheme.CHRISTMAS -> Color(0xFF040814)
+            activeSplashCampaign != null -> parseHexColorOrDefault(activeSplashCampaign.primaryHex, AppColors.SplashGradientStart)
+            else -> AppColors.SplashGradientStart
         }
     }
     val gradientEnd = remember(activeSplashCampaign, seasonalTheme) {
         when (seasonalTheme) {
-            SeasonalTheme.CHRISTMAS -> Color(0xFF1B4332)
+            SeasonalTheme.CHRISTMAS -> Color(0xFF0B2F23)
             SeasonalTheme.NEW_YEAR -> Color(0xFF312E81)
             SeasonalTheme.VALENTINE -> Color(0xFF9F1239)
             SeasonalTheme.EID -> Color(0xFF065F46)
@@ -82,12 +83,16 @@ fun SplashScreen(
         )
     }
 
-    // Track if composition is ready
-    var isReady by remember { mutableStateOf(false) }
+    // Track if composition is ready (or Christmas canvas is immediately ready)
+    var isReady by remember { mutableStateOf(seasonalTheme == SeasonalTheme.CHRISTMAS) }
 
-    // Start timer ONLY after animation is loaded
-    LaunchedEffect(composition) {
-        if (composition != null) {
+    // Start timer once animation is ready
+    LaunchedEffect(composition, seasonalTheme) {
+        if (seasonalTheme == SeasonalTheme.CHRISTMAS) {
+            isReady = true
+            delay(3400)
+            onLoadingComplete()
+        } else if (composition != null) {
             isReady = true
             delay(3000) // 3 seconds of actual play time
             onLoadingComplete()
@@ -137,6 +142,16 @@ fun SplashScreen(
                 .align(Alignment.BottomEnd)
         )
 
+        // Full-screen night-sky fireworks & stars for Christmas
+        if (seasonalTheme == SeasonalTheme.CHRISTMAS) {
+            ChristmasSparkTreeCanvas(
+                modifier = Modifier.fillMaxSize(),
+                showTree = false,
+                showSkyFireworks = true,
+                compact = false
+            )
+        }
+
         // Animated Seasonal Rainfall (flowers, snowflakes, petals & sparkles)
         if (seasonalTheme != null) {
             SeasonalRainfallOverlay(
@@ -155,8 +170,15 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Lottie Animation - only show when loaded
-            if (isReady) {
+            // Centerpiece Hero Animation (Glowing Particle Christmas Tree on Christmas, Lottie City otherwise)
+            if (seasonalTheme == SeasonalTheme.CHRISTMAS) {
+                ChristmasSparkTreeCanvas(
+                    modifier = Modifier.size(width = 290.dp, height = 270.dp),
+                    showTree = true,
+                    showSkyFireworks = false,
+                    compact = false
+                )
+            } else if (isReady) {
                 Image(
                     painter = rememberLottiePainter(
                         composition = composition,
