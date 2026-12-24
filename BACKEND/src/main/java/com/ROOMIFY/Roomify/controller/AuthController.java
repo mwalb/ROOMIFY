@@ -62,12 +62,12 @@ public class AuthController {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RestTemplate restTemplate = new RestTemplate();
 
-    private static class VerifiedGoogleProfile {
-        final String email;
-        final String name;
-        final boolean emailVerified;
+    protected static class VerifiedGoogleProfile {
+        public final String email;
+        public final String name;
+        public final boolean emailVerified;
 
-        VerifiedGoogleProfile(String email, String name, boolean emailVerified) {
+        public VerifiedGoogleProfile(String email, String name, boolean emailVerified) {
             this.email = email;
             this.name = name;
             this.emailVerified = emailVerified;
@@ -222,7 +222,7 @@ public class AuthController {
         return value != null && !value.isBlank();
     }
 
-    private VerifiedGoogleProfile verifyGoogleProfile(String idTokenString) {
+    protected VerifiedGoogleProfile verifyGoogleProfile(String idTokenString) {
         List<String> validAudiences = new ArrayList<>();
         if (googleClientId != null && !googleClientId.isBlank()) {
             for (String id : googleClientId.split(",")) {
@@ -286,26 +286,17 @@ public class AuthController {
     }
 
     private ResponseEntity<?> processGoogleUser(String email, String name, HttpServletRequest httpRequest) {
-        boolean isNewUser = false;
         User user = findUserByEmail(email).orElse(null);
         if (user == null) {
-            isNewUser = true;
-            // Auto-provision a tenant account on first Google sign-in so users don't hit "Authentication failed".
-            user = new User();
-            user.setEmail(email.trim());
-            user.setName((name != null && !name.isBlank()) ? name.trim() : email.substring(0, email.indexOf('@')));
-            user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
-            user.setRole(UserRole.TENANT);
-            user.setStatus("ACTIVE");
-            user.setEmailVerified(true);
-            user.setCreatedAt(LocalDateTime.now());
-            user.setLastLoginAt(LocalDateTime.now());
-            user = userRepository.saveAndFlush(user);
-            try {
-                notificationService.notifyUserRegistered(user);
-            } catch (Throwable notifEx) {
-                log.warn("Failed to send welcome notification for userId={}: {}", user.getId(), notifEx.getMessage());
-            }
+            // Do NOT auto-assign TENANT for new Google users; require explicit role selection (TENANT, OWNER, or FURNITURE_SELLER).
+            Map<String, Object> rolePrompt = new HashMap<>();
+            rolePrompt.put("success", false);
+            rolePrompt.put("requiresRoleSelection", true);
+            rolePrompt.put("email", email.trim());
+            rolePrompt.put("name", (name != null && !name.isBlank()) ? name.trim() : email.substring(0, email.indexOf('@')));
+            rolePrompt.put("message", "Please choose your exact Roomify role (Tenant, Property Owner, or Furniture Seller) to complete sign-up.");
+            log.info("Google sign-in requires role selection for new email={}", email.trim());
+            return ResponseEntity.ok(rolePrompt);
         }
         if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
@@ -329,15 +320,13 @@ public class AuthController {
         user.setLastLoginAt(LocalDateTime.now());
         user = userRepository.saveAndFlush(user);
 
-        // If existing user signed in, send login notification
-        if (!isNewUser) {
-            try {
-                String clientIp = extractClientIp(httpRequest);
-                String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "Google Sign-In";
-                notificationService.notifyUserLogin(user, clientIp, userAgent);
-            } catch (Throwable notifEx) {
-                log.warn("Failed to dispatch Google login notification for userId={}: {}", user.getId(), notifEx.getMessage());
-            }
+        // Existing user signed in: send login notification
+        try {
+            String clientIp = extractClientIp(httpRequest);
+            String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "Google Sign-In";
+            notificationService.notifyUserLogin(user, clientIp, userAgent);
+        } catch (Throwable notifEx) {
+            log.warn("Failed to dispatch Google login notification for userId={}: {}", user.getId(), notifEx.getMessage());
         }
 
         String jwt = jwtUtil.generateToken(user.getEmail(), effectiveRole.name());
@@ -362,6 +351,7 @@ public class AuthController {
 
         Map<String, Object> resp = new HashMap<>();
         resp.put("success", true);
+        resp.put("requiresRoleSelection", false);
         resp.put("message", "Google login successful");
         resp.put("token", jwt);
         resp.put("user", userData);

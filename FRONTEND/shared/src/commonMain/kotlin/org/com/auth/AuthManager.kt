@@ -93,7 +93,15 @@ class AuthManager {
             println("AuthManager: Google login started")
             val request = GoogleLoginRequest(idToken = idToken)
             val response = RoomifyApi.googleLogin(request)
-            handleResponse(response)
+            if (!response.success && response.requiresRoleSelection) {
+                _authState.value = AuthState.RequiresGoogleRoleSelection(
+                    idToken = idToken,
+                    email = response.email.orEmpty(),
+                    name = response.name.orEmpty()
+                )
+            } else {
+                handleResponse(response)
+            }
 
         } catch (e: Exception) {
             println("AuthManager: Google login error: ${e.message}")
@@ -190,7 +198,13 @@ class AuthManager {
      * Clear any error state and return to LoggedOut.
      */
     fun clearError() {
-        if (_authState.value is AuthState.Error) {
+        if (_authState.value is AuthState.Error || _authState.value is AuthState.RequiresGoogleRoleSelection) {
+            _authState.value = AuthState.LoggedOut
+        }
+    }
+
+    fun dismissGoogleRoleSelection() {
+        if (_authState.value is AuthState.RequiresGoogleRoleSelection) {
             _authState.value = AuthState.LoggedOut
         }
     }

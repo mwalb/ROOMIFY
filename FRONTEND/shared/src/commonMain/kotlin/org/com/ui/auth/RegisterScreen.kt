@@ -672,8 +672,13 @@ fun RegisterScreen(
                         color = RegisterColors.TextDark
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    val googleRoleLabel = when (selectedRole) {
+                        "owner" -> "Owner"
+                        "furniture_seller" -> "Seller"
+                        else -> "Tenant"
+                    }
                     Text(
-                        text = "Continue with Google",
+                        text = "Continue with Google as $googleRoleLabel",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = RegisterColors.TextDark

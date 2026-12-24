@@ -1,6 +1,9 @@
 package org.com
 
+import kotlinx.serialization.json.Json
+import org.com.model.AuthResponse
 import org.com.model.Furniture
+import org.com.model.GoogleRegisterRequest
 import org.com.model.MarketMapMarker
 import org.com.model.ProductVariant
 import org.com.model.PromoCampaign
@@ -320,5 +323,49 @@ class RoomifyMarketTest {
         )
         assertNotNull(marketFallback)
         assertEquals("CHRISTMAS", marketFallback.themeKey)
+    }
+
+    @Test
+    fun testGoogleAuthRoleSelectionDeserializationAndRequest() {
+        val json = Json { ignoreUnknownKeys = true; isLenient = true }
+        val payload = """
+            {
+              "success": false,
+              "requiresRoleSelection": true,
+              "email": "user@gmail.com",
+              "name": "Neema User",
+              "message": "Please select your exact account role"
+            }
+        """.trimIndent()
+
+        val response = json.decodeFromString<AuthResponse>(payload)
+        assertFalse(response.success)
+        assertTrue(response.requiresRoleSelection)
+        assertEquals("user@gmail.com", response.email)
+        assertEquals("Neema User", response.name)
+
+        val ownerGoogleReq = GoogleRegisterRequest(
+            idToken = "token-123",
+            role = "owner",
+            phone = "0712345678",
+            businessName = "Neema Homes",
+            nidaNumber = "19900101-12345-00001-10",
+            localAuthorityName = "Mwenyekiti Ali",
+            localAuthorityPhone = "0713000111",
+            localAuthorityArea = "Sinza",
+            localAuthorityVillage = "Sinza Mori"
+        )
+        assertEquals("owner", ownerGoogleReq.role)
+        assertEquals("Neema Homes", ownerGoogleReq.businessName)
+
+        val sellerGoogleReq = GoogleRegisterRequest(
+            idToken = "token-456",
+            role = "furniture_seller",
+            phone = "0715000222",
+            businessName = "Dar Woodworks",
+            locationArea = "Kariakoo"
+        )
+        assertEquals("furniture_seller", sellerGoogleReq.role)
+        assertEquals("Kariakoo", sellerGoogleReq.locationArea)
     }
 }

@@ -102,6 +102,20 @@ fun AuthScreen(
                     }
                 },
 
+                onGoogleRegister = { request ->
+
+                    scope.launch {
+
+                        authManager.googleRegister(
+                            request = request
+                        )
+                    }
+                },
+
+                onDismissGoogleRoleSelection = {
+                    authManager.dismissGoogleRoleSelection()
+                },
+
                 onRegisterClick = {
 
                     authManager.clearError()

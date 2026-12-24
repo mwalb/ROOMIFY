@@ -16,7 +16,16 @@ data class AuthResponse(
     val user: User? = null,
 
     @SerialName("token")
-    val token: String? = null
+    val token: String? = null,
+
+    @SerialName("requiresRoleSelection")
+    val requiresRoleSelection: Boolean = false,
+
+    @SerialName("email")
+    val email: String? = null,
+
+    @SerialName("name")
+    val name: String? = null
 ) {
 
     fun isAuthenticated(): Boolean {

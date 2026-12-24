@@ -29,6 +29,13 @@ sealed class AuthState {
     data class Error(
         val message: String  // User-friendly error message
     ) : AuthState()
+
+    /** New Google user must choose an exact Roomify role before account creation */
+    data class RequiresGoogleRoleSelection(
+        val idToken: String,
+        val email: String,
+        val name: String
+    ) : AuthState()
 }
 
 /**

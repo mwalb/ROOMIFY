@@ -29,6 +29,9 @@ primary_region = 'fra'
   cpus = 1
   memory_mb = 1024
 
-[[mounts]]
-  source = "roomify_uploads"
-  destination = "/app/uploads"
+# To enable a persistent local volume instead of S3/R2 object storage:
+# 1. Run: fly volumes create roomify_uploads --region fra --size 3 --app roomify-api3
+# 2. Uncomment the [[mounts]] block below:
+# [[mounts]]
+#   source = "roomify_uploads"
+#   destination = "/app/uploads"

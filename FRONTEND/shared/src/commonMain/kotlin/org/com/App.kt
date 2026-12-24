@@ -257,7 +257,7 @@ fun App() {
     // ============================================================
 
     LaunchedEffect(authState) {
-        when (authState) {
+        when (val state = authState) {
             is AuthState.Authenticated -> {
                 println("Roomify: Auth state changed to Authenticated -> force loading rooms for current user")
                 viewModel.loadRooms(force = true)
@@ -271,6 +271,9 @@ fun App() {
             }
             is AuthState.Error -> {
                 println("Roomify: Auth state is Error -> keeping current room state")
+            }
+            is AuthState.RequiresGoogleRoleSelection -> {
+                println("Roomify: Auth state requires exact role selection for ${state.email}")
             }
         }
     }
@@ -386,6 +389,9 @@ fun App() {
             }
             is AuthState.LoggedOut -> {
                 println("App: 👤 User is logged out")
+            }
+            is AuthState.RequiresGoogleRoleSelection -> {
+                println("App: 🎭 Google role selection required for ${state.email}")
             }
         }
     }
@@ -1618,6 +1624,12 @@ fun App() {
                                     println("App: 🔐 Google login called")
                                     scope.launch { authManager.googleLogin(idToken) }
                                 },
+                                onGoogleRegister = { request ->
+                                    scope.launch { authManager.googleRegister(request) }
+                                },
+                                onDismissGoogleRoleSelection = {
+                                    authManager.dismissGoogleRoleSelection()
+                                },
                                 onRegisterClick = {
                                     println("App: 📝 Navigate to Register")
                                     currentRoute = "register"
@@ -1665,6 +1677,12 @@ fun App() {
                                 onGoogleLogin = { idToken ->
                                     println("App: 🔐 Google login called")
                                     scope.launch { authManager.googleLogin(idToken) }
+                                },
+                                onGoogleRegister = { request ->
+                                    scope.launch { authManager.googleRegister(request) }
+                                },
+                                onDismissGoogleRoleSelection = {
+                                    authManager.dismissGoogleRoleSelection()
                                 },
                                     onRegisterClick = {
                                         println("App: 📝 Navigate to Register")

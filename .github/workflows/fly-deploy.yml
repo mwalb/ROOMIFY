@@ -8,10 +8,28 @@ jobs:
     name: Deploy app
     runs-on: ubuntu-latest
     concurrency: deploy-group
-    if: ${{ secrets.FLY_API_TOKEN != '' }}
     steps:
+      - name: Check FLY_API_TOKEN configuration
+        id: check_token
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -n "$FLY_API_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping workflow deploy: FLY_API_TOKEN secret is not set (Fly GitHub App handles deploy)."
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.check_token.outputs.configured == 'true'
+
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - run: flyctl deploy --remote-only --app roomify-api3
+        if: steps.check_token.outputs.configured == 'true'
+
+      - name: Deploy backend to Fly.io
+        if: steps.check_token.outputs.configured == 'true'
+        working-directory: BACKEND
+        run: flyctl deploy --remote-only --app roomify-api3
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
