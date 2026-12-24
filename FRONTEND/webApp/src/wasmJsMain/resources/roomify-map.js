@@ -2982,38 +2982,31 @@
         };
     }
 
+    function isEntryVisibleByFilter(entry) {
+        var filter = normalizePropertyStatus(window.roomifyCurrentStatusFilter || "ALL");
+        if (entry.building) {
+            if (filter === "ALL" || filter === "") return true;
+            return entry.building.rooms.some(function(r) {
+                return normalizePropertyStatus(r.status) === filter;
+            });
+        } else if (entry.room) {
+            var status = normalizePropertyStatus(entry.room.status);
+            if (filter === "ALL" || filter === "") return true;
+            if (filter === "AVAILABLE") return status === "AVAILABLE";
+            if (filter === "PENDING") return status === "PENDING";
+            if (filter === "RENTED") return status === "RENTED";
+            return status === filter;
+        }
+        return true;
+    }
+
     function applyMarkerVisibility() {
         if (!Array.isArray(window.roomifyMarkers)) return;
-
-        var filter = normalizePropertyStatus(window.roomifyCurrentStatusFilter || "ALL");
 
         window.roomifyMarkers.forEach(function(entry) {
             if (!entry || !entry.marker) return;
 
-            var visible = true;
-            if (entry.building) {
-                if (filter === "ALL" || filter === "") {
-                    visible = true;
-                } else {
-                    visible = entry.building.rooms.some(function(r) {
-                        return normalizePropertyStatus(r.status) === filter;
-                    });
-                }
-            } else if (entry.room) {
-                var status = normalizePropertyStatus(entry.room.status);
-                if (filter === "ALL" || filter === "") {
-                    visible = true;
-                } else if (filter === "AVAILABLE") {
-                    visible = (status === "AVAILABLE");
-                } else if (filter === "PENDING") {
-                    visible = (status === "PENDING");
-                } else if (filter === "RENTED") {
-                    visible = (status === "RENTED");
-                } else {
-                    visible = (status === filter);
-                }
-            }
-
+            var visible = isEntryVisibleByFilter(entry);
             entry.marker.setVisible(visible);
 
             if (!visible && window.roomifySelectedRoomId && entry.room && String(entry.room.id) === String(window.roomifySelectedRoomId)) {
@@ -4680,6 +4673,7 @@
         });
 
         applyMarkerVisibility();
+        refreshMarkerIcons();
     }
 
     function createBuildingMarker(building) {
@@ -4710,7 +4704,6 @@
                 building.rooms.some(r => window.roomifySavedRoomIds.has(Number(r.id)))
             ),
             optimized: false,
-            animation: google.maps.Animation.DROP,
             zIndex: selected ? 999 : 250
         });
 
@@ -5486,8 +5479,8 @@
             primary = ROOMIFY_SAVED_PINK;
             secondary = "#FB7185";
         }
-        if (selected || hovered) {
-            primary = "#EA580C";
+        if (selected) {
+            primary = ROOMIFY_SELECTED_ORANGE;
             secondary = "#F59E0B";
         }
 
@@ -5513,23 +5506,18 @@
         isViewed,
         isSaved
     ) {
-        var primary = "#142170";
-        var secondary = "#2563EB";
-        var pulse = "#38BDF8";
-        if (availableRooms <= 0) {
-            primary = "#475569";
-            secondary = "#64748B";
-            pulse = "#94A3B8";
-        }
+        var primary = availableRooms > 0 ? "#16A34A" : "#64748B";
+        var secondary = availableRooms > 0 ? "#22C55E" : "#94A3B8";
+        var pulse = primary;
         if (isSaved) {
             primary = ROOMIFY_SAVED_PINK;
             secondary = "#FB7185";
             pulse = ROOMIFY_SAVED_PINK;
         }
-        if (selected || hovered) {
-            primary = "#EA580C";
+        if (selected) {
+            primary = ROOMIFY_SELECTED_ORANGE;
             secondary = "#F59E0B";
-            pulse = "#F59E0B";
+            pulse = ROOMIFY_SELECTED_ORANGE;
         }
 
         return buildCompactAnimatedTeardropPin({
@@ -6211,54 +6199,51 @@
     function refreshMarkerIcons() {
         if (!Array.isArray(window.roomifyMarkers) || !window.roomifyMap) return;
 
-        var zoom = window.roomifyMap.getZoom();
-
-        // Zoom-Tiered Scaling (Task 2A):
-        // - Low / city zoom (zoom <= 12): render count clusters only (hide raw price pins)
-        // - Medium / district zoom (zoom 13-14): render clusters and building/complex summary markers
-        // - High / street zoom (zoom >= 15): render individual room/unit price markers with offset/spiderfy for exact coordinates
+        // Keep markers static and always visible across all zoom levels (no zoom-hiding or cluster-collapsing)
+        if (window.roomifyMarkerClusterer) {
+            window.roomifyMarkerClusterer.clearMarkers();
+            window.roomifyMarkerClusterer = null;
+            window.roomifyMarkers.forEach(function(m) {
+                if (m && m.marker) m.marker.setMap(window.roomifyMap);
+            });
+        }
 
         window.roomifyMarkers.forEach(function (entry, index) {
             if (!entry || !entry.marker) return;
 
             var isBuilding = !!entry.building;
+            var filterVisible = typeof isEntryVisibleByFilter === "function" ? isEntryVisibleByFilter(entry) : true;
+            entry.marker.setVisible(filterVisible);
 
-            if (zoom <= 12) {
-                entry.marker.setVisible(false);
-            } else if (zoom >= 13 && zoom <= 14) {
-                entry.marker.setVisible(isBuilding);
-            } else {
-                entry.marker.setVisible(true);
+            // Spiderfy / coordinate offset handling for exact duplicate coordinates across all zoom levels
+            if (!isBuilding && index > 0 && !entry._offsetApplied) {
+                var basePos = entry.room ? {
+                    lat: Number(entry.room.latitude !== undefined ? entry.room.latitude : entry.room.lat || 0),
+                    lng: Number(entry.room.longitude !== undefined ? entry.room.longitude : entry.room.lng || 0)
+                } : null;
 
-                // Spiderfy / coordinate offset handling for exact duplicate coordinates at high zoom
-                if (!isBuilding && index > 0) {
-                    var basePos = entry.room ? {
-                        lat: Number(entry.room.latitude !== undefined ? entry.room.latitude : entry.room.lat || 0),
-                        lng: Number(entry.room.longitude !== undefined ? entry.room.longitude : entry.room.lng || 0)
-                    } : null;
-
-                    if (basePos) {
-                        var duplicateCount = 0;
-                        for (var i = 0; i < index; i++) {
-                            var prev = window.roomifyMarkers[i];
-                            if (prev && !prev.building && prev.room) {
-                                var pLat = Number(prev.room.latitude !== undefined ? prev.room.latitude : prev.room.lat || 0);
-                                var pLng = Number(prev.room.longitude !== undefined ? prev.room.longitude : prev.room.lng || 0);
-                                if (Math.abs(pLat - basePos.lat) < 0.00001 && Math.abs(pLng - basePos.lng) < 0.00001) {
-                                    duplicateCount++;
-                                }
+                if (basePos) {
+                    var duplicateCount = 0;
+                    for (var i = 0; i < index; i++) {
+                        var prev = window.roomifyMarkers[i];
+                        if (prev && !prev.building && prev.room) {
+                            var pLat = Number(prev.room.latitude !== undefined ? prev.room.latitude : prev.room.lat || 0);
+                            var pLng = Number(prev.room.longitude !== undefined ? prev.room.longitude : prev.room.lng || 0);
+                            if (Math.abs(pLat - basePos.lat) < 0.00001 && Math.abs(pLng - basePos.lng) < 0.00001) {
+                                duplicateCount++;
                             }
                         }
+                    }
 
-                        if (duplicateCount > 0) {
-                            var angle = (duplicateCount * 2 * Math.PI) / 6;
-                            var radius = 0.00008 * duplicateCount;
-                            var offsetLat = basePos.lat + (radius * Math.cos(angle));
-                            var offsetLng = basePos.lng + (radius * Math.sin(angle));
-                            entry.marker.setPosition(new google.maps.LatLng(offsetLat, offsetLng));
-                        }
+                    if (duplicateCount > 0) {
+                        var angle = (duplicateCount * 2 * Math.PI) / 6;
+                        var radius = 0.00008 * duplicateCount;
+                        var offsetLat = basePos.lat + (radius * Math.cos(angle));
+                        var offsetLng = basePos.lng + (radius * Math.sin(angle));
+                        entry.marker.setPosition(new google.maps.LatLng(offsetLat, offsetLng));
                     }
                 }
+                entry._offsetApplied = true;
             }
 
             var selected = isBuilding
@@ -6272,48 +6257,39 @@
                 ? (entry.building.rooms.some(r => window.roomifySavedRoomIds.has(Number(r.id))))
                 : window.roomifySavedRoomIds.has(Number(entry.room.id));
 
-            var icon;
-            if (isBuilding) {
-                icon = createBuildingPriceIcon(
-                    entry.building.minPrice,
-                    entry.building.totalRooms,
-                    entry.building.availableRooms,
-                    selected,
-                    hovered,
-                    isViewed,
-                    isSaved
-                );
-            } else {
-                icon = createPriceIcon(
-                    entry.room.price,
-                    entry.room.status,
-                    selected,
-                    !!entry.room.propertyId,
-                    isViewed,
-                    isSaved,
-                    hovered
-                );
+            var iconKey = isBuilding
+                ? ("B|" + entry.building.availableRooms + "|" + entry.building.totalRooms + "|" + selected + "|" + hovered + "|" + isSaved)
+                : ("S|" + String(entry.room.status || "AVAILABLE") + "|" + (!!entry.room.propertyId) + "|" + selected + "|" + hovered + "|" + isSaved);
+
+            if (entry._lastIconKey !== iconKey) {
+                var icon;
+                if (isBuilding) {
+                    icon = createBuildingPriceIcon(
+                        entry.building.minPrice,
+                        entry.building.totalRooms,
+                        entry.building.availableRooms,
+                        selected,
+                        hovered,
+                        isViewed,
+                        isSaved
+                    );
+                } else {
+                    icon = createPriceIcon(
+                        entry.room.price,
+                        entry.room.status,
+                        selected,
+                        !!entry.room.propertyId,
+                        isViewed,
+                        isSaved,
+                        hovered
+                    );
+                }
+                entry.marker.setIcon(icon);
+                entry._lastIconKey = iconKey;
             }
 
-            entry.marker.setIcon(icon);
             entry.marker.setZIndex(selected ? 999 : (hovered ? 850 : (isBuilding ? 250 : 120)));
         });
-
-        // MarkerClusterer handling: active when zoom <= 14
-        var clustererLib = window.markerClusterer || window.MarkerClusterer;
-        if (zoom <= 14) {
-            if (!window.roomifyMarkerClusterer && clustererLib) {
-                initMarkerClusterer();
-            }
-        } else {
-            if (window.roomifyMarkerClusterer) {
-                window.roomifyMarkerClusterer.clearMarkers();
-                window.roomifyMarkerClusterer = null;
-                window.roomifyMarkers.forEach(function(m) {
-                    if (m && m.marker) m.marker.setMap(window.roomifyMap);
-                });
-            }
-        }
     }
 
     function initMarkerClusterer() {
@@ -6466,8 +6442,6 @@
 
                     optimized:
                         false,
-
-                    animation: google.maps.Animation.DROP,
 
                     zIndex: selected ? 999 : 120
                 }
@@ -7337,6 +7311,17 @@
     function fetchViewportMarkers() {
         if (!window.roomifyMap || !window.google || !window.google.maps) return;
 
+        // When Roomify client markers are loaded, keep them static and avoid redundant clustered DTO markers
+        if (Array.isArray(window.roomifyAllRooms) && window.roomifyAllRooms.length > 0) {
+            if (window.roomifyMarkerRegistry && window.roomifyMarkerRegistry.size > 0) {
+                window.roomifyMarkerRegistry.forEach(function(entry) {
+                    if (entry && entry.marker) entry.marker.setMap(null);
+                });
+                window.roomifyMarkerRegistry.clear();
+            }
+            return;
+        }
+
         var bounds = window.roomifyMap.getBounds();
         if (!bounds) return;
 
@@ -7346,7 +7331,7 @@
         var maxLat = ne.lat();
         var minLng = sw.lng();
         var maxLng = ne.lng();
-        var zoom = window.roomifyMap.getZoom();
+        var zoom = Math.max(Number(window.roomifyMap.getZoom() || 15), 15);
 
         var rMinLat = (Math.round(minLat * 10000) / 10000).toFixed(4);
         var rMaxLat = (Math.round(maxLat * 10000) / 10000).toFixed(4);
@@ -7540,9 +7525,9 @@
                 isBulk: true,
                 selected: false,
                 hovered: !!hovered,
-                primaryColor: hovered ? "#EA580C" : "#142170",
-                secondaryColor: hovered ? "#F59E0B" : "#2563EB",
-                pulseColor: hovered ? "#F59E0B" : "#38BDF8",
+                primaryColor: "#16A34A",
+                secondaryColor: "#22C55E",
+                pulseColor: "#16A34A",
                 alpha: 1.0,
                 animatePulse: true,
                 countBadge: String(total > 99 ? "99+" : total)
@@ -7552,9 +7537,9 @@
                 isBulk: false,
                 selected: false,
                 hovered: !!hovered,
-                primaryColor: hovered ? "#EA580C" : "#16A34A",
-                secondaryColor: hovered ? "#F59E0B" : "#22C55E",
-                pulseColor: hovered ? "#F59E0B" : "#16A34A",
+                primaryColor: "#16A34A",
+                secondaryColor: "#22C55E",
+                pulseColor: "#16A34A",
                 alpha: 1.0,
                 animatePulse: true,
                 countBadge: ""

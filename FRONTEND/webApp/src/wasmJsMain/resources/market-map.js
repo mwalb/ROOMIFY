@@ -79,9 +79,33 @@
         style.id = "roomify-market-map-styles";
         style.textContent =
             "@keyframes marketLoadingSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }" +
-            "#market-map-container { background: #e5e3df; overflow: hidden; }" +
+            "@keyframes marketPopupPopIn { 0% { opacity: 0; transform: translateY(8px) scale(0.96); } 100% { opacity: 1; transform: translateY(0) scale(1); } }" +
+            "#market-map-container { background: #E8EEF7; overflow: hidden; }" +
             "#market-map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }" +
-            "#market-map-overlay { position: absolute; inset: 0; z-index: 25; pointer-events: none; font-family: 'Inter', Arial, sans-serif; }";
+            "#market-map-overlay { position: absolute; inset: 0; z-index: 25; pointer-events: none; font-family: system-ui, -apple-system, 'Inter', Arial, sans-serif; }" +
+            ".market-popup-wrapper { cursor: default; pointer-events: auto; padding-bottom: 18px; }" +
+            ".market-popup-wrapper * { pointer-events: auto; box-sizing: border-box; }" +
+            ".market-popup { font-family: system-ui, -apple-system, sans-serif; padding: 14px; width: 320px; max-width: calc(100vw - 32px); background: #FFFFFF; border-radius: 18px; box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22); border: 1px solid #D5E0F0; color: #0F172A; animation: marketPopupPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1); }" +
+            ".market-popup-header { display: flex; align-items: center; margin-bottom: 8px; gap: 10px; }" +
+            ".market-popup-icon { width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, #142170, #283593); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; box-shadow: 0 4px 10px rgba(20, 33, 112, 0.22); }" +
+            ".market-popup-type { font-size: 10.5px; font-weight: 800; color: #142170; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }" +
+            ".market-popup-title { font-size: 15.5px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }" +
+            ".market-popup-close { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #F1F5F9; cursor: pointer; color: #334155; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }" +
+            ".market-popup-close:hover { background: #E2E8F0; }" +
+            ".market-popup-image-box { width: 100%; height: 145px; margin: 8px 0 10px 0; border-radius: 12px; overflow: hidden; background: #F1F5F9; border: 1px solid #E2E8F0; position: relative; }" +
+            ".market-popup-image { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1); }" +
+            ".market-popup:hover .market-popup-image { transform: scale(1.03); }" +
+            ".market-popup-location { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #64748B; margin-bottom: 8px; }" +
+            ".market-popup-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }" +
+            ".market-popup-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; }" +
+            ".market-popup-badge.is-verified { background: #DCFCE7; color: #15803D; border: 1px solid #BBF7D0; }" +
+            ".market-popup-badge.is-boosted { background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; }" +
+            ".market-popup-badge.is-kind { background: #EEF2FF; color: #142170; border: 1px solid #C7D2FE; }" +
+            ".market-popup-price-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; margin-bottom: 10px; }" +
+            ".market-popup-price-label { font-size: 9.5px; font-weight: 800; color: #64748B; letter-spacing: 0.6px; text-transform: uppercase; }" +
+            ".market-popup-price { font-size: 16.5px; font-weight: 900; color: #142170; }" +
+            ".market-popup-button { display: block; width: 100%; height: 42px; padding: 0 12px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #142170, #283593); color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 14px rgba(20, 33, 112, 0.24); transition: transform 0.16s ease, box-shadow 0.16s ease; }" +
+            ".market-popup-button:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(20, 33, 112, 0.34); }";
         document.head.appendChild(style);
     }
 
@@ -152,6 +176,24 @@
         }
     }
 
+    var marketHoverHideTimer = null;
+
+    function cancelMarketHoverHide() {
+        if (marketHoverHideTimer) {
+            clearTimeout(marketHoverHideTimer);
+            marketHoverHideTimer = null;
+        }
+    }
+
+    function scheduleMarketHoverHide() {
+        cancelMarketHoverHide();
+        marketHoverHideTimer = setTimeout(function () {
+            if (window.marketInfoOverlay && window.marketInfoOverlay.hoverMode && !window.marketSelectedMarkerId) {
+                window.marketInfoOverlay.hide();
+            }
+        }, 240);
+    }
+
     /*
      * Custom Market Info OverlayView
      */
@@ -162,8 +204,24 @@
         this.container.style.zIndex = "1000";
         this.container.style.display = "none";
         this.container.style.transform = "translate(-50%, -100%)";
-        this.container.style.marginTop = "-15px";
+        this.container.style.marginTop = "-12px";
         this.position = null;
+        this.hoverMode = false;
+
+        var self = this;
+        this.container.onmouseenter = function () {
+            cancelMarketHoverHide();
+        };
+        this.container.onmouseleave = function () {
+            if (self.hoverMode && !window.marketSelectedMarkerId) {
+                scheduleMarketHoverHide();
+            }
+        };
+        ["click", "mousedown", "mouseup", "dblclick", "wheel", "touchstart", "touchmove"].forEach(function (evtName) {
+            self.container.addEventListener(evtName, function (e) {
+                e.stopPropagation();
+            }, { passive: true });
+        });
     }
 
     function setupOverlayPrototype() {
@@ -211,12 +269,15 @@
             }
         };
 
-        MarketInfoOverlay.prototype.show = function () {
+        MarketInfoOverlay.prototype.show = function (hoverMode) {
+            this.hoverMode = !!hoverMode;
             this.container.style.display = "block";
             this.draw();
         };
 
         MarketInfoOverlay.prototype.hide = function () {
+            cancelMarketHoverHide();
+            this.hoverMode = false;
             this.container.style.display = "none";
             window.marketSelectedMarkerId = null;
         };
@@ -342,8 +403,8 @@
 
         if (isLoading) {
             html +=
-                '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:rgba(217,119,6,0.18);overflow:hidden;">' +
-                '<div style="width:35%;height:100%;background:#D97706;animation:marketLoadingSlide 1.2s infinite ease-in-out;"></div>' +
+                '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:rgba(20,33,112,0.16);overflow:hidden;">' +
+                '<div style="width:35%;height:100%;background:linear-gradient(90deg,#142170,#F59E0B);animation:marketLoadingSlide 1.2s infinite ease-in-out;"></div>' +
                 "</div>";
         }
 
@@ -351,9 +412,19 @@
             html +=
                 '<div style="position:absolute;top:14px;left:50%;transform:translateX(-50%);pointer-events:auto;">' +
                 '<div style="display:flex;align-items:center;gap:8px;background:#142170;color:#FFFFFF;padding:8px 14px;border-radius:999px;box-shadow:0 6px 18px rgba(20,33,112,0.28);font-size:12.5px;font-weight:700;white-space:nowrap;">' +
-                '<span style="color:#F59E0B;">◎</span>' +
+                '<span style="color:#FBBF24;">◎</span>' +
                 "<span>Nearby • " + Math.round(Number(radiusKm) || 5) + " km • " + (Number(count) || 0) + " results</span>" +
                 '<button id="market-clear-nearby-btn" style="background:rgba(255,255,255,0.15);border:none;color:#FFFFFF;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;">✕</button>' +
+                "</div></div>";
+        }
+
+        if (!isEmpty && !isLoading) {
+            html +=
+                '<div style="position:absolute;bottom:14px;left:14px;pointer-events:none;">' +
+                '<div style="display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;border-radius:999px;padding:6px 12px;box-shadow:0 6px 18px rgba(15,23,42,0.12);font-size:11px;font-weight:700;color:#0F172A;">' +
+                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>Maduka & Bidhaa</span>' +
+                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#D97706;display:inline-block;"></span>Sponsored</span>' +
+                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#16A34A;display:inline-block;"></span>Verified</span>' +
                 "</div></div>";
         }
 
@@ -363,10 +434,10 @@
             var btnText = clearLabel || "Clear Filter";
             html +=
                 '<div style="position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:min(380px, calc(100% - 32px));pointer-events:auto;">' +
-                '<div style="background:rgba(255,255,255,0.96);backdrop-filter:blur(8px);border:1px solid #E2E8F0;border-radius:16px;padding:16px 18px;box-shadow:0 12px 28px rgba(15,23,42,0.16);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;">' +
-                '<div style="font-size:14.5px;font-weight:800;color:#142170;">' + escapeHtml(titleText) + "</div>" +
+                '<div style="background:rgba(255,255,255,0.96);backdrop-filter:blur(8px);border:1px solid #D5E0F0;border-radius:18px;padding:18px;box-shadow:0 14px 30px rgba(15,23,42,0.18);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;">' +
+                '<div style="font-size:15px;font-weight:800;color:#142170;">' + escapeHtml(titleText) + "</div>" +
                 '<div style="font-size:12px;color:#64748B;line-height:1.4;">' + escapeHtml(subText) + "</div>" +
-                '<button id="market-clear-filters-btn" style="margin-top:4px;width:100%;background:#1E298B;color:#FFFFFF;border:none;border-radius:10px;padding:9px 14px;font-size:12.5px;font-weight:700;cursor:pointer;">' +
+                '<button id="market-clear-filters-btn" style="margin-top:4px;width:100%;background:linear-gradient(135deg,#142170,#283593);color:#FFFFFF;border:none;border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:800;cursor:pointer;">' +
                 escapeHtml(btnText) +
                 "</button>" +
                 "</div></div>";
@@ -404,19 +475,27 @@
     };
 
     function createMarketPriceIcon(markerData, selected, hovered) {
-        var primary = selected ? "#B45309" : (hovered ? "#EA580C" : (markerData.boosted ? "#D97706" : "#F59E0B"));
+        var isItem = markerData.type === "ITEM";
+        var isFundi = markerData.type === "FUNDI";
+        var primary = selected ? "#B45309" : (markerData.boosted ? "#D97706" : "#F59E0B");
         var secondary = selected ? "#D97706" : (markerData.boosted ? "#F59E0B" : "#FBBF24");
+
         var scale = selected ? 1.28 : (hovered ? 1.18 : 1.0);
         var width = Math.round(40 * scale);
         var height = Math.round(48 * scale);
-        var uid = "mkt_" + String(markerData.type || "I") + "_" + (selected ? "1" : "0") + (hovered ? "1" : "0") + (markerData.boosted ? "1" : "0");
+        var uid = "mkt_" + String(markerData.type || "I") + "_" + (selected ? "1" : "0") + (hovered ? "1" : "0") + (markerData.boosted ? "1" : "0") + (markerData.verified ? "1" : "0");
 
-        var iconSvg =
-            markerData.type === "ITEM"
-                ? '<g transform="translate(16.5, 14.5)"><path d="M2 12V6a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v6H2zm2-4h7v1.5H4V8z" fill="#FFFFFF"/></g>'
-                : markerData.type === "FUNDI"
-                ? '<g transform="translate(16, 14)"><path d="M12.7 11.3l-2.1-2.1 1.2-1.2 2.1 2.1c.4.4.4 1 0 1.4l-1.2 1.2c-.4.4-1 .4-1.4 0zM3.5 14.5l5.8-5.8 1.8 1.8-5.8 5.8c-.4.4-1 .4-1.4 0l-.4-.4c-.4-.4-.4-1 0-1.4z" fill="#FFFFFF"/></g>'
-                : '<g transform="translate(16, 14)"><path d="M14.5 15H1.5V7l1.8-4h9.4l1.8 4v8zM3.2 7v6.2h9.6V7H3.2zm1.5-2.4L3.8 6.8h8.4l-.9-2.2H4.7z" fill="#FFFFFF"/></g>';
+        var iconSvg = isItem
+            ? '<g transform="translate(16.5, 14.5)"><path d="M2 12V6a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v6H2zm2-4h7v1.5H4V8z" fill="#FFFFFF"/></g>'
+            : isFundi
+            ? '<g transform="translate(16, 14)"><path d="M12.7 11.3l-2.1-2.1 1.2-1.2 2.1 2.1c.4.4.4 1 0 1.4l-1.2 1.2c-.4.4-1 .4-1.4 0zM3.5 14.5l5.8-5.8 1.8 1.8-5.8 5.8c-.4.4-1 .4-1.4 0l-.4-.4c-.4-.4-.4-1 0-1.4z" fill="#FFFFFF"/></g>'
+            : '<g transform="translate(16, 14)"><path d="M14.5 15H1.5V7l1.8-4h9.4l1.8 4v8zM3.2 7v6.2h9.6V7H3.2zm1.5-2.4L3.8 6.8h8.4l-.9-2.2H4.7z" fill="#FFFFFF"/></g>';
+
+        var cornerDot = markerData.boosted
+            ? '<circle cx="35" cy="9" r="5.8" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.6"/>'
+            : (markerData.verified
+                ? '<circle cx="35" cy="9" r="5.2" fill="#16A34A" stroke="#FFFFFF" stroke-width="1.6"/>'
+                : '');
 
         var svg =
             '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 48 56">' +
@@ -442,6 +521,7 @@
                 '</rect>' +
             '</g>' +
             iconSvg +
+            cornerDot +
             "</svg>";
 
         return {
@@ -458,59 +538,52 @@
         var priceStr = markerData.price > 0 ? escapeHtml(formatFullPrice(markerData.price)) : "";
         var imgUrl = markerData.imageUrl ? resolveMediaUrl(markerData.imageUrl) : "";
 
-        var badges = "";
+        var kindLabel = markerData.type === "ITEM" ? "Bidhaa / Product" : (markerData.type === "FUNDI" ? "Fundi / Service" : "Duka / Shop");
+        var kindGlyph = markerData.type === "ITEM" ? "🛋️" : (markerData.type === "FUNDI" ? "🛠️" : "🏪");
+
+        var badges = '<span class="market-popup-badge is-kind">' + escapeHtml(kindLabel) + "</span>";
         if (markerData.verified) {
-            badges +=
-                '<span style="background:#DCFCE7;color:#15803D;padding:3px 8px;border-radius:6px;font-size:10px;font-weight:800;margin-right:4px;">✔ Verified</span>';
+            badges += '<span class="market-popup-badge is-verified">✔ Verified</span>';
         }
         if (markerData.boosted) {
-            badges +=
-                '<span style="background:#FEF3C7;color:#D97706;padding:3px 8px;border-radius:6px;font-size:10px;font-weight:800;">⭐ Imedhaminiwa</span>';
+            badges += '<span class="market-popup-badge is-boosted">★ Imedhaminiwa</span>';
         }
 
         var imageHtml = imgUrl
-            ? '<div style="height:140px;border-radius:12px;overflow:hidden;margin:10px 0;background:#F1F5F9;">' +
-              '<img src="' +
-              escapeHtml(imgUrl) +
-              '" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display=\'none\';" />' +
+            ? '<div class="market-popup-image-box">' +
+              '<img src="' + escapeHtml(imgUrl) + '" class="market-popup-image" onerror="this.parentElement.style.display=\'none\';" />' +
               "</div>"
             : "";
 
         var priceHtml = priceStr
-            ? '<div style="margin-bottom:10px;"><div style="font-size:10px;color:#64748B;font-weight:700;">BEI / PRICE</div><div style="font-size:17px;font-weight:900;color:#D97706;">' +
-              priceStr +
-              "</div></div>"
+            ? '<div class="market-popup-price-row">' +
+              '<div><div class="market-popup-price-label">BEI / PRICE</div><div class="market-popup-price">' + priceStr + "</div></div>" +
+              '<span class="market-popup-badge is-kind">' + escapeHtml(category) + "</span>" +
+              "</div>"
             : "";
 
         return (
-            '<div class="roomify-popup-container-wrapper" onclick="event.stopPropagation();">' +
-            '<div class="roomify-popup" style="border-top:4px solid #D97706;background:#FFFFFF;border-radius:16px;padding:16px;box-shadow:0 12px 28px rgba(0,0,0,0.18);min-width:240px;max-width:300px;">' +
-            '<div class="roomify-popup-header" style="display:flex;justify-content:space-between;align-items:flex-start;">' +
+            '<div class="market-popup-wrapper" onclick="event.stopPropagation();">' +
+            '<div class="market-popup">' +
+            '<div class="market-popup-header">' +
+            '<div class="market-popup-icon">' + kindGlyph + "</div>" +
             '<div style="flex:1;min-width:0;">' +
-            '<div style="font-size:10px;font-weight:800;color:#D97706;letter-spacing:0.5px;text-transform:uppercase;">' +
-            category +
+            '<div class="market-popup-type">' + category + "</div>" +
+            '<div class="market-popup-title" title="' + name + '">' + name + "</div>" +
             "</div>" +
-            '<div class="roomify-popup-title" style="font-size:15px;font-weight:800;color:#0F172A;margin-top:2px;">' +
-            name +
-            "</div>" +
-            "</div>" +
-            '<button class="roomify-popup-close" data-market-close-popup="true" style="background:none;border:none;font-size:16px;font-weight:bold;color:#94A3B8;cursor:pointer;">✕</button>' +
+            '<button class="market-popup-close" data-market-close-popup="true">✕</button>' +
             "</div>" +
             imageHtml +
-            '<div style="font-size:12px;color:#64748B;margin-top:8px;margin-bottom:6px;">📍 ' +
-            area +
-            "</div>" +
-            '<div style="margin-bottom:8px;">' +
-            badges +
-            "</div>" +
+            '<div class="market-popup-location">📍 <span>' + area + "</span></div>" +
+            '<div class="market-popup-badges">' + badges + "</div>" +
             priceHtml +
-            '<button class="roomify-popup-button" style="width:100%;background:#D97706;color:#FFFFFF;border:none;border-radius:10px;padding:10px;font-weight:800;font-size:13px;cursor:pointer;" onclick="window.marketOnMarkerClick(\'' +
+            '<button class="market-popup-button" onclick="window.marketOnMarkerClick(\'' +
             escapeHtml(markerData.id) +
             "', '" +
             escapeHtml(markerData.type) +
             "', '" +
             (markerData.shopId || "") +
-            "', event);'>" +
+            "', event);\">" +
             "Onyesha Maelezo / View Details" +
             "</button>" +
             "</div>" +
@@ -557,22 +630,39 @@
                     map: window.marketMap,
                     title: item.name || "Market Location",
                     icon: createMarketPriceIcon(item, false, false),
-                    optimized: false,
-                    animation: google.maps.Animation.DROP
+                    optimized: false
                 });
 
                 marker.addListener("mouseover", function () {
+                    cancelMarketHoverHide();
                     marker.setIcon(createMarketPriceIcon(item, window.marketSelectedMarkerId === item.id, true));
                     marker.setZIndex(850);
+                    if (!window.marketSelectedMarkerId) {
+                        if (!window.marketInfoOverlay && window.google && window.google.maps) {
+                            window.marketInfoOverlay = new MarketInfoOverlay();
+                            window.marketInfoOverlay.setMap(window.marketMap);
+                        }
+                        if (window.marketInfoOverlay) {
+                            window.marketInfoOverlay.setContent(buildMarketPopupContent(item));
+                            window.marketInfoOverlay.setPosition(marker.getPosition());
+                            window.marketInfoOverlay.show(true);
+                        }
+                    }
                 });
 
                 marker.addListener("mouseout", function () {
                     marker.setIcon(createMarketPriceIcon(item, window.marketSelectedMarkerId === item.id, false));
                     marker.setZIndex(120);
+                    if (!window.marketSelectedMarkerId) {
+                        scheduleMarketHoverHide();
+                    }
                 });
 
                 marker.addListener("click", function () {
+                    cancelMarketHoverHide();
                     window.marketSelectedMarkerId = item.id;
+                    marker.setIcon(createMarketPriceIcon(item, true, false));
+                    marker.setZIndex(950);
                     if (!window.marketInfoOverlay && window.google && window.google.maps) {
                         window.marketInfoOverlay = new MarketInfoOverlay();
                         window.marketInfoOverlay.setMap(window.marketMap);
@@ -580,7 +670,7 @@
                     if (window.marketInfoOverlay) {
                         window.marketInfoOverlay.setContent(buildMarketPopupContent(item));
                         window.marketInfoOverlay.setPosition(marker.getPosition());
-                        window.marketInfoOverlay.show();
+                        window.marketInfoOverlay.show(false);
                     }
                 });
 

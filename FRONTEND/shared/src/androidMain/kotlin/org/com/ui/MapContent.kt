@@ -421,7 +421,7 @@ private fun createBuildingPriceMarker(
         selected -> ROOMIFY_ORANGE.toInt()
         isSaved -> ROOMIFY_SAVED_PINK.toInt()
         availableCount <= 0 -> 0xFF64748B.toInt()
-        else -> ROOMIFY_BLUE.toInt()
+        else -> ROOMIFY_GREEN.toInt()
     }
     val badgeText = if (buildingRooms.size > 99) "99+" else buildingRooms.size.toString()
     return drawCompactTeardropPin(
@@ -791,128 +791,52 @@ actual fun MapContent(
                     )
                 }
             } else {
-                val zoom = cameraPositionState.position.zoom
-
-                if (zoom <= 12f) {
-                    // Zoom <= 12: Count clusters only
-                    val clusters = rooms.filter { it.latitude != 0.0 && it.longitude != 0.0 }
-                        .groupBy { room ->
-                            val latStep = 0.05
-                            val lngStep = 0.05
-                            val latKey = (room.latitude / latStep).roundToInt()
-                            val lngKey = (room.longitude / lngStep).roundToInt()
-                            latKey to lngKey
+                // Keep markers visible and static across all zoom levels (never hide behind zoom thresholds)
+                val buildingMap = rooms.filter { it.latitude != 0.0 && it.longitude != 0.0 }
+                    .groupBy { room ->
+                        if (room.propertyId != null && room.propertyId > 0L) {
+                            "prop_${room.propertyId}"
+                        } else {
+                            "room_${room.id}"
                         }
-
-                    clusters.forEach { (_, clusteredRooms) ->
-                        val avgLat = clusteredRooms.map { it.latitude }.average()
-                        val avgLng = clusteredRooms.map { it.longitude }.average()
-
-                        Marker(
-                            state = MarkerState(position = LatLng(avgLat, avgLng)),
-                            icon = createClusterMarker(clusteredRooms.size),
-                            onClick = {
-                                mapScope.launch {
-                                    cameraPositionState.animate(
-                                        CameraUpdateFactory.newLatLngZoom(LatLng(avgLat, avgLng), zoom + 2f),
-                                        500
-                                    )
-                                }
-                                true
-                            }
-                        )
                     }
-                } else if (zoom in 13f..14f) {
-                    // Zoom 13-14: Count clusters and building/complex summary markers only
-                    val buildingMap = rooms.filter { it.latitude != 0.0 && it.longitude != 0.0 }
-                        .groupBy { room ->
-                            if (room.propertyId != null && room.propertyId > 0L) {
-                                "prop_${room.propertyId}"
-                            } else {
-                                val roundedLat = (room.latitude * 100.0).roundToInt()
-                                val roundedLng = (room.longitude * 100.0).roundToInt()
-                                "coord_${roundedLat}_${roundedLng}"
-                            }
-                        }
 
-                    buildingMap.forEach { (key, groupRooms) ->
+                buildingMap.forEach { (key, groupRooms) ->
+                    if (groupRooms.size > 1 || (groupRooms.firstOrNull()?.propertyId != null && (groupRooms.firstOrNull()?.propertyId ?: 0L) > 0L)) {
                         val first = groupRooms.first()
                         val isSelected = groupRooms.any { it.id == selectedRoom?.id }
                         val isSaved = groupRooms.any { savedRoomIds.contains(it.id ?: -1L) }
                         val isViewed = groupRooms.any { viewedRoomIds.contains(it.id ?: -1L) }
+                        val primaryRoom = groupRooms.firstOrNull { it.status.equals("AVAILABLE", ignoreCase = true) } ?: first
 
-                        if (groupRooms.size > 1 || (first.propertyId != null && first.propertyId > 0L)) {
-                            val primaryRoom = groupRooms.firstOrNull { it.status.equals("AVAILABLE", ignoreCase = true) } ?: first
-                            Marker(
-                                state = remember(key) { MarkerState(position = LatLng(first.latitude, first.longitude)) }.apply {
-                                    position = LatLng(first.latitude, first.longitude)
-                                },
-                                icon = createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed),
-                                title = first.title ?: "Building",
-                                onClick = {
-                                    onRoomSelected(primaryRoom)
-                                    true
-                                }
-                            )
-                        } else {
-                            Marker(
-                                state = MarkerState(position = LatLng(first.latitude, first.longitude)),
-                                icon = createClusterMarker(1),
-                                onClick = {
-                                    onRoomSelected(first)
-                                    true
-                                }
-                            )
-                        }
-                    }
-                } else {
-                    // Zoom >= 15: Individual room price markers & building summary markers
-                    val buildingMap = rooms.filter { it.latitude != 0.0 && it.longitude != 0.0 }
-                        .groupBy { room ->
-                            if (room.propertyId != null && room.propertyId > 0L) {
-                                "prop_${room.propertyId}"
-                            } else {
-                                "room_${room.id}"
+                        Marker(
+                            state = remember(key) { MarkerState(position = LatLng(first.latitude, first.longitude)) }.apply {
+                                position = LatLng(first.latitude, first.longitude)
+                            },
+                            icon = createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed),
+                            title = first.title ?: "Building",
+                            onClick = {
+                                onRoomSelected(primaryRoom)
+                                true
                             }
-                        }
+                        )
+                    } else {
+                        val room = groupRooms.first()
+                        val isSelected = selectedRoom?.id == room.id
+                        val isSaved = savedRoomIds.contains(room.id ?: -1L)
+                        val isViewed = viewedRoomIds.contains(room.id ?: -1L)
 
-                    buildingMap.forEach { (key, groupRooms) ->
-                        if (groupRooms.size > 1) {
-                            val first = groupRooms.first()
-                            val isSelected = groupRooms.any { it.id == selectedRoom?.id }
-                            val isSaved = groupRooms.any { savedRoomIds.contains(it.id ?: -1L) }
-                            val isViewed = groupRooms.any { viewedRoomIds.contains(it.id ?: -1L) }
-                            val primaryRoom = groupRooms.firstOrNull { it.status.equals("AVAILABLE", ignoreCase = true) } ?: first
-
-                            Marker(
-                                state = remember(key) { MarkerState(position = LatLng(first.latitude, first.longitude)) }.apply {
-                                    position = LatLng(first.latitude, first.longitude)
-                                },
-                                icon = createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed),
-                                title = first.title ?: "Building",
-                                onClick = {
-                                    onRoomSelected(primaryRoom)
-                                    true
-                                }
-                            )
-                        } else {
-                            val room = groupRooms.first()
-                            val isSelected = selectedRoom?.id == room.id
-                            val isSaved = savedRoomIds.contains(room.id ?: -1L)
-                            val isViewed = viewedRoomIds.contains(room.id ?: -1L)
-
-                            Marker(
-                                state = remember(room.id) { MarkerState(position = LatLng(room.latitude, room.longitude)) }.apply {
-                                    position = LatLng(room.latitude, room.longitude)
-                                },
-                                icon = createPriceMarker(room, isSelected, isSaved, isViewed),
-                                title = room.title ?: "Room",
-                                onClick = {
-                                    onRoomSelected(room)
-                                    true
-                                }
-                            )
-                        }
+                        Marker(
+                            state = remember(room.id) { MarkerState(position = LatLng(room.latitude, room.longitude)) }.apply {
+                                position = LatLng(room.latitude, room.longitude)
+                            },
+                            icon = createPriceMarker(room, isSelected, isSaved, isViewed),
+                            title = room.title ?: "Room",
+                            onClick = {
+                                onRoomSelected(room)
+                                true
+                            }
+                        )
                     }
                 }
             }

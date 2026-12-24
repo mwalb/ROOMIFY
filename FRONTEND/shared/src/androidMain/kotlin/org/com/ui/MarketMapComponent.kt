@@ -5,67 +5,159 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.rounded.Chair
+import androidx.compose.material.icons.rounded.Handyman
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.*
+import io.kamel.image.KamelImage
+import io.kamel.image.asyncPainterResource
 import org.com.model.MarketMapMarker
+import org.com.ui.theme.RoomifyColors
+
+private val MarketNavy = Color(0xFF142170)
 
 private fun createAndroidMarketMarkerIcon(
     marker: MarketMapMarker,
     selected: Boolean
 ): BitmapDescriptor {
-    val width = 220
-    val height = 80
+    val width = if (selected) 124 else 104
+    val height = if (selected) 144 else 122
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
-    val color = if (selected) 0xFFB45309.toInt() else (if (marker.boosted) 0xFFD97706.toInt() else 0xFFF59E0B.toInt())
+    val badgeColor = when {
+        selected -> 0xFFB45309.toInt()
+        marker.boosted -> 0xFFD97706.toInt()
+        else -> 0xFFF59E0B.toInt()
+    }
 
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color
+    val cx = width / 2f
+    val headCy = width * 0.44f
+    val outerR = width * 0.36f
+    val tipY = height - 8f
+
+    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x380F172A
         style = Paint.Style.FILL
     }
-
-    val rect = RectF(4f, 4f, (width - 4).toFloat(), (height - 18).toFloat())
-    canvas.drawRoundRect(rect, 16f, 16f, paint)
-
-    val pointerPath = Path().apply {
-        moveTo((width / 2 - 10).toFloat(), (height - 18).toFloat())
-        lineTo((width / 2).toFloat(), (height - 4).toFloat())
-        lineTo((width / 2 + 10).toFloat(), (height - 18).toFloat())
+    val teardropShadow = Path().apply {
+        addCircle(cx, headCy + 4f, outerR, Path.Direction.CW)
+        moveTo(cx - outerR * 0.88f, headCy + outerR * 0.38f)
+        lineTo(cx, tipY + 3f)
+        lineTo(cx + outerR * 0.88f, headCy + outerR * 0.38f)
         close()
     }
-    canvas.drawPath(pointerPath, paint)
+    canvas.drawPath(teardropShadow, shadowPaint)
 
-    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = 0xFFFFFFFF.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
+    val shellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        style = Paint.Style.FILL
     }
-    canvas.drawRoundRect(rect, 16f, 16f, borderPaint)
+    val teardrop = Path().apply {
+        addCircle(cx, headCy, outerR, Path.Direction.CW)
+        moveTo(cx - outerR * 0.88f, headCy + outerR * 0.38f)
+        lineTo(cx, tipY)
+        lineTo(cx + outerR * 0.88f, headCy + outerR * 0.38f)
+        close()
+    }
+    canvas.drawPath(teardrop, shellPaint)
 
-    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = 0xFFFFFFFF.toInt()
-        textSize = 24f
-        isFakeBoldText = true
-        textAlign = Paint.Align.CENTER
+    val innerR = outerR * 0.72f
+    val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = badgeColor
+        style = Paint.Style.FILL
+    }
+    canvas.drawCircle(cx, headCy, innerR, innerPaint)
+
+    // Crisp white glyph inside inner circle
+    val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+        style = Paint.Style.FILL
+        strokeWidth = (width * 0.032f)
+        strokeCap = Paint.Cap.ROUND
+    }
+    val iconHalf = innerR * 0.44f
+    when (marker.type.uppercase()) {
+        "ITEM" -> {
+            // Sofa / furniture glyph
+            canvas.drawRoundRect(
+                RectF(cx - iconHalf, headCy - iconHalf * 0.4f, cx + iconHalf, headCy + iconHalf * 0.55f),
+                4f, 4f, glyphPaint
+            )
+            canvas.drawRect(
+                RectF(cx - iconHalf * 0.75f, headCy - iconHalf * 0.85f, cx + iconHalf * 0.75f, headCy - iconHalf * 0.42f),
+                glyphPaint
+            )
+        }
+        "FUNDI" -> {
+            // Wrench / craftsmanship diagonal bar
+            canvas.drawLine(
+                cx - iconHalf * 0.7f, headCy + iconHalf * 0.7f,
+                cx + iconHalf * 0.7f, headCy - iconHalf * 0.7f,
+                glyphPaint
+            )
+            canvas.drawCircle(cx + iconHalf * 0.65f, headCy - iconHalf * 0.65f, iconHalf * 0.35f, glyphPaint)
+        }
+        else -> {
+            // Storefront house/shop glyph
+            val roof = Path().apply {
+                moveTo(cx - iconHalf, headCy - iconHalf * 0.1f)
+                lineTo(cx, headCy - iconHalf * 0.9f)
+                lineTo(cx + iconHalf, headCy - iconHalf * 0.1f)
+                close()
+            }
+            canvas.drawPath(roof, glyphPaint)
+            canvas.drawRect(
+                RectF(cx - iconHalf * 0.75f, headCy - iconHalf * 0.12f, cx + iconHalf * 0.75f, headCy + iconHalf * 0.78f),
+                glyphPaint
+            )
+        }
     }
 
-    val displayTitle = if (marker.type == "ITEM") {
-        if (marker.price > 0) "${(marker.price / 1000).toInt()}k TZS" else "Item"
-    } else if (marker.type == "FUNDI") {
-        "Fundi"
-    } else {
-        "Duka"
+    // Verified / Boosted corner indicator dot
+    if (marker.boosted || marker.verified) {
+        val dotCx = cx + outerR * 0.72f
+        val dotCy = headCy - outerR * 0.72f
+        val dotR = width * 0.11f
+        val dotBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (marker.boosted) 0xFFF59E0B.toInt() else 0xFF16A34A.toInt()
+            style = Paint.Style.FILL
+        }
+        val dotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawCircle(dotCx, dotCy, dotR, dotBg)
+        canvas.drawCircle(dotCx, dotCy, dotR, dotStroke)
     }
-
-    canvas.drawText(displayTitle, (width / 2).toFloat(), (height / 2 - 2).toFloat(), textPaint)
 
     return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
@@ -97,6 +189,7 @@ actual fun MarketMapComponent(
     val cameraPositionState = rememberCameraPositionState {
         position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(defaultPos, 12f)
     }
+    var previewMarker by remember(marketMarkers) { mutableStateOf(selectedMarketMarker) }
 
     LaunchedEffect(marketMarkers, userLocationLat, userLocationLng) {
         if (marketMarkers.isNotEmpty()) {
@@ -127,37 +220,277 @@ actual fun MarketMapComponent(
         }
     }
 
-    GoogleMap(
-        modifier = Modifier.fillMaxSize(),
-        cameraPositionState = cameraPositionState,
-        uiSettings = MapUiSettings(
-            zoomControlsEnabled = false,
-            myLocationButtonEnabled = false
-        )
-    ) {
-        if (userLocationLat != null && userLocationLng != null) {
-            Circle(
-                center = LatLng(userLocationLat, userLocationLng),
-                radius = (activeRadiusKm ?: 5.0) * 1000.0,
-                fillColor = androidx.compose.ui.graphics.Color(0x22D97706),
-                strokeColor = androidx.compose.ui.graphics.Color(0xFFD97706),
-                strokeWidth = 3f
-            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        GoogleMap(
+            modifier = Modifier.fillMaxSize(),
+            cameraPositionState = cameraPositionState,
+            uiSettings = MapUiSettings(
+                zoomControlsEnabled = false,
+                myLocationButtonEnabled = false
+            ),
+            onMapClick = {
+                previewMarker = null
+            }
+        ) {
+            if (userLocationLat != null && userLocationLng != null) {
+                Circle(
+                    center = LatLng(userLocationLat, userLocationLng),
+                    radius = (activeRadiusKm ?: 5.0) * 1000.0,
+                    fillColor = Color(0x22142170),
+                    strokeColor = MarketNavy,
+                    strokeWidth = 3f
+                )
+            }
+
+            marketMarkers.forEach { mm ->
+                if (mm.latitude != 0.0 && mm.longitude != 0.0) {
+                    val pos = LatLng(mm.latitude, mm.longitude)
+                    val isSelected = previewMarker?.id == mm.id
+                    Marker(
+                        state = remember(mm.id) { MarkerState(position = pos) }.apply { position = pos },
+                        title = mm.name,
+                        snippet = mm.category,
+                        icon = createAndroidMarketMarkerIcon(mm, isSelected),
+                        onClick = {
+                            previewMarker = mm
+                            true
+                        }
+                    )
+                }
+            }
         }
 
-        marketMarkers.forEach { mm ->
-            if (mm.latitude != 0.0 && mm.longitude != 0.0) {
-                val pos = LatLng(mm.latitude, mm.longitude)
-                Marker(
-                    state = MarkerState(position = pos),
-                    title = mm.name,
-                    snippet = mm.category,
-                    icon = createAndroidMarketMarkerIcon(mm, selectedMarketMarker?.id == mm.id),
-                    onClick = {
-                        onMarketMarkerSelected(mm)
-                        true
-                    }
+        // Compact Roomify Map Legend Pill (bottom-start when no popup, top-start otherwise)
+        if (marketMarkers.isNotEmpty() && previewMarker == null) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(14.dp),
+                shape = RoundedCornerShape(999.dp),
+                color = Color.White.copy(alpha = 0.95f),
+                border = BorderStroke(1.dp, RoomifyColors.CardBorder),
+                shadowElevation = 6.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LegendDot("Maduka & Bidhaa", Color(0xFFF59E0B))
+                    LegendDot("Sponsored", Color(0xFFD97706))
+                    LegendDot("Verified", Color(0xFF16A34A))
+                }
+            }
+        }
+
+        // Roomify Market Marker Preview Popup Card
+        previewMarker?.let { mm ->
+            MarketMarkerPreviewCard(
+                marker = mm,
+                onClose = { previewMarker = null },
+                onViewDetails = {
+                    previewMarker = null
+                    onMarketMarkerSelected(mm)
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .widthIn(max = 400.dp)
+                    .padding(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(label: String, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+    }
+}
+
+@Composable
+private fun MarketMarkerPreviewCard(
+    marker: MarketMapMarker,
+    onClose: () -> Unit,
+    onViewDetails: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val kindLabel = when (marker.type.uppercase()) {
+        "ITEM" -> "Bidhaa / Product"
+        "FUNDI" -> "Fundi / Service"
+        else -> "Duka / Shop"
+    }
+    val kindIcon = when (marker.type.uppercase()) {
+        "ITEM" -> Icons.Rounded.Chair
+        "FUNDI" -> Icons.Rounded.Handyman
+        else -> Icons.Rounded.Storefront
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, RoomifyColors.CardBorder),
+        shadowElevation = 14.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(RoomifyColors.HeroNavyBrush),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(kindIcon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        marker.category.ifBlank { kindLabel }.uppercase(),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MarketNavy,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        marker.name.ifBlank { "Market Listing" },
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F172A),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(30.dp).background(Color(0xFFF1F5F9), CircleShape)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF334155), modifier = Modifier.size(16.dp))
+                }
+            }
+
+            val imgUrl = marker.fullImageUrl
+            if (!imgUrl.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(136.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFF1F5F9))
+                ) {
+                    KamelImage(
+                        resource = { asyncPainterResource(imgUrl) },
+                        contentDescription = marker.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Default.LocationOn, contentDescription = null, tint = RoomifyColors.TextMuted, modifier = Modifier.size(15.dp))
+                Text(
+                    marker.area.ifBlank { "Dar es Salaam" },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = RoomifyColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFFEEF2FF),
+                    border = BorderStroke(1.dp, Color(0xFFC7D2FE))
+                ) {
+                    Text(
+                        kindLabel,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MarketNavy,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+                if (marker.verified) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFFDCFCE7)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(Icons.Rounded.Verified, null, tint = Color(0xFF15803D), modifier = Modifier.size(12.dp))
+                            Text("Verified", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
+                        }
+                    }
+                }
+                if (marker.boosted) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color(0xFFFEF3C7)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(Icons.Rounded.Star, null, tint = Color(0xFFB45309), modifier = Modifier.size(12.dp))
+                            Text("Sponsored", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                        }
+                    }
+                }
+            }
+
+            if (marker.price > 0) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = RoomifyColors.SurfaceTint,
+                    border = BorderStroke(1.dp, RoomifyColors.CardBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("BEI / PRICE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = RoomifyColors.TextMuted)
+                        Text(marker.formattedPrice, fontSize = 16.sp, fontWeight = FontWeight.Black, color = MarketNavy)
+                    }
+                }
+            }
+
+            Button(
+                onClick = onViewDetails,
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MarketNavy)
+            ) {
+                Text("Onyesha Maelezo / View Details", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
