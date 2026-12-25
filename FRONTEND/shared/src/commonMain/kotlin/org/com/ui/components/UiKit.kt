@@ -1,13 +1,22 @@
 package org.com.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -27,15 +36,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,22 +60,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.com.i18n.LocalRoomifyStrings
+import org.com.ui.theme.LocalReducedMotion
 import org.com.ui.theme.RoomifyColors
+import org.com.ui.theme.RoomifyMotion
+import org.com.ui.theme.pressScale
+import org.com.ui.theme.rememberLightHaptic
+import kotlin.math.roundToInt
 
 /* ============================================================
    SHIMMER / SKELETON LOADERS
@@ -67,24 +95,31 @@ import org.com.ui.theme.RoomifyColors
 
 /** Animated shimmer background used for skeleton placeholders. */
 fun Modifier.shimmer(): Modifier = composed {
+    val reducedMotion = LocalReducedMotion.current
+    if (reducedMotion) {
+        return@composed background(RoomifyColors.Skeleton)
+    }
     val transition = rememberInfiniteTransition(label = "shimmer")
-    val x by transition.animateFloat(
+    val xState = transition.animateFloat(
         initialValue = -400f,
         targetValue = 1400f,
         animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
         label = "shimmerX"
     )
-    background(
-        Brush.linearGradient(
-            colors = listOf(
-                RoomifyColors.Skeleton,
-                RoomifyColors.SkeletonHighlight,
-                RoomifyColors.Skeleton
-            ),
-            start = Offset(x, 0f),
-            end = Offset(x + 400f, 0f)
+    drawBehind {
+        val x = xState.value
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    RoomifyColors.Skeleton,
+                    RoomifyColors.SkeletonHighlight,
+                    RoomifyColors.Skeleton
+                ),
+                start = Offset(x, 0f),
+                end = Offset(x + 400f, 0f)
+            )
         )
-    )
+    }
 }
 
 @Composable
@@ -191,12 +226,14 @@ fun RoomifyImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
+    val reducedMotion = LocalReducedMotion.current
+    val fadeDuration = if (reducedMotion) RoomifyMotion.Fast else RoomifyMotion.Medium
     KamelImage(
         resource = { asyncPainterResource(url) },
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale,
-        animationSpec = tween(durationMillis = 450),
+        animationSpec = RoomifyMotion.fadeSpec(fadeDuration),
         onLoading = { Box(Modifier.fillMaxSize().shimmer()) },
         onFailure = {
             Box(
@@ -330,8 +367,12 @@ private fun LabelChip(text: String, modifier: Modifier = Modifier) {
  * alive while keeping cards crisp and readable.
  */
 fun Modifier.roomifyAmbientBackground(): Modifier = composed {
+    val reducedMotion = LocalReducedMotion.current
+    if (reducedMotion) {
+        return@composed this.background(RoomifyColors.PageBackgroundBrush)
+    }
     val transition = rememberInfiniteTransition(label = "ambientBg")
-    val drift by transition.animateFloat(
+    val driftState = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -343,6 +384,7 @@ fun Modifier.roomifyAmbientBackground(): Modifier = composed {
     this
         .background(RoomifyColors.PageBackgroundBrush)
         .drawWithContent {
+            val drift = driftState.value
             val topGlowCenter = Offset(
                 x = size.width * (0.85f - 0.08f * drift),
                 y = size.height * (0.10f + 0.05f * drift)
@@ -377,27 +419,310 @@ fun Modifier.roomifyAmbientBackground(): Modifier = composed {
 }
 
 /**
- * Smooth entrance fade + upward slide when a composable first enters the composition.
+ * Smooth entrance fade + slight upward slide rendered via graphicsLayer when a composable
+ * first enters composition. Degrades to a short fade under reduced motion.
  */
 @Composable
 fun AnimatedEntrance(
     delayMillis: Int = 0,
     modifier: Modifier = Modifier,
+    index: Int? = null,
     content: @Composable () -> Unit
 ) {
-    var visible by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
-        visible = true
+    val reducedMotion = LocalReducedMotion.current
+    val resolvedDelay = index?.let { RoomifyMotion.staggerDelay(it) } ?: delayMillis
+    val slidePx = with(LocalDensity.current) { 16.dp.toPx() }
+    val alphaAnim = remember { Animatable(0f) }
+    val offsetYAnim = remember { Animatable(if (reducedMotion) 0f else slidePx) }
+
+    LaunchedEffect(Unit) {
+        if (resolvedDelay > 0 && !reducedMotion) {
+            delay(resolvedDelay.toLong())
+        }
+        val duration = if (reducedMotion) RoomifyMotion.Fast else RoomifyMotion.Medium
+        launch {
+            alphaAnim.animateTo(1f, RoomifyMotion.fadeSpec(duration))
+        }
+        if (!reducedMotion) {
+            launch {
+                offsetYAnim.animateTo(0f, RoomifyMotion.fadeSpec(duration))
+            }
+        } else {
+            offsetYAnim.snapTo(0f)
+        }
     }
-    androidx.compose.animation.AnimatedVisibility(
-        visible = visible,
-        modifier = modifier,
-        enter = androidx.compose.animation.fadeIn(tween(380)) +
-                androidx.compose.animation.slideInVertically(tween(380)) { it / 14 }
+
+    Box(
+        modifier = modifier.graphicsLayer {
+            alpha = alphaAnim.value
+            translationY = offsetYAnim.value
+        }
     ) {
         content()
     }
+}
+
+/** Crossfades smoothly between a skeleton placeholder and loaded content instead of a hard swap. */
+@Composable
+fun SkeletonCrossfade(
+    isLoading: Boolean,
+    modifier: Modifier = Modifier,
+    skeleton: @Composable () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val reducedMotion = LocalReducedMotion.current
+    Crossfade(
+        targetState = isLoading,
+        animationSpec = RoomifyMotion.fadeSpec(
+            if (reducedMotion) RoomifyMotion.Fast else RoomifyMotion.Medium
+        ),
+        modifier = modifier,
+        label = "skeletonCrossfade"
+    ) { loading ->
+        if (loading) skeleton() else content()
+    }
+}
+
+/**
+ * Animated status/feedback banner that slides in from top or bottom and optionally
+ * auto-dismisses after [autoDismissMillis]. Honors reduced motion.
+ */
+@Composable
+fun AnimatedStatusBanner(
+    message: String?,
+    isError: Boolean = false,
+    modifier: Modifier = Modifier,
+    fromTop: Boolean = true,
+    autoDismissMillis: Long = 3500L,
+    onDismiss: (() -> Unit)? = null
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val strings = LocalRoomifyStrings.current
+    val visible = !message.isNullOrBlank()
+
+    LaunchedEffect(message, autoDismissMillis) {
+        if (visible && autoDismissMillis > 0L && onDismiss != null) {
+            delay(autoDismissMillis)
+            onDismiss()
+        }
+    }
+
+    val enterSpec = if (reducedMotion) {
+        fadeIn(RoomifyMotion.fadeSpec(RoomifyMotion.Fast))
+    } else {
+        fadeIn(RoomifyMotion.fadeSpec(RoomifyMotion.Medium)) +
+            slideInVertically(RoomifyMotion.slideOffsetSpec(RoomifyMotion.Medium)) { fullHeight ->
+                if (fromTop) -fullHeight else fullHeight
+            }
+    }
+    val exitSpec = if (reducedMotion) {
+        fadeOut(RoomifyMotion.fadeSpec(RoomifyMotion.Fast))
+    } else {
+        fadeOut(RoomifyMotion.fadeSpec(RoomifyMotion.Fast)) +
+            slideOutVertically(RoomifyMotion.slideOffsetSpec(RoomifyMotion.Fast)) { fullHeight ->
+                if (fromTop) -fullHeight else fullHeight
+            }
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = enterSpec,
+        exit = exitSpec
+    ) {
+        val containerColor = if (isError) Color(0xFFFEF2F2) else Color(0xFFECFDF5)
+        val accentColor = if (isError) RoomifyColors.Error else RoomifyColors.Success
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = if (isError) Icons.Default.ErrorOutline else Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = message.orEmpty(),
+                    color = accentColor,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onDismiss != null) {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(28.dp).pressScale()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = strings.dismissLabel,
+                            tint = accentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Favourite heart toggle with spring pop animation, smooth color change, accessible
+ * content description, and Android-only light haptic feedback.
+ */
+@Composable
+fun AnimatedFavouriteHeart(
+    isFavourite: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    activeTint: Color = Color(0xFFEF4444),
+    inactiveTint: Color = Color(0xFF64748B),
+    iconSize: Dp = 22.dp,
+    containerColor: Color? = null
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val strings = LocalRoomifyStrings.current
+    val lightHaptic = rememberLightHaptic()
+    val scaleAnim = remember { Animatable(1f) }
+    var initialized by remember { mutableStateOf(false) }
+
+    val tint by animateColorAsState(
+        targetValue = if (isFavourite) activeTint else inactiveTint,
+        animationSpec = RoomifyMotion.fadeSpec(RoomifyMotion.Fast),
+        label = "heartTint"
+    )
+
+    LaunchedEffect(isFavourite) {
+        if (!initialized) {
+            initialized = true
+            return@LaunchedEffect
+        }
+        if (!reducedMotion && isFavourite) {
+            scaleAnim.snapTo(1f)
+            scaleAnim.animateTo(1.28f, tween(RoomifyMotion.Fast / 2, easing = RoomifyMotion.StandardEasing))
+            scaleAnim.animateTo(1f, RoomifyMotion.bounceSpring())
+        } else {
+            scaleAnim.snapTo(1f)
+        }
+    }
+
+    val iconContent: @Composable () -> Unit = {
+        Icon(
+            imageVector = if (isFavourite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            contentDescription = if (isFavourite) strings.unsave else strings.save,
+            tint = tint,
+            modifier = Modifier
+                .size(iconSize)
+                .graphicsLayer {
+                    val s = scaleAnim.value
+                    scaleX = s
+                    scaleY = s
+                }
+        )
+    }
+
+    if (containerColor != null) {
+        Box(
+            modifier = modifier
+                .clip(CircleShape)
+                .background(containerColor)
+                .pressScale()
+                .clickable {
+                    lightHaptic()
+                    onToggle()
+                }
+                .padding(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            iconContent()
+        }
+    } else {
+        IconButton(
+            onClick = {
+                lightHaptic()
+                onToggle()
+            },
+            modifier = modifier.pressScale()
+        ) {
+            iconContent()
+        }
+    }
+}
+
+/**
+ * Counts up smoothly on first display / value change for dashboard KPI stats.
+ * Displays immediately under reduced motion.
+ */
+@Composable
+fun AnimatedCounterText(
+    targetValue: Int,
+    modifier: Modifier = Modifier,
+    color: Color = RoomifyColors.TextStrong,
+    fontSize: TextUnit = 22.sp,
+    fontWeight: FontWeight = FontWeight.ExtraBold,
+    formatter: (Int) -> String = { it.toString() }
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val anim = remember { Animatable(if (reducedMotion) targetValue.toFloat() else 0f) }
+
+    LaunchedEffect(targetValue, reducedMotion) {
+        if (reducedMotion) {
+            anim.snapTo(targetValue.toFloat())
+        } else {
+            anim.animateTo(
+                targetValue = targetValue.toFloat(),
+                animationSpec = RoomifyMotion.fadeSpec(RoomifyMotion.Slow)
+            )
+        }
+    }
+
+    Text(
+        text = formatter(anim.value.roundToInt()),
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight
+    )
+}
+
+@Composable
+fun AnimatedCounterText(
+    targetValue: Long,
+    modifier: Modifier = Modifier,
+    color: Color = RoomifyColors.TextStrong,
+    fontSize: TextUnit = 22.sp,
+    fontWeight: FontWeight = FontWeight.ExtraBold,
+    formatter: (Long) -> String = { it.toString() }
+) {
+    val reducedMotion = LocalReducedMotion.current
+    val anim = remember { Animatable(if (reducedMotion) targetValue.toFloat() else 0f) }
+
+    LaunchedEffect(targetValue, reducedMotion) {
+        if (reducedMotion) {
+            anim.snapTo(targetValue.toFloat())
+        } else {
+            anim.animateTo(
+                targetValue = targetValue.toFloat(),
+                animationSpec = RoomifyMotion.fadeSpec(RoomifyMotion.Slow)
+            )
+        }
+    }
+
+    Text(
+        text = formatter(anim.value.toLong()),
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight
+    )
 }
 
 /* ============================================================

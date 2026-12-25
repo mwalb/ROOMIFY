@@ -677,6 +677,8 @@ fun App() {
                 withAuth("postroom") {
                     if (postRoomViewModel.uiState.value.successMessage != null) {
                         postRoomViewModel.reset()
+                    } else {
+                        postRoomViewModel.syncContactFromAuth()
                     }
                     currentRoute = "postroom"
                 }
@@ -1561,10 +1563,14 @@ fun App() {
                                         onUnitLabelChange = postRoomViewModel::onUnitLabelChange,
                                         onCustomAdvanceMonthsChange = postRoomViewModel::onCustomAdvanceMonthsChange,
                                         onNumFloorsChange = postRoomViewModel::onNumFloorsChange,
-                                        onUpdateFloorConfig = postRoomViewModel::updateFloorConfig,
-                                        onAddRoomTemplate = postRoomViewModel::addRoomTemplate,
-                                        onUpdateRoomTemplate = postRoomViewModel::updateRoomTemplate,
-                                        onGenerateUnits = postRoomViewModel::generateUnits,
+                                        onUpdateFloorPrefix = postRoomViewModel::onUpdateFloorPrefix,
+                                        onAddFloorRoomType = postRoomViewModel::onAddFloorRoomType,
+                                        onUpdateFloorRoomType = postRoomViewModel::onUpdateFloorRoomType,
+                                        onRemoveFloorRoomType = postRoomViewModel::onRemoveFloorRoomType,
+                                        onCopyFloor1ToAllFloors = postRoomViewModel::onCopyFloor1ToAllFloors,
+                                        onUpdateCategoryDetails = postRoomViewModel::onUpdateCategoryDetails,
+                                        onUnitSearchQueryChange = postRoomViewModel::onUnitSearchQueryChange,
+                                        onUnitFilterFloorChange = postRoomViewModel::onUnitFilterFloorChange,
                                         onToggleUnitSelection = postRoomViewModel::toggleUnitSelection,
                                         onSelectAllUnits = postRoomViewModel::selectAllUnits,
                                         onClearUnitSelection = postRoomViewModel::clearUnitSelection,
@@ -1595,6 +1601,9 @@ fun App() {
                                         onLocationSelected = postRoomViewModel::onLocationSelected,
                                         onClearLocation = postRoomViewModel::onClearLocation,
                                         onImagesSelected = postRoomViewModel::onImagesSelected,
+                                        onRemoveImageAt = postRoomViewModel::onRemoveImageAt,
+                                        onSetCoverImage = postRoomViewModel::onSetCoverImage,
+                                        onChooseMode = postRoomViewModel::choosePostMode,
                                         onVideoSelected = postRoomViewModel::onVideoSelected,
                                         onContractSelected = postRoomViewModel::onContractSelected,
                                         onRemoveImages = postRoomViewModel::onRemoveImages,

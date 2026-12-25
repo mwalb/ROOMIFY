@@ -80,8 +80,10 @@ fun RoomifyTheme(
         onBackground = RoomifyColors.TextPrimary
     )
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content
-    )
+    ProvideRoomifyMotion {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            content = content
+        )
+    }
 }

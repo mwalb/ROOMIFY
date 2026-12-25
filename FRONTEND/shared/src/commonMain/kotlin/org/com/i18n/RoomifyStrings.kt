@@ -314,6 +314,77 @@ interface RoomifyStrings {
     val statusCompleted: String
     val statusDeclined: String
     val statusCancelled: String
+    val dismissLabel: String
+
+    // Property Posting Wizard (Phase 7)
+    val postChooseTypeTitle: String
+    val postChooseTypeSubtitle: String
+    val postOneRoomTitle: String
+    val postOneRoomExample: String
+    val postBuildingTitle: String
+    val postBuildingExample: String
+    val postStepBasics: String
+    val postStepBasicsSubtitle: String
+    val postStepPhotos: String
+    val postStepPhotosSubtitle: String
+    val postStepReviewPublish: String
+    val postStepReviewSubtitle: String
+    val moreDetailsOptional: String
+    val moreDetailsHint: String
+    val contactPhoneRequiredLabel: String
+    val contactPhonePlaceholder: String
+    val minPhotosRequirement: String
+    val coverPhotoBadge: String
+    val setAsCoverLabel: String
+    val addMorePhotosLabel: String
+    val optionalExtrasLabel: String
+    val livePreviewTitle: String
+    val publishSummaryTitle: String
+    val photosCountLabel: String
+    val errCategoryRequired: String
+    val errRentRequired: String
+    val errAdvanceRequired: String
+    val errRegionRequired: String
+    val errDistrictRequired: String
+    val errMtaaRequired: String
+    val errPhoneRequired: String
+    val errViewingFeeRequired: String
+    val errMinPhotosRequired: String
+    val errOwnerAuthRequired: String
+
+    // Building Flow (Phase 7 Step 2)
+    val postBuildingStep1Title: String
+    val postBuildingStep1Subtitle: String
+    val postBuildingStep2Title: String
+    val postBuildingStep2Subtitle: String
+    val postBuildingStep3Title: String
+    val postBuildingStep3Subtitle: String
+    val postBuildingStep4Title: String
+    val postBuildingStep4Subtitle: String
+    val buildingNameLabel: String
+    val buildingNamePlaceholder: String
+    val numberOfFloorsLabel: String
+    val floorLabel: String
+    val allFloorsLabel: String
+    val unitPrefixLabel: String
+    val unitPrefixPlaceholder: String
+    val copyFloor1ToAllLabel: String
+    val addRoomTypeLabel: String
+    val roomCountLabel: String
+    val unitTableTitle: String
+    val unitTableSubtitle: String
+    val bulkEditLabel: String
+    val applyToSelectedLabel: String
+    val selectAllLabel: String
+    val clearSelectionLabel: String
+    val detailsPerTypeTitle: String
+    val detailsPerTypeSubtitle: String
+    val floorsCountLabel: String
+    val unitsCountLabel: String
+    val errBuildingNameRequired: String
+    val errFloorsRequired: String
+    val errBuildingUnitsRequired: String
+    val errFloorRentRequired: String
 }
 
 object EnStrings : RoomifyStrings {
@@ -629,6 +700,77 @@ object EnStrings : RoomifyStrings {
     override val statusCompleted = "Completed"
     override val statusDeclined = "Declined"
     override val statusCancelled = "Cancelled"
+    override val dismissLabel = "Dismiss"
+
+    // Property Posting Wizard (Phase 7)
+    override val postChooseTypeTitle = "What are you posting?"
+    override val postChooseTypeSubtitle = "Choose one option to start a tailored flow"
+    override val postOneRoomTitle = "One room"
+    override val postOneRoomExample = "e.g. Single room, self-contained, apartment, house, or shop frame"
+    override val postBuildingTitle = "Building"
+    override val postBuildingExample = "e.g. Apartment block or rental house with multiple rooms or floors"
+    override val postStepBasics = "Basics"
+    override val postStepBasicsSubtitle = "Category, rent, advance, area & phone"
+    override val postStepPhotos = "Photos"
+    override val postStepPhotosSubtitle = "Add at least 3 photos (first is cover)"
+    override val postStepReviewPublish = "Review & Publish"
+    override val postStepReviewSubtitle = "Preview your listing and publish"
+    override val moreDetailsOptional = "More details (optional)"
+    override val moreDetailsHint = "LUKU, curfew, parking, title, viewing fee & amenities"
+    override val contactPhoneRequiredLabel = "Contact Phone *"
+    override val contactPhonePlaceholder = "e.g. 0712345678"
+    override val minPhotosRequirement = "Add at least 3 photos. The first photo is used as the cover."
+    override val coverPhotoBadge = "Cover"
+    override val setAsCoverLabel = "Set cover"
+    override val addMorePhotosLabel = "Add Photos"
+    override val optionalExtrasLabel = "Optional Video & Lease Contract"
+    override val livePreviewTitle = "Live Listing Preview"
+    override val publishSummaryTitle = "Publish Summary"
+    override val photosCountLabel = "Photos"
+    override val errCategoryRequired = "Please select a property category."
+    override val errRentRequired = "Enter a valid monthly rent greater than 0."
+    override val errAdvanceRequired = "Select a valid advance duration."
+    override val errRegionRequired = "Please select a region."
+    override val errDistrictRequired = "Please select a district."
+    override val errMtaaRequired = "Please enter the street or neighborhood."
+    override val errPhoneRequired = "Enter a valid contact phone number (at least 9 digits)."
+    override val errViewingFeeRequired = "Enter a viewing fee greater than 0."
+    override val errMinPhotosRequired = "Please add at least 3 photos before continuing."
+    override val errOwnerAuthRequired = "Please confirm you are authorized to post this property."
+
+    // Building Flow (Phase 7 Step 2)
+    override val postBuildingStep1Title = "Building Info & Floors"
+    override val postBuildingStep1Subtitle = "Name, floors, area, advance & contact phone"
+    override val postBuildingStep2Title = "Floors & Unit Table"
+    override val postBuildingStep2Subtitle = "Add room types, rents per floor & bulk edit units"
+    override val postBuildingStep3Title = "Details per Room Type"
+    override val postBuildingStep3Subtitle = "Configure each room type once — applied only to matching units"
+    override val postBuildingStep4Title = "Photos & Publish"
+    override val postBuildingStep4Subtitle = "Building photos, preview & publish summary"
+    override val buildingNameLabel = "Building / Complex Name *"
+    override val buildingNamePlaceholder = "e.g. Mikocheni Plaza Apartments"
+    override val numberOfFloorsLabel = "Number of Floors *"
+    override val floorLabel = "Floor"
+    override val allFloorsLabel = "All Floors"
+    override val unitPrefixLabel = "Unit Prefix"
+    override val unitPrefixPlaceholder = "e.g. A- (optional)"
+    override val copyFloor1ToAllLabel = "Copy Floor 1 to all floors"
+    override val addRoomTypeLabel = "Add Room Type"
+    override val roomCountLabel = "Units"
+    override val unitTableTitle = "Unit Table & Bulk Edit"
+    override val unitTableSubtitle = "Hover or tap any unit row to inspect badges, edit, or select for bulk actions"
+    override val bulkEditLabel = "Bulk Edit"
+    override val applyToSelectedLabel = "Apply to Selected"
+    override val selectAllLabel = "Select All"
+    override val clearSelectionLabel = "Clear"
+    override val detailsPerTypeTitle = "Room Type Details"
+    override val detailsPerTypeSubtitle = "Set details once per room type used in your building"
+    override val floorsCountLabel = "Floors"
+    override val unitsCountLabel = "Units"
+    override val errBuildingNameRequired = "Please enter the building name."
+    override val errFloorsRequired = "Building must have at least 1 floor."
+    override val errBuildingUnitsRequired = "Add at least one room type with 1 or more units."
+    override val errFloorRentRequired = "Enter a valid monthly rent greater than 0 for every room type."
 }
 
 object SwStrings : RoomifyStrings {
@@ -943,4 +1085,75 @@ object SwStrings : RoomifyStrings {
     override val statusCompleted = "Imekamilika"
     override val statusDeclined = "Imekataliwa"
     override val statusCancelled = "Imeghairiwa"
+    override val dismissLabel = "Funga"
+
+    // Property Posting Wizard (Phase 7)
+    override val postChooseTypeTitle = "Unatangaza nini?"
+    override val postChooseTypeSubtitle = "Chagua aina moja ili kuanza hatua rahisi"
+    override val postOneRoomTitle = "Chumba kimoja"
+    override val postOneRoomExample = "mf. Chumba kimoja, master, fleti, nyumba nzima, au fremu"
+    override val postBuildingTitle = "Jengo"
+    override val postBuildingExample = "mf. Ghorofa au nyumba yenye vyumba vingi na floor tofauti"
+    override val postStepBasics = "Taarifa Msingi"
+    override val postStepBasicsSubtitle = "Aina, kodi, advance, eneo na simu"
+    override val postStepPhotos = "Picha"
+    override val postStepPhotosSubtitle = "Weka angalau picha 3 (ya kwanza ni cover)"
+    override val postStepReviewPublish = "Kagua na Chapisha"
+    override val postStepReviewSubtitle = "Angalia muonekano na uchapishe"
+    override val moreDetailsOptional = "Maelezo zaidi (hiari)"
+    override val moreDetailsHint = "LUKU, muda wa geti, maegesho, kichwa, ada ya kuona na huduma"
+    override val contactPhoneRequiredLabel = "Namba ya Simu ya Mawasiliano *"
+    override val contactPhonePlaceholder = "mf. 0712345678"
+    override val minPhotosRequirement = "Weka angalau picha 3. Picha ya kwanza itatumika kama cover."
+    override val coverPhotoBadge = "Cover"
+    override val setAsCoverLabel = "Fanya Cover"
+    override val addMorePhotosLabel = "Ongeza Picha"
+    override val optionalExtrasLabel = "Video na Mkataba wa Kupangisha (Hiari)"
+    override val livePreviewTitle = "Muonekano wa Tangazo"
+    override val publishSummaryTitle = "Muhtasari wa Kuchapisha"
+    override val photosCountLabel = "Picha"
+    override val errCategoryRequired = "Tafadhali chagua aina ya nyumba."
+    override val errRentRequired = "Weka kodi sahihi ya mwezi inayozidi 0."
+    override val errAdvanceRequired = "Chagua muda sahihi wa advance."
+    override val errRegionRequired = "Tafadhali chagua mkoa."
+    override val errDistrictRequired = "Tafadhali chagua wilaya."
+    override val errMtaaRequired = "Tafadhali andika mtaa au eneo."
+    override val errPhoneRequired = "Weka namba sahihi ya simu (angalau tarakimu 9)."
+    override val errViewingFeeRequired = "Weka ada ya kuona nyumba inayozidi 0."
+    override val errMinPhotosRequired = "Tafadhali weka angalau picha 3 kabla ya kuendelea."
+    override val errOwnerAuthRequired = "Thibitisha kuwa una idhini ya kutangaza mali hii."
+
+    // Building Flow (Phase 7 Step 2)
+    override val postBuildingStep1Title = "Taarifa za Jengo na Ghorofa"
+    override val postBuildingStep1Subtitle = "Jina, idadi ya floor, eneo, advance na simu"
+    override val postBuildingStep2Title = "Floor na Jedwali la Vyumba"
+    override val postBuildingStep2Subtitle = "Weka aina za vyumba, kodi kwa kila floor na hariri kwa pamoja"
+    override val postBuildingStep3Title = "Sifa kwa Aina ya Chumba"
+    override val postBuildingStep3Subtitle = "Jaza sifa mara moja kwa kila aina — zitatumika kwa vyumba husika tu"
+    override val postBuildingStep4Title = "Picha na Chapisha"
+    override val postBuildingStep4Subtitle = "Picha za jengo, muonekano na muhtasari"
+    override val buildingNameLabel = "Jina la Jengo / Complex *"
+    override val buildingNamePlaceholder = "mf. Mikocheni Plaza Apartments"
+    override val numberOfFloorsLabel = "Idadi ya Floor *"
+    override val floorLabel = "Floor"
+    override val allFloorsLabel = "Floor Zote"
+    override val unitPrefixLabel = "Kiambishi cha Namba"
+    override val unitPrefixPlaceholder = "mf. A- (hiari)"
+    override val copyFloor1ToAllLabel = "Nakili Floor 1 kwa floor zote"
+    override val addRoomTypeLabel = "Ongeza Aina ya Chumba"
+    override val roomCountLabel = "Vyumba"
+    override val unitTableTitle = "Jedwali la Vyumba na Hariri Kwa Pamoja"
+    override val unitTableSubtitle = "Weka kasa au gusa chumba chochote kuona beji, kuhariri au kuchagua"
+    override val bulkEditLabel = "Hariri Kwa Pamoja"
+    override val applyToSelectedLabel = "Weka kwa Vilivyochaguliwa"
+    override val selectAllLabel = "Chagua Vyote"
+    override val clearSelectionLabel = "Ondoa"
+    override val detailsPerTypeTitle = "Sifa za Kila Aina ya Chumba"
+    override val detailsPerTypeSubtitle = "Weka sifa mara moja kwa kila aina ya chumba kilichopo kwenye jengo"
+    override val floorsCountLabel = "Floor"
+    override val unitsCountLabel = "Vyumba"
+    override val errBuildingNameRequired = "Tafadhali andika jina la jengo."
+    override val errFloorsRequired = "Jengo lazima liwe na angalau floor 1."
+    override val errBuildingUnitsRequired = "Ongeza angalau aina moja ya chumba chenye idadi 1 au zaidi."
+    override val errFloorRentRequired = "Weka kodi sahihi ya mwezi (zaidi ya 0) kwa kila aina ya chumba."
 }

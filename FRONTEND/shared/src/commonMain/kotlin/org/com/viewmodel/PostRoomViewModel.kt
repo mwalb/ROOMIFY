@@ -28,6 +28,10 @@ import com.mohamedrejeb.calf.core.PlatformContext
 
 import org.com.network.RoomifyApi
 import org.com.model.Property
+import org.com.ui.postroom.BuildingFloorSpec
+import org.com.ui.postroom.BuildingUnitGenerator
+import org.com.ui.postroom.CategoryDetails
+import org.com.ui.postroom.FloorRoomTypeEntry
 
 class PostRoomViewModel(
     private val roomApi: RoomApi,
@@ -38,251 +42,257 @@ class PostRoomViewModel(
     val uiState: StateFlow<PropertyFormState> = _uiState.asStateFlow()
 
     init {
-        // Pre-fill user details if logged in
-        val state = authManager.authState.value
-        if (state is AuthState.Authenticated) {
-            _uiState.value = _uiState.value.copy(
-                ownerName = state.user.name,
-                contactPhone = state.user.phone ?: "",
-                contactEmail = state.user.email ?: ""
+        syncContactFromAuth()
+    }
+
+    fun syncContactFromAuth() {
+        val auth = authManager.authState.value
+        if (auth is AuthState.Authenticated) {
+            val current = _uiState.value
+            _uiState.value = current.copy(
+                ownerName = current.ownerName.ifBlank { auth.user.name },
+                contactPhone = current.contactPhone.ifBlank { auth.user.phone.orEmpty() },
+                contactEmail = current.contactEmail.ifBlank { auth.user.email.orEmpty() }
             )
         }
     }
 
+    fun choosePostMode(mode: org.com.ui.PostMode) {
+        syncContactFromAuth()
+        onPostModeChange(mode)
+        _uiState.value = _uiState.value.copy(
+            currentStep = 1,
+            step1Errors = emptyMap(),
+            step2Errors = emptyMap(),
+            showValidationErrors = false,
+            errorMessage = null
+        )
+    }
+
+    private fun isValidPhone(phone: String): Boolean {
+        val digits = phone.filter { it.isDigit() }
+        return digits.length >= 9 && digits != "0700000000"
+    }
+
     // =========================================================================
-    // WIZARD STEP NAVIGATION & VALIDATION (4 STEPS)
+    // WIZARD STEP NAVIGATION & VALIDATION
+    // Single Room: 0 (Entry) -> 1 (Basics) -> 2 (Photos) -> 3 (Review & Publish)
+    // Building:    0 (Entry) -> 1 (Basics & Floors) -> 2 (Floors & Units) -> 3 (Details per Type) -> 4 (Photos & Publish)
     // =========================================================================
 
     fun onStepChange(step: Int) {
-        val current = _uiState.value.currentStep
-        if (step > current) {
-            if (current >= 1 && !validateStep1()) {
-                _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
-                return
-            }
-            if (step > 2 && current >= 2 && !validateStep2()) {
-                _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
-                return
-            }
-            if (step > 3 && current >= 3 && !validateStep3()) {
-                _uiState.value = _uiState.value.copy(currentStep = 3, showValidationErrors = true)
-                return
-            }
-        }
-        _uiState.value = _uiState.value.copy(currentStep = step, showValidationErrors = false)
-    }
-
-    fun goToNextStep() {
-        val current = _uiState.value.currentStep
-        if (current < 4) onStepChange(current + 1)
-    }
-
-    fun goToPreviousStep() {
-        val current = _uiState.value.currentStep
-        if (current > 1) onStepChange(current - 1)
-    }
-
-    fun validateStep1(): Boolean {
+        syncContactFromAuth()
         val state = _uiState.value
-        val errors = mutableMapOf<String, String>()
+        val maxStep = if (state.postMode == org.com.ui.PostMode.SINGLE) 3 else 4
+        val targetStep = step.coerceIn(0, maxStep)
+        val current = state.currentStep
 
-        if (state.postMode == org.com.ui.PostMode.SINGLE) {
-            if (state.category.isBlank()) {
-                errors["category"] = "Tafadhali chagua aina ya nyumba (Please select a property category)."
-            }
-
-            val priceVal = state.price.trim().replace(",", "").toDoubleOrNull()
-            if (priceVal == null || priceVal <= 0) {
-                errors["price"] = "Weka kodi sahihi ya mwezi (Monthly rent must be greater than 0)."
-            }
-        } else {
-            // Building Mode Validation
-            if (state.selectedBuildingCategories.isEmpty()) {
-                errors["buildingCategories"] = "Tafadhali chagua angalau aina moja ya vyumba kwenye jengo."
+        if (targetStep > current && current >= 1) {
+            if (state.postMode == org.com.ui.PostMode.SINGLE) {
+                if (current >= 1 && !validateSingleStep1()) {
+                    _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
+                    return
+                }
+                if (targetStep > 2 && current >= 2 && !validateSingleStep2Photos()) {
+                    _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
+                    return
+                }
             } else {
-                state.selectedBuildingCategories.forEach { cat ->
-                    val config = state.buildingCategoryConfigs[cat]
-                    if (config == null || config.unitCount <= 0) {
-                        errors["buildingCategory_$cat"] = "Weka idadi sahihi ya vyumba vya $cat."
-                    }
-                    if (config == null || config.monthlyRent <= 0) {
-                        errors["buildingCategory_${cat}_rent"] = "Weka kodi sahihi ya $cat."
-                    }
+                if (current >= 1 && !validateBuildingStep1()) {
+                    _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
+                    return
+                }
+                if (targetStep > 2 && current >= 2 && !validateBuildingStep2()) {
+                    _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
+                    return
+                }
+                if (targetStep > 3 && current >= 3 && !validateBuildingStep3()) {
+                    _uiState.value = _uiState.value.copy(currentStep = 3, showValidationErrors = true)
+                    return
                 }
             }
         }
+        _uiState.value = _uiState.value.copy(currentStep = targetStep, showValidationErrors = false)
+    }
 
-        if (state.advanceMonths !in listOf(1, 3, 6, 12) && (!state.isCustomAdvance || (state.customAdvanceMonths.toIntOrNull() ?: 0) <= 0)) {
-            errors["advanceMonths"] = "Chagua muda sahihi wa advance (1, 3, 6, 12 au custom miezi)."
+    fun goToNextStep() {
+        val state = _uiState.value
+        val maxStep = if (state.postMode == org.com.ui.PostMode.SINGLE) 3 else 4
+        if (state.currentStep < maxStep) onStepChange(state.currentStep + 1)
+    }
+
+    fun goToPreviousStep() {
+        val state = _uiState.value
+        val minStep = if (state.isEditing) 1 else 0
+        if (state.currentStep > minStep) onStepChange(state.currentStep - 1)
+    }
+
+    fun validateSingleStep1(): Boolean {
+        val state = _uiState.value
+        val errors = mutableMapOf<String, String>()
+
+        if (state.category.isBlank()) {
+            errors["category"] = "category"
+        }
+
+        val priceVal = state.price.trim().replace(",", "").toDoubleOrNull()
+        if (priceVal == null || priceVal <= 0) {
+            errors["price"] = "price"
+        }
+
+        if (state.advanceMonths !in listOf(1, 3, 6, 12) &&
+            (!state.isCustomAdvance || (state.customAdvanceMonths.toIntOrNull() ?: 0) <= 0)
+        ) {
+            errors["advanceMonths"] = "advanceMonths"
+        }
+
+        if (state.region.isBlank()) {
+            errors["region"] = "region"
+        }
+        if (state.district.isBlank()) {
+            errors["district"] = "district"
+        }
+        if (state.mtaa.trim().isBlank()) {
+            errors["mtaa"] = "mtaa"
+        }
+
+        if (!isValidPhone(state.contactPhone)) {
+            errors["contactPhone"] = "contactPhone"
         }
 
         if (state.hasViewingFee == true) {
             val feeVal = state.viewingFee.trim().replace(",", "").toDoubleOrNull()
             if (feeVal == null || feeVal <= 0) {
-                errors["viewingFee"] = "Weka kiasi cha ada ya kuona nyumba (Viewing fee must be > 0)."
+                errors["viewingFee"] = "viewingFee"
             }
         }
 
-        if (!state.ownerAuthorized) {
-            errors["ownerAuthorized"] = "Lazima uthibitishe kuwa una idhini ya kutangaza mali hii."
-        }
-
         _uiState.value = _uiState.value.copy(step1Errors = errors)
-        if (errors.isEmpty() && state.postMode == org.com.ui.PostMode.BUILDING) {
-            reconcileBuildingUnits()
-        }
         return errors.isEmpty()
     }
 
-    fun validateStep2(): Boolean {
+    fun validateSingleStep2Photos(): Boolean {
+        val state = _uiState.value
+        val totalPhotos = state.images.size + state.existingImages.size
+        val errors = mutableMapOf<String, String>()
+        if (totalPhotos < 3) {
+            errors["images"] = "images"
+        }
+        _uiState.value = _uiState.value.copy(step2Errors = errors)
+        return errors.isEmpty()
+    }
+
+    fun validateSingleStep3Review(): Boolean {
         val state = _uiState.value
         val errors = mutableMapOf<String, String>()
-
-        if (state.region.isBlank()) {
-            errors["region"] = "Mkoa unahitajika (Region is required)."
+        if (!state.ownerAuthorized) {
+            errors["ownerAuthorized"] = "ownerAuthorized"
         }
-
-        if (state.district.isBlank()) {
-            errors["district"] = "Wilaya inahitajika (District is required)."
-        }
-
-        if (state.mtaa.trim().isBlank()) {
-            errors["mtaa"] = "Mtaa unahitajika (Mtaa / Neighborhood is required)."
-        }
-
-        val distance = state.distanceFromRoad.trim().toDoubleOrNull()
-        if (distance == null || distance < 0) {
-            errors["distanceFromRoad"] = "Weka umbali sahihi kutoka barabara kuu (mita 0 au zaidi)."
-        }
-
         _uiState.value = _uiState.value.copy(step1Errors = state.step1Errors + errors)
         return errors.isEmpty()
     }
 
-    fun validateStep3(): Boolean {
+    fun validateBuildingStep1(): Boolean {
         val state = _uiState.value
         val errors = mutableMapOf<String, String>()
 
-        if (state.postMode == org.com.ui.PostMode.BUILDING) {
-            if (state.generatedUnits.isEmpty()) {
-                errors["generatedUnits"] = "Tafadhali tengeneza vyumba angalau moja vya jengo (Please generate at least one building unit)."
+        if (state.propertyName.trim().isBlank()) {
+            errors["buildingName"] = "buildingName"
+        }
+
+        val floorsInt = state.numFloors.trim().toIntOrNull()
+        if (floorsInt == null || floorsInt < 1 || floorsInt > 30) {
+            errors["numFloors"] = "numFloors"
+        }
+
+        if (state.advanceMonths !in listOf(1, 3, 6, 12) &&
+            (!state.isCustomAdvance || (state.customAdvanceMonths.toIntOrNull() ?: 0) <= 0)
+        ) {
+            errors["advanceMonths"] = "advanceMonths"
+        }
+
+        if (state.region.isBlank()) {
+            errors["region"] = "region"
+        }
+        if (state.district.isBlank()) {
+            errors["district"] = "district"
+        }
+        if (state.mtaa.trim().isBlank()) {
+            errors["mtaa"] = "mtaa"
+        }
+
+        if (!isValidPhone(state.contactPhone)) {
+            errors["contactPhone"] = "contactPhone"
+        }
+
+        if (state.hasViewingFee == true) {
+            val feeVal = state.viewingFee.trim().replace(",", "").toDoubleOrNull()
+            if (feeVal == null || feeVal <= 0) {
+                errors["viewingFee"] = "viewingFee"
             }
-        } else {
-            when (state.category) {
-                "Single Room" -> {
-                    if (state.singleRoomSharedToiletRatio.isNullOrBlank()) {
-                        errors["singleRoomSharedToiletRatio"] = "Chagua uwiano wa choo cha pamoja."
-                    }
-                    if (state.singleRoomElectricity.isNullOrBlank()) {
-                        errors["singleRoomElectricity"] = "Chagua mpangilio wa umeme."
-                    }
-                    if (state.singleRoomGateCurfew.isNullOrBlank()) {
-                        errors["singleRoomGateCurfew"] = "Chagua muda wa kufunga geti."
-                    }
-                }
+        }
 
-                "Self-Contained" -> {
-                    if (state.selfContainedIndependentLuku == null) {
-                        errors["selfContainedIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
-                    }
-                    if (state.selfContainedTilesAndGypsum == null) {
-                        errors["selfContainedTilesAndGypsum"] = "Chagua uwepo wa tiles na gypsum."
-                    }
-                    if (state.selfContainedWardrobe == null) {
-                        errors["selfContainedWardrobe"] = "Chagua uwepo wa kabati la nguo (wardrobe)."
-                    }
-                    if (state.selfContainedWaterBackup == null) {
-                        errors["selfContainedWaterBackup"] = "Chagua uwepo wa akiba ya maji (water backup)."
-                    }
-                    if (state.selfContainedIsFenced == null) {
-                        errors["selfContainedIsFenced"] = "Chagua kama nyumba ina fensi/uzio."
-                    }
-                    if (state.selfContainedParking == null) {
-                        errors["selfContainedParking"] = "Chagua uwepo wa eneo la maegesho (parking)."
-                    }
-                }
+        _uiState.value = _uiState.value.copy(step1Errors = errors)
+        return errors.isEmpty()
+    }
 
-                "Room & Sitting Room" -> {
-                    if (state.roomSittingIndependentLuku == null) {
-                        errors["roomSittingIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
-                    }
-                    if (state.roomSittingSeparateKitchen == null) {
-                        errors["roomSittingSeparateKitchen"] = "Chagua kama kuna jiko lililojitegemea."
-                    }
-                    val toilets = state.roomSittingToiletsCount.toIntOrNull()
-                    if (toilets == null || toilets < 1) {
-                        errors["roomSittingToiletsCount"] = "Idadi ya vyoo lazima iwe angalau 1."
-                    }
-                    if (state.roomSittingIsFenced == null) {
-                        errors["roomSittingIsFenced"] = "Chagua kama nyumba ina fensi/uzio."
-                    }
-                    if (state.roomSittingParking == null) {
-                        errors["roomSittingParking"] = "Chagua uwepo wa eneo la maegesho (parking)."
-                    }
-                }
+    fun validateBuildingStep2(): Boolean {
+        val state = _uiState.value
+        val errors = mutableMapOf<String, String>()
 
-                "Apartment" -> {
-                    val beds = state.apartmentBedrooms.toIntOrNull()
-                    if (beds == null || beds < 1) {
-                        errors["apartmentBedrooms"] = "Idadi ya vyumba vya kulala lazima iwe angalau 1."
-                    }
-                    val baths = state.apartmentBathrooms.toIntOrNull()
-                    if (baths == null || baths < 1) {
-                        errors["apartmentBathrooms"] = "Idadi ya bafu lazima iwe angalau 1."
-                    }
-                    if (state.apartmentFurnishing.isNullOrBlank()) {
-                        errors["apartmentFurnishing"] = "Chagua hali ya samani."
-                    }
+        state.buildingFloors.forEach { floor ->
+            floor.roomTypes.forEach { entry ->
+                if (entry.count < 1) {
+                    errors["floorCount_${floor.floorNumber}_${entry.id}"] = "floorCount"
                 }
-
-                "House" -> {
-                    val beds = state.houseBedrooms.toIntOrNull()
-                    if (beds == null || beds < 1) {
-                        errors["houseBedrooms"] = "Idadi ya vyumba vya kulala lazima iwe angalau 1."
-                    }
-                    val master = state.houseMasterBedrooms.toIntOrNull()
-                    if (master == null || master < 0) {
-                        errors["houseMasterBedrooms"] = "Vyumba vya master haviwezi kuwa hasi."
-                    } else if (beds != null && master > beds) {
-                        errors["houseMasterBedrooms"] = "Vyumba vya master haviwezi kuzidi jumla ya vyumba vya kulala."
-                    }
-                    if (state.houseIsStandalone == null) {
-                        errors["houseIsStandalone"] = "Chagua kama nyumba inajitegemea uani (standalone)."
-                    }
-                    if (state.houseServantQuarter == null) {
-                        errors["houseServantQuarter"] = "Chagua uwepo wa chumba cha mtumishi (servant quarter)."
-                    }
-                    val parking = state.houseParkingCapacity.toIntOrNull()
-                    if (parking == null || parking < 0) {
-                        errors["houseParkingCapacity"] = "Uwezo wa magari hauwezi kuwa hasi."
-                    }
-                    if (state.houseIndependentLuku == null) {
-                        errors["houseIndependentLuku"] = "Chagua hali ya LUKU ya kujitegemea."
-                    }
-                }
-
-                "Office / Frame" -> {
-                    if (state.officeSpaceType.isNullOrBlank()) {
-                        errors["officeSpaceType"] = "Chagua aina ya nafasi (Frame, Office, Godown)."
-                    }
-                    if (state.officeElectricityPhase.isNullOrBlank()) {
-                        errors["officeElectricityPhase"] = "Chagua awamu ya umeme (Single Phase au Three Phase)."
-                    }
-                    if (state.officeFacesMainRoad == null) {
-                        errors["officeFacesMainRoad"] = "Chagua kama inaangalia barabara kuu."
-                    }
-                    if (state.officePrivateToilet == null) {
-                        errors["officePrivateToilet"] = "Chagua uwepo wa choo binafsi cha ndani."
-                    }
-                    if (state.officePriceIncludesTax == null) {
-                        errors["officePriceIncludesTax"] = "Chagua kama kodi ya serikali imejumuishwa."
-                    }
+                val rentVal = entry.monthlyRent.trim().replace(",", "").toDoubleOrNull()
+                if (rentVal == null || rentVal <= 0.0) {
+                    errors["floorRent_${floor.floorNumber}_${entry.id}"] = "floorRent"
                 }
             }
         }
 
+        if (state.generatedUnits.isEmpty() || state.generatedUnits.any { it.price <= 0.0 }) {
+            errors["generatedUnits"] = "generatedUnits"
+        }
+
         _uiState.value = _uiState.value.copy(step2Errors = errors)
         return errors.isEmpty()
+    }
+
+    fun validateBuildingStep3(): Boolean {
+        val state = _uiState.value
+        val usedCategories = BuildingUnitGenerator.distinctCategories(state.buildingFloors, state.generatedUnits)
+        val ensuredDetails = state.categoryDetails.toMutableMap()
+        usedCategories.forEach { cat ->
+            if (!ensuredDetails.containsKey(cat)) {
+                ensuredDetails[cat] = CategoryDetails()
+            }
+        }
+        _uiState.value = state.copy(categoryDetails = ensuredDetails)
+        return true
+    }
+
+    fun validateBuildingStep4(): Boolean {
+        val state = _uiState.value
+        val totalPhotos = state.images.size + state.existingImages.size
+        val step2Errs = mutableMapOf<String, String>()
+        val step1Errs = state.step1Errors.toMutableMap()
+
+        if (totalPhotos < 3) {
+            step2Errs["images"] = "images"
+        }
+        if (!state.ownerAuthorized) {
+            step1Errs["ownerAuthorized"] = "ownerAuthorized"
+        } else {
+            step1Errs.remove("ownerAuthorized")
+        }
+
+        _uiState.value = state.copy(
+            step1Errors = step1Errs,
+            step2Errors = state.step2Errors - "images" + step2Errs
+        )
+        return step2Errs.isEmpty() && state.ownerAuthorized
     }
 
     // =========================================================================
@@ -340,10 +350,14 @@ class PostRoomViewModel(
     // =========================================================================
 
     fun onPropertyNameChange(name: String) {
-        _uiState.value = _uiState.value.copy(
+        val updated = _uiState.value.copy(
             propertyName = name,
-            step1Errors = _uiState.value.step1Errors - "propertyName"
+            step1Errors = _uiState.value.step1Errors - listOf("propertyName", "buildingName")
         )
+        _uiState.value = updated
+        if (updated.postMode == org.com.ui.PostMode.BUILDING) {
+            rebuildBuildingUnits()
+        }
     }
 
     fun onUnitLabelChange(label: String) {
@@ -404,11 +418,21 @@ class PostRoomViewModel(
     }
 
     fun onAdvanceMonthsChange(months: Int) {
-        _uiState.value = _uiState.value.copy(
-            advanceMonths = months,
-            isCustomAdvance = false,
-            step1Errors = _uiState.value.step1Errors - "advanceMonths"
-        )
+        if (months == -1) {
+            _uiState.value = _uiState.value.copy(
+                isCustomAdvance = true,
+                step1Errors = _uiState.value.step1Errors - "advanceMonths"
+            )
+        } else {
+            _uiState.value = _uiState.value.copy(
+                advanceMonths = months,
+                isCustomAdvance = false,
+                step1Errors = _uiState.value.step1Errors - "advanceMonths"
+            )
+            if (_uiState.value.postMode == org.com.ui.PostMode.BUILDING) {
+                rebuildBuildingUnits()
+            }
+        }
     }
 
     fun onHasViewingFeeChange(hasFee: Boolean) {
@@ -656,55 +680,65 @@ class PostRoomViewModel(
 
         when (state.category) {
             "Single Room" -> {
-                state.singleRoomSharedToiletRatio?.let { map["sharedToiletRatio"] = JsonPrimitive(it) }
-                state.singleRoomElectricity?.let { map["electricityArrangement"] = JsonPrimitive(it) }
-                state.singleRoomGateCurfew?.let { map["gateCurfew"] = JsonPrimitive(it) }
+                map["sharedToiletRatio"] = JsonPrimitive(state.singleRoomSharedToiletRatio ?: "1:2")
+                map["electricityArrangement"] = JsonPrimitive(state.singleRoomElectricity ?: "Shared LUKU")
+                map["waterSource"] = JsonPrimitive(
+                    if ("DAWASA" in state.selectedAmenities) "DAWASA"
+                    else if ("Borehole" in state.selectedAmenities) "Borehole"
+                    else "DAWASA"
+                )
+                map["gateCurfew"] = JsonPrimitive(state.singleRoomGateCurfew ?: "No Curfew")
+                map["landlordOnPremises"] = JsonPrimitive("Landlord on-site" in state.selectedAmenities)
             }
 
             "Self-Contained" -> {
-                state.selfContainedIndependentLuku?.let { map["independentLuku"] = JsonPrimitive(it) }
-                state.selfContainedTilesAndGypsum?.let { map["tilesAndGypsum"] = JsonPrimitive(it) }
-                state.selfContainedWardrobe?.let { map["wardrobe"] = JsonPrimitive(it) }
-                state.selfContainedWaterBackup?.let { map["waterBackup"] = JsonPrimitive(it) }
-                state.selfContainedIsFenced?.let { map["isFenced"] = JsonPrimitive(it) }
-                state.selfContainedParking?.let { map["parkingAvailable"] = JsonPrimitive(it) }
+                map["independentLuku"] = JsonPrimitive(state.selfContainedIndependentLuku ?: true)
+                map["tilesAndGypsum"] = JsonPrimitive(state.selfContainedTilesAndGypsum ?: true)
+                map["wardrobe"] = JsonPrimitive(state.selfContainedWardrobe ?: false)
+                map["waterBackup"] = JsonPrimitive(state.selfContainedWaterBackup ?: true)
+                map["isFenced"] = JsonPrimitive(state.selfContainedIsFenced ?: true)
+                map["parkingAvailable"] = JsonPrimitive(state.selfContainedParking ?: false)
             }
 
             "Room & Sitting Room" -> {
-                state.roomSittingIndependentLuku?.let { map["independentLuku"] = JsonPrimitive(it) }
-                state.roomSittingSeparateKitchen?.let { map["separateKitchen"] = JsonPrimitive(it) }
-                val toilets = state.roomSittingToiletsCount.toIntOrNull() ?: 1
+                map["independentLuku"] = JsonPrimitive(state.roomSittingIndependentLuku ?: true)
+                map["separateKitchen"] = JsonPrimitive(state.roomSittingSeparateKitchen ?: true)
+                val toilets = (state.roomSittingToiletsCount.toIntOrNull() ?: 1).coerceAtLeast(1)
                 map["toiletsCount"] = JsonPrimitive(toilets)
-                state.roomSittingIsFenced?.let { map["isFenced"] = JsonPrimitive(it) }
-                state.roomSittingParking?.let { map["parkingAvailable"] = JsonPrimitive(it) }
+                map["isFenced"] = JsonPrimitive(state.roomSittingIsFenced ?: true)
+                map["parkingAvailable"] = JsonPrimitive(state.roomSittingParking ?: false)
             }
 
             "Apartment" -> {
-                val beds = state.apartmentBedrooms.toIntOrNull() ?: 1
-                val baths = state.apartmentBathrooms.toIntOrNull() ?: 1
+                val beds = (state.apartmentBedrooms.toIntOrNull() ?: 2).coerceAtLeast(1)
+                val baths = (state.apartmentBathrooms.toIntOrNull() ?: 1).coerceAtLeast(1)
                 map["bedroomsCount"] = JsonPrimitive(beds)
                 map["bathroomsCount"] = JsonPrimitive(baths)
-                state.apartmentFurnishing?.let { map["furnishingStatus"] = JsonPrimitive(it) }
+                map["furnishingStatus"] = JsonPrimitive(state.apartmentFurnishing ?: "Unfurnished")
+                map["serviceChargesIncluded"] = JsonPrimitive("Service Charges" in state.selectedAmenities)
+                map["generator"] = JsonPrimitive("Generator" in state.selectedAmenities)
+                map["security"] = JsonPrimitive("24/7 Security" in state.selectedAmenities || true)
+                map["airConditioning"] = JsonPrimitive("AC" in state.selectedAmenities)
             }
 
             "House" -> {
-                val beds = state.houseBedrooms.toIntOrNull() ?: 1
-                val master = state.houseMasterBedrooms.toIntOrNull() ?: 1
-                val parking = state.houseParkingCapacity.toIntOrNull() ?: 0
+                val beds = (state.houseBedrooms.toIntOrNull() ?: 3).coerceAtLeast(1)
+                val master = (state.houseMasterBedrooms.toIntOrNull() ?: 1).coerceIn(0, beds)
+                val parking = (state.houseParkingCapacity.toIntOrNull() ?: 2).coerceAtLeast(0)
                 map["bedroomsCount"] = JsonPrimitive(beds)
                 map["masterBedroomsCount"] = JsonPrimitive(master)
-                state.houseIsStandalone?.let { map["isStandalone"] = JsonPrimitive(it) }
-                state.houseServantQuarter?.let { map["servantQuarter"] = JsonPrimitive(it) }
+                map["isStandalone"] = JsonPrimitive(state.houseIsStandalone ?: true)
+                map["servantQuarter"] = JsonPrimitive(state.houseServantQuarter ?: false)
                 map["parkingCapacity"] = JsonPrimitive(parking)
-                state.houseIndependentLuku?.let { map["independentLuku"] = JsonPrimitive(it) }
+                map["independentLuku"] = JsonPrimitive(state.houseIndependentLuku ?: true)
             }
 
             "Office / Frame" -> {
-                state.officeSpaceType?.let { map["spaceType"] = JsonPrimitive(it) }
-                state.officeElectricityPhase?.let { map["electricityPhase"] = JsonPrimitive(it) }
-                state.officeFacesMainRoad?.let { map["facesMainRoad"] = JsonPrimitive(it) }
-                state.officePrivateToilet?.let { map["privateToilet"] = JsonPrimitive(it) }
-                state.officePriceIncludesTax?.let { map["priceIncludesTax"] = JsonPrimitive(it) }
+                map["spaceType"] = JsonPrimitive(state.officeSpaceType ?: "Frame")
+                map["electricityPhase"] = JsonPrimitive(state.officeElectricityPhase ?: "Single Phase")
+                map["facesMainRoad"] = JsonPrimitive(state.officeFacesMainRoad ?: true)
+                map["privateToilet"] = JsonPrimitive(state.officePrivateToilet ?: false)
+                map["priceIncludesTax"] = JsonPrimitive(state.officePriceIncludesTax ?: false)
             }
         }
 
@@ -785,112 +819,134 @@ class PostRoomViewModel(
     }
 
     fun onPostModeChange(mode: org.com.ui.PostMode) {
-        _uiState.value = _uiState.value.copy(postMode = mode)
-        if (mode == org.com.ui.PostMode.BUILDING) {
-            if (_uiState.value.selectedBuildingCategories.isEmpty()) {
-                val initialCat = _uiState.value.category.ifBlank { "Single Room" }
-                val initialPrice = _uiState.value.price.toDoubleOrNull() ?: 180000.0
-                _uiState.value = _uiState.value.copy(
-                    selectedBuildingCategories = setOf(initialCat),
-                    buildingCategoryConfigs = mapOf(initialCat to org.com.ui.BuildingCategoryConfig(category = initialCat, unitCount = 1, monthlyRent = initialPrice))
-                )
-            }
-            reconcileBuildingUnits()
-        }
-    }
-
-    fun toggleBuildingCategory(categoryName: String) {
-        val currentSelected = _uiState.value.selectedBuildingCategories
-        val currentConfigs = _uiState.value.buildingCategoryConfigs.toMutableMap()
-
-        val updatedSelected = if (categoryName in currentSelected) {
-            currentSelected - categoryName
+        val current = _uiState.value
+        val initializedFloors = if (mode == org.com.ui.PostMode.BUILDING && current.buildingFloors.isEmpty()) {
+            listOf(BuildingFloorSpec(floorNumber = 1))
         } else {
-            if (!currentConfigs.containsKey(categoryName)) {
-                val fallbackRent = _uiState.value.price.toDoubleOrNull() ?: 180000.0
-                currentConfigs[categoryName] = org.com.ui.BuildingCategoryConfig(
-                    category = categoryName,
-                    unitCount = 1,
-                    monthlyRent = fallbackRent
-                )
-            }
-            currentSelected + categoryName
+            current.buildingFloors
         }
-
-        _uiState.value = _uiState.value.copy(
-            selectedBuildingCategories = updatedSelected,
-            buildingCategoryConfigs = currentConfigs,
-            step1Errors = _uiState.value.step1Errors - "buildingCategories"
+        _uiState.value = current.copy(
+            postMode = mode,
+            buildingFloors = initializedFloors,
+            numFloors = if (mode == org.com.ui.PostMode.BUILDING) initializedFloors.size.toString() else current.numFloors
         )
-        reconcileBuildingUnits()
+        if (mode == org.com.ui.PostMode.BUILDING) {
+            rebuildBuildingUnits()
+        }
     }
 
-    fun updateBuildingCategoryConfig(categoryName: String, unitCount: Int? = null, monthlyRent: Double? = null) {
-        val currentConfigs = _uiState.value.buildingCategoryConfigs.toMutableMap()
-        val existing = currentConfigs[categoryName] ?: org.com.ui.BuildingCategoryConfig(category = categoryName)
-        val updated = existing.copy(
-            unitCount = (unitCount ?: existing.unitCount).coerceAtLeast(1),
-            monthlyRent = (monthlyRent ?: existing.monthlyRent).coerceAtLeast(0.0)
+    private fun rebuildBuildingUnits() {
+        val state = _uiState.value
+        if (state.postMode != org.com.ui.PostMode.BUILDING) return
+        val units = BuildingUnitGenerator.generateUnits(
+            buildingName = state.propertyName.ifBlank { state.title },
+            floors = state.buildingFloors,
+            advanceMonths = state.advanceMonths,
+            existingUnits = state.generatedUnits
         )
-        currentConfigs[categoryName] = updated
-
-        _uiState.value = _uiState.value.copy(
-            buildingCategoryConfigs = currentConfigs,
-            step1Errors = _uiState.value.step1Errors - listOf("buildingCategories", "buildingCategory_$categoryName", "buildingCategory_${categoryName}_rent")
+        val validSelection = state.selectedUnits.filter { it in units.indices }.toSet()
+        _uiState.value = state.copy(
+            generatedUnits = units,
+            selectedUnits = validSelection
         )
-        reconcileBuildingUnits()
     }
 
-    fun removeBuildingCategory(categoryName: String) {
-        val currentSelected = _uiState.value.selectedBuildingCategories
-        _uiState.value = _uiState.value.copy(
-            selectedBuildingCategories = currentSelected - categoryName
-        )
-        reconcileBuildingUnits()
+    fun onUpdateFloorPrefix(floorNum: Int, prefix: String) {
+        val updatedFloors = _uiState.value.buildingFloors.map { floor ->
+            if (floor.floorNumber == floorNum) floor.copy(unitPrefix = prefix) else floor
+        }
+        _uiState.value = _uiState.value.copy(buildingFloors = updatedFloors)
+        rebuildBuildingUnits()
     }
 
-    fun reconcileBuildingUnits() {
-        if (_uiState.value.postMode != org.com.ui.PostMode.BUILDING) return
-        val selectedCats = _uiState.value.selectedBuildingCategories
-        val configs = _uiState.value.buildingCategoryConfigs
-        val currentUnits = _uiState.value.generatedUnits.toMutableList()
-
-        val newUnitsList = mutableListOf<Room>()
-        val titlePrefix = _uiState.value.propertyName.ifBlank { _uiState.value.title.ifBlank { "Building Unit" } }
-
-        var unitCounter = 101
-        selectedCats.forEach { cat ->
-            val config = configs[cat] ?: org.com.ui.BuildingCategoryConfig(category = cat)
-            val catUnits = currentUnits.filter { it.category == cat || it.propertyType == cat }
-            val countNeeded = config.unitCount
-
-            for (i in 0 until countNeeded) {
-                val existingUnit = catUnits.getOrNull(i)
-                if (existingUnit != null) {
-                    newUnitsList.add(existingUnit.copy(
-                        price = config.monthlyRent,
-                        category = cat,
-                        propertyType = cat
-                    ))
-                } else {
-                    newUnitsList.add(
-                        Room(
-                            title = "$titlePrefix - $unitCounter ($cat)",
-                            unitNumber = "$unitCounter",
-                            category = cat,
-                            propertyType = cat,
-                            price = config.monthlyRent,
-                            rentAdvanceMonths = _uiState.value.advanceMonths,
-                            status = "AVAILABLE",
-                            isAvailable = true
-                        )
+    fun onAddFloorRoomType(floorNum: Int) {
+        val updatedFloors = _uiState.value.buildingFloors.map { floor ->
+            if (floor.floorNumber == floorNum) {
+                val nextId = "f${floorNum}_t${org.com.currentTimeMillis()}"
+                val usedOnFloor = floor.roomTypes.map { it.category }.toSet()
+                val nextCategory = org.com.ui.postroom.BUILDING_ROOM_CATEGORIES.firstOrNull { it !in usedOnFloor } ?: "Self-Contained"
+                floor.copy(
+                    roomTypes = floor.roomTypes + FloorRoomTypeEntry(
+                        id = nextId,
+                        category = nextCategory,
+                        count = 1,
+                        monthlyRent = ""
                     )
-                }
-                unitCounter++
+                )
+            } else {
+                floor
             }
         }
+        _uiState.value = _uiState.value.copy(buildingFloors = updatedFloors)
+        rebuildBuildingUnits()
+    }
 
-        _uiState.value = _uiState.value.copy(generatedUnits = newUnitsList)
+    fun onUpdateFloorRoomType(
+        floorNum: Int,
+        entryId: String,
+        category: String? = null,
+        count: Int? = null,
+        monthlyRent: String? = null
+    ) {
+        val updatedFloors = _uiState.value.buildingFloors.map { floor ->
+            if (floor.floorNumber == floorNum) {
+                floor.copy(
+                    roomTypes = floor.roomTypes.map { entry ->
+                        if (entry.id == entryId) {
+                            entry.copy(
+                                category = category ?: entry.category,
+                                count = (count ?: entry.count).coerceIn(1, 200),
+                                monthlyRent = monthlyRent ?: entry.monthlyRent
+                            )
+                        } else entry
+                    }
+                )
+            } else floor
+        }
+        val clearedErrors = _uiState.value.step2Errors - listOf(
+            "floorRent_${floorNum}_${entryId}",
+            "floorCount_${floorNum}_${entryId}",
+            "generatedUnits"
+        )
+        _uiState.value = _uiState.value.copy(
+            buildingFloors = updatedFloors,
+            step2Errors = clearedErrors
+        )
+        rebuildBuildingUnits()
+    }
+
+    fun onRemoveFloorRoomType(floorNum: Int, entryId: String) {
+        val updatedFloors = _uiState.value.buildingFloors.map { floor ->
+            if (floor.floorNumber == floorNum && floor.roomTypes.size > 1) {
+                floor.copy(roomTypes = floor.roomTypes.filterNot { it.id == entryId })
+            } else floor
+        }
+        _uiState.value = _uiState.value.copy(buildingFloors = updatedFloors)
+        rebuildBuildingUnits()
+    }
+
+    fun onCopyFloor1ToAllFloors() {
+        val updatedFloors = BuildingUnitGenerator.copyFloor1ToAllFloors(_uiState.value.buildingFloors)
+        _uiState.value = _uiState.value.copy(
+            buildingFloors = updatedFloors,
+            step2Errors = emptyMap()
+        )
+        rebuildBuildingUnits()
+    }
+
+    fun onUpdateCategoryDetails(category: String, update: (CategoryDetails) -> CategoryDetails) {
+        val currentMap = _uiState.value.categoryDetails.toMutableMap()
+        val existing = currentMap[category] ?: CategoryDetails()
+        currentMap[category] = update(existing)
+        _uiState.value = _uiState.value.copy(categoryDetails = currentMap)
+    }
+
+    fun onUnitSearchQueryChange(query: String) {
+        _uiState.value = _uiState.value.copy(unitSearchQuery = query)
+    }
+
+    fun onUnitFilterFloorChange(floor: Int?) {
+        _uiState.value = _uiState.value.copy(unitFilterFloor = floor)
     }
 
     fun onPropertyTypeChange(type: String) {
@@ -987,7 +1043,47 @@ class PostRoomViewModel(
     }
 
     fun onImagesSelected(files: List<KmpFile>) {
-        _uiState.value = _uiState.value.copy(images = files)
+        if (files.isEmpty()) return
+        val updated = _uiState.value.images + files
+        _uiState.value = _uiState.value.copy(
+            images = updated,
+            step2Errors = _uiState.value.step2Errors - "images"
+        )
+    }
+
+    fun onRemoveImageAt(combinedIndex: Int) {
+        val state = _uiState.value
+        val existingCount = state.existingImages.size
+        if (combinedIndex < existingCount) {
+            val updatedExisting = state.existingImages.filterIndexed { i, _ -> i != combinedIndex }
+            _uiState.value = state.copy(existingImages = updatedExisting)
+        } else {
+            val newIndex = combinedIndex - existingCount
+            if (newIndex in state.images.indices) {
+                val updatedNew = state.images.filterIndexed { i, _ -> i != newIndex }
+                _uiState.value = state.copy(images = updatedNew)
+            }
+        }
+    }
+
+    fun onSetCoverImage(combinedIndex: Int) {
+        val state = _uiState.value
+        val existingCount = state.existingImages.size
+        if (combinedIndex <= 0) return
+        if (combinedIndex < existingCount) {
+            val list = state.existingImages.toMutableList()
+            val chosen = list.removeAt(combinedIndex)
+            list.add(0, chosen)
+            _uiState.value = state.copy(existingImages = list)
+        } else {
+            val newIndex = combinedIndex - existingCount
+            if (newIndex in state.images.indices) {
+                val list = state.images.toMutableList()
+                val chosen = list.removeAt(newIndex)
+                list.add(0, chosen)
+                _uiState.value = state.copy(images = list)
+            }
+        }
     }
 
     fun onVideoSelected(file: KmpFile) {
@@ -1057,77 +1153,23 @@ class PostRoomViewModel(
     }
 
     fun onNumFloorsChange(num: String) {
-        val n = num.toIntOrNull() ?: 1
-        val currentConfigs = _uiState.value.floorConfigs
-        val newConfigs = (1..n).map { floorNum ->
-            currentConfigs.find { it.floorNumber == floorNum } ?: org.com.ui.FloorConfig(floorNumber = floorNum)
+        val clean = num.filter { it.isDigit() }
+        val parsed = clean.toIntOrNull()
+        val resized = if (parsed != null && parsed >= 1) {
+            BuildingUnitGenerator.resizeFloors(_uiState.value.buildingFloors, parsed)
+        } else {
+            _uiState.value.buildingFloors
         }
-        _uiState.value = _uiState.value.copy(numFloors = num, floorConfigs = newConfigs)
-    }
-
-    fun updateFloorConfig(floorNum: Int, update: (org.com.ui.FloorConfig) -> org.com.ui.FloorConfig) {
-        val updated = _uiState.value.floorConfigs.map {
-            if (it.floorNumber == floorNum) update(it) else it
-        }
-        _uiState.value = _uiState.value.copy(floorConfigs = updated)
-    }
-
-    fun updateRoomTemplate(id: String, update: (org.com.ui.RoomTemplate) -> org.com.ui.RoomTemplate) {
-        val updated = _uiState.value.roomTemplates.map {
-            if (it.id == id) update(it) else it
-        }
-        _uiState.value = _uiState.value.copy(roomTemplates = updated)
-    }
-
-    fun addRoomTemplate() {
-        val id = "tmpl_" + org.com.currentTimeMillis()
-        val newList = _uiState.value.roomTemplates + org.com.ui.RoomTemplate(id = id, name = "New Template")
-        _uiState.value = _uiState.value.copy(roomTemplates = newList)
-    }
-
-    fun generateUnits(floorNum: Int, startNum: Int, count: Int, templateId: String, customPrice: String? = null) {
-        val template = _uiState.value.roomTemplates.find { it.id == templateId }
-        val fallbackRent = _uiState.value.defaultRent.toDoubleOrNull() ?: 180000.0
-        val resolvedPrice = customPrice?.toDoubleOrNull()
-            ?: template?.price?.toDoubleOrNull()?.takeIf { it > 0 }
-            ?: fallbackRent
-
-        val templateType = template?.type ?: _uiState.value.propertyType
-        val newGeneratedUnits = mutableListOf<Room>()
-
-        for (i in 0 until count) {
-            val unitNum = startNum + i
-            val title = "${_uiState.value.title.ifBlank { _uiState.value.propertyName.ifBlank { "Building Unit" } }} - $unitNum"
-            val room = Room(
-                title = title,
-                price = resolvedPrice,
-                category = templateType,
-                propertyType = templateType,
-                roomsCount = template?.rooms?.toIntOrNull() ?: 1,
-                bathroomsCount = template?.baths?.toIntOrNull() ?: 1,
-                area = template?.area?.toDoubleOrNull() ?: 0.0,
-                amenities = template?.amenities?.toList() ?: emptyList(),
-                floorNumber = floorNum,
-                unitNumber = unitNum.toString(),
-                status = "AVAILABLE",
-                isAvailable = true
-            )
-            newGeneratedUnits.add(room)
-        }
-
-        val updatedSelected = _uiState.value.selectedBuildingCategories + templateType
-        val updatedConfigs = _uiState.value.buildingCategoryConfigs.toMutableMap()
-        updatedConfigs[templateType] = org.com.ui.BuildingCategoryConfig(
-            category = templateType,
-            unitCount = count,
-            monthlyRent = resolvedPrice
-        )
-
+        val activeFilter = _uiState.value.unitFilterFloor?.takeIf { f -> resized.any { it.floorNumber == f } }
         _uiState.value = _uiState.value.copy(
-            selectedBuildingCategories = updatedSelected,
-            buildingCategoryConfigs = updatedConfigs,
-            generatedUnits = newGeneratedUnits
+            numFloors = clean,
+            buildingFloors = resized,
+            unitFilterFloor = activeFilter,
+            step1Errors = _uiState.value.step1Errors - "numFloors"
         )
+        if (_uiState.value.postMode == org.com.ui.PostMode.BUILDING && parsed != null && parsed >= 1) {
+            rebuildBuildingUnits()
+        }
     }
 
     fun toggleUnitSelection(index: Int) {
@@ -1146,16 +1188,24 @@ class PostRoomViewModel(
 
     fun bulkUpdateUnits(price: String?, status: String?, type: String?) {
         val selected = _uiState.value.selectedUnits
+        val parsedPrice = price?.trim()?.replace(",", "")?.toDoubleOrNull()?.takeIf { it > 0.0 }
+        val titlePrefix = _uiState.value.propertyName.trim().ifBlank { "Building" }
         val updated = _uiState.value.generatedUnits.mapIndexed { index, room ->
             if (index in selected) {
+                val resolvedCategory = type ?: room.category ?: room.propertyType ?: "Single Room"
+                val resolvedStatus = status ?: room.status
+                val unitNum = room.unitNumber ?: "${index + 1}"
                 room.copy(
-                    price = price?.toDoubleOrNull() ?: room.price,
-                    status = status ?: room.status,
-                    propertyType = type ?: room.propertyType
+                    title = "$titlePrefix - $unitNum ($resolvedCategory)",
+                    price = parsedPrice ?: room.price,
+                    status = resolvedStatus,
+                    isAvailable = resolvedStatus.equals("AVAILABLE", ignoreCase = true),
+                    category = resolvedCategory,
+                    propertyType = resolvedCategory
                 )
             } else room
         }
-        _uiState.value = _uiState.value.copy(generatedUnits = updated)
+        _uiState.value = _uiState.value.copy(generatedUnits = updated, selectedUnits = emptySet())
     }
 
     fun deleteSelectedUnits() {
@@ -1232,14 +1282,7 @@ class PostRoomViewModel(
 
     fun reset() {
         _uiState.value = PropertyFormState()
-        val state = authManager.authState.value
-        if (state is AuthState.Authenticated) {
-            _uiState.value = _uiState.value.copy(
-                ownerName = state.user.name,
-                contactPhone = state.user.phone ?: "",
-                contactEmail = state.user.email ?: ""
-            )
-        }
+        syncContactFromAuth()
     }
 
     fun dismissError() {
@@ -1364,9 +1407,18 @@ class PostRoomViewModel(
                         amenities = state.selectedAmenities.toList(),
                         rules = if (state.rules.isNotBlank()) listOf(state.rules) else emptyList(),
                         units = state.generatedUnits.map { u ->
+                            val unitCategory = u.category?.takeIf { it.isNotBlank() }
+                                ?: u.propertyType?.takeIf { it.isNotBlank() }
+                                ?: "Single Room"
+                            val details = state.categoryDetails[unitCategory] ?: CategoryDetails()
                             u.copy(
                                 postedBy = userId,
                                 address = resolvedAddress,
+                                category = unitCategory,
+                                propertyType = unitCategory,
+                                roomsCount = details.roomsCountFor(unitCategory),
+                                bathroomsCount = details.bathroomsCountFor(unitCategory),
+                                constraints = details.toConstraintsMap(unitCategory, state.selectedAmenities),
                                 status = "DRAFT",
                                 isAvailable = false
                             )
@@ -1406,31 +1458,58 @@ class PostRoomViewModel(
     fun submit(context: PlatformContext, onSuccess: () -> Unit, onError: (String) -> Unit) {
         // Prevent duplicate submissions
         if (_uiState.value.isSubmitting) return
+        syncContactFromAuth()
 
-        // Validate Step 1
-        if (!validateStep1()) {
-            _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
-            onError("Tafadhali jaza sehemu zote za lazima kwenye Hatua ya 1.")
-            return
-        }
-
-        // Validate Step 2
-        if (!validateStep2()) {
-            _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
-            onError("Tafadhali jaza mahali mali ilipo kwenye Hatua ya 2.")
-            return
-        }
-
-        // Validate Step 3
-        if (!validateStep3()) {
-            _uiState.value = _uiState.value.copy(currentStep = 3, showValidationErrors = true)
-            onError("Tafadhali jaza sifa zote za lazima za nyumba kwenye Hatua ya 3.")
-            return
+        val currentMode = _uiState.value.postMode
+        if (currentMode == org.com.ui.PostMode.SINGLE) {
+            if (!validateSingleStep1()) {
+                _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
+                onError("Please complete all required fields in Step 1.")
+                return
+            }
+            if (!validateSingleStep2Photos()) {
+                _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
+                onError("Please add at least 3 photos in Step 2.")
+                return
+            }
+            if (!validateSingleStep3Review()) {
+                _uiState.value = _uiState.value.copy(currentStep = 3, showValidationErrors = true)
+                onError("Please confirm owner authorization before publishing.")
+                return
+            }
+        } else {
+            if (!validateBuildingStep1()) {
+                _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
+                onError("Please complete the building basics and location in Step 1.")
+                return
+            }
+            if (!validateBuildingStep2()) {
+                _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
+                onError("Please enter valid counts and monthly rent for every floor room type in Step 2.")
+                return
+            }
+            validateBuildingStep3()
+            if (!validateBuildingStep4()) {
+                _uiState.value = _uiState.value.copy(currentStep = 4, showValidationErrors = true)
+                onError("Please add at least 3 building photos and confirm owner authorization.")
+                return
+            }
         }
 
         val auth = authManager.authState.value
         if (auth !is AuthState.Authenticated) {
             onError("Lazima uwe umeingia kwenye akaunti (logged in) ili kuchapisha tangazo.")
+            return
+        }
+
+        val resolvedPhoneCheck = _uiState.value.contactPhone.ifBlank { auth.user.phone.orEmpty() }
+        if (!isValidPhone(resolvedPhoneCheck)) {
+            _uiState.value = _uiState.value.copy(
+                currentStep = 1,
+                showValidationErrors = true,
+                step1Errors = _uiState.value.step1Errors + ("contactPhone" to "contactPhone")
+            )
+            onError("Valid contact phone number is required.")
             return
         }
 
@@ -1444,12 +1523,13 @@ class PostRoomViewModel(
                     "${state.category} in ${state.mtaa.trim()}, ${state.district.trim()}"
                 }
                 val constraintsMap = buildConstraintsMap()
+                val resolvedPhone = state.contactPhone.ifBlank { auth.user.phone.orEmpty() }.trim()
 
                 // Derive rooms and bathrooms counts from constraints
                 val derivedRoomsCount = when (state.category) {
                     "Single Room", "Self-Contained" -> 1
                     "Room & Sitting Room" -> 2
-                    "Apartment" -> state.apartmentBedrooms.toIntOrNull() ?: 1
+                    "Apartment" -> state.apartmentBedrooms.toIntOrNull() ?: 2
                     "House" -> state.houseBedrooms.toIntOrNull() ?: 3
                     "Office / Frame" -> 1
                     else -> 1
@@ -1487,7 +1567,7 @@ class PostRoomViewModel(
                         longitude = state.longitude.toDoubleOrNull() ?: 39.2083,
                         postedBy = auth.user.id,
                         ownerName = state.ownerName.ifBlank { auth.user.name },
-                        contactPhone = state.contactPhone.ifBlank { auth.user.phone?.takeIf { it.isNotBlank() } ?: "0700000000" },
+                        contactPhone = resolvedPhone,
                         contactEmail = state.contactEmail.ifBlank { auth.user.email ?: "" },
                         roomsCount = derivedRoomsCount,
                         bathroomsCount = derivedBathroomsCount,
@@ -1537,7 +1617,6 @@ class PostRoomViewModel(
                     val resolvedLat = state.latitude.toDoubleOrNull() ?: -6.7924
                     val resolvedLng = state.longitude.toDoubleOrNull() ?: 39.2083
                     val resolvedOwnerName = state.ownerName.ifBlank { auth.user.name }
-                    val resolvedPhone = state.contactPhone.ifBlank { auth.user.phone?.takeIf { it.isNotBlank() } ?: "0700000000" }
                     val resolvedEmail = state.contactEmail.ifBlank { auth.user.email ?: "" }
                     val resolvedFee = if (state.hasViewingFee == true) {
                         state.viewingFee.trim().replace(",", "").toDoubleOrNull() ?: 0.0
@@ -1546,8 +1625,9 @@ class PostRoomViewModel(
                     val buildingAmenities = state.selectedAmenities.toList()
                     val buildingRules = if (state.rules.isNotBlank()) listOf(state.rules) else emptyList()
 
+                    val buildingTitle = state.propertyName.trim().ifBlank { resolvedTitle }
                     val property = Property(
-                        title = resolvedTitle,
+                        title = buildingTitle,
                         description = state.description,
                         address = resolvedAddress,
                         latitude = resolvedLat,
@@ -1557,12 +1637,23 @@ class PostRoomViewModel(
                         contactPhone = resolvedPhone,
                         contactEmail = resolvedEmail,
                         propertyType = "BUILDING",
+                        region = state.region,
+                        district = state.district,
+                        mtaa = state.mtaa,
+                        distanceFromRoad = resolvedDistance,
+                        rentAdvanceMonths = state.advanceMonths,
+                        hasViewingFee = state.hasViewingFee == true,
+                        facilitationFee = resolvedFee,
+                        ownerAuthorized = state.ownerAuthorized,
+                        amenities = buildingAmenities,
+                        rules = buildingRules,
                         hasVideo = state.videoSelected,
                         hasContract = state.contractSelected,
                         units = state.generatedUnits.map { u ->
                             val unitCategory = u.category?.takeIf { it.isNotBlank() }
                                 ?: u.propertyType?.takeIf { it.isNotBlank() }
-                                ?: state.category
+                                ?: "Single Room"
+                            val details = state.categoryDetails[unitCategory] ?: CategoryDetails()
                             u.copy(
                                 description = u.description?.takeIf { it.isNotBlank() } ?: state.description,
                                 postedBy = auth.user.id,
@@ -1582,9 +1673,11 @@ class PostRoomViewModel(
                                 hasViewingFee = state.hasViewingFee == true,
                                 facilitationFee = resolvedFee,
                                 ownerAuthorized = state.ownerAuthorized,
+                                roomsCount = details.roomsCountFor(unitCategory),
+                                bathroomsCount = details.bathroomsCountFor(unitCategory),
                                 amenities = if (u.amenities.isNotEmpty()) u.amenities else buildingAmenities,
                                 rules = if (u.rules.isNotEmpty()) u.rules else buildingRules,
-                                constraints = constraintsMap,
+                                constraints = details.toConstraintsMap(unitCategory, state.selectedAmenities),
                                 isAvailable = u.status.equals("AVAILABLE", ignoreCase = true)
                             )
                         }
