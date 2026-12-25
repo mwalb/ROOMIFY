@@ -206,9 +206,11 @@ private data class FiveTuple<A, B, C, D, E>(val first: A, val second: B, val thi
 @Composable
 internal fun BuildingUnitListRow(
     unit: Room,
+    extraPhotoCount: Int = 0,
     isSelected: Boolean,
     isExpanded: Boolean,
     onToggleSelect: () -> Unit,
+    onAddPhotos: () -> Unit = {},
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -337,8 +339,39 @@ internal fun BuildingUnitListRow(
                     BuildingUnitStatusBadge(status = unit.status, parentHovered = isHovered)
                 }
 
-                // Edit & Delete quick actions
+                if (extraPhotoCount > 0) {
+                    HoverableBadge(
+                        text = "+$extraPhotoCount",
+                        containerColor = Color(0xFFECFDF5),
+                        contentColor = Color(0xFF047857),
+                        hoverContainerColor = Color(0xFFD1FAE5),
+                        hoverContentColor = Color(0xFF065F46),
+                        borderColor = Color(0xFF6EE7B7),
+                        icon = Icons.Rounded.PhotoCamera,
+                        parentHovered = isHovered,
+                        onClick = onAddPhotos
+                    )
+                }
+
+                // Optional extra photos, Edit & Delete quick actions
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    IconButton(
+                        onClick = onAddPhotos,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .background(
+                                if (isHovered) Color(0xFFECFDF5) else Color.Transparent,
+                                CircleShape
+                            )
+                    ) {
+                        Icon(
+                            Icons.Rounded.AddAPhoto,
+                            contentDescription = "Add extra photos for unit $unitNum",
+                            tint = Color(0xFF047857),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     IconButton(
                         onClick = onEdit,
                         modifier = Modifier
@@ -882,6 +915,7 @@ internal fun BuildingStep2FloorsAndUnits(
     onDeleteSelectedUnits: () -> Unit,
     onOpenEditUnitModal: (Int) -> Unit,
     onDeleteUnitAt: (Int) -> Unit,
+    onAddUnitPhotos: (Int) -> Unit = {},
     onUnitSearchQueryChange: (String) -> Unit,
     onUnitFilterFloorChange: (Int?) -> Unit
 ) {
@@ -1264,9 +1298,11 @@ internal fun BuildingStep2FloorsAndUnits(
                 filteredIndexedUnits.forEach { (originalIdx, unit) ->
                     BuildingUnitListRow(
                         unit = unit,
+                        extraPhotoCount = state.unitImages[originalIdx]?.size ?: 0,
                         isSelected = originalIdx in state.selectedUnits,
                         isExpanded = isExpanded,
                         onToggleSelect = { onToggleUnitSelection(originalIdx) },
+                        onAddPhotos = { onAddUnitPhotos(originalIdx) },
                         onEdit = { onOpenEditUnitModal(originalIdx) },
                         onDelete = { onDeleteUnitAt(originalIdx) }
                     )
@@ -1984,6 +2020,29 @@ internal fun BuildingStep4MediaReview(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
+        // Shared building media info banner
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFEEF2FF),
+            border = BorderStroke(1.dp, Color(0xFFC7D2FE)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Rounded.PhotoLibrary, null, tint = BuildingNavy, modifier = Modifier.size(18.dp))
+                Text(
+                    text = strings.buildingSharedPhotosNote,
+                    fontSize = 12.sp,
+                    color = BuildingNavy,
+                    lineHeight = 16.sp
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
         // 1. Shared Building Photos & Optional Video/Contract
         SingleRoomStep2Photos(
             state = state,

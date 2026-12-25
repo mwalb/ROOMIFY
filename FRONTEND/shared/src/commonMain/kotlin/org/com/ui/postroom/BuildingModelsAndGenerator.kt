@@ -13,6 +13,15 @@ val BUILDING_ROOM_CATEGORIES = listOf(
     "Office / Frame"
 )
 
+enum class UploadItemStatus { PENDING, UPLOADING, DONE, FAILED }
+
+data class UploadProgressItem(
+    val key: String,
+    val label: String,
+    val status: UploadItemStatus = UploadItemStatus.PENDING,
+    val error: String? = null
+)
+
 data class FloorRoomTypeEntry(
     val id: String,
     val category: String = "Single Room",

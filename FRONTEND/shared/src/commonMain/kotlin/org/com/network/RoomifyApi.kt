@@ -245,6 +245,16 @@ object RoomifyApi {
         }
     }
 
+    suspend fun publishProperty(propertyId: Long): ApiResponse<Property> {
+        return try {
+            ApiClient.put("properties/$propertyId/publish", Unit)
+        } catch (e: ApiException) {
+            ApiResponse(success = false, message = e.message)
+        } catch (e: Exception) {
+            ApiResponse(success = false, message = e.message ?: "Failed to publish property")
+        }
+    }
+
     suspend fun getOwnerProperties(ownerId: Long): ApiResponse<List<Property>> {
         return ApiClient.get("properties/owner/$ownerId")
     }

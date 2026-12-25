@@ -385,6 +385,18 @@ interface RoomifyStrings {
     val errFloorsRequired: String
     val errBuildingUnitsRequired: String
     val errFloorRentRequired: String
+
+    // Media Attachment & Draft Retry (Phase 7 Step 3)
+    val draftSavedRetryTitle: String
+    val draftSavedRetrySubtitle: String
+    val retryUploadPublishLabel: String
+    val uploadProgressTitle: String
+    val uploadStatePending: String
+    val uploadStateUploading: String
+    val uploadStateDone: String
+    val uploadStateFailed: String
+    val extraUnitPhotosLabel: String
+    val buildingSharedPhotosNote: String
 }
 
 object EnStrings : RoomifyStrings {
@@ -771,6 +783,18 @@ object EnStrings : RoomifyStrings {
     override val errFloorsRequired = "Building must have at least 1 floor."
     override val errBuildingUnitsRequired = "Add at least one room type with 1 or more units."
     override val errFloorRentRequired = "Enter a valid monthly rent greater than 0 for every room type."
+
+    // Media Attachment & Draft Retry (Phase 7 Step 3)
+    override val draftSavedRetryTitle = "Saved safely as Draft — upload incomplete"
+    override val draftSavedRetrySubtitle = "Your listing is saved as a draft so you will not lose any work. Tap below to retry only the failed uploads and publish."
+    override val retryUploadPublishLabel = "Retry Upload & Publish"
+    override val uploadProgressTitle = "Uploading media & publishing"
+    override val uploadStatePending = "Pending"
+    override val uploadStateUploading = "Uploading"
+    override val uploadStateDone = "Done"
+    override val uploadStateFailed = "Failed"
+    override val extraUnitPhotosLabel = "Extra photos"
+    override val buildingSharedPhotosNote = "Building photos and video appear on every unit automatically. You can optionally add extra photos per unit in Step 2."
 }
 
 object SwStrings : RoomifyStrings {
@@ -1156,4 +1180,16 @@ object SwStrings : RoomifyStrings {
     override val errFloorsRequired = "Jengo lazima liwe na angalau floor 1."
     override val errBuildingUnitsRequired = "Ongeza angalau aina moja ya chumba chenye idadi 1 au zaidi."
     override val errFloorRentRequired = "Weka kodi sahihi ya mwezi (zaidi ya 0) kwa kila aina ya chumba."
+
+    // Media Attachment & Draft Retry (Phase 7 Step 3)
+    override val draftSavedRetryTitle = "Imehifadhiwa kama Rasimu (Draft) — upakiaji haujakamilika"
+    override val draftSavedRetrySubtitle = "Taarifa zako zimehifadhiwa salama kama rasimu. Bonyeza hapa chini kujaribu tena kupakia faili zilizoshindwa na kuchapisha."
+    override val retryUploadPublishLabel = "Jaribu Tena Kupakia na Chapisha"
+    override val uploadProgressTitle = "Inapakia picha/video na kuchapisha"
+    override val uploadStatePending = "Inasubiri"
+    override val uploadStateUploading = "Inapakia"
+    override val uploadStateDone = "Imekamilika"
+    override val uploadStateFailed = "Imeshindwa"
+    override val extraUnitPhotosLabel = "Picha za ziada"
+    override val buildingSharedPhotosNote = "Picha na video za jengo huonekana kwenye kila chumba moja kwa moja. Unaweza kuongeza picha za ziada kwa chumba maalum kwenye Hatua ya 2 (hiari)."
 }

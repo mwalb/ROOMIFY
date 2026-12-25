@@ -50,6 +50,8 @@ import org.com.ui.postroom.BuildingStep2FloorsAndUnits
 import org.com.ui.postroom.BuildingStep3RoomTypeDetails
 import org.com.ui.postroom.BuildingStep4MediaReview
 import org.com.ui.postroom.CategoryDetails
+import org.com.ui.postroom.UploadItemStatus
+import org.com.ui.postroom.UploadProgressItem
 import org.com.ui.theme.RoomifyMotion
 import org.com.ui.theme.pressScale
 import org.com.util.CurrencyUtils
@@ -186,7 +188,12 @@ data class PropertyFormState(
     val editingUnitIndex: Int? = null,
     val editingUnit: Room? = null,
     val showEditUnitModal: Boolean = false,
-    val isDraft: Boolean = false
+    val isDraft: Boolean = false,
+    val draftPropertyId: Long? = null,
+    val savedBuildingUnitIds: List<Long> = emptyList(),
+    val uploadedUnitImageIndices: Set<Int> = emptySet(),
+    val hasPendingUploadRetry: Boolean = false,
+    val uploadItems: List<UploadProgressItem> = emptyList()
 ) {
     val isSuccess: Boolean get() = successMessage != null
 }
@@ -264,6 +271,7 @@ fun PostRoom(
     onRemoveVideo: () -> Unit = {},
     onRemoveContract: () -> Unit = {},
     onSubmit: () -> Unit = {},
+    onRetryUpload: () -> Unit = onSubmit,
     onSaveDraft: () -> Unit = {},
     onSuccessDismissed: () -> Unit = {},
     onErrorDismissed: () -> Unit = {},
@@ -337,6 +345,19 @@ fun PostRoom(
         onResult = { files -> files.firstOrNull()?.let { onContractSelected(it) } }
     )
 
+    var pendingUnitPhotoIndex by remember { mutableStateOf<Int?>(null) }
+    val unitImagesPicker = rememberFilePickerLauncher(
+        type = FilePickerFileType.Image,
+        selectionMode = FilePickerSelectionMode.Multiple,
+        onResult = { files ->
+            val targetIdx = pendingUnitPhotoIndex
+            if (targetIdx != null && files.isNotEmpty()) {
+                onUnitImagesSelected(targetIdx, files)
+            }
+            pendingUnitPhotoIndex = null
+        }
+    )
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -393,8 +414,17 @@ fun PostRoom(
                         vertical = 20.dp
                     )
             ) {
-                // Global Error Banner if any
-                if (state.errorMessage != null) {
+                // Upload Progress & Resumable Draft Retry Card
+                if ((state.isSubmitting && state.uploadItems.isNotEmpty()) || state.hasPendingUploadRetry) {
+                    UploadProgressAndRetryCard(
+                        state = state,
+                        onRetryUpload = onRetryUpload
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+
+                // Global Error Banner if any (shown when not superseded by the retry card)
+                if (state.errorMessage != null && !state.hasPendingUploadRetry) {
                     Surface(
                         color = Color(0xFFFEE2E2),
                         shape = RoundedCornerShape(12.dp),
@@ -537,6 +567,10 @@ fun PostRoom(
                             onDeleteSelectedUnits = onDeleteSelectedUnits,
                             onOpenEditUnitModal = onOpenEditUnitModal,
                             onDeleteUnitAt = onDeleteUnitAt,
+                            onAddUnitPhotos = { unitIdx ->
+                                pendingUnitPhotoIndex = unitIdx
+                                unitImagesPicker.launch()
+                            },
                             onUnitSearchQueryChange = onUnitSearchQueryChange,
                             onUnitFilterFloorChange = onUnitFilterFloorChange
                         )
@@ -571,6 +605,7 @@ fun PostRoom(
                     currentStep = state.currentStep,
                     totalSteps = totalSteps,
                     isSubmitting = state.isSubmitting,
+                    hasPendingUploadRetry = state.hasPendingUploadRetry,
                     uploadProgress = state.uploadProgress,
                     uploadStatusMessage = state.uploadStatusMessage,
                     onPrevious = {
@@ -587,7 +622,7 @@ fun PostRoom(
                         }
                     },
                     onSaveDraft = onSaveDraft,
-                    onSubmit = onSubmit
+                    onSubmit = if (state.hasPendingUploadRetry) onRetryUpload else onSubmit
                 )
             }
         }
@@ -1979,10 +2014,137 @@ internal fun SummaryRow(
 // =============================================================================
 
 @Composable
+private fun UploadProgressAndRetryCard(
+    state: PropertyFormState,
+    onRetryUpload: () -> Unit
+) {
+    val strings = LocalRoomifyStrings.current
+    val isRetry = state.hasPendingUploadRetry && !state.isSubmitting
+    val bgColor = if (isRetry) Color(0xFFFFFBEB) else Color(0xFFEFF6FF)
+    val borderColor = if (isRetry) Color(0xFFF59E0B) else PrimaryNavy.copy(alpha = 0.35f)
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = bgColor,
+        border = BorderStroke(1.5.dp, borderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = if (isRetry) Icons.Rounded.CloudOff else Icons.Rounded.CloudUpload,
+                    contentDescription = null,
+                    tint = if (isRetry) Color(0xFFB45309) else PrimaryNavy,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isRetry) strings.draftSavedRetryTitle else strings.uploadProgressTitle,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        color = if (isRetry) Color(0xFF92400E) else PrimaryNavy
+                    )
+                    if (isRetry) {
+                        Text(
+                            text = strings.draftSavedRetrySubtitle,
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF78350F),
+                            lineHeight = 16.sp
+                        )
+                    }
+                }
+                if (state.isSubmitting) {
+                    Text(
+                        text = "${(state.uploadProgress * 100).toInt()}%",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp,
+                        color = PrimaryNavy
+                    )
+                }
+            }
+
+            if (state.isSubmitting) {
+                LinearProgressIndicator(
+                    progress = { state.uploadProgress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
+                    color = PrimaryNavy,
+                    trackColor = Color(0xFFDBEAFE)
+                )
+            }
+
+            if (state.uploadItems.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.uploadItems.forEach { item ->
+                        val (chipBg, chipFg, statusLabel, statusIcon) = when (item.status) {
+                            UploadItemStatus.DONE -> Quad(Color(0xFFDCFCE7), Color(0xFF15803D), strings.uploadStateDone, Icons.Rounded.CheckCircle)
+                            UploadItemStatus.UPLOADING -> Quad(Color(0xFFDBEAFE), PrimaryNavy, strings.uploadStateUploading, Icons.Rounded.Sync)
+                            UploadItemStatus.FAILED -> Quad(Color(0xFFFEE2E2), Color(0xFFDC2626), strings.uploadStateFailed, Icons.Rounded.ErrorOutline)
+                            UploadItemStatus.PENDING -> Quad(Color(0xFFF1F5F9), TextMuted, strings.uploadStatePending, Icons.Rounded.Schedule)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextDark)
+                                if (item.status == UploadItemStatus.FAILED && !item.error.isNullOrBlank()) {
+                                    Text(item.error, fontSize = 11.sp, color = Color(0xFFDC2626))
+                                }
+                            }
+                            Surface(color = chipBg, shape = RoundedCornerShape(50)) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(statusIcon, null, tint = chipFg, modifier = Modifier.size(13.dp))
+                                    Text(statusLabel, color = chipFg, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isRetry) {
+                if (!state.errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = state.errorMessage,
+                        fontSize = 11.5.sp,
+                        color = Color(0xFFB91C1C),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Button(
+                    onClick = onRetryUpload,
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().height(44.dp).pressScale()
+                ) {
+                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(strings.retryUploadPublishLabel, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@Composable
 private fun WizardFooter(
     currentStep: Int,
     totalSteps: Int = 4,
     isSubmitting: Boolean,
+    hasPendingUploadRetry: Boolean = false,
     uploadProgress: Float = 0f,
     uploadStatusMessage: String? = null,
     onPrevious: () -> Unit,
@@ -1990,6 +2152,7 @@ private fun WizardFooter(
     onSaveDraft: () -> Unit,
     onSubmit: () -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
     Surface(
         color = Color.White,
         shadowElevation = 8.dp,
@@ -2023,7 +2186,7 @@ private fun WizardFooter(
                     }
                     Spacer(Modifier.height(4.dp))
                     LinearProgressIndicator(
-                        progress = uploadProgress,
+                        progress = { uploadProgress.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().height(6.dp),
                         color = PrimaryNavy,
                         trackColor = Color(0xFFDBEAFE)
@@ -2047,7 +2210,7 @@ private fun WizardFooter(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(16.dp), tint = PrimaryNavy)
                     Spacer(Modifier.width(4.dp))
-                    Text("Rudi", color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(strings.back, color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
 
@@ -2078,7 +2241,9 @@ private fun WizardFooter(
                     onClick = onSubmit,
                     enabled = !isSubmitting,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (hasPendingUploadRetry) PrimaryNavy else SuccessGreen
+                    ),
                     modifier = Modifier.height(48.dp).weight(1.3f)
                 ) {
                     if (isSubmitting) {
@@ -2086,9 +2251,21 @@ private fun WizardFooter(
                         Spacer(Modifier.width(8.dp))
                         Text("Submitting...", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     } else {
-                        Icon(Icons.Rounded.Publish, null, modifier = Modifier.size(18.dp), tint = Color.White)
+                        Icon(
+                            if (hasPendingUploadRetry) Icons.Rounded.Refresh else Icons.Rounded.Publish,
+                            null,
+                            modifier = Modifier.size(18.dp),
+                            tint = Color.White
+                        )
                         Spacer(Modifier.width(6.dp))
-                        Text("Publish Listing", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(
+                            if (hasPendingUploadRetry) strings.retryUploadPublishLabel else "Publish Listing",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

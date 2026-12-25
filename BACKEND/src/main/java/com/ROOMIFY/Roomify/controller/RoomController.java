@@ -731,7 +731,7 @@ public class RoomController {
                         if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
                     }
                     for (Room r : verified) {
-                        if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
+                        if (r.getId() != null && !"DRAFT".equalsIgnoreCase(r.getStatus()) && seenIds.add(r.getId())) rooms.add(r);
                     }
                 } else if (UserRole.DALALI.equals(user.getRole())) {
                     // Return all verified market rooms plus dalali's assigned/posted rooms
@@ -743,15 +743,19 @@ public class RoomController {
                         if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
                     }
                     for (Room r : verified) {
-                        if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
+                        if (r.getId() != null && !"DRAFT".equalsIgnoreCase(r.getStatus()) && seenIds.add(r.getId())) rooms.add(r);
                     }
                 } else {
                     // TENANT
-                    rooms = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
+                    rooms = repo.findByVerificationStatus(VerificationStatus.VERIFIED).stream()
+                            .filter(r -> !"DRAFT".equalsIgnoreCase(r.getStatus()))
+                            .toList();
                 }
             } else {
                 // Anonymous Guest
-                rooms = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
+                rooms = repo.findByVerificationStatus(VerificationStatus.VERIFIED).stream()
+                        .filter(r -> !"DRAFT".equalsIgnoreCase(r.getStatus()))
+                        .toList();
             }
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
@@ -1906,6 +1910,39 @@ public class RoomController {
             log.error("Failed to upload contract for room {}", roomId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ApiResponse<>(false, null, "Failed to upload contract: " + e.getMessage()));
+        }
+    }
+
+    // Publish a saved DRAFT room after media attachment succeeds
+    @PutMapping("/{roomId}/publish")
+    @Transactional
+    public ResponseEntity<ApiResponse<Room>> publishRoom(@PathVariable Long roomId) {
+        try {
+            Room room = repo.findById(roomId).orElse(null);
+            if (room == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(new ApiResponse<>(false, null, "Room not found with id: " + roomId));
+            }
+            User currentUser = getAuthenticatedUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to publish room."));
+            }
+            if (!canManageRoomMedia(room, currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to publish this room."));
+            }
+
+            room.setStatus("AVAILABLE");
+            room.setAvailable(true);
+            room.setUpdatedAt(LocalDateTime.now());
+            Room saved = repo.saveAndFlush(room);
+            log.info("Room {} published by user {}", roomId, currentUser.getId());
+            return ResponseEntity.ok(new ApiResponse<>(true, saved, "Room published successfully"));
+        } catch (Exception e) {
+            log.error("Failed to publish room {}", roomId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, null, "Failed to publish room: " + e.getMessage()));
         }
     }
 }

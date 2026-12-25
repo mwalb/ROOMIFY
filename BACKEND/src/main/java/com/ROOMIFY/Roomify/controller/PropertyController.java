@@ -9,6 +9,7 @@ import com.ROOMIFY.Roomify.repository.PropertyRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
 import com.ROOMIFY.Roomify.service.CurrentUserService;
+import com.ROOMIFY.Roomify.service.MediaStorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +17,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,6 +41,46 @@ public class PropertyController {
 
     @Autowired
     private CurrentUserService currentUserService;
+
+    @Autowired
+    private MediaStorageService mediaStorageService;
+
+    private boolean canManageProperty(Property property, User currentUser) {
+        if (currentUser == null || property == null) return false;
+        if (currentUserService.isAdmin(currentUser)) return true;
+        return property.getOwnerId() != null && property.getOwnerId().equals(currentUser.getId());
+    }
+
+    /**
+     * Merges building-level images onto a unit while keeping any unit-specific extra photos.
+     * Building images appear first (preserving cover order) without duplicates.
+     */
+    private void mergeBuildingMediaOntoUnits(Property property, List<Room> units) {
+        List<String> buildingImages = property.getImages() != null ? property.getImages() : Collections.emptyList();
+        boolean hasBuildingImages = !buildingImages.isEmpty();
+        boolean hasBuildingVideo = property.getVideoUrl() != null && !property.getVideoUrl().isBlank();
+        boolean hasBuildingContract = property.getContractUrl() != null && !property.getContractUrl().isBlank();
+
+        for (Room unit : units) {
+            if (hasBuildingImages) {
+                LinkedHashSet<String> merged = new LinkedHashSet<>(buildingImages);
+                if (unit.getImages() != null) {
+                    merged.addAll(unit.getImages());
+                }
+                List<String> mergedList = new ArrayList<>(merged);
+                unit.setImages(mergedList);
+                unit.setImageCount(mergedList.size());
+            }
+            if (hasBuildingVideo && (unit.getVideoUrl() == null || unit.getVideoUrl().isBlank())) {
+                unit.setVideoUrl(property.getVideoUrl());
+                unit.setHasVideo(true);
+            }
+            if (hasBuildingContract && (unit.getContractUrl() == null || unit.getContractUrl().isBlank())) {
+                unit.setContractUrl(property.getContractUrl());
+                unit.setHasContract(true);
+            }
+        }
+    }
 
     private List<PropertyResponseDTO> toDTOList(List<Property> properties) {
         if (properties.isEmpty()) return Collections.emptyList();
@@ -211,6 +254,256 @@ public class PropertyController {
         }
     }
 
+    @PostMapping("/{propertyId}/images")
+    @Transactional
+    public ResponseEntity<ApiResponse<List<String>>> uploadPropertyImages(
+            @PathVariable Long propertyId,
+            @RequestParam("images") MultipartFile[] files) {
+        try {
+            if (files == null || files.length == 0) {
+                return ResponseEntity.badRequest()
+                        .body(new ApiResponse<>(false, null, "No image files provided for upload."));
+            }
+            for (MultipartFile file : files) {
+                if (file.getSize() > 10 * 1024 * 1024) {
+                    return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                            .body(new ApiResponse<>(false, null, "Image file too large: " + file.getOriginalFilename() + ". Max size is 10MB per image."));
+                }
+            }
+
+            Property property = repository.findById(propertyId).orElse(null);
+            if (property == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(new ApiResponse<>(false, null, "Property not found with id: " + propertyId));
+            }
+
+            User currentUser = currentUserService.getCurrentUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to upload property media."));
+            }
+            if (!canManageProperty(property, currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to upload media to this building."));
+            }
+
+            List<String> uploadedUrls = new ArrayList<>();
+            for (MultipartFile file : files) {
+                String originalFileName = file.getOriginalFilename();
+                String contentType = file.getContentType();
+                String ext = "";
+                if (contentType != null) {
+                    if (contentType.equals("image/webp") || (originalFileName != null && originalFileName.toLowerCase().endsWith(".webp"))) {
+                        ext = ".webp";
+                    } else if (contentType.equals("image/jpeg")) {
+                        ext = ".jpg";
+                    } else if (contentType.equals("image/png")) {
+                        ext = ".png";
+                    }
+                }
+                if (ext.isEmpty() && originalFileName != null && originalFileName.contains(".")) {
+                    ext = originalFileName.substring(originalFileName.lastIndexOf("."));
+                } else if (ext.isEmpty()) {
+                    ext = ".jpg";
+                }
+                String fileName = UUID.randomUUID() + ext;
+                String fileUrl = "/uploads/properties/" + propertyId + "/images/" + fileName;
+                mediaStorageService.storeMedia(fileUrl, contentType, file.getBytes());
+                uploadedUrls.add(fileUrl);
+            }
+
+            if (property.getImages() == null) {
+                property.setImages(new ArrayList<>());
+            }
+            property.getImages().addAll(uploadedUrls);
+            property.setUpdatedAt(LocalDateTime.now());
+            repository.saveAndFlush(property);
+
+            List<Room> units = roomRepository.findByPropertyId(propertyId);
+            if (!units.isEmpty()) {
+                mergeBuildingMediaOntoUnits(property, units);
+                roomRepository.saveAllAndFlush(units);
+            }
+
+            log.info("Building property {} images uploaded ({} new, {} total) and synced to {} units",
+                    propertyId, uploadedUrls.size(), property.getImages().size(), units.size());
+            return ResponseEntity.ok(new ApiResponse<>(true, new ArrayList<>(property.getImages()), "Building images uploaded successfully"));
+        } catch (Exception e) {
+            log.error("Failed to upload images for property {}", propertyId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, null, "Failed to upload building images: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{propertyId}/video")
+    @Transactional
+    public ResponseEntity<ApiResponse<String>> uploadPropertyVideo(
+            @PathVariable Long propertyId,
+            @RequestParam("video") MultipartFile file) {
+        try {
+            Property property = repository.findById(propertyId).orElse(null);
+            if (property == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(new ApiResponse<>(false, null, "Property not found with id: " + propertyId));
+            }
+
+            User currentUser = currentUserService.getCurrentUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to upload property video."));
+            }
+            if (!canManageProperty(property, currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to upload video to this building."));
+            }
+
+            if (file == null || file.isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(new ApiResponse<>(false, null, "Video file cannot be empty."));
+            }
+            if (file.getSize() > 100 * 1024 * 1024) {
+                return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                        .body(new ApiResponse<>(false, null, "Video file too large. Max size is 100MB"));
+            }
+
+            String originalFileName = file.getOriginalFilename();
+            String ext = "";
+            if (originalFileName != null && originalFileName.contains(".")) {
+                ext = originalFileName.substring(originalFileName.lastIndexOf("."));
+            }
+            String fileName = "property_video" + (ext.isEmpty() ? ".mp4" : ext);
+            String videoUrl = "/uploads/properties/" + propertyId + "/videos/" + fileName;
+            mediaStorageService.storeMediaStream(videoUrl, file.getContentType(), file.getInputStream());
+
+            property.setVideoUrl(videoUrl);
+            property.setHasVideo(true);
+            property.setUpdatedAt(LocalDateTime.now());
+            repository.saveAndFlush(property);
+
+            List<Room> units = roomRepository.findByPropertyId(propertyId);
+            if (!units.isEmpty()) {
+                mergeBuildingMediaOntoUnits(property, units);
+                roomRepository.saveAllAndFlush(units);
+            }
+
+            log.info("Building property {} video uploaded and synced to {} units", propertyId, units.size());
+            return ResponseEntity.ok(new ApiResponse<>(true, videoUrl, "Building video uploaded successfully"));
+        } catch (Exception e) {
+            log.error("Failed to upload video for property {}", propertyId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, null, "Failed to upload building video: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{propertyId}/contract")
+    @Transactional
+    public ResponseEntity<ApiResponse<String>> uploadPropertyContract(
+            @PathVariable Long propertyId,
+            @RequestParam("contract") MultipartFile file) {
+        try {
+            Property property = repository.findById(propertyId).orElse(null);
+            if (property == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(new ApiResponse<>(false, null, "Property not found with id: " + propertyId));
+            }
+
+            User currentUser = currentUserService.getCurrentUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to upload property contract."));
+            }
+            if (!canManageProperty(property, currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to upload contract to this building."));
+            }
+
+            if (file == null || file.isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(new ApiResponse<>(false, null, "Contract file cannot be empty."));
+            }
+            if (file.getSize() > 10 * 1024 * 1024) {
+                return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                        .body(new ApiResponse<>(false, null, "Contract file too large. Max size is 10MB"));
+            }
+
+            String originalFileName = file.getOriginalFilename();
+            String ext = "";
+            if (originalFileName != null && originalFileName.contains(".")) {
+                ext = originalFileName.substring(originalFileName.lastIndexOf("."));
+            }
+            String fileName = UUID.randomUUID() + (ext.isEmpty() ? ".pdf" : ext);
+            String contractUrl = "/uploads/properties/" + propertyId + "/contracts/" + fileName;
+            mediaStorageService.storeMedia(contractUrl, file.getContentType(), file.getBytes());
+
+            property.setContractUrl(contractUrl);
+            property.setHasContract(true);
+            property.setUpdatedAt(LocalDateTime.now());
+            repository.saveAndFlush(property);
+
+            List<Room> units = roomRepository.findByPropertyId(propertyId);
+            if (!units.isEmpty()) {
+                mergeBuildingMediaOntoUnits(property, units);
+                roomRepository.saveAllAndFlush(units);
+            }
+
+            return ResponseEntity.ok(new ApiResponse<>(true, contractUrl, "Building contract uploaded successfully"));
+        } catch (Exception e) {
+            log.error("Failed to upload contract for property {}", propertyId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, null, "Failed to upload building contract: " + e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{propertyId}/publish")
+    @Transactional
+    public ResponseEntity<ApiResponse<PropertyResponseDTO>> publishProperty(@PathVariable Long propertyId) {
+        try {
+            Property property = repository.findById(propertyId).orElse(null);
+            if (property == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(new ApiResponse<>(false, null, "Property not found with id: " + propertyId));
+            }
+
+            User currentUser = currentUserService.getCurrentUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to publish property."));
+            }
+            if (!canManageProperty(property, currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to publish this building."));
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            property.setStatus("AVAILABLE");
+            property.setUpdatedAt(now);
+
+            List<Room> units = roomRepository.findByPropertyId(propertyId);
+            mergeBuildingMediaOntoUnits(property, units);
+            for (Room unit : units) {
+                if (unit.getStatus() == null || unit.getStatus().isBlank() || "DRAFT".equalsIgnoreCase(unit.getStatus())) {
+                    unit.setStatus("AVAILABLE");
+                    unit.setAvailable(true);
+                } else {
+                    unit.setAvailable("AVAILABLE".equalsIgnoreCase(unit.getStatus()));
+                }
+                unit.setUpdatedAt(now);
+            }
+            if (!units.isEmpty()) {
+                roomRepository.saveAllAndFlush(units);
+            }
+
+            Property saved = repository.saveAndFlush(property);
+            saved.setUnits(units);
+            log.info("Building property {} published with {} units", propertyId, units.size());
+            return ResponseEntity.ok(new ApiResponse<>(true, toDTO(saved), "Building published successfully"));
+        } catch (Exception e) {
+            log.error("Error publishing property {}", propertyId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(false, null, "Failed to publish property: " + e.getMessage()));
+        }
+    }
+
     @PostMapping("/{propertyId}/sync-shared-media")
     @Transactional
     public ResponseEntity<ApiResponse<Void>> syncSharedMedia(
@@ -227,11 +520,25 @@ public class PropertyController {
             }
 
             if (propertyId != null) {
-                List<Room> units = roomRepository.findByPropertyId(propertyId);
+                Property property = repository.findById(propertyId).orElse(null);
                 boolean hasImages = source.getImages() != null && !source.getImages().isEmpty();
                 boolean hasVideo = source.getVideoUrl() != null && !source.getVideoUrl().isBlank();
+                if (property != null && (hasImages || hasVideo)) {
+                    if (hasImages && (property.getImages() == null || property.getImages().isEmpty())) {
+                        property.setImages(new ArrayList<>(source.getImages()));
+                    }
+                    if (hasVideo && (property.getVideoUrl() == null || property.getVideoUrl().isBlank())) {
+                        property.setVideoUrl(source.getVideoUrl());
+                        property.setHasVideo(true);
+                    }
+                    repository.saveAndFlush(property);
+                }
 
-                if (hasImages || hasVideo) {
+                List<Room> units = roomRepository.findByPropertyId(propertyId);
+                if (property != null) {
+                    mergeBuildingMediaOntoUnits(property, units);
+                    roomRepository.saveAllAndFlush(units);
+                } else if (hasImages || hasVideo) {
                     for (Room unit : units) {
                         if (!unit.getId().equals(sourceUnitId)) {
                             if (hasImages && (unit.getImages() == null || unit.getImages().isEmpty())) {

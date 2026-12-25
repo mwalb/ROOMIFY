@@ -397,6 +397,138 @@ class RoomApi {
         }
     }
 
+    suspend fun publishRoom(roomId: Long): UploadResult {
+        return try {
+            val token = ApiClient.getToken()
+            val response = client.put("rooms/$roomId/publish") {
+                if (!token.isNullOrBlank()) {
+                    header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                }
+            }
+            if (response.status.value in 200..299) {
+                UploadResult(true, "Room published successfully")
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                UploadResult(false, errorMsg)
+            }
+        } catch (e: Exception) {
+            println("RoomApi: Room publish failed: ${e.message}")
+            UploadResult(false, e.message ?: "Room publish failed")
+        }
+    }
+
+    suspend fun uploadPropertyImages(propertyId: Long, imageBytes: List<ByteArray>): UploadResult {
+        return try {
+            val token = ApiClient.getToken()
+            val response = client.post("properties/$propertyId/images") {
+                if (!token.isNullOrBlank()) {
+                    header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                }
+                setBody(
+                    io.ktor.client.request.forms.MultiPartFormDataContent(
+                        io.ktor.client.request.forms.formData {
+                            imageBytes.forEachIndexed { index, bytes ->
+                                append("images", bytes, io.ktor.http.Headers.build {
+                                    append(io.ktor.http.HttpHeaders.ContentType, "image/jpeg")
+                                    append(io.ktor.http.HttpHeaders.ContentDisposition, "filename=\"building_image_$index.jpg\"")
+                                })
+                            }
+                        }
+                    )
+                )
+            }
+            if (response.status.value in 200..299) {
+                UploadResult(true, "Building images uploaded successfully")
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                UploadResult(false, errorMsg)
+            }
+        } catch (e: Exception) {
+            println("RoomApi: Building image upload failed: ${e.message}")
+            UploadResult(false, e.message ?: "Building image upload failed")
+        }
+    }
+
+    suspend fun uploadPropertyVideo(
+        propertyId: Long,
+        videoBytes: ByteArray,
+        onProgress: ((Float) -> Unit)? = null
+    ): UploadResult {
+        return try {
+            val token = ApiClient.getToken()
+            val response = client.post("properties/$propertyId/video") {
+                timeout {
+                    requestTimeoutMillis = Long.MAX_VALUE
+                    socketTimeoutMillis = Long.MAX_VALUE
+                }
+                if (onProgress != null) {
+                    onUpload { bytesSentTotal, contentLength ->
+                        if (contentLength != null && contentLength > 0) {
+                            val progress = (bytesSentTotal.toDouble() / contentLength.toDouble()).toFloat()
+                            onProgress(progress.coerceIn(0f, 1f))
+                        }
+                    }
+                }
+                if (!token.isNullOrBlank()) {
+                    header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                }
+                setBody(
+                    io.ktor.client.request.forms.MultiPartFormDataContent(
+                        io.ktor.client.request.forms.formData {
+                            append("video", videoBytes, io.ktor.http.Headers.build {
+                                append(io.ktor.http.HttpHeaders.ContentType, "video/mp4")
+                                append(io.ktor.http.HttpHeaders.ContentDisposition, "filename=\"building_video.mp4\"")
+                            })
+                        }
+                    )
+                )
+            }
+            if (response.status.value in 200..299) {
+                UploadResult(true, "Building video uploaded successfully")
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                UploadResult(false, errorMsg)
+            }
+        } catch (e: Exception) {
+            println("RoomApi: Building video upload failed: ${e.message}")
+            UploadResult(false, e.message ?: "Building video upload failed")
+        }
+    }
+
+    suspend fun uploadPropertyContract(propertyId: Long, contractBytes: ByteArray): UploadResult {
+        return try {
+            val token = ApiClient.getToken()
+            val response = client.post("properties/$propertyId/contract") {
+                if (!token.isNullOrBlank()) {
+                    header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                }
+                setBody(
+                    io.ktor.client.request.forms.MultiPartFormDataContent(
+                        io.ktor.client.request.forms.formData {
+                            append("contract", contractBytes, io.ktor.http.Headers.build {
+                                append(io.ktor.http.HttpHeaders.ContentType, "application/pdf")
+                                append(io.ktor.http.HttpHeaders.ContentDisposition, "filename=\"building_contract.pdf\"")
+                            })
+                        }
+                    )
+                )
+            }
+            if (response.status.value in 200..299) {
+                UploadResult(true, "Building contract uploaded successfully")
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                UploadResult(false, errorMsg)
+            }
+        } catch (e: Exception) {
+            println("RoomApi: Building contract upload failed: ${e.message}")
+            UploadResult(false, e.message ?: "Building contract upload failed")
+        }
+    }
+
     /*
      * =========================================================
      * INTERESTED

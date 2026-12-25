@@ -32,6 +32,8 @@ import org.com.ui.postroom.BuildingFloorSpec
 import org.com.ui.postroom.BuildingUnitGenerator
 import org.com.ui.postroom.CategoryDetails
 import org.com.ui.postroom.FloorRoomTypeEntry
+import org.com.ui.postroom.UploadItemStatus
+import org.com.ui.postroom.UploadProgressItem
 
 class PostRoomViewModel(
     private val roomApi: RoomApi,
@@ -1047,6 +1049,7 @@ class PostRoomViewModel(
         val updated = _uiState.value.images + files
         _uiState.value = _uiState.value.copy(
             images = updated,
+            imagesUploaded = false,
             step2Errors = _uiState.value.step2Errors - "images"
         )
     }
@@ -1061,7 +1064,7 @@ class PostRoomViewModel(
             val newIndex = combinedIndex - existingCount
             if (newIndex in state.images.indices) {
                 val updatedNew = state.images.filterIndexed { i, _ -> i != newIndex }
-                _uiState.value = state.copy(images = updatedNew)
+                _uiState.value = state.copy(images = updatedNew, imagesUploaded = false)
             }
         }
     }
@@ -1081,17 +1084,17 @@ class PostRoomViewModel(
                 val list = state.images.toMutableList()
                 val chosen = list.removeAt(newIndex)
                 list.add(0, chosen)
-                _uiState.value = state.copy(images = list)
+                _uiState.value = state.copy(images = list, imagesUploaded = false)
             }
         }
     }
 
     fun onVideoSelected(file: KmpFile) {
-        _uiState.value = _uiState.value.copy(video = file, videoSelected = true)
+        _uiState.value = _uiState.value.copy(video = file, videoSelected = true, videoUploaded = false)
     }
 
     fun onContractSelected(file: KmpFile) {
-        _uiState.value = _uiState.value.copy(contract = file, contractSelected = true)
+        _uiState.value = _uiState.value.copy(contract = file, contractSelected = true, contractUploaded = false)
     }
 
     fun onRemoveImages() {
@@ -1215,9 +1218,14 @@ class PostRoomViewModel(
     }
 
     fun onUnitImagesSelected(index: Int, files: List<KmpFile>) {
+        if (files.isEmpty()) return
         val current = _uiState.value.unitImages.toMutableMap()
-        current[index] = files
-        _uiState.value = _uiState.value.copy(unitImages = current)
+        val existing = current[index].orEmpty()
+        current[index] = existing + files
+        _uiState.value = _uiState.value.copy(
+            unitImages = current,
+            uploadedUnitImageIndices = _uiState.value.uploadedUnitImageIndices - index
+        )
     }
 
     fun onOpenEditUnitModal(index: Int) {
@@ -1452,8 +1460,25 @@ class PostRoomViewModel(
     }
 
     // =========================================================================
-    // SUBMISSION (INTEGRATED WITH REAL PERSISTENCE)
+    // SUBMISSION: SAFE DRAFT -> ATTACH MEDIA -> PUBLISH (WITH RESUMABLE RETRY)
     // =========================================================================
+
+    fun retryPendingUploads(context: PlatformContext, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        submit(context = context, onSuccess = onSuccess, onError = onError)
+    }
+
+    private fun updateUploadItem(key: String, status: UploadItemStatus, error: String? = null) {
+        val updated = _uiState.value.uploadItems.map { item ->
+            if (item.key == key) item.copy(status = status, error = error) else item
+        }
+        val total = updated.size.coerceAtLeast(1)
+        val completed = updated.count { it.status == UploadItemStatus.DONE }
+        val baseProgress = 0.12f + (completed.toFloat() / total.toFloat()) * 0.78f
+        _uiState.value = _uiState.value.copy(
+            uploadItems = updated,
+            uploadProgress = baseProgress.coerceIn(0.12f, 0.92f)
+        )
+    }
 
     fun submit(context: PlatformContext, onSuccess: () -> Unit, onError: (String) -> Unit) {
         // Prevent duplicate submissions
@@ -1498,7 +1523,7 @@ class PostRoomViewModel(
 
         val auth = authManager.authState.value
         if (auth !is AuthState.Authenticated) {
-            onError("Lazima uwe umeingia kwenye akaunti (logged in) ili kuchapisha tangazo.")
+            onError("You must be signed in to publish a listing.")
             return
         }
 
@@ -1513,7 +1538,12 @@ class PostRoomViewModel(
             return
         }
 
-        _uiState.value = _uiState.value.copy(isSubmitting = true, errorMessage = null)
+        _uiState.value = _uiState.value.copy(
+            isSubmitting = true,
+            errorMessage = null,
+            uploadProgress = 0.05f,
+            uploadStatusMessage = "Saving draft..."
+        )
 
         scope.launch {
             try {
@@ -1525,7 +1555,6 @@ class PostRoomViewModel(
                 val constraintsMap = buildConstraintsMap()
                 val resolvedPhone = state.contactPhone.ifBlank { auth.user.phone.orEmpty() }.trim()
 
-                // Derive rooms and bathrooms counts from constraints
                 val derivedRoomsCount = when (state.category) {
                     "Single Room", "Self-Contained" -> 1
                     "Room & Sitting Room" -> 2
@@ -1546,74 +1575,109 @@ class PostRoomViewModel(
                 }
 
                 if (state.postMode == org.com.ui.PostMode.SINGLE) {
-                    val room = Room(
-                        id = state.roomId,
-                        title = resolvedTitle,
-                        description = state.description,
-                        category = state.category,
-                        propertyType = state.category,
-                        price = state.price.trim().replace(",", "").toDoubleOrNull() ?: 0.0,
-                        region = state.region,
-                        district = state.district,
-                        mtaa = state.mtaa,
-                        address = resolvedAddress,
-                        distanceFromRoad = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0,
-                        rentAdvanceMonths = state.advanceMonths,
-                        hasViewingFee = state.hasViewingFee == true,
-                        facilitationFee = if (state.hasViewingFee == true) (state.viewingFee.trim().replace(",", "").toDoubleOrNull() ?: 0.0) else 0.0,
-                        ownerAuthorized = state.ownerAuthorized,
-                        constraints = constraintsMap,
-                        latitude = state.latitude.toDoubleOrNull() ?: -6.7924,
-                        longitude = state.longitude.toDoubleOrNull() ?: 39.2083,
-                        postedBy = auth.user.id,
-                        ownerName = state.ownerName.ifBlank { auth.user.name },
-                        contactPhone = resolvedPhone,
-                        contactEmail = state.contactEmail.ifBlank { auth.user.email ?: "" },
-                        roomsCount = derivedRoomsCount,
-                        bathroomsCount = derivedBathroomsCount,
-                        area = state.area.toDoubleOrNull() ?: 0.0,
-                        maxGuests = state.maxGuests.toIntOrNull() ?: 1,
-                        amenities = state.selectedAmenities.toList(),
-                        rules = if (state.rules.isNotBlank()) listOf(state.rules) else emptyList(),
-                        images = state.existingImages,
-                        videoUrl = state.existingVideo,
-                        contractUrl = state.existingContract,
-                        hasVideo = state.videoSelected,
-                        hasContract = state.contractSelected,
-                        status = "AVAILABLE",
-                        isAvailable = true
-                    )
-
-                    val result = if (state.isEditing && state.roomId != null) {
-                        roomApi.updateRoom(state.roomId, room)
+                    // PHASE A: Save or reuse DRAFT room (never create duplicate on retry)
+                    val targetRoomId: Long = if (state.hasPendingUploadRetry && state.roomId != null) {
+                        state.roomId
                     } else {
-                        roomApi.createRoom(room)
-                    }
+                        val draftRoom = Room(
+                            id = state.roomId,
+                            title = resolvedTitle,
+                            description = state.description,
+                            category = state.category,
+                            propertyType = state.category,
+                            price = state.price.trim().replace(",", "").toDoubleOrNull() ?: 0.0,
+                            region = state.region,
+                            district = state.district,
+                            mtaa = state.mtaa,
+                            address = resolvedAddress,
+                            distanceFromRoad = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0,
+                            rentAdvanceMonths = state.advanceMonths,
+                            hasViewingFee = state.hasViewingFee == true,
+                            facilitationFee = if (state.hasViewingFee == true) (state.viewingFee.trim().replace(",", "").toDoubleOrNull() ?: 0.0) else 0.0,
+                            ownerAuthorized = state.ownerAuthorized,
+                            constraints = constraintsMap,
+                            latitude = state.latitude.toDoubleOrNull() ?: -6.7924,
+                            longitude = state.longitude.toDoubleOrNull() ?: 39.2083,
+                            postedBy = auth.user.id,
+                            ownerName = state.ownerName.ifBlank { auth.user.name },
+                            contactPhone = resolvedPhone,
+                            contactEmail = state.contactEmail.ifBlank { auth.user.email ?: "" },
+                            roomsCount = derivedRoomsCount,
+                            bathroomsCount = derivedBathroomsCount,
+                            area = state.area.toDoubleOrNull() ?: 0.0,
+                            maxGuests = state.maxGuests.toIntOrNull() ?: 1,
+                            amenities = state.selectedAmenities.toList(),
+                            rules = if (state.rules.isNotBlank()) listOf(state.rules) else emptyList(),
+                            images = state.existingImages,
+                            videoUrl = state.existingVideo,
+                            contractUrl = state.existingContract,
+                            hasVideo = state.videoSelected,
+                            hasContract = state.contractSelected,
+                            status = "DRAFT",
+                            isAvailable = false
+                        )
 
-                    if (result != null && result.id != null) {
-                        _uiState.value = _uiState.value.copy(roomId = result.id, isEditing = true)
-                        val mediaErrors = handleMediaUploads(result.id!!, context)
-                        if (mediaErrors.isNotEmpty()) {
-                            val errorSummary = mediaErrors.joinToString("; ")
-                            val fullError = "Mali imehifadhiwa (ID: ${result.id}), lakini picha/video zimeshindwa kupakiwa: $errorSummary"
-                            _uiState.value = _uiState.value.copy(
-                                isSubmitting = false,
-                                errorMessage = fullError
-                            )
-                            onError(fullError)
-                            return@launch
+                        val saved = if (state.isEditing && state.roomId != null) {
+                            roomApi.updateRoom(state.roomId, draftRoom)
+                        } else {
+                            roomApi.createRoom(draftRoom)
                         }
 
+                        val id = saved?.id ?: throw Exception("Failed to save draft listing on server.")
+                        _uiState.value = _uiState.value.copy(
+                            roomId = id,
+                            isEditing = true,
+                            isDraft = true,
+                            uploadProgress = 0.12f
+                        )
+                        id
+                    }
+
+                    // PHASE B: Attach media with per-item tracking (skip already-uploaded items)
+                    val mediaErrors = handleMediaUploads(targetRoomId, context)
+                    if (mediaErrors.isNotEmpty()) {
+                        val errorSummary = mediaErrors.joinToString("; ")
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
-                            successMessage = "Tangazo limechapishwa kikamilifu! (Property published successfully!)"
+                            isDraft = true,
+                            hasPendingUploadRetry = true,
+                            uploadStatusMessage = null,
+                            errorMessage = errorSummary
                         )
-                        onSuccess()
-                    } else {
-                        throw Exception("Kushindwa kuchapisha tangazo: Server haikurudisha mali iliyohifadhiwa.")
+                        onError(errorSummary)
+                        return@launch
                     }
+
+                    // PHASE C: Publish DRAFT -> AVAILABLE
+                    _uiState.value = _uiState.value.copy(
+                        uploadProgress = 0.95f,
+                        uploadStatusMessage = "Publishing listing..."
+                    )
+                    val publishRes = roomApi.publishRoom(targetRoomId)
+                    if (!publishRes.success) {
+                        val err = publishRes.message.ifBlank { "Failed to publish draft listing." }
+                        _uiState.value = _uiState.value.copy(
+                            isSubmitting = false,
+                            isDraft = true,
+                            hasPendingUploadRetry = true,
+                            uploadStatusMessage = null,
+                            errorMessage = err
+                        )
+                        onError(err)
+                        return@launch
+                    }
+
+                    _uiState.value = _uiState.value.copy(
+                        isSubmitting = false,
+                        isDraft = false,
+                        hasPendingUploadRetry = false,
+                        uploadProgress = 1f,
+                        uploadStatusMessage = null,
+                        successMessage = "Listing published successfully!"
+                    )
+                    onSuccess()
                 } else {
-                    // Building mode (bulky multi-room property)
+                    // BUILDING MODE: Save DRAFT -> Upload Building Media + Unit Extras -> Publish
                     val resolvedLat = state.latitude.toDoubleOrNull() ?: -6.7924
                     val resolvedLng = state.longitude.toDoubleOrNull() ?: 39.2083
                     val resolvedOwnerName = state.ownerName.ifBlank { auth.user.name }
@@ -1624,156 +1688,141 @@ class PostRoomViewModel(
                     val resolvedDistance = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0
                     val buildingAmenities = state.selectedAmenities.toList()
                     val buildingRules = if (state.rules.isNotBlank()) listOf(state.rules) else emptyList()
-
                     val buildingTitle = state.propertyName.trim().ifBlank { resolvedTitle }
-                    val property = Property(
-                        title = buildingTitle,
-                        description = state.description,
-                        address = resolvedAddress,
-                        latitude = resolvedLat,
-                        longitude = resolvedLng,
-                        ownerId = auth.user.id,
-                        ownerName = resolvedOwnerName,
-                        contactPhone = resolvedPhone,
-                        contactEmail = resolvedEmail,
-                        propertyType = "BUILDING",
-                        region = state.region,
-                        district = state.district,
-                        mtaa = state.mtaa,
-                        distanceFromRoad = resolvedDistance,
-                        rentAdvanceMonths = state.advanceMonths,
-                        hasViewingFee = state.hasViewingFee == true,
-                        facilitationFee = resolvedFee,
-                        ownerAuthorized = state.ownerAuthorized,
-                        amenities = buildingAmenities,
-                        rules = buildingRules,
-                        hasVideo = state.videoSelected,
-                        hasContract = state.contractSelected,
-                        units = state.generatedUnits.map { u ->
-                            val unitCategory = u.category?.takeIf { it.isNotBlank() }
-                                ?: u.propertyType?.takeIf { it.isNotBlank() }
-                                ?: "Single Room"
-                            val details = state.categoryDetails[unitCategory] ?: CategoryDetails()
-                            u.copy(
-                                description = u.description?.takeIf { it.isNotBlank() } ?: state.description,
-                                postedBy = auth.user.id,
-                                ownerName = resolvedOwnerName,
-                                contactPhone = resolvedPhone,
-                                contactEmail = resolvedEmail,
-                                address = resolvedAddress,
-                                latitude = resolvedLat,
-                                longitude = resolvedLng,
-                                distanceFromRoad = resolvedDistance,
-                                category = unitCategory,
-                                propertyType = unitCategory,
-                                region = state.region,
-                                district = state.district,
-                                mtaa = state.mtaa,
-                                rentAdvanceMonths = state.advanceMonths,
-                                hasViewingFee = state.hasViewingFee == true,
-                                facilitationFee = resolvedFee,
-                                ownerAuthorized = state.ownerAuthorized,
-                                roomsCount = details.roomsCountFor(unitCategory),
-                                bathroomsCount = details.bathroomsCountFor(unitCategory),
-                                amenities = if (u.amenities.isNotEmpty()) u.amenities else buildingAmenities,
-                                rules = if (u.rules.isNotEmpty()) u.rules else buildingRules,
-                                constraints = details.toConstraintsMap(unitCategory, state.selectedAmenities),
-                                isAvailable = u.status.equals("AVAILABLE", ignoreCase = true)
-                            )
+
+                    // PHASE A: Save or reuse DRAFT Building (never create duplicate on retry)
+                    val targetPropertyId: Long
+                    val targetUnitIds: List<Long>
+
+                    if (state.draftPropertyId != null) {
+                        targetPropertyId = state.draftPropertyId
+                        targetUnitIds = state.savedBuildingUnitIds
+                    } else {
+                        val draftProperty = Property(
+                            title = buildingTitle,
+                            description = state.description,
+                            address = resolvedAddress,
+                            latitude = resolvedLat,
+                            longitude = resolvedLng,
+                            ownerId = auth.user.id,
+                            ownerName = resolvedOwnerName,
+                            contactPhone = resolvedPhone,
+                            contactEmail = resolvedEmail,
+                            propertyType = "BUILDING",
+                            region = state.region,
+                            district = state.district,
+                            mtaa = state.mtaa,
+                            distanceFromRoad = resolvedDistance,
+                            rentAdvanceMonths = state.advanceMonths,
+                            hasViewingFee = state.hasViewingFee == true,
+                            facilitationFee = resolvedFee,
+                            ownerAuthorized = state.ownerAuthorized,
+                            status = "DRAFT",
+                            amenities = buildingAmenities,
+                            rules = buildingRules,
+                            hasVideo = state.videoSelected,
+                            hasContract = state.contractSelected,
+                            units = state.generatedUnits.map { u ->
+                                val unitCategory = u.category?.takeIf { it.isNotBlank() }
+                                    ?: u.propertyType?.takeIf { it.isNotBlank() }
+                                    ?: "Single Room"
+                                val details = state.categoryDetails[unitCategory] ?: CategoryDetails()
+                                val draftUnitStatus = if (u.status.equals("AVAILABLE", ignoreCase = true)) "DRAFT" else u.status
+                                u.copy(
+                                    description = u.description?.takeIf { it.isNotBlank() } ?: state.description,
+                                    postedBy = auth.user.id,
+                                    ownerName = resolvedOwnerName,
+                                    contactPhone = resolvedPhone,
+                                    contactEmail = resolvedEmail,
+                                    address = resolvedAddress,
+                                    latitude = resolvedLat,
+                                    longitude = resolvedLng,
+                                    distanceFromRoad = resolvedDistance,
+                                    category = unitCategory,
+                                    propertyType = unitCategory,
+                                    region = state.region,
+                                    district = state.district,
+                                    mtaa = state.mtaa,
+                                    rentAdvanceMonths = state.advanceMonths,
+                                    hasViewingFee = state.hasViewingFee == true,
+                                    facilitationFee = resolvedFee,
+                                    ownerAuthorized = state.ownerAuthorized,
+                                    roomsCount = details.roomsCountFor(unitCategory),
+                                    bathroomsCount = details.bathroomsCountFor(unitCategory),
+                                    amenities = if (u.amenities.isNotEmpty()) u.amenities else buildingAmenities,
+                                    rules = if (u.rules.isNotEmpty()) u.rules else buildingRules,
+                                    constraints = details.toConstraintsMap(unitCategory, state.selectedAmenities),
+                                    status = draftUnitStatus,
+                                    isAvailable = false
+                                )
+                            }
+                        )
+
+                        val createRes = RoomifyApi.createProperty(draftProperty)
+                        val savedProp = createRes.data
+                        if (!createRes.success || savedProp == null || savedProp.id == null) {
+                            val err = createRes.message.ifBlank { "Failed to save building draft." }
+                            throw Exception(err)
                         }
+                        targetPropertyId = savedProp.id
+                        targetUnitIds = savedProp.units.mapNotNull { it.id }
+                        _uiState.value = _uiState.value.copy(
+                            draftPropertyId = targetPropertyId,
+                            savedBuildingUnitIds = targetUnitIds,
+                            isDraft = true,
+                            uploadProgress = 0.12f
+                        )
+                    }
+
+                    // PHASE B: Upload building-level media (automatically attaches to building & all units) + optional per-unit extras
+                    val mediaErrors = handleBuildingMediaUploads(
+                        propertyId = targetPropertyId,
+                        savedUnitIds = targetUnitIds,
+                        context = context
                     )
 
-                    val result = RoomifyApi.createProperty(property)
-                    if (result.success && result.data != null && result.data.id != null) {
-                        val savedProperty = result.data!!
-                        val savedUnits = savedProperty.units
-                        val mediaErrors = mutableListOf<String>()
-
-                        val firstUnitId = savedUnits.firstOrNull { it.id != null }?.id
-                        if (firstUnitId != null) {
-                            if (state.images.isNotEmpty()) {
-                                try {
-                                    val sharedBytes = state.images.map { it.readByteArray(context) }
-                                    val imgRes = roomApi.uploadImages(firstUnitId, sharedBytes)
-                                    if (!imgRes.success) {
-                                        mediaErrors.add("Picha za jengo (Building images): ${imgRes.message}")
-                                    }
-                                } catch (e: Exception) {
-                                    mediaErrors.add("Picha za jengo: ${e.message}")
-                                }
-                            }
-                            state.video?.let {
-                                try {
-                                    _uiState.value = _uiState.value.copy(
-                                        uploadProgress = 0f,
-                                        uploadStatusMessage = "Inapakia video ya jengo... 0%"
-                                    )
-                                    val vidRes = roomApi.uploadVideo(firstUnitId, it.readByteArray(context)) { progress ->
-                                        _uiState.value = _uiState.value.copy(
-                                            uploadProgress = progress,
-                                            uploadStatusMessage = "Inapakia video ya jengo... ${(progress * 100).toInt()}%"
-                                        )
-                                    }
-                                    if (!vidRes.success) {
-                                        mediaErrors.add("Video ya jengo: ${vidRes.message}")
-                                    } else {
-                                        _uiState.value = _uiState.value.copy(videoUploaded = true)
-                                    }
-                                } catch (e: Exception) {
-                                    mediaErrors.add("Video ya jengo: ${e.message}")
-                                }
-                            }
-                            if (savedProperty.id != null && (state.images.isNotEmpty() || state.video != null)) {
-                                try {
-                                    val syncRes = RoomifyApi.syncSharedPropertyMedia(savedProperty.id, firstUnitId)
-                                    if (!syncRes.success) {
-                                        mediaErrors.add("Media sync: ${syncRes.message}")
-                                    }
-                                } catch (e: Exception) {
-                                    mediaErrors.add("Media sync: ${e.message}")
-                                }
-                            }
-                        }
-
-                        // Upload any unit-specific images selected for individual rooms
-                        state.unitImages.forEach { (unitIndex, files) ->
-                            val targetUnitId = savedUnits.getOrNull(unitIndex)?.id
-                            if (targetUnitId != null && files.isNotEmpty()) {
-                                try {
-                                    val unitBytes = files.map { it.readByteArray(context) }
-                                    val uRes = roomApi.uploadImages(targetUnitId, unitBytes)
-                                    if (!uRes.success) {
-                                        mediaErrors.add("Picha za chumba ${unitIndex + 1}: ${uRes.message}")
-                                    }
-                                } catch (e: Exception) {
-                                    mediaErrors.add("Picha za chumba ${unitIndex + 1}: ${e.message}")
-                                }
-                            }
-                        }
-
-                        if (mediaErrors.isNotEmpty()) {
-                            val errorSummary = mediaErrors.joinToString("; ")
-                            val fullError = "Jengo limehifadhiwa, lakini vyombo vya habari (media) vimeshindwa kupakiwa: $errorSummary"
-                            _uiState.value = _uiState.value.copy(
-                                isSubmitting = false,
-                                uploadStatusMessage = null,
-                                errorMessage = fullError
-                            )
-                            onError(fullError)
-                            return@launch
-                        }
-
-                        val unitCount = savedUnits.size
+                    if (mediaErrors.isNotEmpty()) {
+                        val errorSummary = mediaErrors.joinToString("; ")
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
+                            isDraft = true,
+                            hasPendingUploadRetry = true,
                             uploadStatusMessage = null,
-                            successMessage = "$unitCount rooms published in ${resolvedTitle}!"
+                            errorMessage = errorSummary
                         )
-                        onSuccess()
-                    } else {
-                        val errorMsg = result.message.ifBlank { "Kushindwa kuchapisha jengo." }
-                        throw Exception(errorMsg)
+                        onError(errorSummary)
+                        return@launch
                     }
+
+                    // PHASE C: Publish DRAFT Building + Units -> AVAILABLE
+                    _uiState.value = _uiState.value.copy(
+                        uploadProgress = 0.95f,
+                        uploadStatusMessage = "Publishing building..."
+                    )
+                    val publishRes = RoomifyApi.publishProperty(targetPropertyId)
+                    if (!publishRes.success) {
+                        val err = publishRes.message.ifBlank { "Failed to publish building draft." }
+                        _uiState.value = _uiState.value.copy(
+                            isSubmitting = false,
+                            isDraft = true,
+                            hasPendingUploadRetry = true,
+                            uploadStatusMessage = null,
+                            errorMessage = err
+                        )
+                        onError(err)
+                        return@launch
+                    }
+
+                    val publishedCount = publishRes.data?.units?.size ?: targetUnitIds.size
+                    _uiState.value = _uiState.value.copy(
+                        isSubmitting = false,
+                        isDraft = false,
+                        hasPendingUploadRetry = false,
+                        uploadProgress = 1f,
+                        uploadStatusMessage = null,
+                        successMessage = "$publishedCount units published in $buildingTitle!"
+                    )
+                    onSuccess()
                 }
             } catch (e: org.com.network.ApiException) {
                 _uiState.value = _uiState.value.copy(
@@ -1793,10 +1842,166 @@ class PostRoomViewModel(
         }
     }
 
+    private suspend fun handleBuildingMediaUploads(
+        propertyId: Long,
+        savedUnitIds: List<Long>,
+        context: PlatformContext
+    ): List<String> {
+        val errors = mutableListOf<String>()
+        val state = _uiState.value
+
+        val plan = mutableListOf<UploadProgressItem>()
+        if (state.images.isNotEmpty()) {
+            plan.add(
+                UploadProgressItem(
+                    key = "building_images",
+                    label = "Building Photos (${state.images.size})",
+                    status = if (state.imagesUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
+                )
+            )
+        }
+        if (state.video != null) {
+            plan.add(
+                UploadProgressItem(
+                    key = "building_video",
+                    label = "Building Video",
+                    status = if (state.videoUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
+                )
+            )
+        }
+        if (state.contract != null) {
+            plan.add(
+                UploadProgressItem(
+                    key = "building_contract",
+                    label = "Lease Contract",
+                    status = if (state.contractUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
+                )
+            )
+        }
+        state.unitImages.forEach { (unitIndex, files) ->
+            if (files.isNotEmpty() && savedUnitIds.getOrNull(unitIndex) != null) {
+                val unitLabel = state.generatedUnits.getOrNull(unitIndex)?.unitNumber ?: "#${unitIndex + 1}"
+                plan.add(
+                    UploadProgressItem(
+                        key = "unit_images_$unitIndex",
+                        label = "Unit $unitLabel Extra Photos (${files.size})",
+                        status = if (unitIndex in state.uploadedUnitImageIndices) UploadItemStatus.DONE else UploadItemStatus.PENDING
+                    )
+                )
+            }
+        }
+        _uiState.value = _uiState.value.copy(uploadItems = plan)
+
+        // 1. Building Photos -> POST /api/properties/{id}/images (syncs to building & all units)
+        if (state.images.isNotEmpty() && !_uiState.value.imagesUploaded) {
+            updateUploadItem("building_images", UploadItemStatus.UPLOADING)
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading building photos (${state.images.size})...")
+            try {
+                val sharedBytes = state.images.map { it.readByteArray(context) }
+                val imgRes = roomApi.uploadPropertyImages(propertyId, sharedBytes)
+                if (imgRes.success) {
+                    _uiState.value = _uiState.value.copy(imagesUploaded = true)
+                    updateUploadItem("building_images", UploadItemStatus.DONE)
+                } else {
+                    val err = imgRes.message.ifBlank { "Upload failed" }
+                    updateUploadItem("building_images", UploadItemStatus.FAILED, err)
+                    errors.add("Building photos: $err")
+                }
+            } catch (e: Exception) {
+                val err = e.message ?: "Failed to read photo files"
+                updateUploadItem("building_images", UploadItemStatus.FAILED, err)
+                errors.add("Building photos: $err")
+            }
+        }
+
+        // 2. Building Video -> POST /api/properties/{id}/video
+        val activeVideo = state.video
+        if (activeVideo != null && !_uiState.value.videoUploaded) {
+            updateUploadItem("building_video", UploadItemStatus.UPLOADING)
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading building video... 0%")
+            try {
+                val vidBytes = activeVideo.readByteArray(context)
+                val vidRes = roomApi.uploadPropertyVideo(propertyId, vidBytes) { progress ->
+                    _uiState.value = _uiState.value.copy(
+                        uploadProgress = (0.35f + progress * 0.45f).coerceIn(0.35f, 0.85f),
+                        uploadStatusMessage = "Uploading building video... ${(progress * 100).toInt()}%"
+                    )
+                }
+                if (vidRes.success) {
+                    _uiState.value = _uiState.value.copy(videoUploaded = true)
+                    updateUploadItem("building_video", UploadItemStatus.DONE)
+                } else {
+                    val err = vidRes.message.ifBlank { "Upload failed" }
+                    updateUploadItem("building_video", UploadItemStatus.FAILED, err)
+                    errors.add("Building video: $err")
+                }
+            } catch (e: Exception) {
+                val err = e.message ?: "Failed to read video file"
+                updateUploadItem("building_video", UploadItemStatus.FAILED, err)
+                errors.add("Building video: $err")
+            }
+        }
+
+        // 3. Building Lease Contract -> POST /api/properties/{id}/contract
+        val activeContract = state.contract
+        if (activeContract != null && !_uiState.value.contractUploaded) {
+            updateUploadItem("building_contract", UploadItemStatus.UPLOADING)
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading lease contract...")
+            try {
+                val contractBytes = activeContract.readByteArray(context)
+                val cRes = roomApi.uploadPropertyContract(propertyId, contractBytes)
+                if (cRes.success) {
+                    _uiState.value = _uiState.value.copy(contractUploaded = true)
+                    updateUploadItem("building_contract", UploadItemStatus.DONE)
+                } else {
+                    val err = cRes.message.ifBlank { "Upload failed" }
+                    updateUploadItem("building_contract", UploadItemStatus.FAILED, err)
+                    errors.add("Lease contract: $err")
+                }
+            } catch (e: Exception) {
+                val err = e.message ?: "Failed to read contract file"
+                updateUploadItem("building_contract", UploadItemStatus.FAILED, err)
+                errors.add("Lease contract: $err")
+            }
+        }
+
+        // 4. Optional per-unit extra photos
+        state.unitImages.forEach { (unitIndex, files) ->
+            val targetUnitId = savedUnitIds.getOrNull(unitIndex)
+            if (targetUnitId != null && files.isNotEmpty() && unitIndex !in _uiState.value.uploadedUnitImageIndices) {
+                val key = "unit_images_$unitIndex"
+                val unitLabel = state.generatedUnits.getOrNull(unitIndex)?.unitNumber ?: "#${unitIndex + 1}"
+                updateUploadItem(key, UploadItemStatus.UPLOADING)
+                _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading extra photos for unit $unitLabel...")
+                try {
+                    val unitBytes = files.map { it.readByteArray(context) }
+                    val uRes = roomApi.uploadImages(targetUnitId, unitBytes)
+                    if (uRes.success) {
+                        _uiState.value = _uiState.value.copy(
+                            uploadedUnitImageIndices = _uiState.value.uploadedUnitImageIndices + unitIndex
+                        )
+                        updateUploadItem(key, UploadItemStatus.DONE)
+                    } else {
+                        val err = uRes.message.ifBlank { "Upload failed" }
+                        updateUploadItem(key, UploadItemStatus.FAILED, err)
+                        errors.add("Unit $unitLabel photos: $err")
+                    }
+                } catch (e: Exception) {
+                    val err = e.message ?: "Failed to read unit photos"
+                    updateUploadItem(key, UploadItemStatus.FAILED, err)
+                    errors.add("Unit $unitLabel photos: $err")
+                }
+            }
+        }
+
+        _uiState.value = _uiState.value.copy(uploadStatusMessage = null)
+        return errors
+    }
+
     private suspend fun handleMediaUploads(roomId: Long, context: PlatformContext): List<String> {
         val errors = mutableListOf<String>()
 
-        // Check on server if video / images / contract are already stored
+        // Check on server if video / images / contract are already stored (resume support)
         try {
             val serverRoom = roomApi.getRoomById(roomId)
             if (serverRoom != null) {
@@ -1806,9 +2011,8 @@ class PostRoomViewModel(
                         existingVideo = serverRoom.videoUrl
                     )
                 }
-                if (serverRoom.images.isNotEmpty()) {
+                if (serverRoom.images.isNotEmpty() && _uiState.value.imagesUploaded) {
                     _uiState.value = _uiState.value.copy(
-                        imagesUploaded = true,
                         existingImages = serverRoom.images
                     )
                 }
@@ -1824,73 +2028,107 @@ class PostRoomViewModel(
         }
 
         val currentState = _uiState.value
+        val plan = mutableListOf<UploadProgressItem>()
+        if (currentState.images.isNotEmpty()) {
+            plan.add(
+                UploadProgressItem(
+                    key = "room_images",
+                    label = "Photos (${currentState.images.size})",
+                    status = if (currentState.imagesUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
+                )
+            )
+        }
+        if (currentState.video != null) {
+            plan.add(
+                UploadProgressItem(
+                    key = "room_video",
+                    label = "Video Tour",
+                    status = if (currentState.videoUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
+                )
+            )
+        }
+        if (currentState.contract != null) {
+            plan.add(
+                UploadProgressItem(
+                    key = "room_contract",
+                    label = "Lease Contract",
+                    status = if (currentState.contractUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
+                )
+            )
+        }
+        _uiState.value = _uiState.value.copy(uploadItems = plan)
 
         // 1. Upload Images (if not already uploaded)
         if (currentState.images.isNotEmpty() && !currentState.imagesUploaded) {
+            updateUploadItem("room_images", UploadItemStatus.UPLOADING)
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading photos (${currentState.images.size})...")
             try {
-                _uiState.value = _uiState.value.copy(
-                    uploadProgress = 0.1f,
-                    uploadStatusMessage = "Inapakia picha... (Uploading images...)"
-                )
                 val imageBytes = currentState.images.map { it.readByteArray(context) }
                 val result = roomApi.uploadImages(roomId, imageBytes)
                 if (result.success) {
                     _uiState.value = _uiState.value.copy(imagesUploaded = true)
+                    updateUploadItem("room_images", UploadItemStatus.DONE)
                 } else {
-                    errors.add("Picha (Images): ${result.message.ifBlank { "Upload failed" }}")
+                    val err = result.message.ifBlank { "Upload failed" }
+                    updateUploadItem("room_images", UploadItemStatus.FAILED, err)
+                    errors.add("Photos: $err")
                 }
             } catch (e: Exception) {
-                errors.add("Picha (Images): ${e.message ?: "Failed to read image files"}")
+                val err = e.message ?: "Failed to read image files"
+                updateUploadItem("room_images", UploadItemStatus.FAILED, err)
+                errors.add("Photos: $err")
             }
         }
 
         // 2. Upload Video (if selected and not already uploaded/saved)
         val activeStateAfterImages = _uiState.value
         if (currentState.video != null && !activeStateAfterImages.videoUploaded && activeStateAfterImages.existingVideo.isNullOrBlank()) {
+            updateUploadItem("room_video", UploadItemStatus.UPLOADING)
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading video... 0%")
             try {
-                _uiState.value = _uiState.value.copy(
-                    uploadProgress = 0.05f,
-                    uploadStatusMessage = "Inapakia video... 0%"
-                )
                 val videoBytes = currentState.video.readByteArray(context)
                 val result = roomApi.uploadVideo(roomId, videoBytes) { progress ->
                     val percentage = (progress * 100).toInt()
                     _uiState.value = _uiState.value.copy(
-                        uploadProgress = progress,
-                        uploadStatusMessage = "Inapakia video... $percentage%"
+                        uploadProgress = (0.4f + progress * 0.45f).coerceIn(0.4f, 0.85f),
+                        uploadStatusMessage = "Uploading video... $percentage%"
                     )
                 }
                 if (result.success) {
-                    _uiState.value = _uiState.value.copy(
-                        videoUploaded = true,
-                        uploadProgress = 1.0f,
-                        uploadStatusMessage = "Video imepakiwa kikamilifu!"
-                    )
+                    _uiState.value = _uiState.value.copy(videoUploaded = true)
+                    updateUploadItem("room_video", UploadItemStatus.DONE)
                 } else {
-                    errors.add("Video: ${result.message.ifBlank { "Upload failed" }}")
+                    val err = result.message.ifBlank { "Upload failed" }
+                    updateUploadItem("room_video", UploadItemStatus.FAILED, err)
+                    errors.add("Video: $err")
                 }
             } catch (e: Exception) {
-                errors.add("Video: ${e.message ?: "Failed to read video file"}")
+                val err = e.message ?: "Failed to read video file"
+                updateUploadItem("room_video", UploadItemStatus.FAILED, err)
+                errors.add("Video: $err")
             }
         }
 
         // 3. Upload Contract (if selected and not already uploaded)
         val activeStateAfterVideo = _uiState.value
         if (currentState.contract != null && !activeStateAfterVideo.contractUploaded) {
+            updateUploadItem("room_contract", UploadItemStatus.UPLOADING)
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading contract...")
             try {
-                _uiState.value = _uiState.value.copy(
-                    uploadProgress = 0.9f,
-                    uploadStatusMessage = "Inapakia mkataba... (Uploading contract...)"
-                )
                 val contractBytes = currentState.contract.readByteArray(context)
                 val result = roomApi.uploadContract(roomId, contractBytes)
                 if (result.success) {
                     _uiState.value = _uiState.value.copy(contractUploaded = true)
+                    updateUploadItem("room_contract", UploadItemStatus.DONE)
                 } else {
-                    errors.add("Mkataba (Contract): ${result.message.ifBlank { "Upload failed" }}")
+                    val err = result.message.ifBlank { "Upload failed" }
+                    updateUploadItem("room_contract", UploadItemStatus.FAILED, err)
+                    errors.add("Contract: $err")
                 }
             } catch (e: Exception) {
-                errors.add("Mkataba (Contract): ${e.message ?: "Failed to read contract file"}")
+                val err = e.message ?: "Failed to read contract file"
+                updateUploadItem("room_contract", UploadItemStatus.FAILED, err)
+                errors.add("Contract: $err")
             }
         }
 

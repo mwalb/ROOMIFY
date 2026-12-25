@@ -1669,6 +1669,17 @@ fun App() {
                                                 }
                                             )
                                         },
+                                        onRetryUpload = {
+                                            postRoomViewModel.retryPendingUploads(
+                                                context = platformContext,
+                                                onSuccess = {
+                                                    // UI shows success dialog
+                                                },
+                                                onError = { error ->
+                                                    println("PostRoom Retry Error: $error")
+                                                }
+                                            )
+                                        },
                                         onSuccessDismissed = {
                                             // Refresh map rooms in background and navigate directly to ROOMIFY MAP
                                             scope.launch {
