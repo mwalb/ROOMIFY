@@ -761,16 +761,20 @@ public class AuthController {
             return Optional.empty();
         }
 
-        Optional<User> exact = userRepository.findByPhone(trimmed);
-        if (exact.isPresent()) {
-            return exact;
-        }
-        String normalized = smsService.normalizePhone(trimmed);
-        if (!normalized.isBlank() && !normalized.equals(trimmed)) {
-            Optional<User> byNormalized = userRepository.findByPhone(normalized);
-            if (byNormalized.isPresent()) {
-                return byNormalized;
+        try {
+            Optional<User> exact = userRepository.findByPhone(trimmed);
+            if (exact.isPresent()) {
+                return exact;
             }
+            String normalized = smsService.normalizePhone(trimmed);
+            if (!normalized.isBlank() && !normalized.equals(trimmed)) {
+                Optional<User> byNormalized = userRepository.findByPhone(normalized);
+                if (byNormalized.isPresent()) {
+                    return byNormalized;
+                }
+            }
+        } catch (RuntimeException dupEx) {
+            log.debug("Non-unique phone lookup for {}; falling back to prioritized scan", com.ROOMIFY.Roomify.service.SmsService.maskPhone(trimmed));
         }
 
         String tail9 = digits.substring(digits.length() - 9);
@@ -795,70 +799,76 @@ public class AuthController {
     }
 
     @PostMapping("/phone/request-otp")
-    @Transactional
     public ResponseEntity<ApiResponse<Map<String, String>>> requestPhoneLoginOtp(@RequestBody Map<String, String> request) {
-        String rawPhone = request != null ? request.get("phone") : null;
-        String digits = rawPhone != null ? rawPhone.replaceAll("[^0-9]", "") : "";
-        if (digits.length() < 9) {
-            return ResponseEntity.badRequest().body(
-                    new ApiResponse<>(false, null, "Enter a valid phone number (e.g. 0712345678 or +255712345678)")
-            );
-        }
-
-        Optional<User> userOpt = findUserByPhoneStrict(rawPhone);
-        if (userOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                    new ApiResponse<>(false, null, "No account is registered with this phone number.")
-            );
-        }
-
-        User user = userOpt.get();
-        if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
-                    new ApiResponse<>(false, null, "Your account has been suspended by an Administrator.")
-            );
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-        if (user.getPhoneOtpExpiry() != null) {
-            LocalDateTime issuedAt = user.getPhoneOtpExpiry().minusMinutes(PHONE_OTP_TTL_MINUTES);
-            if (issuedAt.plusSeconds(PHONE_OTP_RESEND_COOLDOWN_SECONDS).isAfter(now)) {
-                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(
-                        new ApiResponse<>(false, null, "Please wait a minute before requesting another code.")
+        try {
+            String rawPhone = request != null ? request.get("phone") : null;
+            String digits = rawPhone != null ? rawPhone.replaceAll("[^0-9]", "") : "";
+            if (digits.length() < 9) {
+                return ResponseEntity.badRequest().body(
+                        new ApiResponse<>(false, null, "Enter a valid phone number (e.g. 0712345678 or +255712345678)")
                 );
             }
-        }
 
-        String otpCode = String.format("%06d", secureRandom.nextInt(1_000_000));
-        user.setPhoneOtpHash(passwordEncoder.encode(otpCode));
-        user.setPhoneOtpExpiry(now.plusMinutes(PHONE_OTP_TTL_MINUTES));
-        user.setPhoneOtpAttempts(0);
-        userRepository.save(user);
+            Optional<User> userOpt = findUserByPhoneStrict(rawPhone);
+            if (userOpt.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                        new ApiResponse<>(false, null, "No account is registered with this phone number.")
+                );
+            }
 
-        com.ROOMIFY.Roomify.service.NotificationService.OtpDeliveryResult delivery =
-                notificationService.sendPhoneLoginOtp(user, otpCode);
-        if (!delivery.hasAnyDelivery()) {
-            user.setPhoneOtpHash(null);
-            user.setPhoneOtpExpiry(null);
+            User user = userOpt.get();
+            if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                        new ApiResponse<>(false, null, "Your account has been suspended by an Administrator.")
+                );
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            if (user.getPhoneOtpExpiry() != null) {
+                LocalDateTime issuedAt = user.getPhoneOtpExpiry().minusMinutes(PHONE_OTP_TTL_MINUTES);
+                if (issuedAt.plusSeconds(PHONE_OTP_RESEND_COOLDOWN_SECONDS).isAfter(now)) {
+                    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(
+                            new ApiResponse<>(false, null, "Please wait a minute before requesting another code.")
+                    );
+                }
+            }
+
+            String otpCode = String.format("%06d", secureRandom.nextInt(1_000_000));
+            user.setPhoneOtpHash(passwordEncoder.encode(otpCode));
+            user.setPhoneOtpExpiry(now.plusMinutes(PHONE_OTP_TTL_MINUTES));
             user.setPhoneOtpAttempts(0);
             userRepository.save(user);
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(
-                    new ApiResponse<>(
-                            false,
-                            null,
-                            "SMS gateway is not configured yet and this account has no reachable email/push device. Please sign in with your Phone + Password, or configure SMS_GATEWAY_URL."
-                    )
+
+            com.ROOMIFY.Roomify.service.NotificationService.OtpDeliveryResult delivery =
+                    notificationService.sendPhoneLoginOtp(user, otpCode);
+            if (!delivery.hasAnyDelivery()) {
+                user.setPhoneOtpHash(null);
+                user.setPhoneOtpExpiry(null);
+                user.setPhoneOtpAttempts(0);
+                userRepository.save(user);
+                return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(
+                        new ApiResponse<>(
+                                false,
+                                null,
+                                "SMS gateway is not configured yet and this account has no reachable email/push device. Please sign in with your Phone + Password, or configure SMS_GATEWAY_URL."
+                        )
+                );
+            }
+
+            String channels = delivery.channelSummary();
+            String maskedPhone = com.ROOMIFY.Roomify.service.SmsService.maskPhone(user.getPhone());
+            log.info("Phone OTP login code issued for userId={} via {}", user.getId(), channels);
+
+            Map<String, String> payload = new LinkedHashMap<>();
+            payload.put("maskedPhone", maskedPhone);
+            payload.put("channels", channels);
+            return ResponseEntity.ok(new ApiResponse<>(true, payload, "Login code sent via " + channels + "."));
+        } catch (Exception e) {
+            log.error("Phone OTP request failed: {}: {}", e.getClass().getSimpleName(), e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                    new ApiResponse<>(false, null, sanitizeAuthError(e, "Could not send login code. Please ensure the backend database migration (V7) is applied and try again."))
             );
         }
-
-        String channels = delivery.channelSummary();
-        String maskedPhone = com.ROOMIFY.Roomify.service.SmsService.maskPhone(user.getPhone());
-        log.info("Phone OTP login code issued for userId={} via {}", user.getId(), channels);
-
-        Map<String, String> payload = new LinkedHashMap<>();
-        payload.put("maskedPhone", maskedPhone);
-        payload.put("channels", channels);
-        return ResponseEntity.ok(new ApiResponse<>(true, payload, "Login code sent via " + channels + "."));
     }
 
     @PostMapping("/phone/verify-otp")
@@ -867,92 +877,99 @@ public class AuthController {
             HttpServletRequest httpRequest) {
         Map<String, Object> response = new HashMap<>();
 
-        String rawPhone = request != null ? request.get("phone") : null;
-        String code = request != null ? request.get("code") : null;
-        if (rawPhone == null || rawPhone.isBlank() || code == null || code.isBlank()) {
-            response.put("success", false);
-            response.put("message", "Phone number and 6-digit code are required.");
-            return ResponseEntity.badRequest().body(response);
-        }
+        try {
+            String rawPhone = request != null ? request.get("phone") : null;
+            String code = request != null ? request.get("code") : null;
+            if (rawPhone == null || rawPhone.isBlank() || code == null || code.isBlank()) {
+                response.put("success", false);
+                response.put("message", "Phone number and 6-digit code are required.");
+                return ResponseEntity.badRequest().body(response);
+            }
 
-        Optional<User> userOpt = findUserByPhoneStrict(rawPhone);
-        if (userOpt.isEmpty()) {
-            response.put("success", false);
-            response.put("message", "Invalid phone number or verification code.");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-        }
+            Optional<User> userOpt = findUserByPhoneStrict(rawPhone);
+            if (userOpt.isEmpty()) {
+                response.put("success", false);
+                response.put("message", "Invalid phone number or verification code.");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            }
 
-        User user = userOpt.get();
-        if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
-            response.put("success", false);
-            response.put("message", "Your account has been suspended by an Administrator.");
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
-        }
+            User user = userOpt.get();
+            if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
+                response.put("success", false);
+                response.put("message", "Your account has been suspended by an Administrator.");
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+            }
 
-        LocalDateTime now = LocalDateTime.now();
-        if (user.getPhoneOtpHash() == null || user.getPhoneOtpExpiry() == null
-                || user.getPhoneOtpExpiry().isBefore(now)) {
-            response.put("success", false);
-            response.put("message", "Invalid or expired verification code.");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-        }
+            LocalDateTime now = LocalDateTime.now();
+            if (user.getPhoneOtpHash() == null || user.getPhoneOtpExpiry() == null
+                    || user.getPhoneOtpExpiry().isBefore(now)) {
+                response.put("success", false);
+                response.put("message", "Invalid or expired verification code.");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            }
 
-        int attempts = user.getPhoneOtpAttempts() == null ? 0 : user.getPhoneOtpAttempts();
-        if (attempts >= PHONE_OTP_MAX_ATTEMPTS) {
+            int attempts = user.getPhoneOtpAttempts() == null ? 0 : user.getPhoneOtpAttempts();
+            if (attempts >= PHONE_OTP_MAX_ATTEMPTS) {
+                user.setPhoneOtpHash(null);
+                user.setPhoneOtpExpiry(null);
+                userRepository.save(user);
+                response.put("success", false);
+                response.put("message", "Too many wrong attempts. Please request a new code.");
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(response);
+            }
+
+            if (!passwordEncoder.matches(code.trim(), user.getPhoneOtpHash())) {
+                user.setPhoneOtpAttempts(attempts + 1);
+                userRepository.save(user);
+                response.put("success", false);
+                response.put("message", "Invalid or expired verification code.");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            }
+
             user.setPhoneOtpHash(null);
             user.setPhoneOtpExpiry(null);
-            userRepository.save(user);
+            user.setPhoneOtpAttempts(0);
+            user.setLastLoginAt(now);
+            User updatedUser = userRepository.save(user);
+
+            try {
+                String clientIp = extractClientIp(httpRequest);
+                String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "Phone OTP Sign-In";
+                notificationService.notifyUserLogin(updatedUser, clientIp, userAgent);
+            } catch (Exception ex) {
+                log.warn("Failed to dispatch phone OTP login notification for userId={}: {}", updatedUser.getId(), ex.getMessage());
+            }
+
+            UserRole effectiveRole = updatedUser.getRole() != null ? updatedUser.getRole() : UserRole.TENANT;
+            String token = jwtUtil.generateToken(updatedUser.getEmail(), effectiveRole.name());
+
+            Map<String, Object> userData = new HashMap<>();
+            userData.put("id", updatedUser.getId());
+            userData.put("email", updatedUser.getEmail());
+            userData.put("name", updatedUser.getName());
+            userData.put("role", effectiveRole.name().toLowerCase());
+            userData.put("emailVerified", updatedUser.isEmailVerified());
+            userData.put("status", updatedUser.getStatus());
+            userData.put("profileImage", updatedUser.getProfileImage());
+            userData.put("phone", updatedUser.getPhone());
+            userData.put("bio", updatedUser.getBio());
+            userData.put("businessName", updatedUser.getBusinessName());
+            userData.put("locationArea", updatedUser.getLocationArea());
+            if (updatedUser.getVerificationStatus() != null) {
+                userData.put("verificationStatus", updatedUser.getVerificationStatus().name());
+            }
+
+            response.put("success", true);
+            response.put("message", "Login successful");
+            response.put("token", token);
+            response.put("user", userData);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.error("Phone OTP verify failed: {}: {}", e.getClass().getSimpleName(), e.getMessage(), e);
             response.put("success", false);
-            response.put("message", "Too many wrong attempts. Please request a new code.");
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(response);
+            response.put("message", sanitizeAuthError(e, "Verification failed. Please try again."));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
-
-        if (!passwordEncoder.matches(code.trim(), user.getPhoneOtpHash())) {
-            user.setPhoneOtpAttempts(attempts + 1);
-            userRepository.save(user);
-            response.put("success", false);
-            response.put("message", "Invalid or expired verification code.");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-        }
-
-        user.setPhoneOtpHash(null);
-        user.setPhoneOtpExpiry(null);
-        user.setPhoneOtpAttempts(0);
-        user.setLastLoginAt(now);
-        User updatedUser = userRepository.save(user);
-
-        try {
-            String clientIp = extractClientIp(httpRequest);
-            String userAgent = httpRequest != null ? httpRequest.getHeader("User-Agent") : "Phone OTP Sign-In";
-            notificationService.notifyUserLogin(updatedUser, clientIp, userAgent);
-        } catch (Exception ex) {
-            log.warn("Failed to dispatch phone OTP login notification for userId={}: {}", updatedUser.getId(), ex.getMessage());
-        }
-
-        UserRole effectiveRole = updatedUser.getRole() != null ? updatedUser.getRole() : UserRole.TENANT;
-        String token = jwtUtil.generateToken(updatedUser.getEmail(), effectiveRole.name());
-
-        Map<String, Object> userData = new HashMap<>();
-        userData.put("id", updatedUser.getId());
-        userData.put("email", updatedUser.getEmail());
-        userData.put("name", updatedUser.getName());
-        userData.put("role", effectiveRole.name().toLowerCase());
-        userData.put("emailVerified", updatedUser.isEmailVerified());
-        userData.put("status", updatedUser.getStatus());
-        userData.put("profileImage", updatedUser.getProfileImage());
-        userData.put("phone", updatedUser.getPhone());
-        userData.put("bio", updatedUser.getBio());
-        userData.put("businessName", updatedUser.getBusinessName());
-        userData.put("locationArea", updatedUser.getLocationArea());
-        if (updatedUser.getVerificationStatus() != null) {
-            userData.put("verificationStatus", updatedUser.getVerificationStatus().name());
-        }
-
-        response.put("success", true);
-        response.put("message", "Login successful");
-        response.put("token", token);
-        response.put("user", userData);
-        return ResponseEntity.ok(response);
     }
 
     private Optional<User> findUserByEmail(String email) {
@@ -985,9 +1002,13 @@ public class AuthController {
         }
 
         // First try exact phone lookup or email fallback
-        Optional<User> byExactPhone = userRepository.findByPhone(trimmed);
-        if (byExactPhone.isPresent()) {
-            return byExactPhone;
+        try {
+            Optional<User> byExactPhone = userRepository.findByPhone(trimmed);
+            if (byExactPhone.isPresent()) {
+                return byExactPhone;
+            }
+        } catch (RuntimeException dupEx) {
+            log.debug("Non-unique phone lookup in findUserByEmailOrPhone; falling back to stream");
         }
         Optional<User> byEmail = findUserByEmail(trimmed);
         if (byEmail.isPresent()) {
