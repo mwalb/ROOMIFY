@@ -14,6 +14,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import org.com.auth.AuthManager
 import org.com.auth.AuthState
+import org.com.i18n.EnStrings
+import org.com.i18n.RoomifyStrings
 import org.com.model.Room
 import org.com.network.RoomApi
 import org.com.ui.AddressResult
@@ -1328,22 +1330,32 @@ class PostRoomViewModel(
         _uiState.value = _uiState.value.copy(errorMessage = null)
     }
 
-    fun deleteRoom(roomId: Long, onSuccess: () -> Unit, onError: (String) -> Unit) {
+    fun deleteRoom(
+        roomId: Long,
+        strings: RoomifyStrings = EnStrings,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
         scope.launch {
             try {
                 val deleted = roomApi.deleteRoom(roomId)
                 if (deleted) {
                     onSuccess()
                 } else {
-                    onError("Failed to delete property")
+                    onError(strings.errDeletePropertyFailed)
                 }
             } catch (e: Exception) {
-                onError(e.message ?: "Failed to delete property")
+                onError(e.message ?: strings.errDeletePropertyFailed)
             }
         }
     }
 
-    fun saveDraft(context: PlatformContext, onSuccess: () -> Unit, onError: (String) -> Unit) {
+    fun saveDraft(
+        context: PlatformContext,
+        strings: RoomifyStrings = EnStrings,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
         if (_uiState.value.isSubmitting) return
         _uiState.value = _uiState.value.copy(isSubmitting = true, errorMessage = null)
 
@@ -1407,10 +1419,10 @@ class PostRoomViewModel(
 
                     if (result != null && result.id != null) {
                         _uiState.value = _uiState.value.copy(roomId = result.id, isEditing = true)
-                        val mediaErrors = handleMediaUploads(result.id!!, context)
+                        val mediaErrors = handleMediaUploads(result.id!!, context, strings)
                         if (mediaErrors.isNotEmpty()) {
                             val errorSummary = mediaErrors.joinToString("; ")
-                            val fullError = "Draft saved (ID: ${result.id}), but media upload failed: $errorSummary"
+                            val fullError = "${strings.draftSavedRetryTitle}: $errorSummary"
                             _uiState.value = _uiState.value.copy(
                                 isSubmitting = false,
                                 errorMessage = fullError
@@ -1421,11 +1433,11 @@ class PostRoomViewModel(
 
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
-                            successMessage = "Draft saved successfully!"
+                            successMessage = strings.wizardSuccessDefaultMessage
                         )
                         onSuccess()
                     } else {
-                        throw Exception("Failed to save draft.")
+                        throw Exception(strings.errSaveDraftFailed)
                     }
                 } else {
                     // Building mode draft
@@ -1473,11 +1485,11 @@ class PostRoomViewModel(
                     if (result.success) {
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
-                            successMessage = "Building draft saved successfully!"
+                            successMessage = strings.wizardSuccessDefaultMessage
                         )
                         onSuccess()
                     } else {
-                        throw Exception(result.message ?: "Failed to save building draft")
+                        throw Exception(result.message ?: strings.errSaveDraftFailed)
                     }
                 }
             } catch (e: org.com.network.ApiException) {
@@ -1489,9 +1501,9 @@ class PostRoomViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
-                    errorMessage = e.message ?: "Error saving draft"
+                    errorMessage = e.message ?: strings.errSaveDraftFailed
                 )
-                onError(e.message ?: "Error saving draft")
+                onError(e.message ?: strings.errSaveDraftFailed)
             }
         }
     }
@@ -1500,8 +1512,13 @@ class PostRoomViewModel(
     // SUBMISSION: SAFE DRAFT -> ATTACH MEDIA -> PUBLISH (WITH RESUMABLE RETRY)
     // =========================================================================
 
-    fun retryPendingUploads(context: PlatformContext, onSuccess: () -> Unit, onError: (String) -> Unit) {
-        submit(context = context, onSuccess = onSuccess, onError = onError)
+    fun retryPendingUploads(
+        context: PlatformContext,
+        strings: RoomifyStrings = EnStrings,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        submit(context = context, strings = strings, onSuccess = onSuccess, onError = onError)
     }
 
     private fun updateUploadItem(key: String, status: UploadItemStatus, error: String? = null) {
@@ -1517,7 +1534,12 @@ class PostRoomViewModel(
         )
     }
 
-    fun submit(context: PlatformContext, onSuccess: () -> Unit, onError: (String) -> Unit) {
+    fun submit(
+        context: PlatformContext,
+        strings: RoomifyStrings = EnStrings,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
         // Prevent duplicate submissions
         if (_uiState.value.isSubmitting) return
         syncContactFromAuth()
@@ -1526,41 +1548,41 @@ class PostRoomViewModel(
         if (currentMode == org.com.ui.PostMode.SINGLE) {
             if (!validateSingleStep1()) {
                 _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
-                onError("Please complete all required fields in Step 1.")
+                onError(strings.errCompleteStep1)
                 return
             }
             if (!validateSingleStep2Photos()) {
                 _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
-                onError("Please add at least 3 photos in Step 2.")
+                onError(strings.errMinPhotosRequired)
                 return
             }
             if (!validateSingleStep3Review()) {
                 _uiState.value = _uiState.value.copy(currentStep = 3, showValidationErrors = true)
-                onError("Please confirm owner authorization before publishing.")
+                onError(strings.errOwnerAuthRequired)
                 return
             }
         } else {
             if (!validateBuildingStep1()) {
                 _uiState.value = _uiState.value.copy(currentStep = 1, showValidationErrors = true)
-                onError("Please complete the building basics and location in Step 1.")
+                onError(strings.errCompleteBuildingStep1)
                 return
             }
             if (!validateBuildingStep2()) {
                 _uiState.value = _uiState.value.copy(currentStep = 2, showValidationErrors = true)
-                onError("Please enter valid counts and monthly rent for every floor room type in Step 2.")
+                onError(strings.errCompleteBuildingStep2)
                 return
             }
             validateBuildingStep3()
             if (!validateBuildingStep4()) {
                 _uiState.value = _uiState.value.copy(currentStep = 4, showValidationErrors = true)
-                onError("Please add at least 3 building photos and confirm owner authorization.")
+                onError(strings.errCompleteBuildingStep4)
                 return
             }
         }
 
         val auth = authManager.authState.value
         if (auth !is AuthState.Authenticated) {
-            onError("You must be signed in to publish a listing.")
+            onError(strings.errSignInToPublish)
             return
         }
 
@@ -1571,7 +1593,7 @@ class PostRoomViewModel(
                 showValidationErrors = true,
                 step1Errors = _uiState.value.step1Errors + ("contactPhone" to "contactPhone")
             )
-            onError("Valid contact phone number is required.")
+            onError(strings.errPhoneRequired)
             return
         }
 
@@ -1579,7 +1601,7 @@ class PostRoomViewModel(
             isSubmitting = true,
             errorMessage = null,
             uploadProgress = 0.05f,
-            uploadStatusMessage = "Saving draft..."
+            uploadStatusMessage = strings.statusSavingDraft
         )
 
         scope.launch {
@@ -1677,7 +1699,7 @@ class PostRoomViewModel(
                     }
 
                     // PHASE B: Attach media with per-item tracking (skip already-uploaded items)
-                    val mediaErrors = handleMediaUploads(targetRoomId, context)
+                    val mediaErrors = handleMediaUploads(targetRoomId, context, strings)
                     if (mediaErrors.isNotEmpty()) {
                         val errorSummary = mediaErrors.joinToString("; ")
                         _uiState.value = _uiState.value.copy(
@@ -1694,11 +1716,11 @@ class PostRoomViewModel(
                     // PHASE C: Publish DRAFT -> AVAILABLE
                     _uiState.value = _uiState.value.copy(
                         uploadProgress = 0.95f,
-                        uploadStatusMessage = "Publishing listing..."
+                        uploadStatusMessage = strings.statusPublishingListing
                     )
                     val publishRes = roomApi.publishRoom(targetRoomId)
                     if (!publishRes.success) {
-                        val err = publishRes.message.ifBlank { "Failed to publish draft listing." }
+                        val err = publishRes.message.ifBlank { strings.errUnexpectedPublish }
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
                             isDraft = true,
@@ -1716,7 +1738,7 @@ class PostRoomViewModel(
                         hasPendingUploadRetry = false,
                         uploadProgress = 1f,
                         uploadStatusMessage = null,
-                        successMessage = "Listing published successfully!"
+                        successMessage = strings.wizardSuccessDefaultMessage
                     )
                     onSuccess()
                 } else {
@@ -1819,7 +1841,8 @@ class PostRoomViewModel(
                     val mediaErrors = handleBuildingMediaUploads(
                         propertyId = targetPropertyId,
                         savedUnitIds = targetUnitIds,
-                        context = context
+                        context = context,
+                        strings = strings
                     )
 
                     if (mediaErrors.isNotEmpty()) {
@@ -1838,11 +1861,11 @@ class PostRoomViewModel(
                     // PHASE C: Publish DRAFT Building + Units -> AVAILABLE
                     _uiState.value = _uiState.value.copy(
                         uploadProgress = 0.95f,
-                        uploadStatusMessage = "Publishing building..."
+                        uploadStatusMessage = strings.statusPublishingBuilding
                     )
                     val publishRes = RoomifyApi.publishProperty(targetPropertyId)
                     if (!publishRes.success) {
-                        val err = publishRes.message.ifBlank { "Failed to publish building draft." }
+                        val err = publishRes.message.ifBlank { strings.errUnexpectedPublish }
                         _uiState.value = _uiState.value.copy(
                             isSubmitting = false,
                             isDraft = true,
@@ -1861,7 +1884,7 @@ class PostRoomViewModel(
                         hasPendingUploadRetry = false,
                         uploadProgress = 1f,
                         uploadStatusMessage = null,
-                        successMessage = "$publishedCount units published in $buildingTitle!"
+                        successMessage = "$buildingTitle ($publishedCount ${strings.unitsCountLabel})"
                     )
                     onSuccess()
                 }
@@ -1876,9 +1899,9 @@ class PostRoomViewModel(
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
                     uploadStatusMessage = null,
-                    errorMessage = e.message ?: "An unexpected error occurred"
+                    errorMessage = e.message ?: strings.errUnexpectedPublish
                 )
-                onError(e.message ?: "An unexpected error occurred")
+                onError(e.message ?: strings.errUnexpectedPublish)
             }
         }
     }
@@ -1886,7 +1909,8 @@ class PostRoomViewModel(
     private suspend fun handleBuildingMediaUploads(
         propertyId: Long,
         savedUnitIds: List<Long>,
-        context: PlatformContext
+        context: PlatformContext,
+        strings: RoomifyStrings = EnStrings
     ): List<String> {
         val errors = mutableListOf<String>()
         val state = _uiState.value
@@ -1896,7 +1920,7 @@ class PostRoomViewModel(
             plan.add(
                 UploadProgressItem(
                     key = "building_images",
-                    label = "Building Photos (${state.images.size})",
+                    label = "${strings.photosCountLabel} (${state.images.size})",
                     status = if (state.imagesUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
                 )
             )
@@ -1905,7 +1929,7 @@ class PostRoomViewModel(
             plan.add(
                 UploadProgressItem(
                     key = "building_video",
-                    label = "Building Video",
+                    label = strings.video,
                     status = if (state.videoUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
                 )
             )
@@ -1914,7 +1938,7 @@ class PostRoomViewModel(
             plan.add(
                 UploadProgressItem(
                     key = "building_contract",
-                    label = "Lease Contract",
+                    label = strings.contract,
                     status = if (state.contractUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
                 )
             )
@@ -1925,7 +1949,7 @@ class PostRoomViewModel(
                 plan.add(
                     UploadProgressItem(
                         key = "unit_images_$unitIndex",
-                        label = "Unit $unitLabel Extra Photos (${files.size})",
+                        label = "$unitLabel · ${strings.photosCountLabel} (${files.size})",
                         status = if (unitIndex in state.uploadedUnitImageIndices) UploadItemStatus.DONE else UploadItemStatus.PENDING
                     )
                 )
@@ -1936,7 +1960,7 @@ class PostRoomViewModel(
         // 1. Building Photos -> POST /api/properties/{id}/images (syncs to building & all units)
         if (state.images.isNotEmpty() && !_uiState.value.imagesUploaded) {
             updateUploadItem("building_images", UploadItemStatus.UPLOADING)
-            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading building photos (${state.images.size})...")
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = strings.statusUploadingPhotos(state.images.size, isBuilding = true))
             try {
                 val sharedBytes = state.images.map { it.readByteArray(context) }
                 val imgRes = roomApi.uploadPropertyImages(propertyId, sharedBytes)
@@ -1944,14 +1968,14 @@ class PostRoomViewModel(
                     _uiState.value = _uiState.value.copy(imagesUploaded = true)
                     updateUploadItem("building_images", UploadItemStatus.DONE)
                 } else {
-                    val err = imgRes.message.ifBlank { "Upload failed" }
+                    val err = imgRes.message.ifBlank { strings.uploadStateFailed }
                     updateUploadItem("building_images", UploadItemStatus.FAILED, err)
-                    errors.add("Building photos: $err")
+                    errors.add("${strings.photosCountLabel}: $err")
                 }
             } catch (e: Exception) {
-                val err = e.message ?: "Failed to read photo files"
+                val err = e.message ?: strings.uploadStateFailed
                 updateUploadItem("building_images", UploadItemStatus.FAILED, err)
-                errors.add("Building photos: $err")
+                errors.add("${strings.photosCountLabel}: $err")
             }
         }
 
@@ -1959,27 +1983,27 @@ class PostRoomViewModel(
         val activeVideo = state.video
         if (activeVideo != null && !_uiState.value.videoUploaded) {
             updateUploadItem("building_video", UploadItemStatus.UPLOADING)
-            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading building video... 0%")
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = strings.statusUploadingVideo(0, isBuilding = true))
             try {
                 val vidBytes = activeVideo.readByteArray(context)
                 val vidRes = roomApi.uploadPropertyVideo(propertyId, vidBytes) { progress ->
                     _uiState.value = _uiState.value.copy(
                         uploadProgress = (0.35f + progress * 0.45f).coerceIn(0.35f, 0.85f),
-                        uploadStatusMessage = "Uploading building video... ${(progress * 100).toInt()}%"
+                        uploadStatusMessage = strings.statusUploadingVideo((progress * 100).toInt(), isBuilding = true)
                     )
                 }
                 if (vidRes.success) {
                     _uiState.value = _uiState.value.copy(videoUploaded = true)
                     updateUploadItem("building_video", UploadItemStatus.DONE)
                 } else {
-                    val err = vidRes.message.ifBlank { "Upload failed" }
+                    val err = vidRes.message.ifBlank { strings.uploadStateFailed }
                     updateUploadItem("building_video", UploadItemStatus.FAILED, err)
-                    errors.add("Building video: $err")
+                    errors.add("${strings.video}: $err")
                 }
             } catch (e: Exception) {
-                val err = e.message ?: "Failed to read video file"
+                val err = e.message ?: strings.uploadStateFailed
                 updateUploadItem("building_video", UploadItemStatus.FAILED, err)
-                errors.add("Building video: $err")
+                errors.add("${strings.video}: $err")
             }
         }
 
@@ -1987,7 +2011,7 @@ class PostRoomViewModel(
         val activeContract = state.contract
         if (activeContract != null && !_uiState.value.contractUploaded) {
             updateUploadItem("building_contract", UploadItemStatus.UPLOADING)
-            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading lease contract...")
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = strings.statusUploadingContract())
             try {
                 val contractBytes = activeContract.readByteArray(context)
                 val cRes = roomApi.uploadPropertyContract(propertyId, contractBytes)
@@ -1995,14 +2019,14 @@ class PostRoomViewModel(
                     _uiState.value = _uiState.value.copy(contractUploaded = true)
                     updateUploadItem("building_contract", UploadItemStatus.DONE)
                 } else {
-                    val err = cRes.message.ifBlank { "Upload failed" }
+                    val err = cRes.message.ifBlank { strings.uploadStateFailed }
                     updateUploadItem("building_contract", UploadItemStatus.FAILED, err)
-                    errors.add("Lease contract: $err")
+                    errors.add("${strings.contract}: $err")
                 }
             } catch (e: Exception) {
-                val err = e.message ?: "Failed to read contract file"
+                val err = e.message ?: strings.uploadStateFailed
                 updateUploadItem("building_contract", UploadItemStatus.FAILED, err)
-                errors.add("Lease contract: $err")
+                errors.add("${strings.contract}: $err")
             }
         }
 
@@ -2013,7 +2037,7 @@ class PostRoomViewModel(
                 val key = "unit_images_$unitIndex"
                 val unitLabel = state.generatedUnits.getOrNull(unitIndex)?.unitNumber ?: "#${unitIndex + 1}"
                 updateUploadItem(key, UploadItemStatus.UPLOADING)
-                _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading extra photos for unit $unitLabel...")
+                _uiState.value = _uiState.value.copy(uploadStatusMessage = strings.statusUploadingUnitPhotos(unitLabel))
                 try {
                     val unitBytes = files.map { it.readByteArray(context) }
                     val uRes = roomApi.uploadImages(targetUnitId, unitBytes)
@@ -2023,14 +2047,14 @@ class PostRoomViewModel(
                         )
                         updateUploadItem(key, UploadItemStatus.DONE)
                     } else {
-                        val err = uRes.message.ifBlank { "Upload failed" }
+                        val err = uRes.message.ifBlank { strings.uploadStateFailed }
                         updateUploadItem(key, UploadItemStatus.FAILED, err)
-                        errors.add("Unit $unitLabel photos: $err")
+                        errors.add("$unitLabel: $err")
                     }
                 } catch (e: Exception) {
-                    val err = e.message ?: "Failed to read unit photos"
+                    val err = e.message ?: strings.uploadStateFailed
                     updateUploadItem(key, UploadItemStatus.FAILED, err)
-                    errors.add("Unit $unitLabel photos: $err")
+                    errors.add("$unitLabel: $err")
                 }
             }
         }
@@ -2039,7 +2063,11 @@ class PostRoomViewModel(
         return errors
     }
 
-    private suspend fun handleMediaUploads(roomId: Long, context: PlatformContext): List<String> {
+    private suspend fun handleMediaUploads(
+        roomId: Long,
+        context: PlatformContext,
+        strings: RoomifyStrings = EnStrings
+    ): List<String> {
         val errors = mutableListOf<String>()
 
         // Check on server if video / images / contract are already stored (resume support)
@@ -2074,7 +2102,7 @@ class PostRoomViewModel(
             plan.add(
                 UploadProgressItem(
                     key = "room_images",
-                    label = "Photos (${currentState.images.size})",
+                    label = "${strings.photosCountLabel} (${currentState.images.size})",
                     status = if (currentState.imagesUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
                 )
             )
@@ -2083,7 +2111,7 @@ class PostRoomViewModel(
             plan.add(
                 UploadProgressItem(
                     key = "room_video",
-                    label = "Video Tour",
+                    label = strings.video,
                     status = if (currentState.videoUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
                 )
             )
@@ -2092,7 +2120,7 @@ class PostRoomViewModel(
             plan.add(
                 UploadProgressItem(
                     key = "room_contract",
-                    label = "Lease Contract",
+                    label = strings.contract,
                     status = if (currentState.contractUploaded) UploadItemStatus.DONE else UploadItemStatus.PENDING
                 )
             )
@@ -2102,7 +2130,7 @@ class PostRoomViewModel(
         // 1. Upload Images (if not already uploaded)
         if (currentState.images.isNotEmpty() && !currentState.imagesUploaded) {
             updateUploadItem("room_images", UploadItemStatus.UPLOADING)
-            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading photos (${currentState.images.size})...")
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = strings.statusUploadingPhotos(currentState.images.size, isBuilding = false))
             try {
                 val imageBytes = currentState.images.map { it.readByteArray(context) }
                 val result = roomApi.uploadImages(roomId, imageBytes)
@@ -2110,14 +2138,14 @@ class PostRoomViewModel(
                     _uiState.value = _uiState.value.copy(imagesUploaded = true)
                     updateUploadItem("room_images", UploadItemStatus.DONE)
                 } else {
-                    val err = result.message.ifBlank { "Upload failed" }
+                    val err = result.message.ifBlank { strings.uploadStateFailed }
                     updateUploadItem("room_images", UploadItemStatus.FAILED, err)
-                    errors.add("Photos: $err")
+                    errors.add("${strings.photosCountLabel}: $err")
                 }
             } catch (e: Exception) {
-                val err = e.message ?: "Failed to read image files"
+                val err = e.message ?: strings.uploadStateFailed
                 updateUploadItem("room_images", UploadItemStatus.FAILED, err)
-                errors.add("Photos: $err")
+                errors.add("${strings.photosCountLabel}: $err")
             }
         }
 
@@ -2125,28 +2153,28 @@ class PostRoomViewModel(
         val activeStateAfterImages = _uiState.value
         if (currentState.video != null && !activeStateAfterImages.videoUploaded && activeStateAfterImages.existingVideo.isNullOrBlank()) {
             updateUploadItem("room_video", UploadItemStatus.UPLOADING)
-            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading video... 0%")
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = strings.statusUploadingVideo(0, isBuilding = false))
             try {
                 val videoBytes = currentState.video.readByteArray(context)
                 val result = roomApi.uploadVideo(roomId, videoBytes) { progress ->
                     val percentage = (progress * 100).toInt()
                     _uiState.value = _uiState.value.copy(
                         uploadProgress = (0.4f + progress * 0.45f).coerceIn(0.4f, 0.85f),
-                        uploadStatusMessage = "Uploading video... $percentage%"
+                        uploadStatusMessage = strings.statusUploadingVideo(percentage, isBuilding = false)
                     )
                 }
                 if (result.success) {
                     _uiState.value = _uiState.value.copy(videoUploaded = true)
                     updateUploadItem("room_video", UploadItemStatus.DONE)
                 } else {
-                    val err = result.message.ifBlank { "Upload failed" }
+                    val err = result.message.ifBlank { strings.uploadStateFailed }
                     updateUploadItem("room_video", UploadItemStatus.FAILED, err)
-                    errors.add("Video: $err")
+                    errors.add("${strings.video}: $err")
                 }
             } catch (e: Exception) {
-                val err = e.message ?: "Failed to read video file"
+                val err = e.message ?: strings.uploadStateFailed
                 updateUploadItem("room_video", UploadItemStatus.FAILED, err)
-                errors.add("Video: $err")
+                errors.add("${strings.video}: $err")
             }
         }
 
@@ -2154,7 +2182,7 @@ class PostRoomViewModel(
         val activeStateAfterVideo = _uiState.value
         if (currentState.contract != null && !activeStateAfterVideo.contractUploaded) {
             updateUploadItem("room_contract", UploadItemStatus.UPLOADING)
-            _uiState.value = _uiState.value.copy(uploadStatusMessage = "Uploading contract...")
+            _uiState.value = _uiState.value.copy(uploadStatusMessage = strings.statusUploadingContract())
             try {
                 val contractBytes = currentState.contract.readByteArray(context)
                 val result = roomApi.uploadContract(roomId, contractBytes)
@@ -2162,14 +2190,14 @@ class PostRoomViewModel(
                     _uiState.value = _uiState.value.copy(contractUploaded = true)
                     updateUploadItem("room_contract", UploadItemStatus.DONE)
                 } else {
-                    val err = result.message.ifBlank { "Upload failed" }
+                    val err = result.message.ifBlank { strings.uploadStateFailed }
                     updateUploadItem("room_contract", UploadItemStatus.FAILED, err)
-                    errors.add("Contract: $err")
+                    errors.add("${strings.contract}: $err")
                 }
             } catch (e: Exception) {
-                val err = e.message ?: "Failed to read contract file"
+                val err = e.message ?: strings.uploadStateFailed
                 updateUploadItem("room_contract", UploadItemStatus.FAILED, err)
-                errors.add("Contract: $err")
+                errors.add("${strings.contract}: $err")
             }
         }
 

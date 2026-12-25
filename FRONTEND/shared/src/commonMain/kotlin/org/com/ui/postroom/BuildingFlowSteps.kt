@@ -603,7 +603,6 @@ internal fun BuildingStep1Basics(
     onViewingFeeChanged: (String) -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
-    val isSwahili = strings.language == "Swahili"
 
     var showMapPickerModal by remember { mutableStateOf(false) }
     var showOptionalFields by remember { mutableStateOf(false) }
@@ -700,7 +699,7 @@ internal fun BuildingStep1Basics(
 
         // 2. Rent Advance Period
         Text(
-            text = if (isSwahili) "Muda wa Kodi ya Mbele (Advance)" else "Rent Advance Period",
+            text = strings.rentAdvancePeriodLabel,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = BuildingTextDark
@@ -708,11 +707,11 @@ internal fun BuildingStep1Basics(
         Spacer(Modifier.height(8.dp))
 
         val advanceOptions = listOf(
-            1 to if (isSwahili) "Mwezi 1" else "1 Month",
-            3 to if (isSwahili) "Miezi 3" else "3 Months",
-            6 to if (isSwahili) "Miezi 6" else "6 Months",
-            12 to if (isSwahili) "Mwaka 1 (12)" else "12 Months",
-            -1 to if (isSwahili) "Muda Mwingine" else "Custom"
+            1 to strings.advance1Month,
+            3 to strings.advance3Months,
+            6 to strings.advance6Months,
+            12 to strings.advance12Months,
+            -1 to strings.advanceCustom
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(advanceOptions) { (months, label) ->
@@ -740,7 +739,7 @@ internal fun BuildingStep1Basics(
             OutlinedTextField(
                 value = state.customAdvanceMonths,
                 onValueChange = onCustomAdvanceMonthsChange,
-                label = { Text(if (isSwahili) "Miezi mingapi ya advance?" else "Custom advance months") },
+                label = { Text(strings.customAdvanceMonthsLabel) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
@@ -780,7 +779,7 @@ internal fun BuildingStep1Basics(
         // 4. Required Contact Phone (pre-filled from profile, never fake)
         SectionTitle(
             title = strings.contactPhoneRequiredLabel,
-            subtitle = if (isSwahili) "Namba ambayo wapangaji watakupigia au kukutumia ujumbe" else "Phone number tenants will use to reach you",
+            subtitle = strings.contactPhoneHelper,
             icon = Icons.Rounded.Phone
         )
         Spacer(Modifier.height(10.dp))
@@ -788,7 +787,7 @@ internal fun BuildingStep1Basics(
             value = state.contactPhone,
             onValueChange = onContactPhoneChange,
             label = { Text(strings.phoneNumber) },
-            placeholder = { Text("07XXXXXXXX / +2557XXXXXXXX", fontSize = 13.sp) },
+            placeholder = { Text(strings.contactPhonePlaceholder, fontSize = 13.sp) },
             leadingIcon = { Icon(Icons.Rounded.Call, null, tint = BuildingNavy) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             isError = state.showValidationErrors && state.step1Errors.containsKey("contactPhone"),
@@ -823,7 +822,7 @@ internal fun BuildingStep1Basics(
                         color = BuildingTextDark
                     )
                     Text(
-                        text = if (isSwahili) "Maelezo ya jengo, umbali kutoka barabara kuu na ada ya kuona" else "Building description, distance from main road & viewing fee",
+                        text = strings.buildingOptionalDetailsSubtitle,
                         fontSize = 11.5.sp,
                         color = BuildingTextMuted
                     )
@@ -844,7 +843,7 @@ internal fun BuildingStep1Basics(
                 OutlinedTextField(
                     value = state.description,
                     onValueChange = onDescriptionChange,
-                    label = { Text(if (isSwahili) "Maelezo ya Jengo (Hiari)" else "Building Description (Optional)") },
+                    label = { Text(strings.buildingDescriptionOptionalLabel) },
                     minLines = 2,
                     maxLines = 4,
                     shape = RoundedCornerShape(12.dp),
@@ -854,7 +853,7 @@ internal fun BuildingStep1Basics(
                 OutlinedTextField(
                     value = state.distanceFromRoad,
                     onValueChange = { onDistanceFromRoadChanged(it.filter { c -> c.isDigit() }) },
-                    label = { Text(if (isSwahili) "Umbali kutoka barabara kuu (mita)" else "Distance from main road (meters)") },
+                    label = { Text(strings.distanceFromRoadLabel) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -862,8 +861,8 @@ internal fun BuildingStep1Basics(
                 )
 
                 BooleanChoiceField(
-                    title = if (isSwahili) "Kuna ada ya kuona vyumba? (Viewing Fee)" else "Is there a viewing fee?",
-                    subtitle = if (isSwahili) "Ada ya dalali au ya kutembelea jengo" else "Facilitation or viewing fee",
+                    title = strings.viewingFeeQuestionTitle,
+                    subtitle = strings.viewingFeeQuestionSubtitle,
                     value = state.hasViewingFee,
                     onChange = onHasViewingFeeChanged
                 )
@@ -871,7 +870,7 @@ internal fun BuildingStep1Basics(
                     OutlinedTextField(
                         value = state.viewingFee,
                         onValueChange = { onViewingFeeChanged(it.filter { c -> c.isDigit() }) },
-                        label = { Text(if (isSwahili) "Kiasi cha ada (TZS)" else "Viewing Fee (TZS)") },
+                        label = { Text(strings.viewingFeeAmountLabel) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = state.showValidationErrors && state.step1Errors.containsKey("viewingFee"),
                         singleLine = true,
@@ -928,7 +927,6 @@ internal fun BuildingStep2FloorsAndUnits(
     onUnitFilterFloorChange: (Int?) -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
-    val isSwahili = strings.language == "Swahili"
 
     var bulkRentInput by remember { mutableStateOf("") }
     var bulkStatusSelected by remember { mutableStateOf<String?>(null) }
@@ -1097,7 +1095,7 @@ internal fun BuildingStep2FloorsAndUnits(
             onValueChange = onUnitSearchQueryChange,
             placeholder = {
                 Text(
-                    if (isSwahili) "Tafuta namba ya chumba au aina (mf. 101, A-202)..." else "Search unit number or category (e.g. 101, A-202)...",
+                    strings.searchUnitPlaceholder,
                     fontSize = 12.5.sp
                 )
             },
@@ -1174,7 +1172,7 @@ internal fun BuildingStep2FloorsAndUnits(
                         OutlinedTextField(
                             value = bulkRentInput,
                             onValueChange = { bulkRentInput = it.filter { c -> c.isDigit() } },
-                            label = { Text(if (isSwahili) "Kodi Mpya (TZS)" else "New Rent (TZS)", fontSize = 11.sp) },
+                            label = { Text(strings.newRentTzsLabel, fontSize = 11.sp) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = RoundedCornerShape(10.dp),
@@ -1188,7 +1186,7 @@ internal fun BuildingStep2FloorsAndUnits(
                                 modifier = Modifier.fillMaxWidth().height(54.dp).pointerHoverIcon(PointerIcon.Hand)
                             ) {
                                 Text(
-                                    text = bulkCategorySelected ?: if (isSwahili) "Badili Aina" else "Change Type",
+                                    text = bulkCategorySelected ?: strings.changeTypeLabel,
                                     fontSize = 12.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1281,7 +1279,7 @@ internal fun BuildingStep2FloorsAndUnits(
                         ) {
                             Icon(Icons.Rounded.Delete, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(if (isSwahili) "Futa" else "Delete", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(strings.wizardDeleteLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1308,7 +1306,7 @@ internal fun BuildingStep2FloorsAndUnits(
             ) {
                 Box(modifier = Modifier.padding(20.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        text = if (isSwahili) "Hakuna vyumba vinavyolingana na utafutaji." else "No units match the current filter.",
+                        text = strings.noMatchingUnitsMessage,
                         fontSize = 13.sp,
                         color = BuildingTextMuted
                     )
@@ -1347,7 +1345,6 @@ private fun FloorConfigurationCard(
     onRemoveRoomType: (String) -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
-    val isSwahili = strings.language == "Swahili"
     val totalUnitsOnFloor = floor.roomTypes.sumOf { it.count.coerceAtLeast(0) }
     val previewRange = if (totalUnitsOnFloor <= 0) {
         "—"
@@ -1445,7 +1442,7 @@ private fun FloorConfigurationCard(
                     ValidationErrorText(strings.errFloorRentRequired)
                 }
                 if (hasCountErr) {
-                    ValidationErrorText(if (isSwahili) "Idadi ya vyumba lazima iwe angalau 1." else "Room count must be at least 1.")
+                    ValidationErrorText(strings.errFloorCountRequired)
                 }
             }
 
@@ -1681,7 +1678,6 @@ internal fun BuildingStep3RoomTypeDetails(
     onToggleAmenity: (String) -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
-    val isSwahili = strings.language == "Swahili"
 
     val usedCategories = remember(state.buildingFloors, state.generatedUnits) {
         BuildingUnitGenerator.distinctCategories(state.buildingFloors, state.generatedUnits)
@@ -1749,7 +1745,7 @@ internal fun BuildingStep3RoomTypeDetails(
                         color = BuildingNavy
                     )
                     Text(
-                        text = if (isSwahili) "Hutumika kwa vyumba vya aina hii pekee" else "Applies only to $activeCategory units",
+                        text = strings.appliesOnlyToCategory(activeCategory),
                         fontSize = 11.5.sp,
                         color = BuildingTextMuted
                     )
@@ -1758,36 +1754,36 @@ internal fun BuildingStep3RoomTypeDetails(
                 when (activeCategory) {
                     "Single Room" -> {
                         ChipSelectionGroup(
-                            title = if (isSwahili) "Uwiano wa Choo cha Pamoja" else "Shared Toilet Ratio",
-                            subtitle = if (isSwahili) "Idadi ya vyumba kwa choo kimoja" else "Rooms per toilet",
+                            title = strings.constraintSharedToiletTitle,
+                            subtitle = strings.constraintSharedToiletSubtitle,
                             options = listOf("1:2", "1:3", "1:4", "1:5+"),
                             selected = details.singleRoomSharedToiletRatio,
                             onSelect = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(singleRoomSharedToiletRatio = v) } }
                         )
                         ChipSelectionGroup(
-                            title = if (isSwahili) "Umeme (LUKU)" else "Electricity (LUKU)",
-                            subtitle = if (isSwahili) "Mfumo wa umeme kwa vyumba hivi" else "Electricity arrangement",
+                            title = strings.constraintElectricityTitle,
+                            subtitle = strings.constraintElectricitySubtitle,
                             options = listOf("Shared LUKU", "Independent Submeter", "Included in Rent"),
                             selected = details.singleRoomElectricity,
                             onSelect = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(singleRoomElectricity = v) } }
                         )
                         ChipSelectionGroup(
-                            title = if (isSwahili) "Muda wa Kufunga Geti" else "Gate Curfew",
-                            subtitle = if (isSwahili) "Sheria ya muda wa geti" else "Gate closing policy",
+                            title = strings.constraintGateCurfewTitle,
+                            subtitle = strings.constraintGateCurfewSubtitle,
                             options = listOf("No Curfew", "10:00 PM", "11:00 PM", "Midnight"),
                             selected = details.singleRoomGateCurfew,
                             onSelect = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(singleRoomGateCurfew = v) } }
                         )
                         ChipSelectionGroup(
-                            title = if (isSwahili) "Chanzo cha Maji" else "Water Source",
-                            subtitle = if (isSwahili) "Maji yanayopatikana" else "Primary water supply",
+                            title = strings.constraintWaterSourceTitle,
+                            subtitle = strings.constraintWaterSourceSubtitle,
                             options = listOf("DAWASA", "Borehole", "Tank Backup", "DAWASA + Tank"),
                             selected = details.singleRoomWaterSource,
                             onSelect = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(singleRoomWaterSource = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Mwenye Nyumba Anaishi Hapo?" else "Landlord Lives on Premises?",
-                            subtitle = if (isSwahili) "Je, mmiliki anaishi kwenye jengo hili?" else "Is the landlord resident?",
+                            title = strings.constraintLandlordResidentTitle,
+                            subtitle = strings.constraintLandlordResidentSubtitle,
                             value = details.singleRoomLandlordOnPremises,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(singleRoomLandlordOnPremises = v) } }
                         )
@@ -1795,38 +1791,38 @@ internal fun BuildingStep3RoomTypeDetails(
 
                     "Self-Contained" -> {
                         BooleanChoiceField(
-                            title = if (isSwahili) "LUKU ya Kujitegemea" else "Independent LUKU Meter",
-                            subtitle = if (isSwahili) "Kila chumba kina mita yake ya umeme" else "Dedicated electricity meter per unit",
+                            title = strings.constraintIndependentLukuTitle,
+                            subtitle = strings.constraintIndependentLukuSubtitle,
                             value = details.selfContainedIndependentLuku,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(selfContainedIndependentLuku = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Tiles na Gypsum" else "Tiles & Gypsum Ceiling",
-                            subtitle = if (isSwahili) "Vyumba vina sakafu ya tiles na gypsum" else "Modern interior finish",
+                            title = strings.constraintTilesGypsumTitle,
+                            subtitle = strings.constraintTilesGypsumSubtitle,
                             value = details.selfContainedTilesAndGypsum,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(selfContainedTilesAndGypsum = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Kabati la Nguo (Wardrobe)" else "Built-in Wardrobe",
-                            subtitle = if (isSwahili) "Kuna kabati la ukutani ndani" else "Built-in closet included",
+                            title = strings.constraintWardrobeTitle,
+                            subtitle = strings.constraintWardrobeSubtitle,
                             value = details.selfContainedWardrobe,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(selfContainedWardrobe = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Akiba ya Maji (Tanki/Kisima)" else "Water Backup (Tank/Borehole)",
-                            subtitle = if (isSwahili) "Maji ya akiba yanapatikana" else "Continuous water reserve",
+                            title = strings.constraintWaterBackupTitle,
+                            subtitle = strings.constraintWaterBackupSubtitle,
                             value = details.selfContainedWaterBackup,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(selfContainedWaterBackup = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Kuna Fensi / Uzio" else "Fenced Compound",
-                            subtitle = if (isSwahili) "Jengo limezungushiwa ukuta/fensi" else "Secured perimeter",
+                            title = strings.constraintFencedTitle,
+                            subtitle = strings.constraintFencedSubtitle,
                             value = details.selfContainedIsFenced,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(selfContainedIsFenced = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Maegesho ya Gari (Parking)" else "Parking Available",
-                            subtitle = if (isSwahili) "Nafasi ya kuegesha gari" else "On-site car parking",
+                            title = strings.constraintParkingTitle,
+                            subtitle = strings.constraintParkingSubtitle,
                             value = details.selfContainedParking,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(selfContainedParking = v) } }
                         )
@@ -1834,33 +1830,33 @@ internal fun BuildingStep3RoomTypeDetails(
 
                     "Room & Sitting Room" -> {
                         BooleanChoiceField(
-                            title = if (isSwahili) "LUKU ya Kujitegemea" else "Independent LUKU Meter",
-                            subtitle = if (isSwahili) "Kila nyumba ina mita yake" else "Dedicated meter per unit",
+                            title = strings.constraintIndependentLukuTitle,
+                            subtitle = strings.constraintIndependentLukuSubtitle,
                             value = details.roomSittingIndependentLuku,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(roomSittingIndependentLuku = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Jiko la Kujitegemea" else "Separate Kitchen",
-                            subtitle = if (isSwahili) "Kuna chumba cha jiko ndani" else "Dedicated kitchen area",
+                            title = strings.constraintSeparateKitchenTitle,
+                            subtitle = strings.constraintSeparateKitchenSubtitle,
                             value = details.roomSittingSeparateKitchen,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(roomSittingSeparateKitchen = v) } }
                         )
                         NumericCounterField(
-                            title = if (isSwahili) "Idadi ya Vyoo" else "Number of Toilets",
-                            subtitle = if (isSwahili) "Vyoo kwa kila chumba na sebule" else "Toilets per unit",
+                            title = strings.constraintToiletsCountTitle,
+                            subtitle = strings.constraintToiletsCountSubtitle,
                             value = details.roomSittingToiletsCount,
                             minValue = 1,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(roomSittingToiletsCount = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Kuna Fensi / Uzio" else "Fenced Compound",
-                            subtitle = if (isSwahili) "Eneo lenye uzio wa usalama" else "Secured perimeter",
+                            title = strings.constraintFencedTitle,
+                            subtitle = strings.constraintFencedSubtitle,
                             value = details.roomSittingIsFenced,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(roomSittingIsFenced = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Maegesho ya Gari" else "Parking Available",
-                            subtitle = if (isSwahili) "Nafasi ya gari ipo" else "On-site parking",
+                            title = strings.constraintParkingTitle,
+                            subtitle = strings.constraintParkingSubtitle,
                             value = details.roomSittingParking,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(roomSittingParking = v) } }
                         )
@@ -1868,35 +1864,35 @@ internal fun BuildingStep3RoomTypeDetails(
 
                     "Apartment" -> {
                         NumericCounterField(
-                            title = if (isSwahili) "Vyumba vya Kulala" else "Bedrooms",
-                            subtitle = if (isSwahili) "Idadi ya vyumba kwa kila fleti" else "Bedrooms per apartment",
+                            title = strings.constraintBedroomsTitle,
+                            subtitle = strings.constraintBedroomsSubtitle,
                             value = details.apartmentBedrooms,
                             minValue = 1,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(apartmentBedrooms = v) } }
                         )
                         NumericCounterField(
-                            title = if (isSwahili) "Mabafu / Vyoo" else "Bathrooms",
-                            subtitle = if (isSwahili) "Idadi ya mabafu kwa kila fleti" else "Bathrooms per apartment",
+                            title = strings.constraintBathroomsTitle,
+                            subtitle = strings.constraintBathroomsSubtitle,
                             value = details.apartmentBathrooms,
                             minValue = 1,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(apartmentBathrooms = v) } }
                         )
                         ChipSelectionGroup(
-                            title = if (isSwahili) "Samani (Furnishing)" else "Furnishing Status",
-                            subtitle = if (isSwahili) "Hali ya samani za ndani" else "Furniture included",
+                            title = strings.constraintFurnishingTitle,
+                            subtitle = strings.constraintFurnishingSubtitle,
                             options = listOf("Unfurnished", "Semi-Furnished", "Fully Furnished"),
                             selected = details.apartmentFurnishing,
                             onSelect = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(apartmentFurnishing = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Jenereta ya Akiba" else "Standby Generator",
-                            subtitle = if (isSwahili) "Umeme wa dharura upo" else "Backup power available",
+                            title = strings.constraintGeneratorTitle,
+                            subtitle = strings.constraintGeneratorSubtitle,
                             value = details.apartmentGenerator,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(apartmentGenerator = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Kiyoyozi (AC)" else "Air Conditioning (AC)",
-                            subtitle = if (isSwahili) "AC imefungwa ndani" else "AC installed",
+                            title = strings.constraintAcTitle,
+                            subtitle = strings.constraintAcSubtitle,
                             value = details.apartmentAirConditioning,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(apartmentAirConditioning = v) } }
                         )
@@ -1904,34 +1900,34 @@ internal fun BuildingStep3RoomTypeDetails(
 
                     "House" -> {
                         NumericCounterField(
-                            title = if (isSwahili) "Vyumba vya Kulala" else "Bedrooms",
-                            subtitle = if (isSwahili) "Jumla ya vyumba vya kulala" else "Total bedrooms",
+                            title = strings.constraintBedroomsTitle,
+                            subtitle = strings.constraintBedroomsSubtitle,
                             value = details.houseBedrooms,
                             minValue = 1,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(houseBedrooms = v) } }
                         )
                         NumericCounterField(
-                            title = if (isSwahili) "Vyumba Master" else "Master Bedrooms",
-                            subtitle = if (isSwahili) "Vyumba vyenye choo ndani" else "En-suite bedrooms",
+                            title = strings.constraintMasterBedroomsTitle,
+                            subtitle = strings.constraintMasterBedroomsSubtitle,
                             value = details.houseMasterBedrooms,
                             minValue = 0,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(houseMasterBedrooms = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Inajitegemea (Standalone)" else "Standalone Compound",
-                            subtitle = if (isSwahili) "Nyumba ina uwanja wake pekee" else "Private compound",
+                            title = strings.constraintStandaloneTitle,
+                            subtitle = strings.constraintStandaloneSubtitle,
                             value = details.houseIsStandalone,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(houseIsStandalone = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "LUKU ya Kujitegemea" else "Independent LUKU",
-                            subtitle = if (isSwahili) "Mita ya umeme ya kujitegemea" else "Dedicated LUKU meter",
+                            title = strings.constraintIndependentLukuTitle,
+                            subtitle = strings.constraintIndependentLukuSubtitle,
                             value = details.houseIndependentLuku,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(houseIndependentLuku = v) } }
                         )
                         NumericCounterField(
-                            title = if (isSwahili) "Nafasi za Magari (Parking)" else "Parking Capacity",
-                            subtitle = if (isSwahili) "Idadi ya magari yanayoweza kuegeshwa" else "Number of cars",
+                            title = strings.constraintParkingCapacityTitle,
+                            subtitle = strings.constraintParkingCapacitySubtitle,
                             value = details.houseParkingCapacity,
                             minValue = 0,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(houseParkingCapacity = v) } }
@@ -1941,28 +1937,28 @@ internal fun BuildingStep3RoomTypeDetails(
                     else -> {
                         // Office / Frame
                         ChipSelectionGroup(
-                            title = if (isSwahili) "Aina ya Eneo la Biashara" else "Space Type",
-                            subtitle = if (isSwahili) "Fremu au Ofisi" else "Commercial space style",
+                            title = strings.constraintSpaceTypeTitle,
+                            subtitle = strings.constraintSpaceTypeSubtitle,
                             options = listOf("Frame", "Office Suite", "Shop", "Showroom"),
                             selected = details.officeSpaceType,
                             onSelect = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(officeSpaceType = v) } }
                         )
                         ChipSelectionGroup(
-                            title = if (isSwahili) "Mfumo wa Umeme" else "Electricity Phase",
-                            subtitle = if (isSwahili) "Single au Three Phase" else "Power phase",
+                            title = strings.constraintElectricityPhaseTitle,
+                            subtitle = strings.constraintElectricityPhaseSubtitle,
                             options = listOf("Single Phase", "Three Phase"),
                             selected = details.officeElectricityPhase,
                             onSelect = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(officeElectricityPhase = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Inatazamana na Barabara Kuu" else "Faces Main Road",
-                            subtitle = if (isSwahili) "Mwonekano mzuri kwa wateja" else "High foot-traffic frontage",
+                            title = strings.constraintMainRoadTitle,
+                            subtitle = strings.constraintMainRoadSubtitle,
                             value = details.officeFacesMainRoad,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(officeFacesMainRoad = v) } }
                         )
                         BooleanChoiceField(
-                            title = if (isSwahili) "Choo cha Ndani" else "Private Toilet",
-                            subtitle = if (isSwahili) "Kina choo ndani ya fremu/ofisi" else "Internal restroom",
+                            title = strings.constraintPrivateToiletTitle,
+                            subtitle = strings.constraintPrivateToiletSubtitle,
                             value = details.officePrivateToilet,
                             onChange = { v -> onUpdateCategoryDetails(activeCategory) { it.copy(officePrivateToilet = v) } }
                         )
@@ -1975,7 +1971,7 @@ internal fun BuildingStep3RoomTypeDetails(
 
         // Shared Building Amenities
         Text(
-            text = if (isSwahili) "Huduma za Pamoja za Jengo (Hiari)" else "Shared Building Amenities (Optional)",
+            text = strings.sharedAmenitiesOptionalLabel,
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
             color = BuildingTextDark
@@ -2024,7 +2020,6 @@ internal fun BuildingStep4MediaReview(
     onOwnerAuthorizedChanged: (Boolean) -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
-    val isSwahili = strings.language == "Swahili"
 
     val totalPhotos = state.existingImages.size + state.images.size
     val totalUnits = state.generatedUnits.size
@@ -2036,8 +2031,8 @@ internal fun BuildingStep4MediaReview(
     val maxRent = state.generatedUnits.mapNotNull { it.price.takeIf { p -> p > 0 } }.maxOrNull() ?: 0.0
     val rentRangeText = when {
         minRent <= 0.0 -> "—"
-        minRent == maxRent -> "${CurrencyUtils.formatTzs(minRent)}/mo"
-        else -> "${CurrencyUtils.formatTzs(minRent)} – ${CurrencyUtils.formatTzs(maxRent)}/mo"
+        minRent == maxRent -> "${CurrencyUtils.formatTzs(minRent)} ${strings.perMonthShort}"
+        else -> "${CurrencyUtils.formatTzs(minRent)} – ${CurrencyUtils.formatTzs(maxRent)} ${strings.perMonthShort}"
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -2084,7 +2079,7 @@ internal fun BuildingStep4MediaReview(
         // 2. Live Building Preview Card
         SectionTitle(
             title = strings.livePreviewTitle,
-            subtitle = if (isSwahili) "Hivi ndivyo jengo lako na vyumba vyake vitaonekana" else "How your building and units will appear on ROOMIFY",
+            subtitle = strings.livePreviewBuildingSubtitle,
             icon = Icons.Rounded.Visibility
         )
         Spacer(Modifier.height(12.dp))
@@ -2102,7 +2097,7 @@ internal fun BuildingStep4MediaReview(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = state.propertyName.ifBlank { if (isSwahili) "Jengo Jipya" else "New Building" },
+                        text = state.propertyName.ifBlank { strings.newBuildingPlaceholder },
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = BuildingNavy
@@ -2174,8 +2169,8 @@ internal fun BuildingStep4MediaReview(
                 SummaryRow(strings.floorsCountLabel, "$floorsCount", BuildingTextDark, false)
                 SummaryRow(strings.unitsCountLabel, "$totalUnits", BuildingNavy, true)
                 SummaryRow(
-                    if (isSwahili) "Muda wa Advance" else "Rent Advance",
-                    if (isSwahili) "Miezi ${state.advanceMonths}" else "${state.advanceMonths} months",
+                    strings.rentAdvancePeriodLabel,
+                    strings.monthsCountText(state.advanceMonths),
                     BuildingTextDark,
                     false
                 )
@@ -2212,7 +2207,7 @@ internal fun BuildingStep4MediaReview(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (isSwahili) "Ninatangaza kama mmiliki au mwakilishi aliyeidhinishwa." else "I confirm that I am the owner or authorized representative.",
+                    text = strings.ownerAuthorizationCheckbox,
                     fontSize = 12.5.sp,
                     color = BuildingTextDark,
                     fontWeight = FontWeight.Medium

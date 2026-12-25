@@ -1556,6 +1556,7 @@ fun App() {
                                 org.com.ui.FinancesScreen(currentUser = currentAuthUser, onBack = { navigateBack("ownerdashboard") })
                             }
                             "postroom" -> {
+                                    val strings = LocalRoomifyStrings.current
                                     PostRoom(
                                         state = postRoomState,
                                         onPostModeChange = postRoomViewModel::onPostModeChange,
@@ -1650,6 +1651,7 @@ fun App() {
                                         onSaveDraft = {
                                             postRoomViewModel.saveDraft(
                                                 context = platformContext,
+                                                strings = strings,
                                                 onSuccess = {
                                                     scope.launch { viewModel.loadRooms(force = true) }
                                                 },
@@ -1661,6 +1663,7 @@ fun App() {
                                         onSubmit = {
                                             postRoomViewModel.submit(
                                                 context = platformContext,
+                                                strings = strings,
                                                 onSuccess = {
                                                     // Nothing needed here now, UI shows success
                                                 },
@@ -1672,6 +1675,7 @@ fun App() {
                                         onRetryUpload = {
                                             postRoomViewModel.retryPendingUploads(
                                                 context = platformContext,
+                                                strings = strings,
                                                 onSuccess = {
                                                     // UI shows success dialog
                                                 },

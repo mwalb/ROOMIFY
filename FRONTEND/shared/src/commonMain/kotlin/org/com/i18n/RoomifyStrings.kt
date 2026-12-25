@@ -402,6 +402,159 @@ interface RoomifyStrings {
     val uploadStateFailed: String
     val extraUnitPhotosLabel: String
     val buildingSharedPhotosNote: String
+
+    // Property Posting Wizard Full Strings & Validation (Phase 7 Step 4)
+    val wizardContinue: String
+    val wizardSaveDraft: String
+    val wizardDraftShort: String
+    val wizardPublishListing: String
+    val wizardPublishShort: String
+    val wizardRetryShort: String
+    val wizardSubmitting: String
+    val wizardSavingShort: String
+    val wizardUploadingMedia: String
+    val wizardGoToDashboard: String
+    val wizardSuccessTitle: String
+    val wizardSuccessDefaultMessage: String
+    val wizardDeleteLabel: String
+    val step1CategoryTitle: String
+    val step1CategorySubtitle: String
+    val step2RentAdvanceTitle: String
+    val step2RentAdvanceSubtitle: String
+    val monthlyRentRequiredLabel: String
+    val advanceDurationLabel: String
+    val rentAdvancePeriodLabel: String
+    val advance1Month: String
+    val advance3Months: String
+    val advance6Months: String
+    val advance12Months: String
+    val advanceCustom: String
+    val customAdvanceMonthsLabel: String
+    val step3LocationPhoneTitle: String
+    val contactPhoneHelper: String
+    val listingTitleOptionalLabel: String
+    val shortDescriptionOptionalLabel: String
+    val buildingDescriptionOptionalLabel: String
+    val distanceFromRoadLabel: String
+    val viewingFeeLabel: String
+    val viewingFeeFree: String
+    val viewingFeePaid: String
+    val viewingFeeFreeDirect: String
+    val viewingFeeAmountLabel: String
+    val viewingFeeQuestionTitle: String
+    val viewingFeeQuestionSubtitle: String
+    val buildingOptionalDetailsSubtitle: String
+    val optionalMediaSubtitle: String
+    val addVideoButton: String
+    val addLeaseContractButton: String
+    val livePreviewSingleSubtitle: String
+    val livePreviewBuildingSubtitle: String
+    val newBuildingPlaceholder: String
+    val ownerAuthorizationCheckbox: String
+    val buildingComplexLabel: String
+    val singleRoomListingLabel: String
+    val summaryPropertyType: String
+    val summaryLocation: String
+    val summaryRoadDistance: String
+    val summaryAdvanceDuration: String
+    val summaryViewingFee: String
+    val summaryOwnerAuth: String
+    val summaryAuthorized: String
+    val summaryNotConfirmed: String
+    val editUnitTitlePrefix: String
+    val unitLabelField: String
+    val monthlyRentTzsLabel: String
+    val advanceMonthsField: String
+    val availabilityStatusLabel: String
+    val saveUnitChangesLabel: String
+    val searchUnitPlaceholder: String
+    val newRentTzsLabel: String
+    val changeTypeLabel: String
+    val noMatchingUnitsMessage: String
+    val sharedAmenitiesOptionalLabel: String
+    val selectOptionalRoomFeaturesHint: String
+    val constraintSharedToiletTitle: String
+    val constraintSharedToiletSubtitle: String
+    val constraintElectricityTitle: String
+    val constraintElectricitySubtitle: String
+    val constraintGateCurfewTitle: String
+    val constraintGateCurfewSubtitle: String
+    val constraintWaterSourceTitle: String
+    val constraintWaterSourceSubtitle: String
+    val constraintLandlordResidentTitle: String
+    val constraintLandlordResidentSubtitle: String
+    val constraintIndependentLukuTitle: String
+    val constraintIndependentLukuSubtitle: String
+    val constraintTilesGypsumTitle: String
+    val constraintTilesGypsumSubtitle: String
+    val constraintWardrobeTitle: String
+    val constraintWardrobeSubtitle: String
+    val constraintWaterBackupTitle: String
+    val constraintWaterBackupSubtitle: String
+    val constraintFencedTitle: String
+    val constraintFencedSubtitle: String
+    val constraintParkingTitle: String
+    val constraintParkingSubtitle: String
+    val constraintSeparateKitchenTitle: String
+    val constraintSeparateKitchenSubtitle: String
+    val constraintToiletsCountTitle: String
+    val constraintToiletsCountSubtitle: String
+    val constraintBedroomsTitle: String
+    val constraintBedroomsSubtitle: String
+    val constraintBathroomsTitle: String
+    val constraintBathroomsSubtitle: String
+    val constraintMasterBedroomsTitle: String
+    val constraintMasterBedroomsSubtitle: String
+    val constraintFurnishingTitle: String
+    val constraintFurnishingSubtitle: String
+    val constraintGeneratorTitle: String
+    val constraintGeneratorSubtitle: String
+    val constraintAcTitle: String
+    val constraintAcSubtitle: String
+    val constraintStandaloneTitle: String
+    val constraintStandaloneSubtitle: String
+    val constraintServantQuarterTitle: String
+    val constraintServantQuarterSubtitle: String
+    val constraintParkingCapacityTitle: String
+    val constraintParkingCapacitySubtitle: String
+    val constraintSpaceTypeTitle: String
+    val constraintSpaceTypeSubtitle: String
+    val constraintElectricityPhaseTitle: String
+    val constraintElectricityPhaseSubtitle: String
+    val constraintMainRoadTitle: String
+    val constraintMainRoadSubtitle: String
+    val constraintPrivateToiletTitle: String
+    val constraintPrivateToiletSubtitle: String
+    val constraintTaxesIncludedTitle: String
+    val constraintTaxesIncludedSubtitle: String
+    val errFloorCountRequired: String
+    val errCompleteStep1: String
+    val errCompleteBuildingStep1: String
+    val errCompleteBuildingStep2: String
+    val errCompleteBuildingStep4: String
+    val errSignInToPublish: String
+    val errDeletePropertyFailed: String
+    val errSaveDraftFailed: String
+    val errUnexpectedPublish: String
+    val statusSavingDraft: String
+    val statusPublishingListing: String
+    val statusPublishingBuilding: String
+    fun monthsCountText(months: Int): String
+    fun advanceMonthsBadge(months: Int): String
+    fun appliesOnlyToCategory(category: String): String
+    fun statusUploadingPhotos(count: Int, isBuilding: Boolean): String
+    fun statusUploadingVideo(percent: Int, isBuilding: Boolean): String
+    fun statusUploadingContract(): String
+    val yesLabel: String
+    val noLabel: String
+    val roomSittingRoomLabel: String
+    val notSetLabel: String
+    val perMonthShort: String
+    val reservedLabel: String
+    val quickAmenitiesList: List<String>
+    val furnishingOptionsList: List<String>
+    fun buildingUnitsSummary(count: Int): String
+    fun statusUploadingUnitPhotos(unitLabel: String): String
 }
 
 object EnStrings : RoomifyStrings {
@@ -805,6 +958,161 @@ object EnStrings : RoomifyStrings {
     override val uploadStateFailed = "Failed"
     override val extraUnitPhotosLabel = "Extra photos"
     override val buildingSharedPhotosNote = "Building photos and video appear on every unit automatically. You can optionally add extra photos per unit in Step 2."
+
+    // Property Posting Wizard Full Strings & Validation (Phase 7 Step 4)
+    override val wizardContinue = "Continue"
+    override val wizardSaveDraft = "Save Draft"
+    override val wizardDraftShort = "Draft"
+    override val wizardPublishListing = "Publish Listing"
+    override val wizardPublishShort = "Publish"
+    override val wizardRetryShort = "Retry"
+    override val wizardSubmitting = "Submitting..."
+    override val wizardSavingShort = "Saving..."
+    override val wizardUploadingMedia = "Uploading media..."
+    override val wizardGoToDashboard = "Go to Dashboard"
+    override val wizardSuccessTitle = "Listing Published!"
+    override val wizardSuccessDefaultMessage = "Your property has been saved successfully on ROOMIFY."
+    override val wizardDeleteLabel = "Delete"
+    override val step1CategoryTitle = "1. Property Category"
+    override val step1CategorySubtitle = "Choose the type that best describes your room"
+    override val step2RentAdvanceTitle = "2. Rent & Advance"
+    override val step2RentAdvanceSubtitle = "Enter monthly rent and advance months"
+    override val monthlyRentRequiredLabel = "Monthly Rent (TZS) *"
+    override val advanceDurationLabel = "Advance Duration (Months):"
+    override val rentAdvancePeriodLabel = "Rent Advance Period"
+    override val advance1Month = "1 Month"
+    override val advance3Months = "3 Months"
+    override val advance6Months = "6 Months"
+    override val advance12Months = "12 Months"
+    override val advanceCustom = "Custom"
+    override val customAdvanceMonthsLabel = "Custom Advance Months"
+    override val step3LocationPhoneTitle = "3. Map Location & Contact Phone"
+    override val contactPhoneHelper = "Phone number tenants will use to call or message you"
+    override val listingTitleOptionalLabel = "Listing Title (Optional)"
+    override val shortDescriptionOptionalLabel = "Short Description (Optional)"
+    override val buildingDescriptionOptionalLabel = "Building Description (Optional)"
+    override val distanceFromRoadLabel = "Distance from Main Road (meters)"
+    override val viewingFeeLabel = "Viewing Fee:"
+    override val viewingFeeFree = "Free"
+    override val viewingFeePaid = "Paid"
+    override val viewingFeeFreeDirect = "Free (Direct by Owner)"
+    override val viewingFeeAmountLabel = "Viewing Fee (TZS)"
+    override val viewingFeeQuestionTitle = "Is there a viewing fee?"
+    override val viewingFeeQuestionSubtitle = "Facilitation or viewing fee"
+    override val buildingOptionalDetailsSubtitle = "Building description, road distance, and viewing fee"
+    override val optionalMediaSubtitle = "Short walkthrough video or sample lease contract (optional)"
+    override val addVideoButton = "+ Add Video"
+    override val addLeaseContractButton = "+ Add Lease Contract"
+    override val livePreviewSingleSubtitle = "How tenants will see your listing"
+    override val livePreviewBuildingSubtitle = "How your building and units will appear"
+    override val newBuildingPlaceholder = "New Building"
+    override val ownerAuthorizationCheckbox = "I confirm that I am the owner or authorized representative."
+    override val buildingComplexLabel = "Building / Complex"
+    override val singleRoomListingLabel = "Single Listing"
+    override val summaryPropertyType = "Property Type:"
+    override val summaryLocation = "Location:"
+    override val summaryRoadDistance = "Road Distance:"
+    override val summaryAdvanceDuration = "Advance Duration:"
+    override val summaryViewingFee = "Viewing Fee:"
+    override val summaryOwnerAuth = "Owner Authorization:"
+    override val summaryAuthorized = "Confirmed"
+    override val summaryNotConfirmed = "Not Confirmed"
+    override val editUnitTitlePrefix = "Edit Unit"
+    override val unitLabelField = "Unit Label / Room No."
+    override val monthlyRentTzsLabel = "Monthly Rent (TZS)"
+    override val advanceMonthsField = "Advance Months"
+    override val availabilityStatusLabel = "Availability Status:"
+    override val saveUnitChangesLabel = "Save Unit Changes"
+    override val searchUnitPlaceholder = "Search unit number or category (e.g. 101, A-202)..."
+    override val newRentTzsLabel = "New Rent (TZS)"
+    override val changeTypeLabel = "Change Type"
+    override val noMatchingUnitsMessage = "No units match the current filter."
+    override val sharedAmenitiesOptionalLabel = "Shared Building Amenities (Optional)"
+    override val selectOptionalRoomFeaturesHint = "Select optional room condition tags"
+    override val constraintSharedToiletTitle = "Shared Toilet Ratio"
+    override val constraintSharedToiletSubtitle = "Ratio of rooms sharing one toilet"
+    override val constraintElectricityTitle = "Electricity (LUKU)"
+    override val constraintElectricitySubtitle = "Shared meter or sub-meter"
+    override val constraintGateCurfewTitle = "Gate Curfew"
+    override val constraintGateCurfewSubtitle = "Gate closing policy"
+    override val constraintWaterSourceTitle = "Water Source"
+    override val constraintWaterSourceSubtitle = "Primary water supply"
+    override val constraintLandlordResidentTitle = "Landlord Lives on Premises?"
+    override val constraintLandlordResidentSubtitle = "Does the owner live in this compound?"
+    override val constraintIndependentLukuTitle = "Independent LUKU Meter"
+    override val constraintIndependentLukuSubtitle = "Dedicated electricity meter per unit"
+    override val constraintTilesGypsumTitle = "Tiles & Gypsum Ceiling"
+    override val constraintTilesGypsumSubtitle = "Tiled floor with gypsum ceiling finish"
+    override val constraintWardrobeTitle = "Built-in Wardrobe"
+    override val constraintWardrobeSubtitle = "Wall-mounted closet included"
+    override val constraintWaterBackupTitle = "Water Backup (Tank / Borehole)"
+    override val constraintWaterBackupSubtitle = "Backup water storage available"
+    override val constraintFencedTitle = "Fenced Compound"
+    override val constraintFencedSubtitle = "Secured perimeter wall or fence with gate"
+    override val constraintParkingTitle = "Car Parking Available"
+    override val constraintParkingSubtitle = "Safe on-site vehicle parking"
+    override val constraintSeparateKitchenTitle = "Separate Kitchen"
+    override val constraintSeparateKitchenSubtitle = "Dedicated indoor kitchen area"
+    override val constraintToiletsCountTitle = "Toilets / Bathrooms"
+    override val constraintToiletsCountSubtitle = "Number of toilets per unit"
+    override val constraintBedroomsTitle = "Bedrooms"
+    override val constraintBedroomsSubtitle = "Total number of bedrooms"
+    override val constraintBathroomsTitle = "Bathrooms"
+    override val constraintBathroomsSubtitle = "Total number of bathrooms"
+    override val constraintMasterBedroomsTitle = "Master Bedrooms"
+    override val constraintMasterBedroomsSubtitle = "En-suite bedrooms with private bath"
+    override val constraintFurnishingTitle = "Furnishing Status"
+    override val constraintFurnishingSubtitle = "Select furniture condition"
+    override val constraintGeneratorTitle = "Standby Generator"
+    override val constraintGeneratorSubtitle = "Backup power available"
+    override val constraintAcTitle = "Air Conditioning (AC)"
+    override val constraintAcSubtitle = "AC installed inside"
+    override val constraintStandaloneTitle = "Standalone Compound"
+    override val constraintStandaloneSubtitle = "Private compound with no shared tenants"
+    override val constraintServantQuarterTitle = "Servant Quarter (SQ)"
+    override val constraintServantQuarterSubtitle = "Separate staff quarters available"
+    override val constraintParkingCapacityTitle = "Parking Capacity"
+    override val constraintParkingCapacitySubtitle = "Number of cars that fit in the compound"
+    override val constraintSpaceTypeTitle = "Commercial Space Type"
+    override val constraintSpaceTypeSubtitle = "Shop frame, office, or godown"
+    override val constraintElectricityPhaseTitle = "Electricity Phase"
+    override val constraintElectricityPhaseSubtitle = "Single Phase for standard use, Three Phase for machinery"
+    override val constraintMainRoadTitle = "Faces Main Road"
+    override val constraintMainRoadSubtitle = "Direct visibility on the main road"
+    override val constraintPrivateToiletTitle = "Private Internal Toilet"
+    override val constraintPrivateToiletSubtitle = "Dedicated restroom inside the office/shop"
+    override val constraintTaxesIncludedTitle = "Price Includes Taxes"
+    override val constraintTaxesIncludedSubtitle = "VAT or withholding tax included in rent"
+    override val errFloorCountRequired = "Room count must be at least 1."
+    override val errCompleteStep1 = "Please complete all required fields in Step 1."
+    override val errCompleteBuildingStep1 = "Please complete the building basics and map location in Step 1."
+    override val errCompleteBuildingStep2 = "Please enter valid counts and monthly rent for every floor room type in Step 2."
+    override val errCompleteBuildingStep4 = "Please add at least 3 building photos and confirm owner authorization."
+    override val errSignInToPublish = "You must be signed in to publish a listing."
+    override val errDeletePropertyFailed = "Failed to delete property."
+    override val errSaveDraftFailed = "Failed to save draft."
+    override val errUnexpectedPublish = "An unexpected error occurred while publishing."
+    override val statusSavingDraft = "Saving draft..."
+    override val statusPublishingListing = "Publishing listing..."
+    override val statusPublishingBuilding = "Publishing building..."
+    override fun monthsCountText(months: Int) = if (months == 1) "1 Month" else "$months Months"
+    override fun advanceMonthsBadge(months: Int) = "$months mo advance"
+    override fun appliesOnlyToCategory(category: String) = "Applies only to $category units"
+    override fun statusUploadingPhotos(count: Int, isBuilding: Boolean) =
+        if (isBuilding) "Uploading building photos ($count)..." else "Uploading photos ($count)..."
+    override fun statusUploadingVideo(percent: Int, isBuilding: Boolean) =
+        if (isBuilding) "Uploading building video... $percent%" else "Uploading video... $percent%"
+    override fun statusUploadingContract() = "Uploading lease contract..."
+    override val yesLabel = "Yes"
+    override val noLabel = "No"
+    override val roomSittingRoomLabel = "Room & Sitting Room"
+    override val notSetLabel = "Not set"
+    override val perMonthShort = "/ mo"
+    override val reservedLabel = "Reserved"
+    override val quickAmenitiesList = listOf("DAWASA Water (24/7)", "Water Tank", "Fenced Compound", "24/7 Security", "Parking", "WiFi")
+    override val furnishingOptionsList = listOf("Unfurnished", "Semi-Furnished", "Fully Furnished")
+    override fun buildingUnitsSummary(count: Int) = "Building / Complex ($count Units)"
+    override fun statusUploadingUnitPhotos(unitLabel: String) = "Uploading extra photos for unit $unitLabel..."
 }
 
 object SwStrings : RoomifyStrings {
@@ -1207,4 +1515,159 @@ object SwStrings : RoomifyStrings {
     override val uploadStateFailed = "Imeshindwa"
     override val extraUnitPhotosLabel = "Picha za ziada"
     override val buildingSharedPhotosNote = "Picha na video za jengo huonekana kwenye kila chumba moja kwa moja. Unaweza kuongeza picha za ziada kwa chumba maalum kwenye Hatua ya 2 (hiari)."
+
+    // Property Posting Wizard Full Strings & Validation (Phase 7 Step 4)
+    override val wizardContinue = "Endelea"
+    override val wizardSaveDraft = "Hifadhi Rasimu"
+    override val wizardDraftShort = "Rasimu"
+    override val wizardPublishListing = "Chapisha Tangazo"
+    override val wizardPublishShort = "Chapisha"
+    override val wizardRetryShort = "Jaribu Tena"
+    override val wizardSubmitting = "Inatuma..."
+    override val wizardSavingShort = "Inahifadhi..."
+    override val wizardUploadingMedia = "Inapakia picha/video..."
+    override val wizardGoToDashboard = "Nenda Dashibodi"
+    override val wizardSuccessTitle = "Hongera! Tangazo Limechapishwa"
+    override val wizardSuccessDefaultMessage = "Mali yako imehifadhiwa kikamilifu kwenye ROOMIFY."
+    override val wizardDeleteLabel = "Futa"
+    override val step1CategoryTitle = "1. Aina ya Chumba / Nyumba"
+    override val step1CategorySubtitle = "Chagua aina inayoelezea chumba chako"
+    override val step2RentAdvanceTitle = "2. Kodi na Advance"
+    override val step2RentAdvanceSubtitle = "Weka kodi ya mwezi na miezi ya advance"
+    override val monthlyRentRequiredLabel = "Kodi ya Mwezi (TZS) *"
+    override val advanceDurationLabel = "Muda wa Advance (Miezi):"
+    override val rentAdvancePeriodLabel = "Muda wa Kodi ya Mbele (Advance)"
+    override val advance1Month = "Mwezi 1"
+    override val advance3Months = "Miezi 3"
+    override val advance6Months = "Miezi 6"
+    override val advance12Months = "Miezi 12"
+    override val advanceCustom = "Nyingine"
+    override val customAdvanceMonthsLabel = "Idadi ya Miezi ya Advance"
+    override val step3LocationPhoneTitle = "3. Eneo Kwenye Ramani na Simu"
+    override val contactPhoneHelper = "Namba ambayo wapangaji watakupigia au kukutumia ujumbe"
+    override val listingTitleOptionalLabel = "Kichwa cha Tangazo (Hiari)"
+    override val shortDescriptionOptionalLabel = "Maelezo Mafupi (Hiari)"
+    override val buildingDescriptionOptionalLabel = "Maelezo ya Jengo (Hiari)"
+    override val distanceFromRoadLabel = "Umbali Kutoka Barabara Kuu (mita)"
+    override val viewingFeeLabel = "Ada ya Kuona Nyumba:"
+    override val viewingFeeFree = "Bure"
+    override val viewingFeePaid = "Inalipiwa"
+    override val viewingFeeFreeDirect = "Bure (Moja kwa moja na Mmiliki)"
+    override val viewingFeeAmountLabel = "Kiasi cha Ada (TZS)"
+    override val viewingFeeQuestionTitle = "Kuna ada ya kuona vyumba?"
+    override val viewingFeeQuestionSubtitle = "Ada ya dalali au ya kutembelea jengo"
+    override val buildingOptionalDetailsSubtitle = "Maelezo ya jengo, umbali barabarani na ada ya kuona"
+    override val optionalMediaSubtitle = "Video fupi au mkataba wa mfano (si lazima)"
+    override val addVideoButton = "+ Ongeza Video"
+    override val addLeaseContractButton = "+ Ongeza Mkataba"
+    override val livePreviewSingleSubtitle = "Hivi ndivyo wapangaji watakavyoona tangazo lako"
+    override val livePreviewBuildingSubtitle = "Hivi ndivyo jengo lako na vyumba vyake vitaonekana"
+    override val newBuildingPlaceholder = "Jengo Jipya"
+    override val ownerAuthorizationCheckbox = "Ninatangaza kama mmiliki au mwakilishi aliyeidhinishwa."
+    override val buildingComplexLabel = "Jengo / Complex"
+    override val singleRoomListingLabel = "Tangazo Moja"
+    override val summaryPropertyType = "Aina ya Mali:"
+    override val summaryLocation = "Eneo / Mahali:"
+    override val summaryRoadDistance = "Umbali Barabarani:"
+    override val summaryAdvanceDuration = "Muda wa Advance:"
+    override val summaryViewingFee = "Ada ya Kuona Nyumba:"
+    override val summaryOwnerAuth = "Idhini ya Mmiliki:"
+    override val summaryAuthorized = "Imethibitishwa"
+    override val summaryNotConfirmed = "Haijathibitishwa"
+    override val editUnitTitlePrefix = "Hariri Chumba"
+    override val unitLabelField = "Namba / Jina la Chumba"
+    override val monthlyRentTzsLabel = "Kodi ya Mwezi (TZS)"
+    override val advanceMonthsField = "Miezi ya Advance"
+    override val availabilityStatusLabel = "Hali ya Upatikanaji:"
+    override val saveUnitChangesLabel = "Hifadhi Mabadiliko"
+    override val searchUnitPlaceholder = "Tafuta namba ya chumba au aina (mf. 101, A-202)..."
+    override val newRentTzsLabel = "Kodi Mpya (TZS)"
+    override val changeTypeLabel = "Badili Aina"
+    override val noMatchingUnitsMessage = "Hakuna vyumba vinavyolingana na utafutaji."
+    override val sharedAmenitiesOptionalLabel = "Huduma za Pamoja za Jengo (Hiari)"
+    override val selectOptionalRoomFeaturesHint = "Chagua sifa za ziada za chumba (Hiari)"
+    override val constraintSharedToiletTitle = "Uwiano wa Choo cha Pamoja"
+    override val constraintSharedToiletSubtitle = "Idadi ya vyumba vinavyotumia choo kimoja"
+    override val constraintElectricityTitle = "Umeme (LUKU)"
+    override val constraintElectricitySubtitle = "Mita ya pamoja au sub-meter"
+    override val constraintGateCurfewTitle = "Muda wa Kufunga Geti"
+    override val constraintGateCurfewSubtitle = "Sheria ya muda wa geti"
+    override val constraintWaterSourceTitle = "Chanzo cha Maji"
+    override val constraintWaterSourceSubtitle = "Maji yanayopatikana"
+    override val constraintLandlordResidentTitle = "Mwenye Nyumba Anaishi Hapo?"
+    override val constraintLandlordResidentSubtitle = "Je, mmiliki anaishi kwenye jengo hili?"
+    override val constraintIndependentLukuTitle = "LUKU ya Kujitegemea"
+    override val constraintIndependentLukuSubtitle = "Mpangaji ana mita yake pekee ya umeme"
+    override val constraintTilesGypsumTitle = "Tiles na Gypsum Ceiling"
+    override val constraintTilesGypsumSubtitle = "Chumba kina sakafu ya tiles na gypsum"
+    override val constraintWardrobeTitle = "Kabati la Nguo (Wardrobe)"
+    override val constraintWardrobeSubtitle = "Kuna kabati la ukutani la kuhifadhia nguo"
+    override val constraintWaterBackupTitle = "Akiba ya Maji (Tanki / Kisima)"
+    override val constraintWaterBackupSubtitle = "Kuna maji ya akiba maji yanapokata"
+    override val constraintFencedTitle = "Nyumba Ina Uzio / Fensi"
+    override val constraintFencedSubtitle = "Eneo limezungukwa na ukuta au fensi yenye geti"
+    override val constraintParkingTitle = "Maegesho ya Gari (Parking)"
+    override val constraintParkingSubtitle = "Kuna nafasi salama ya kuegesha gari"
+    override val constraintSeparateKitchenTitle = "Jiko la Kujitegemea"
+    override val constraintSeparateKitchenSubtitle = "Kuna chumba cha jiko ndani"
+    override val constraintToiletsCountTitle = "Idadi ya Vyoo / Bafu"
+    override val constraintToiletsCountSubtitle = "Vyoo vilivyopo ndani kwa kila sehemu"
+    override val constraintBedroomsTitle = "Vyumba vya Kulala"
+    override val constraintBedroomsSubtitle = "Jumla ya vyumba vya kulala"
+    override val constraintBathroomsTitle = "Mabafu / Vyoo"
+    override val constraintBathroomsSubtitle = "Jumla ya mabafu na vyoo"
+    override val constraintMasterBedroomsTitle = "Vyumba Master"
+    override val constraintMasterBedroomsSubtitle = "Vyumba vyenye choo ndani"
+    override val constraintFurnishingTitle = "Hali ya Samani"
+    override val constraintFurnishingSubtitle = "Chagua hali ya samani za ndani"
+    override val constraintGeneratorTitle = "Jenereta ya Akiba"
+    override val constraintGeneratorSubtitle = "Umeme wa dharura upo"
+    override val constraintAcTitle = "Kiyoyozi (AC)"
+    override val constraintAcSubtitle = "AC imefungwa ndani"
+    override val constraintStandaloneTitle = "Nyumba Inajitegemea (Standalone)"
+    override val constraintStandaloneSubtitle = "Nyumba ina uwanja wake pekee"
+    override val constraintServantQuarterTitle = "Nyumba ya Mtumishi (SQ)"
+    override val constraintServantQuarterSubtitle = "Kuna nyumba ndogo ya pembeni ya mtumishi"
+    override val constraintParkingCapacityTitle = "Uwezo wa Maegesho ya Magari"
+    override val constraintParkingCapacitySubtitle = "Idadi ya magari yanayotosha uwanjani"
+    override val constraintSpaceTypeTitle = "Aina ya Eneo la Biashara"
+    override val constraintSpaceTypeSubtitle = "Fremu ya biashara, ofisi au godown"
+    override val constraintElectricityPhaseTitle = "Awamu ya Umeme"
+    override val constraintElectricityPhaseSubtitle = "Single Phase kwa kawaida, Three Phase kwa mitambo"
+    override val constraintMainRoadTitle = "Inatazamana na Barabara Kuu"
+    override val constraintMainRoadSubtitle = "Ina mwonekano mzuri moja kwa moja barabarani"
+    override val constraintPrivateToiletTitle = "Choo cha Ndani"
+    override val constraintPrivateToiletSubtitle = "Kina choo cha pekee ndani ya ofisi au fremu"
+    override val constraintTaxesIncludedTitle = "Kodi Inajumuisha Kodi za Serikali"
+    override val constraintTaxesIncludedSubtitle = "VAT au withholding tax imejumuishwa kwenye bei"
+    override val errFloorCountRequired = "Idadi ya vyumba lazima iwe angalau 1."
+    override val errCompleteStep1 = "Tafadhali jaza sehemu zote za lazima kwenye Hatua ya 1."
+    override val errCompleteBuildingStep1 = "Tafadhali jaza taarifa za msingi za jengo na eneo kwenye ramani (Hatua ya 1)."
+    override val errCompleteBuildingStep2 = "Tafadhali weka idadi sahihi na kodi ya mwezi kwa kila aina ya chumba (Hatua ya 2)."
+    override val errCompleteBuildingStep4 = "Tafadhali weka angalau picha 3 za jengo na thibitisha idhini ya mmiliki."
+    override val errSignInToPublish = "Lazima uingie kwenye akaunti yako ili kuchapisha tangazo."
+    override val errDeletePropertyFailed = "Imeshindwa kufuta mali."
+    override val errSaveDraftFailed = "Imeshindwa kuhifadhi rasimu."
+    override val errUnexpectedPublish = "Hitilafu isiyotarajiwa imetokea wakati wa kuchapisha."
+    override val statusSavingDraft = "Inahifadhi rasimu..."
+    override val statusPublishingListing = "Inachapisha tangazo..."
+    override val statusPublishingBuilding = "Inachapisha jengo..."
+    override fun monthsCountText(months: Int) = if (months == 1) "Mwezi 1" else "Miezi $months"
+    override fun advanceMonthsBadge(months: Int) = "Advance miezi $months"
+    override fun appliesOnlyToCategory(category: String) = "Hutumika kwa vyumba vya $category pekee"
+    override fun statusUploadingPhotos(count: Int, isBuilding: Boolean) =
+        if (isBuilding) "Inapakia picha za jengo ($count)..." else "Inapakia picha ($count)..."
+    override fun statusUploadingVideo(percent: Int, isBuilding: Boolean) =
+        if (isBuilding) "Inapakia video ya jengo... $percent%" else "Inapakia video... $percent%"
+    override fun statusUploadingContract() = "Inapakia mkataba wa pango..."
+    override val yesLabel = "Ndiyo"
+    override val noLabel = "Hapana"
+    override val roomSittingRoomLabel = "Sebule na Chumba"
+    override val notSetLabel = "Haijawekwa"
+    override val perMonthShort = "/ mwezi"
+    override val reservedLabel = "Imehifadhiwa"
+    override val quickAmenitiesList = listOf("Maji ya DAWASA (24/7)", "Akiba ya Maji (Simtank)", "Uzio wa Nyumba (Fence)", "Ulinzi wa Pamoja (24/7)", "Maegesho ya Magari (Parking)", "WiFi")
+    override val furnishingOptionsList = listOf("Bila Samani", "Kiasi", "Kamilifu")
+    override fun buildingUnitsSummary(count: Int) = "Jengo / Complex (Vyumba $count)"
+    override fun statusUploadingUnitPhotos(unitLabel: String) = "Inapakia picha za ziada za chumba $unitLabel..."
 }
