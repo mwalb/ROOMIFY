@@ -1763,6 +1763,10 @@ fun App() {
                                     println("App: 🔐 Login called for $email")
                                     scope.launch { authManager.login(email, password) }
                                 },
+                                onPhoneOtpLogin = { phone, code ->
+                                    println("App: 📱 Phone OTP login called for $phone")
+                                    scope.launch { authManager.loginWithPhoneOtp(phone, code) }
+                                },
                                 onGoogleLogin = { idToken ->
                                     println("App: 🔐 Google login called")
                                     scope.launch { authManager.googleLogin(idToken) }
@@ -1822,6 +1826,10 @@ fun App() {
                                 onLogin = { email, password ->
                                     println("App: 🔐 Login called for $email")
                                     scope.launch { authManager.login(email, password) }
+                                },
+                                onPhoneOtpLogin = { phone, code ->
+                                    println("App: 📱 Phone OTP login called for $phone")
+                                    scope.launch { authManager.loginWithPhoneOtp(phone, code) }
                                 },
                                 onGoogleLogin = { idToken ->
                                     println("App: 🔐 Google login called")

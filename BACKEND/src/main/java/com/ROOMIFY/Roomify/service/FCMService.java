@@ -23,12 +23,16 @@ public class FCMService {
     }
 
     public void sendNotificationToUser(String fcmToken, String title, String body, Map<String, String> data) {
+        sendNotificationToUserWithResult(fcmToken, title, body, data);
+    }
+
+    public boolean sendNotificationToUserWithResult(String fcmToken, String title, String body, Map<String, String> data) {
         if (!isFirebaseAvailable()) {
             log.debug("Firebase not initialized; skipping push notification");
-            return;
+            return false;
         }
         if (fcmToken == null || fcmToken.isBlank()) {
-            return;
+            return false;
         }
 
         try {
@@ -49,8 +53,10 @@ public class FCMService {
 
             String response = FirebaseMessaging.getInstance().send(messageBuilder.build());
             log.debug("FCM notification dispatched (messageId={})", response);
+            return response != null && !response.isBlank();
         } catch (Exception e) {
             log.warn("Failed to send FCM notification: {}", e.getMessage());
+            return false;
         }
     }
 

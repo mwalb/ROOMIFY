@@ -34,6 +34,9 @@ public class NotificationService {
     @Autowired
     private FCMService fcmService;
 
+    @Autowired
+    private SmsService smsService;
+
     @Autowired(required = false)
     private SimpMessagingTemplate messagingTemplate;
 
@@ -170,6 +173,104 @@ public class NotificationService {
         } catch (Exception e) {
             log.error("Error in sendPasswordResetCode for userId={}: {}", user.getId(), e.getMessage(), e);
         }
+    }
+
+    public static class OtpDeliveryResult {
+        private final boolean smsSent;
+        private final boolean pushSent;
+        private final boolean emailSent;
+
+        public OtpDeliveryResult(boolean smsSent, boolean pushSent, boolean emailSent) {
+            this.smsSent = smsSent;
+            this.pushSent = pushSent;
+            this.emailSent = emailSent;
+        }
+
+        public boolean isSmsSent() {
+            return smsSent;
+        }
+
+        public boolean isPushSent() {
+            return pushSent;
+        }
+
+        public boolean isEmailSent() {
+            return emailSent;
+        }
+
+        public boolean hasAnyDelivery() {
+            return smsSent || pushSent || emailSent;
+        }
+
+        public String channelSummary() {
+            List<String> channels = new ArrayList<>();
+            if (smsSent) channels.add("SMS");
+            if (pushSent) channels.add("App Push");
+            if (emailSent) channels.add("Email");
+            return String.join(" & ", channels);
+        }
+    }
+
+    public OtpDeliveryResult sendPhoneLoginOtp(User user, String otpCode) {
+        if (user == null || otpCode == null || otpCode.isBlank()) {
+            return new OtpDeliveryResult(false, false, false);
+        }
+
+        boolean smsSent = false;
+        boolean pushSent = false;
+        boolean emailSent = false;
+
+        // 1. Self-hosted SIM / HTTP SMS Gateway (zero 3rd-party SaaS)
+        try {
+            if (user.getPhone() != null && !user.getPhone().isBlank()) {
+                String smsBody = "ROOMIFY login code: " + otpCode + " (valid for 10 minutes). Do not share this code.";
+                smsSent = smsService.sendSms(user.getPhone(), smsBody);
+            }
+        } catch (Exception e) {
+            log.warn("Phone OTP SMS dispatch failed for userId={}: {}", user.getId(), e.getMessage());
+        }
+
+        // 2. Push notification via registered device token (if Firebase is active)
+        try {
+            String fcmToken = user.getFcmToken();
+            if ((fcmToken == null || fcmToken.isBlank()) && user.getId() != null) {
+                fcmToken = tokenRepository.findByUserId(user.getId())
+                        .filter(NotificationToken::isActive)
+                        .map(NotificationToken::getFcmToken)
+                        .orElse(null);
+            }
+            if (fcmToken != null && !fcmToken.isBlank()) {
+                pushSent = fcmService.sendNotificationToUserWithResult(
+                        fcmToken,
+                        "ROOMIFY Login Code: " + otpCode,
+                        "Enter code " + otpCode + " to sign in. Valid for 10 minutes.",
+                        Map.of("type", "PHONE_OTP_LOGIN", "userId", user.getId() != null ? user.getId().toString() : "")
+                );
+            }
+        } catch (Exception e) {
+            log.warn("Phone OTP push dispatch failed for userId={}: {}", user.getId(), e.getMessage());
+        }
+
+        // 3. Real account email (skip placeholder local domains like @roomify.local / @dalali.local)
+        try {
+            String email = user.getEmail() != null ? user.getEmail().trim() : "";
+            String lowerEmail = email.toLowerCase(Locale.ROOT);
+            boolean hasRealEmail = !email.isBlank()
+                    && email.contains("@")
+                    && !lowerEmail.endsWith("@roomify.local")
+                    && !lowerEmail.endsWith("@dalali.local");
+            if (hasRealEmail) {
+                String html = emailService.buildPhoneLoginOtpEmail(
+                        user.getName() != null ? user.getName() : "Roomify Member",
+                        otpCode
+                );
+                emailSent = emailService.sendEmail(email, user.getName(), "ROOMIFY - Your Phone Login Code", html);
+            }
+        } catch (Exception e) {
+            log.warn("Phone OTP email dispatch failed for userId={}: {}", user.getId(), e.getMessage());
+        }
+
+        return new OtpDeliveryResult(smsSent, pushSent, emailSent);
     }
 
     @Async

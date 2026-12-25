@@ -62,6 +62,18 @@ public class User {
     private Integer resetAttempts = 0;
 
     @JsonIgnore
+    @Column(name = "phone_otp_hash")
+    private String phoneOtpHash;
+
+    @JsonIgnore
+    @Column(name = "phone_otp_expiry", columnDefinition = "TIMESTAMP")
+    private LocalDateTime phoneOtpExpiry;
+
+    @JsonIgnore
+    @Column(name = "phone_otp_attempts")
+    private Integer phoneOtpAttempts = 0;
+
+    @JsonIgnore
     @OneToMany(mappedBy = "user")
     private List<Booking> bookings;
 

@@ -28,6 +28,12 @@ data class BroadcastResult(
     val status: String? = null
 )
 
+@kotlinx.serialization.Serializable
+data class PhoneOtpRequestResponse(
+    val maskedPhone: String = "",
+    val channels: String = ""
+)
+
 object RoomifyApi {
 
     // ============================================================
@@ -84,6 +90,25 @@ object RoomifyApi {
 
     suspend fun testToken(): AuthResponse {
         return ApiClient.get("auth/test-token")  // ✅ Fixed
+    }
+
+    suspend fun requestPhoneLoginOtp(phone: String): ApiResponse<PhoneOtpRequestResponse> {
+        return try {
+            ApiClient.post("auth/phone/request-otp", mapOf("phone" to phone.trim()))
+        } catch (e: Exception) {
+            ApiResponse.failure(e.message ?: "Failed to send login code")
+        }
+    }
+
+    suspend fun verifyPhoneLoginOtp(phone: String, code: String): AuthResponse {
+        val response: AuthResponse = ApiClient.post(
+            "auth/phone/verify-otp",
+            mapOf("phone" to phone.trim(), "code" to code.trim())
+        )
+        response.token?.let { token ->
+            ApiClient.setToken(token)
+        }
+        return response
     }
 
     // ============================================================

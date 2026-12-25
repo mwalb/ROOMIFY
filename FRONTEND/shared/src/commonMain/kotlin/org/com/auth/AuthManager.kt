@@ -46,6 +46,19 @@ class AuthManager {
         }
     }
 
+    suspend fun loginWithPhoneOtp(phone: String, code: String) {
+        _authState.value = AuthState.Loading
+
+        try {
+            println("AuthManager: Verifying phone OTP for $phone")
+            val response = RoomifyApi.verifyPhoneLoginOtp(phone = phone, code = code)
+            handleResponse(response)
+        } catch (e: Exception) {
+            println("AuthManager: Phone OTP login error: ${e.message}")
+            _authState.value = AuthState.Error(getUserFriendlyError(e.message ?: "Phone verification failed"))
+        }
+    }
+
     // ============================================================
     // REGISTER
     // ============================================================

@@ -92,6 +92,17 @@ fun AuthScreen(
                     }
                 },
 
+                onPhoneOtpLogin = { phone, code ->
+
+                    scope.launch {
+
+                        authManager.loginWithPhoneOtp(
+                            phone = phone,
+                            code = code
+                        )
+                    }
+                },
+
                 onGoogleLogin = { idToken ->
 
                     scope.launch {

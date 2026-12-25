@@ -133,6 +133,7 @@ private fun currentLoginLayout(): LoginLayout {
 fun LoginScreen(
     authState: AuthState,
     onLogin: (String, String) -> Unit,
+    onPhoneOtpLogin: (String, String) -> Unit = { _, _ -> },
     onGoogleLogin: (String) -> Unit,
     onGoogleRegister: (GoogleRegisterRequest) -> Unit = {},
     onDismissGoogleRoleSelection: () -> Unit = {},
@@ -178,7 +179,47 @@ fun LoginScreen(
     var resetCode by remember { mutableStateOf("") }
     var resetBusy by remember { mutableStateOf(false) }
     var resetIsError by remember { mutableStateOf(false) }
+
+    var showPhoneOtpDialog by remember { mutableStateOf(false) }
+    var otpStep by remember { mutableStateOf(1) }
+    var otpPhone by remember { mutableStateOf("") }
+    var otpCode by remember { mutableStateOf("") }
+    var otpMessage by remember { mutableStateOf<String?>(null) }
+    var otpIsError by remember { mutableStateOf(false) }
+    var otpBusy by remember { mutableStateOf(false) }
+
+    val openPhoneOtpDialog = {
+        val trimmedId = email.trim()
+        if (trimmedId.count { it.isDigit() } >= 9) {
+            otpPhone = trimmedId
+        }
+        otpStep = 1
+        otpCode = ""
+        otpMessage = null
+        otpIsError = false
+        showPhoneOtpDialog = true
+    }
+
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(authState) {
+        when (authState) {
+            is AuthState.Authenticated -> {
+                showPhoneOtpDialog = false
+                otpStep = 1
+                otpCode = ""
+                otpMessage = null
+                otpIsError = false
+            }
+            is AuthState.Error -> {
+                if (showPhoneOtpDialog) {
+                    otpIsError = true
+                    otpMessage = authState.message
+                }
+            }
+            else -> {}
+        }
+    }
 
     val loading =
         authState is AuthState.Loading
@@ -314,6 +355,150 @@ fun LoginScreen(
         )
     }
 
+    if (showPhoneOtpDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                if (!otpBusy && !loading) {
+                    showPhoneOtpDialog = false
+                    otpStep = 1; otpCode = ""; otpMessage = null; otpIsError = false
+                }
+            },
+            title = { Text("Login with Phone Code", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Enter your registered phone number to get a 6-digit login code (sent via SMS gateway, App Push, or Email).",
+                        fontSize = 12.sp,
+                        color = Color(0xFF475569)
+                    )
+                    if (otpMessage != null) {
+                        Text(
+                            otpMessage!!,
+                            color = if (otpIsError) Color(0xFFB91C1C) else Color(0xFF15803D),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    OutlinedTextField(
+                        value = otpPhone,
+                        onValueChange = { otpPhone = it },
+                        label = { Text("Phone Number (e.g. 0712345678)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = otpStep == 1 && !otpBusy && !loading,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+                    )
+                    if (otpStep == 2) {
+                        OutlinedTextField(
+                            value = otpCode,
+                            onValueChange = { v -> otpCode = v.filter { it.isDigit() }.take(6) },
+                            label = { Text("6-Digit Verification Code") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !otpBusy && !loading,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            TextButton(
+                                enabled = !otpBusy && !loading,
+                                onClick = {
+                                    otpStep = 1
+                                    otpCode = ""
+                                    otpMessage = null
+                                    otpIsError = false
+                                }
+                            ) {
+                                Text("Change Number", fontSize = 12.sp)
+                            }
+                            TextButton(
+                                enabled = !otpBusy && !loading,
+                                onClick = {
+                                    scope.launch {
+                                        otpBusy = true
+                                        try {
+                                            val res = org.com.network.RoomifyApi.requestPhoneLoginOtp(otpPhone.trim())
+                                            otpIsError = !res.success
+                                            otpMessage = res.message.ifBlank {
+                                                if (res.success) "Code re-sent." else "Failed to resend code."
+                                            }
+                                        } catch (e: Exception) {
+                                            otpIsError = true
+                                            otpMessage = e.message ?: "Failed to resend code."
+                                        } finally {
+                                            otpBusy = false
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text("Resend Code", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !otpBusy && !loading && when (otpStep) {
+                        1 -> otpPhone.count { it.isDigit() } >= 9
+                        else -> otpCode.length == 6
+                    },
+                    onClick = {
+                        if (otpStep == 1) {
+                            scope.launch {
+                                otpBusy = true
+                                otpMessage = null
+                                otpIsError = false
+                                try {
+                                    val res = org.com.network.RoomifyApi.requestPhoneLoginOtp(otpPhone.trim())
+                                    otpIsError = !res.success
+                                    otpMessage = res.message.ifBlank {
+                                        if (res.success) "Code sent." else "Failed to send code."
+                                    }
+                                    if (res.success) {
+                                        otpStep = 2
+                                    }
+                                } catch (e: Exception) {
+                                    otpIsError = true
+                                    otpMessage = e.message ?: "Failed to send code."
+                                } finally {
+                                    otpBusy = false
+                                }
+                            }
+                        } else {
+                            otpMessage = null
+                            otpIsError = false
+                            onPhoneOtpLogin(otpPhone.trim(), otpCode.trim())
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A237E))
+                ) {
+                    Text(
+                        text = when {
+                            otpBusy || loading -> "Please wait..."
+                            otpStep == 1 -> "Send Code"
+                            else -> "Verify & Sign In"
+                        },
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !otpBusy && !loading,
+                    onClick = {
+                        showPhoneOtpDialog = false
+                        otpStep = 1; otpCode = ""; otpMessage = null; otpIsError = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     if (authState is AuthState.RequiresGoogleRoleSelection) {
         GoogleRoleSelectionDialog(
             pending = authState,
@@ -359,6 +544,7 @@ fun LoginScreen(
                             password
                         )
                     },
+                    onPhoneOtpClick = openPhoneOtpDialog,
                     onGoogleLogin = launchGoogleSignIn,
                     onRegisterClick = onRegisterClick,
                     onBack = onBack,
@@ -388,6 +574,7 @@ fun LoginScreen(
                             password
                         )
                     },
+                    onPhoneOtpClick = openPhoneOtpDialog,
                     onGoogleLogin = launchGoogleSignIn,
                     onRegisterClick = onRegisterClick,
                     onBack = onBack,
@@ -416,6 +603,7 @@ private fun MobileLoginLayout(
     onTogglePassword: () -> Unit,
     formValid: Boolean,
     onLogin: () -> Unit,
+    onPhoneOtpClick: () -> Unit,
     onGoogleLogin: () -> Unit,
     onRegisterClick: () -> Unit,
     onBack: () -> Unit,
@@ -457,6 +645,7 @@ private fun MobileLoginLayout(
             onTogglePassword = onTogglePassword,
             formValid = formValid,
             onLogin = onLogin,
+            onPhoneOtpClick = onPhoneOtpClick,
             onGoogleLogin = onGoogleLogin,
             onRegisterClick = onRegisterClick,
             onBack = onBack,
@@ -483,6 +672,7 @@ private fun DesktopLoginLayout(
     onTogglePassword: () -> Unit,
     formValid: Boolean,
     onLogin: () -> Unit,
+    onPhoneOtpClick: () -> Unit,
     onGoogleLogin: () -> Unit,
     onRegisterClick: () -> Unit,
     onBack: () -> Unit,
@@ -992,6 +1182,39 @@ private fun DesktopLoginLayout(
                 }
 
                 Spacer(
+                    modifier = Modifier.height(10.dp)
+                )
+
+                OutlinedButton(
+                    onClick = onPhoneOtpClick,
+                    enabled = !loading,
+                    modifier = Modifier
+                        .width(contentWidth)
+                        .height(44.dp),
+                    shape =
+                        RoundedCornerShape(12.dp),
+                    border =
+                        BorderStroke(
+                            1.dp,
+                            LoginColors.Border
+                        )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Phone,
+                        contentDescription = null,
+                        tint = LoginColors.GradientStart,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Phone Code (SMS)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = LoginColors.TextDark
+                    )
+                }
+
+                Spacer(
                     modifier = Modifier.height(16.dp)
                 )
 
@@ -1205,6 +1428,7 @@ private fun LoginFormCard(
     onTogglePassword: () -> Unit,
     formValid: Boolean,
     onLogin: () -> Unit,
+    onPhoneOtpClick: () -> Unit,
     onGoogleLogin: () -> Unit,
     onRegisterClick: () -> Unit,
     onBack: () -> Unit,
@@ -1559,6 +1783,34 @@ private fun LoginFormCard(
                         FontWeight.Medium,
                     color =
                         LoginColors.TextDark
+                )
+            }
+
+            Spacer(
+                modifier = Modifier.height(10.dp)
+            )
+
+            OutlinedButton(
+                onClick = onPhoneOtpClick,
+                enabled = !loading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, LoginColors.Border)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Phone,
+                    contentDescription = null,
+                    tint = LoginColors.GradientStart,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Phone Code (SMS)",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = LoginColors.TextDark
                 )
             }
 

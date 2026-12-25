@@ -268,6 +268,24 @@ public class EmailService {
         );
     }
 
+    public String buildPhoneLoginOtpEmail(String userName, String otpCode) {
+        return wrapInBrandedTemplate(
+                "Your Phone Login Verification Code",
+                "Hello " + sanitize(userName) + ",",
+                """
+                <p>You requested a one-time 6-digit verification code to sign in to your <strong>ROOMIFY</strong> account using your phone number:</p>
+                <div style="text-align: center; margin: 30px 0;">
+                    <span style="display: inline-block; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #1e3a8a; background: #e0e7ff; padding: 12px 28px; border-radius: 8px; border: 2px dashed #3b82f6;">
+                        %s
+                    </span>
+                </div>
+                <p style="color: #64748b; font-size: 13px;">This code expires in 10 minutes. Never share this code with anyone.</p>
+                """.formatted(sanitize(otpCode)),
+                null,
+                null
+        );
+    }
+
     public String generateActionToken(Long bookingId, String action) {
         if (bookingId == null || action == null) return "";
         if (jwtSecret == null || jwtSecret.isBlank()) {
