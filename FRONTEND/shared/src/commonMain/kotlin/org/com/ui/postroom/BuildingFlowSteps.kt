@@ -1170,11 +1170,7 @@ internal fun BuildingStep2FloorsAndUnits(
                         color = BuildingNavy
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    val bulkFields: @Composable (Modifier, Modifier) -> Unit = { rentMod, catMod ->
                         OutlinedTextField(
                             value = bulkRentInput,
                             onValueChange = { bulkRentInput = it.filter { c -> c.isDigit() } },
@@ -1182,10 +1178,10 @@ internal fun BuildingStep2FloorsAndUnits(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = rentMod
                         )
 
-                        Box(modifier = Modifier.weight(1f)) {
+                        Box(modifier = catMod) {
                             OutlinedButton(
                                 onClick = { bulkCategoryExpanded = true },
                                 shape = RoundedCornerShape(10.dp),
@@ -1213,6 +1209,23 @@ internal fun BuildingStep2FloorsAndUnits(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    if (isExpanded) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            bulkFields(Modifier.weight(1f), Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            bulkFields(Modifier.fillMaxWidth(), Modifier.fillMaxWidth())
                         }
                     }
 

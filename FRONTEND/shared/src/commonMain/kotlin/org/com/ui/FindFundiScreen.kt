@@ -4,8 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,7 +39,7 @@ private data class FundiCategoryOption(
     val icon: ImageVector
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FindFundiScreen(
     viewModel: ServiceRequestViewModel,
@@ -99,164 +100,177 @@ fun FindFundiScreen(
         )
     }
 
-    Scaffold(
-        containerColor = RoomifyColors.Background,
-        topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(RoomifyColors.HeroNavyBrush)
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(RoomifyColors.Surface.copy(alpha = 0.18f), CircleShape)
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = RoomifyColors.Surface
-                        )
-                    }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isPhone = maxWidth < 600.dp
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.findFundiTitle,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black,
-                            color = RoomifyColors.Surface
-                        )
-                        Text(
-                            text = strings.findFundiSubtitle,
-                            fontSize = 11.5.sp,
-                            color = RoomifyColors.Surface.copy(alpha = 0.85f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    FilledTonalButton(
-                        onClick = {
-                            if (isAuthenticated) onOpenMyRequests() else onRequireAuth()
-                        },
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = RoomifyColors.Secondary,
-                            contentColor = RoomifyColors.Surface
-                        ),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Rounded.Assignment, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(strings.myServiceRequests, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            // Category Picker + Verified toggle
-            Surface(
-                color = RoomifyColors.Surface,
-                border = BorderStroke(1.dp, RoomifyColors.CardBorder)
-            ) {
-                Column(
+        Scaffold(
+            containerColor = RoomifyColors.Background,
+            topBar = {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .background(RoomifyColors.HeroNavyBrush)
+                        .statusBarsPadding()
+                        .padding(horizontal = if (isPhone) 12.dp else 16.dp, vertical = if (isPhone) 12.dp else 14.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (isPhone) 8.dp else 12.dp)
                     ) {
-                        categories.forEach { cat ->
-                            val selected = state.selectedCategory.equals(cat.key, ignoreCase = true)
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    viewModel.selectCategory(cat.key, lat = clientLat, lng = clientLng)
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        cat.icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = if (selected) RoomifyColors.Surface else RoomifyColors.Primary
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = serviceCategoryLabel(cat.key, strings),
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                        fontSize = 12.5.sp
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = RoomifyColors.Primary,
-                                    selectedLabelColor = RoomifyColors.Surface
-                                )
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier
+                                .size(if (isPhone) 36.dp else 40.dp)
+                                .background(RoomifyColors.Surface.copy(alpha = 0.18f), CircleShape)
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = RoomifyColors.Surface
                             )
                         }
-                    }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        FilterChip(
-                            selected = state.verifiedOnly,
-                            onClick = {
-                                viewModel.setVerifiedOnly(!state.verifiedOnly, lat = clientLat, lng = clientLng)
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Rounded.Verified,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (state.verifiedOnly) RoomifyColors.Surface else RoomifyColors.Success
-                                )
-                            },
-                            label = {
-                                Text(strings.verifiedFundisOnly, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = RoomifyColors.Success,
-                                selectedLabelColor = RoomifyColors.Surface
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.findFundiTitle,
+                                fontSize = if (isPhone) 16.sp else 18.sp,
+                                fontWeight = FontWeight.Black,
+                                color = RoomifyColors.Surface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        )
+                            Text(
+                                text = strings.findFundiSubtitle,
+                                fontSize = if (isPhone) 11.sp else 11.5.sp,
+                                color = RoomifyColors.Surface.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
 
-                        Button(
+                        FilledTonalButton(
                             onClick = {
-                                if (!isAuthenticated) onRequireAuth() else showQuickRequestModal = true
+                                if (isAuthenticated) onOpenMyRequests() else onRequireAuth()
                             },
-                            colors = ButtonDefaults.buttonColors(
+                            colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = RoomifyColors.Secondary,
                                 contentColor = RoomifyColors.Surface
                             ),
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = if (isPhone) PaddingValues(horizontal = 10.dp, vertical = 6.dp) else PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(strings.sendQuickRequest, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Rounded.Assignment, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = if (isPhone) "Requests" else strings.myServiceRequests,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
             }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                // Category Picker + Verified toggle
+                Surface(
+                    color = RoomifyColors.Surface,
+                    border = BorderStroke(1.dp, RoomifyColors.CardBorder)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = if (isPhone) 12.dp else 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            categories.forEach { cat ->
+                                val selected = state.selectedCategory.equals(cat.key, ignoreCase = true)
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        viewModel.selectCategory(cat.key, lat = clientLat, lng = clientLng)
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            cat.icon,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = if (selected) RoomifyColors.Surface else RoomifyColors.Primary
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = serviceCategoryLabel(cat.key, strings),
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontSize = 12.5.sp
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = RoomifyColors.Primary,
+                                        selectedLabelColor = RoomifyColors.Surface
+                                    )
+                                )
+                            }
+                        }
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = state.verifiedOnly,
+                                onClick = {
+                                    viewModel.setVerifiedOnly(!state.verifiedOnly, lat = clientLat, lng = clientLng)
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Verified,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = if (state.verifiedOnly) RoomifyColors.Surface else RoomifyColors.Success
+                                    )
+                                },
+                                label = {
+                                    Text(strings.verifiedFundisOnly, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = RoomifyColors.Success,
+                                    selectedLabelColor = RoomifyColors.Surface
+                                )
+                            )
+
+                            Button(
+                                onClick = {
+                                    if (!isAuthenticated) onRequireAuth() else showQuickRequestModal = true
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = RoomifyColors.Secondary,
+                                    contentColor = RoomifyColors.Surface
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(strings.sendQuickRequest, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+                    }
+                }
 
             if (!state.errorMessage.isNullOrBlank()) {
                 Surface(
@@ -315,9 +329,11 @@ fun FindFundiScreen(
                 }
 
                 else -> {
-                    LazyColumn(
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 320.dp),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(if (isPhone) 12.dp else 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         items(state.fundis, key = { "${it.shopId}_${it.fundiUserId}" }) { fundi ->
@@ -337,6 +353,7 @@ fun FindFundiScreen(
                 }
             }
         }
+    }
     }
 }
 

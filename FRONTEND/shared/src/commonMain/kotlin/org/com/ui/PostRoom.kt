@@ -380,6 +380,7 @@ fun PostRoom(
         Column(
             modifier = containerModifier
                 .fillMaxHeight()
+                .imePadding()
                 .clip(if (isExpanded || isMedium) RoundedCornerShape(20.dp) else RoundedCornerShape(0.dp))
                 .background(Color.White)
         ) {
@@ -731,50 +732,63 @@ private fun WizardHeader(
         color = PrimaryNavy,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBack,
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isPhone = maxWidth < 600.dp
+            Row(
                 modifier = Modifier
-                    .size(40.dp)
-                    .pressScale()
-                    .background(Color.White.copy(alpha = 0.15f), CircleShape)
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isPhone) 12.dp else 20.dp, vertical = if (isPhone) 12.dp else 16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.back, tint = Color.White)
-            }
-
-            Spacer(Modifier.width(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stepTitle,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    text = stepSubtitle,
-                    fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.8f)
-                )
-            }
-
-            if (currentStep > 0) {
-                Surface(
-                    color = Color.White.copy(alpha = 0.2f),
-                    shape = CircleShape
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(if (isPhone) 36.dp else 40.dp)
+                        .pressScale()
+                        .background(Color.White.copy(alpha = 0.15f), CircleShape)
                 ) {
-                    Text(
-                        text = "$currentStep/$totalSteps",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        strings.back,
+                        tint = Color.White,
+                        modifier = Modifier.size(if (isPhone) 18.dp else 22.dp)
                     )
+                }
+
+                Spacer(Modifier.width(if (isPhone) 10.dp else 16.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stepTitle,
+                        fontSize = if (isPhone) 16.sp else 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stepSubtitle,
+                        fontSize = if (isPhone) 11.sp else 12.sp,
+                        color = Color.White.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (currentStep > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        color = Color.White.copy(alpha = 0.2f),
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = "$currentStep/$totalSteps",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = if (isPhone) 10.dp else 12.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
         }
@@ -2093,84 +2107,131 @@ private fun WizardFooter(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-            if (currentStep > 1) {
-                OutlinedButton(
-                    onClick = onPrevious,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.5.dp, PrimaryNavy),
-                    modifier = Modifier.height(48.dp).weight(0.8f)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(16.dp), tint = PrimaryNavy)
-                    Spacer(Modifier.width(4.dp))
-                    Text(strings.back, color = PrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isPhone = maxWidth < 460.dp
+                val btnPadding = if (isPhone) PaddingValues(horizontal = 8.dp, vertical = 6.dp) else PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                val btnFontSize = if (isPhone) 11.5.sp else 12.5.sp
 
-            OutlinedButton(
-                onClick = onSaveDraft,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, BorderMuted),
-                modifier = Modifier.height(48.dp).weight(0.9f)
-            ) {
-                Icon(Icons.Rounded.Save, null, modifier = Modifier.size(16.dp), tint = TextMuted)
-                Spacer(Modifier.width(4.dp))
-                Text("Save Draft", color = TextDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = if (isPhone) 12.dp else 20.dp, vertical = if (isPhone) 10.dp else 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isPhone) 6.dp else 10.dp)
+                ) {
+                    if (currentStep > 1) {
+                        OutlinedButton(
+                            onClick = onPrevious,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.5.dp, PrimaryNavy),
+                            contentPadding = btnPadding,
+                            modifier = Modifier.height(46.dp).weight(if (isPhone) 0.72f else 0.8f)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(15.dp), tint = PrimaryNavy)
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                strings.back,
+                                color = PrimaryNavy,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = btnFontSize,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
 
-            if (currentStep < totalSteps) {
-                Button(
-                    onClick = onNext,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
-                    modifier = Modifier.height(48.dp).weight(1.2f)
-                ) {
-                    Text("Continue", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(16.dp), tint = Color.White)
-                }
-            } else {
-                Button(
-                    onClick = onSubmit,
-                    enabled = !isSubmitting,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (hasPendingUploadRetry) PrimaryNavy else SuccessGreen
-                    ),
-                    modifier = Modifier.height(48.dp).weight(1.3f)
-                ) {
-                    if (isSubmitting) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Submitting...", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    } else {
-                        Icon(
-                            if (hasPendingUploadRetry) Icons.Rounded.Refresh else Icons.Rounded.Publish,
-                            null,
-                            modifier = Modifier.size(18.dp),
-                            tint = Color.White
-                        )
-                        Spacer(Modifier.width(6.dp))
+                    OutlinedButton(
+                        onClick = onSaveDraft,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, BorderMuted),
+                        contentPadding = btnPadding,
+                        modifier = Modifier.height(46.dp).weight(if (isPhone) 0.78f else 0.9f)
+                    ) {
+                        Icon(Icons.Rounded.Save, null, modifier = Modifier.size(15.dp), tint = TextMuted)
+                        Spacer(Modifier.width(3.dp))
                         Text(
-                            if (hasPendingUploadRetry) strings.retryUploadPublishLabel else "Publish Listing",
-                            color = Color.White,
+                            if (isPhone) "Draft" else "Save Draft",
+                            color = TextDark,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = btnFontSize,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+
+                    if (currentStep < totalSteps) {
+                        Button(
+                            onClick = onNext,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryNavy),
+                            contentPadding = btnPadding,
+                            modifier = Modifier.height(46.dp).weight(1.25f)
+                        ) {
+                            Text(
+                                "Continue",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (isPhone) 12.sp else 13.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(15.dp), tint = Color.White)
+                        }
+                    } else {
+                        Button(
+                            onClick = onSubmit,
+                            enabled = !isSubmitting,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (hasPendingUploadRetry) PrimaryNavy else SuccessGreen
+                            ),
+                            contentPadding = btnPadding,
+                            modifier = Modifier.height(46.dp).weight(1.35f)
+                        ) {
+                            if (isSubmitting) {
+                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (isPhone) "Saving..." else "Submitting...",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = btnFontSize,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            } else {
+                                Icon(
+                                    if (hasPendingUploadRetry) Icons.Rounded.Refresh else Icons.Rounded.Publish,
+                                    null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = Color.White
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    when {
+                                        hasPendingUploadRetry && isPhone -> "Retry"
+                                        hasPendingUploadRetry -> strings.retryUploadPublishLabel
+                                        isPhone -> "Publish"
+                                        else -> "Publish Listing"
+                                    },
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = if (isPhone) 12.sp else 13.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
-}
 }
 
 // =============================================================================

@@ -748,6 +748,7 @@ fun AdminSectionSwitcher(
             users = users,
             bookings = bookings,
             isLoading = isLoading,
+            onRefreshData = onRefreshData,
             onNavigateToSection = onNavigateToSection,
             onUpdateProperties = onUpdateProperties
         )
@@ -756,6 +757,7 @@ fun AdminSectionSwitcher(
             initialFilter = selectedPropertyFilter,
             properties = properties,
             isLoading = isLoading,
+            onRefreshData = onRefreshData,
             onUpdateProperties = onUpdateProperties
         )
 
@@ -812,6 +814,7 @@ fun AdminOverviewContent(
     users: List<User>,
     bookings: List<Booking>,
     isLoading: Boolean,
+    onRefreshData: () -> Unit = {},
     onNavigateToSection: (section: String, propFilter: String?, roleFilter: String?) -> Unit,
     onUpdateProperties: (List<Room>) -> Unit
 ) {
@@ -826,6 +829,8 @@ fun AdminOverviewContent(
     val dalalisCount = users.count { it.role.equals("DALALI", true) }
 
     val scope = rememberCoroutineScope()
+    var processingIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var actionFeedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
@@ -1174,6 +1179,41 @@ fun AdminOverviewContent(
 
                     Spacer(Modifier.height(12.dp))
 
+                    actionFeedback?.let { (isSuccess, msg) ->
+                        Surface(
+                            color = if (isSuccess) SuccessGreenLight else DangerRedLight,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, if (isSuccess) SuccessGreen.copy(alpha = 0.4f) else DangerRed.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    if (isSuccess) Icons.Default.CheckCircle else Icons.Default.Error,
+                                    contentDescription = null,
+                                    tint = if (isSuccess) SuccessGreen else DangerRed,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = msg,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSuccess) SuccessGreen else DangerRed,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { actionFeedback = null },
+                                    modifier = Modifier.size(22.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        }
+                    }
+
                     if (pendingItems.isEmpty()) {
                         EmptyStateBlock(
                             icon = Icons.Default.CheckCircle,
@@ -1183,22 +1223,59 @@ fun AdminOverviewContent(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             pendingItems.take(3).forEach { room ->
+                                val roomId = room.id
+                                val isBusy = roomId != null && roomId in processingIds
                                 OverviewPendingPropertyRow(
                                     room = room,
+                                    isProcessing = isBusy,
                                     onApprove = {
+                                        if (roomId == null || isBusy) return@OverviewPendingPropertyRow
                                         scope.launch {
-                                            RoomifyApi.verifyProperty(room.id ?: 0L)
-                                            onUpdateProperties(properties.map {
-                                                if (it.id == room.id) it.copy(verificationStatus = "VERIFIED", status = "AVAILABLE") else it
-                                            })
+                                            processingIds = processingIds + roomId
+                                            actionFeedback = null
+                                            try {
+                                                val res = RoomifyApi.verifyProperty(roomId)
+                                                if (res.success) {
+                                                    onUpdateProperties(properties.map {
+                                                        if (it.id == roomId) it.copy(
+                                                            verificationStatus = "VERIFIED",
+                                                            status = "AVAILABLE",
+                                                            isAvailable = true
+                                                        ) else it
+                                                    })
+                                                    actionFeedback = true to (res.message.ifBlank { "Property approved successfully." })
+                                                    onRefreshData()
+                                                } else {
+                                                    actionFeedback = false to (res.message.ifBlank { "Failed to approve property." })
+                                                }
+                                            } finally {
+                                                processingIds = processingIds - roomId
+                                            }
                                         }
                                     },
                                     onReject = {
+                                        if (roomId == null || isBusy) return@OverviewPendingPropertyRow
                                         scope.launch {
-                                            RoomifyApi.rejectProperty(room.id ?: 0L, "Rejected from Quick Queue")
-                                            onUpdateProperties(properties.map {
-                                                if (it.id == room.id) it.copy(verificationStatus = "REJECTED") else it
-                                            })
+                                            processingIds = processingIds + roomId
+                                            actionFeedback = null
+                                            try {
+                                                val res = RoomifyApi.rejectProperty(roomId, "Rejected from Quick Queue")
+                                                if (res.success) {
+                                                    onUpdateProperties(properties.map {
+                                                        if (it.id == roomId) it.copy(
+                                                            verificationStatus = "REJECTED",
+                                                            status = "REJECTED",
+                                                            isAvailable = false
+                                                        ) else it
+                                                    })
+                                                    actionFeedback = true to (res.message.ifBlank { "Property rejected." })
+                                                    onRefreshData()
+                                                } else {
+                                                    actionFeedback = false to (res.message.ifBlank { "Failed to reject property." })
+                                                }
+                                            } finally {
+                                                processingIds = processingIds - roomId
+                                            }
                                         }
                                     }
                                 )
@@ -1284,6 +1361,7 @@ fun OverviewBreakdownTile(
 @Composable
 fun OverviewPendingPropertyRow(
     room: Room,
+    isProcessing: Boolean = false,
     onApprove: () -> Unit,
     onReject: () -> Unit
 ) {
@@ -1315,15 +1393,21 @@ fun OverviewPendingPropertyRow(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = onApprove,
+                enabled = !isProcessing,
                 colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 modifier = Modifier.height(34.dp),
                 shape = RoundedCornerShape(8.dp)
             ) {
-                Text("Approve", fontSize = 12.sp)
+                if (isProcessing) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.White)
+                } else {
+                    Text("Approve", fontSize = 12.sp)
+                }
             }
             OutlinedButton(
                 onClick = onReject,
+                enabled = !isProcessing,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 modifier = Modifier.height(34.dp),
@@ -1501,17 +1585,46 @@ fun UnifiedPropertiesContent(
     initialFilter: String,
     properties: List<Room>,
     isLoading: Boolean,
+    onRefreshData: () -> Unit = {},
     onUpdateProperties: (List<Room>) -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(initialFilter) }
+    var selectedTab by remember(initialFilter) { mutableStateOf(initialFilter) }
     var searchQuery by remember { mutableStateOf("") }
     var inspectingRoom by remember { mutableStateOf<Room?>(null) }
     var rejectingRoomId by remember { mutableStateOf<Long?>(null) }
     var rejectionReasonInput by remember { mutableStateOf("") }
     var suspendingRoomId by remember { mutableStateOf<Long?>(null) }
     var suspensionReasonInput by remember { mutableStateOf("") }
+    var processingIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var actionFeedback by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
     val scope = rememberCoroutineScope()
+
+    fun approveRoom(roomId: Long) {
+        if (roomId in processingIds) return
+        scope.launch {
+            processingIds = processingIds + roomId
+            actionFeedback = null
+            try {
+                val res = RoomifyApi.verifyProperty(roomId)
+                if (res.success) {
+                    onUpdateProperties(properties.map {
+                        if (it.id == roomId) it.copy(
+                            verificationStatus = "VERIFIED",
+                            status = "AVAILABLE",
+                            isAvailable = true
+                        ) else it
+                    })
+                    actionFeedback = true to (res.message.ifBlank { "Property approved and published." })
+                    onRefreshData()
+                } else {
+                    actionFeedback = false to (res.message.ifBlank { "Failed to approve property." })
+                }
+            } finally {
+                processingIds = processingIds - roomId
+            }
+        }
+    }
 
     val pendingCount = properties.count { it.verificationStatus.equals("PENDING", true) }
     val activeCount = properties.count { it.verificationStatus.equals("VERIFIED", true) && !it.status.equals("SUSPENDED", true) }
@@ -1540,7 +1653,7 @@ fun UnifiedPropertiesContent(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isDesktop = maxWidth >= 840.dp
-        val isSmall = maxWidth < 600.dp
+        val isSmall = maxWidth < 720.dp
 
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // Header & Search
@@ -1570,8 +1683,16 @@ fun UnifiedPropertiesContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Properties Moderation", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
-
+                    Text(
+                        "Properties Moderation",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryTextDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(12.dp))
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
@@ -1584,7 +1705,7 @@ fun UnifiedPropertiesContent(
                                 }
                             }
                         },
-                        modifier = Modifier.width(360.dp).height(50.dp),
+                        modifier = Modifier.widthIn(min = 240.dp, max = 360.dp).height(50.dp),
                         shape = RoundedCornerShape(10.dp),
                         singleLine = true
                     )
@@ -1635,6 +1756,38 @@ fun UnifiedPropertiesContent(
                 item { PropertyTabPill("Rejected ($rejectedCount)", selectedTab == "Rejected") { selectedTab = "Rejected" } }
             }
 
+            actionFeedback?.let { (isSuccess, msg) ->
+                Surface(
+                    color = if (isSuccess) SuccessGreenLight else DangerRedLight,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, if (isSuccess) SuccessGreen.copy(alpha = 0.4f) else DangerRed.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            if (isSuccess) Icons.Default.CheckCircle else Icons.Default.Error,
+                            contentDescription = null,
+                            tint = if (isSuccess) SuccessGreen else DangerRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = msg,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isSuccess) SuccessGreen else DangerRed,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { actionFeedback = null }, modifier = Modifier.size(24.dp)) {
+                            Icon(Icons.Default.Close, null, modifier = Modifier.size(15.dp))
+                        }
+                    }
+                }
+            }
+
             if (isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = NavySidebarBg) }
             } else if (filteredList.isEmpty()) {
@@ -1648,28 +1801,37 @@ fun UnifiedPropertiesContent(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(filteredList) { room ->
+                    items(filteredList, key = { it.id ?: it.hashCode() }) { room ->
+                        val roomId = room.id
+                        val isBusy = roomId != null && roomId in processingIds
                         PropertyCardRow(
                             room = room,
                             currentTab = selectedTab,
                             isDesktop = isDesktop,
+                            isProcessing = isBusy,
                             onInspect = { inspectingRoom = room },
-                            onApprove = {
-                                scope.launch {
-                                    RoomifyApi.verifyProperty(room.id ?: 0L)
-                                    onUpdateProperties(properties.map {
-                                        if (it.id == room.id) it.copy(verificationStatus = "VERIFIED", status = "AVAILABLE") else it
-                                    })
-                                }
-                            },
+                            onApprove = { roomId?.let { approveRoom(it) } },
                             onRejectPrompt = { rejectingRoomId = room.id },
                             onSuspendPrompt = { suspendingRoomId = room.id },
                             onReinstate = {
+                                if (roomId == null || isBusy) return@PropertyCardRow
                                 scope.launch {
-                                    RoomifyApi.unsuspendProperty(room.id ?: 0L)
-                                    onUpdateProperties(properties.map {
-                                        if (it.id == room.id) it.copy(status = "AVAILABLE") else it
-                                    })
+                                    processingIds = processingIds + roomId
+                                    actionFeedback = null
+                                    try {
+                                        val res = RoomifyApi.unsuspendProperty(roomId)
+                                        if (res.success) {
+                                            onUpdateProperties(properties.map {
+                                                if (it.id == roomId) it.copy(status = "AVAILABLE", isAvailable = true) else it
+                                            })
+                                            actionFeedback = true to (res.message.ifBlank { "Property reinstated." })
+                                            onRefreshData()
+                                        } else {
+                                            actionFeedback = false to (res.message.ifBlank { "Failed to reinstate property." })
+                                        }
+                                    } finally {
+                                        processingIds = processingIds - roomId
+                                    }
                                 }
                             }
                         )
@@ -1678,8 +1840,20 @@ fun UnifiedPropertiesContent(
             }
 
             // Inspection Modal
-            if (inspectingRoom != null) {
-                PropertyDetailModal(room = inspectingRoom!!, onDismiss = { inspectingRoom = null })
+            inspectingRoom?.let { inspected ->
+                val canApprove = inspected.verificationStatus.equals("PENDING", true) ||
+                        inspected.verificationStatus.equals("REJECTED", true)
+                PropertyDetailModal(
+                    room = inspected,
+                    onApprove = if (canApprove && inspected.id != null) {
+                        {
+                            val id = inspected.id
+                            inspectingRoom = null
+                            approveRoom(id)
+                        }
+                    } else null,
+                    onDismiss = { inspectingRoom = null }
+                )
             }
 
             // Rejection Reason Dialog
@@ -1708,10 +1882,26 @@ fun UnifiedPropertiesContent(
                                 rejectionReasonInput = ""
                                 if (rId != null) {
                                     scope.launch {
-                                        RoomifyApi.rejectProperty(rId, reason)
-                                        onUpdateProperties(properties.map {
-                                            if (it.id == rId) it.copy(verificationStatus = "REJECTED") else it
-                                        })
+                                        processingIds = processingIds + rId
+                                        actionFeedback = null
+                                        try {
+                                            val res = RoomifyApi.rejectProperty(rId, reason)
+                                            if (res.success) {
+                                                onUpdateProperties(properties.map {
+                                                    if (it.id == rId) it.copy(
+                                                        verificationStatus = "REJECTED",
+                                                        status = "REJECTED",
+                                                        isAvailable = false
+                                                    ) else it
+                                                })
+                                                actionFeedback = true to (res.message.ifBlank { "Property rejected." })
+                                                onRefreshData()
+                                            } else {
+                                                actionFeedback = false to (res.message.ifBlank { "Failed to reject property." })
+                                            }
+                                        } finally {
+                                            processingIds = processingIds - rId
+                                        }
                                     }
                                 }
                             },
@@ -1751,10 +1941,22 @@ fun UnifiedPropertiesContent(
                                 suspensionReasonInput = ""
                                 if (sId != null) {
                                     scope.launch {
-                                        RoomifyApi.suspendProperty(sId)
-                                        onUpdateProperties(properties.map {
-                                            if (it.id == sId) it.copy(status = "SUSPENDED") else it
-                                        })
+                                        processingIds = processingIds + sId
+                                        actionFeedback = null
+                                        try {
+                                            val res = RoomifyApi.suspendProperty(sId)
+                                            if (res.success) {
+                                                onUpdateProperties(properties.map {
+                                                    if (it.id == sId) it.copy(status = "SUSPENDED", isAvailable = false) else it
+                                                })
+                                                actionFeedback = true to (res.message.ifBlank { "Property suspended." })
+                                                onRefreshData()
+                                            } else {
+                                                actionFeedback = false to (res.message.ifBlank { "Failed to suspend property." })
+                                            }
+                                        } finally {
+                                            processingIds = processingIds - sId
+                                        }
                                     }
                                 }
                             },
@@ -1823,6 +2025,7 @@ fun PropertyCardRow(
     room: Room,
     currentTab: String,
     isDesktop: Boolean,
+    isProcessing: Boolean = false,
     onInspect: () -> Unit,
     onApprove: () -> Unit,
     onRejectPrompt: () -> Unit,
@@ -1949,16 +2152,22 @@ fun PropertyCardRow(
                     "Pending Verification" -> {
                         Button(
                             onClick = onApprove,
+                            enabled = !isProcessing,
                             colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
                             modifier = Modifier.height(34.dp),
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
                         ) {
-                            Text("Approve", fontSize = 12.sp)
+                            if (isProcessing) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.White)
+                            } else {
+                                Text("Approve", fontSize = 12.sp)
+                            }
                         }
                         Spacer(Modifier.width(8.dp))
                         OutlinedButton(
                             onClick = onRejectPrompt,
+                            enabled = !isProcessing,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
                             modifier = Modifier.height(34.dp),
                             shape = RoundedCornerShape(8.dp),
@@ -1971,6 +2180,7 @@ fun PropertyCardRow(
                     "Active" -> {
                         Button(
                             onClick = onSuspendPrompt,
+                            enabled = !isProcessing,
                             colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
                             modifier = Modifier.height(34.dp),
                             shape = RoundedCornerShape(8.dp),
@@ -1983,6 +2193,7 @@ fun PropertyCardRow(
                     "Suspended" -> {
                         Button(
                             onClick = onReinstate,
+                            enabled = !isProcessing,
                             colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
                             modifier = Modifier.height(34.dp),
                             shape = RoundedCornerShape(8.dp),
@@ -1995,12 +2206,17 @@ fun PropertyCardRow(
                     "Rejected" -> {
                         Button(
                             onClick = onApprove,
+                            enabled = !isProcessing,
                             colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
                             modifier = Modifier.height(34.dp),
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
                         ) {
-                            Text("Approve / Re-verify", fontSize = 12.sp)
+                            if (isProcessing) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.White)
+                            } else {
+                                Text("Approve / Re-verify", fontSize = 12.sp)
+                            }
                         }
                     }
                 }
@@ -2010,7 +2226,11 @@ fun PropertyCardRow(
 }
 
 @Composable
-fun PropertyDetailModal(room: Room, onDismiss: () -> Unit) {
+fun PropertyDetailModal(
+    room: Room,
+    onApprove: (() -> Unit)? = null,
+    onDismiss: () -> Unit
+) {
     val uriHandler = LocalUriHandler.current
 
     AlertDialog(
@@ -2055,7 +2275,17 @@ fun PropertyDetailModal(room: Room, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("CLOSE") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onApprove != null) {
+                    Button(
+                        onClick = onApprove,
+                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen)
+                    ) {
+                        Text("Approve", fontWeight = FontWeight.Bold)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("CLOSE") }
+            }
         }
     )
 }
@@ -2110,7 +2340,7 @@ fun UnifiedUsersContent(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isDesktop = maxWidth >= 840.dp
-        val isSmall = maxWidth < 600.dp
+        val isSmall = maxWidth < 720.dp
 
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // Header & Search
@@ -2133,14 +2363,22 @@ fun UnifiedUsersContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Users & Dalalis Management", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = PrimaryTextDark)
-
+                    Text(
+                        "Users & Dalalis Management",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryTextDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(12.dp))
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = { Text("Search name, email, phone, business...", fontSize = 13.sp) },
                         leadingIcon = { Icon(Icons.Default.Search, null, tint = MutedTextGray) },
-                        modifier = Modifier.width(320.dp).height(50.dp),
+                        modifier = Modifier.widthIn(min = 240.dp, max = 320.dp).height(50.dp),
                         shape = RoundedCornerShape(10.dp),
                         singleLine = true
                     )
@@ -3711,7 +3949,10 @@ fun AdminMarketplaceContent() {
                                     }
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Button(
                                         onClick = {
                                             scope.launch {
@@ -3732,7 +3973,9 @@ fun AdminMarketplaceContent() {
                                         Text(
                                             if (shop.verified) "Revoke Verification" else "Verify Official Shop",
                                             fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                     OutlinedButton(
@@ -3749,7 +3992,7 @@ fun AdminMarketplaceContent() {
                                         border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.4f)),
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
-                                        Text("Delete Shop", fontSize = 12.sp, color = DangerRed)
+                                        Text("Delete Shop", fontSize = 12.sp, color = DangerRed, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -3797,65 +4040,121 @@ fun AdminPromosContent() {
     val totalClicks = campaigns.sumOf { it.clicksCount }
     val activeCount = campaigns.count { it.active }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Seasonal Campaigns & Splash Themes (${campaigns.size})",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryTextDark
-                )
-                Text(
-                    text = "Controls annual holiday banners and animated splash rainfall across all apps.",
-                    fontSize = 12.sp,
-                    color = MutedTextGray
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { loadCampaigns() }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = NavySidebarBg)
-                }
-                Button(
-                    onClick = {
-                        editingCampaign = null
-                        showCreateDialog = true
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = NavySidebarBg),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("New Campaign", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isPhone = maxWidth < 600.dp
 
-        // Metrics Strip
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(
-                Triple("Active Campaigns", "$activeCount / ${campaigns.size}", SuccessGreen),
-                Triple("Total Impressions", "$totalImpressions", InfoBlue),
-                Triple("Total Clicks", "$totalClicks", WarningAmber)
-            ).forEach { (label, value, tint) ->
-                Card(
-                    modifier = Modifier.weight(1f),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, BorderGray)
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (isPhone) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column {
+                        Text(
+                            text = "Seasonal Campaigns (${campaigns.size})",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryTextDark
+                        )
+                        Text(
+                            text = "Holiday banners & splash themes across all apps.",
+                            fontSize = 12.sp,
+                            color = MutedTextGray
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = {
+                                editingCampaign = null
+                                showCreateDialog = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = NavySidebarBg),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("New Campaign", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                        IconButton(onClick = { loadCampaigns() }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = NavySidebarBg)
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(label, fontSize = 11.sp, color = MutedTextGray, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.height(4.dp))
-                        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Black, color = tint)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Seasonal Campaigns & Splash Themes (${campaigns.size})",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryTextDark
+                        )
+                        Text(
+                            text = "Controls annual holiday banners and animated splash rainfall across all apps.",
+                            fontSize = 12.sp,
+                            color = MutedTextGray
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { loadCampaigns() }) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = NavySidebarBg)
+                        }
+                        Button(
+                            onClick = {
+                                editingCampaign = null
+                                showCreateDialog = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = NavySidebarBg),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("New Campaign", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
-        }
+
+            // Metrics Strip
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (isPhone) 8.dp else 10.dp)) {
+                listOf(
+                    Triple(if (isPhone) "Active" else "Active Campaigns", "$activeCount / ${campaigns.size}", SuccessGreen),
+                    Triple(if (isPhone) "Views" else "Total Impressions", "$totalImpressions", InfoBlue),
+                    Triple(if (isPhone) "Clicks" else "Total Clicks", "$totalClicks", WarningAmber)
+                ).forEach { (label, value, tint) ->
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, BorderGray)
+                    ) {
+                        Column(modifier = Modifier.padding(if (isPhone) 10.dp else 12.dp)) {
+                            Text(
+                                label,
+                                fontSize = if (isPhone) 10.5.sp else 11.sp,
+                                color = MutedTextGray,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                value,
+                                fontSize = if (isPhone) 15.sp else 18.sp,
+                                fontWeight = FontWeight.Black,
+                                color = tint,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
 
         if (!errorMessage.isNullOrBlank()) {
             Surface(
@@ -3980,7 +4279,10 @@ fun AdminPromosContent() {
                                 )
                             }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Button(
                                     onClick = {
                                         camp.id?.let { cid ->
@@ -4032,6 +4334,7 @@ fun AdminPromosContent() {
                 }
             }
         }
+    }
     }
 
     if (showCreateDialog) {

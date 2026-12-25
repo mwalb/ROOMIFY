@@ -17,6 +17,7 @@ import io.ktor.client.request.url
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.encodeURLParameter
+import kotlinx.serialization.json.JsonElement
 import org.com.model.*
 
 @kotlinx.serialization.Serializable
@@ -764,7 +765,8 @@ object RoomifyApi {
 
     suspend fun verifyProperty(id: Long): ApiResponse<Unit> {
         return try {
-            ApiClient.put("rooms/admin/$id/verify", Unit)
+            val res: ApiResponse<JsonElement> = ApiClient.put("rooms/admin/$id/verify", null)
+            ApiResponse(success = res.success, message = res.message, data = Unit)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to verify property")
         }
@@ -772,7 +774,8 @@ object RoomifyApi {
 
     suspend fun rejectProperty(id: Long, reason: String): ApiResponse<Unit> {
         return try {
-            ApiClient.put("rooms/admin/$id/reject", mapOf("reason" to reason))
+            val res: ApiResponse<JsonElement> = ApiClient.put("rooms/admin/$id/reject", mapOf("reason" to reason))
+            ApiResponse(success = res.success, message = res.message, data = Unit)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to reject property")
         }
@@ -788,7 +791,7 @@ object RoomifyApi {
 
     suspend fun verifyUser(id: Long): ApiResponse<User> {
         return try {
-            ApiClient.put("admin-management/users/$id/verify", Unit)
+            ApiClient.put("admin-management/users/$id/verify", null)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to verify user")
         }
@@ -812,7 +815,7 @@ object RoomifyApi {
 
     suspend fun suspendUser(id: Long): ApiResponse<User> {
         return try {
-            ApiClient.put("admin-management/users/$id/suspend", Unit)
+            ApiClient.put("admin-management/users/$id/suspend", null)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to suspend user")
         }
@@ -820,7 +823,7 @@ object RoomifyApi {
 
     suspend fun unsuspendUser(id: Long): ApiResponse<User> {
         return try {
-            ApiClient.put("admin-management/users/$id/unsuspend", Unit)
+            ApiClient.put("admin-management/users/$id/unsuspend", null)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to unsuspend user")
         }
@@ -828,7 +831,8 @@ object RoomifyApi {
 
     suspend fun suspendProperty(id: Long): ApiResponse<Unit> {
         return try {
-            ApiClient.put("rooms/admin/$id/suspend", Unit)
+            val res: ApiResponse<JsonElement> = ApiClient.put("rooms/admin/$id/suspend", null)
+            ApiResponse(success = res.success, message = res.message, data = Unit)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to suspend property")
         }
@@ -836,7 +840,8 @@ object RoomifyApi {
 
     suspend fun unsuspendProperty(id: Long): ApiResponse<Unit> {
         return try {
-            ApiClient.put("rooms/admin/$id/unsuspend", Unit)
+            val res: ApiResponse<JsonElement> = ApiClient.put("rooms/admin/$id/unsuspend", null)
+            ApiResponse(success = res.success, message = res.message, data = Unit)
         } catch (e: Exception) {
             ApiResponse(success = false, message = e.message ?: "Failed to unsuspend property")
         }

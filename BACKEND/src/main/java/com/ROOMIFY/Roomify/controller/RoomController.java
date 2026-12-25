@@ -1296,7 +1296,19 @@ public class RoomController {
             }
             room.approve();
             room.setVerifiedBy(user.getId());
-            repo.save(room);
+            repo.saveAndFlush(room);
+
+            // If this unit belongs to a building property still marked DRAFT/PENDING, mark property AVAILABLE too
+            if (room.getPropertyId() != null) {
+                propertyRepository.findById(room.getPropertyId()).ifPresent(prop -> {
+                    if (prop.getStatus() == null || "DRAFT".equalsIgnoreCase(prop.getStatus()) || "PENDING".equalsIgnoreCase(prop.getStatus())) {
+                        prop.setStatus("AVAILABLE");
+                        prop.setUpdatedAt(LocalDateTime.now());
+                        propertyRepository.saveAndFlush(prop);
+                    }
+                });
+            }
+
             try {
                 notificationService.notifyPropertyStatusUpdated(room, "VERIFIED", null);
             } catch (Exception notifEx) {

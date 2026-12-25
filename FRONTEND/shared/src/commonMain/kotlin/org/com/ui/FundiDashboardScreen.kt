@@ -234,6 +234,7 @@ fun FundiDashboardScreen(
             .background(FundiSurface)
     ) {
         val isCompact = maxWidth < 840.dp
+        val isPhone = maxWidth < 600.dp
 
         val mainContent: @Composable () -> Unit = {
             Scaffold(
@@ -248,27 +249,34 @@ fun FundiDashboardScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = if (isPhone) 12.dp else 16.dp, vertical = if (isPhone) 10.dp else 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(if (isPhone) 8.dp else 12.dp)
                         ) {
                             if (isCompact) {
-                                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                IconButton(
+                                    onClick = { scope.launch { drawerState.open() } },
+                                    modifier = Modifier.size(if (isPhone) 38.dp else 44.dp)
+                                ) {
                                     Icon(Icons.Rounded.Menu, contentDescription = "Menu", tint = FundiNavy)
                                 }
                             }
 
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "OFFICIAL FUNDI & SERVICE WORKSPACE",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = FundiAmber,
-                                    letterSpacing = 1.sp
-                                )
+                                if (!isPhone) {
+                                    Text(
+                                        text = "OFFICIAL FUNDI & SERVICE WORKSPACE",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = FundiAmber,
+                                        letterSpacing = 1.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Text(
                                     text = activeSection.title,
-                                    fontSize = 18.sp,
+                                    fontSize = if (isPhone) 16.sp else 18.sp,
                                     fontWeight = FontWeight.Black,
                                     color = FundiSlate,
                                     maxLines = 1,
@@ -278,7 +286,8 @@ fun FundiDashboardScreen(
 
                             IconButton(
                                 onClick = { refreshFundiData() },
-                                enabled = !isRefreshing
+                                enabled = !isRefreshing,
+                                modifier = Modifier.size(if (isPhone) 38.dp else 44.dp)
                             ) {
                                 if (isRefreshing) {
                                     CircularProgressIndicator(
@@ -295,11 +304,67 @@ fun FundiDashboardScreen(
                                 onClick = { showAddServiceModal = true },
                                 colors = ButtonDefaults.buttonColors(containerColor = FundiNavy),
                                 shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                contentPadding = if (isPhone) {
+                                    PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                } else {
+                                    PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                }
                             ) {
                                 Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Add Service", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = if (isPhone) "Add" else "Add Service",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                },
+                bottomBar = {
+                    if (isPhone) {
+                        NavigationBar(
+                            containerColor = Color.White,
+                            tonalElevation = 4.dp
+                        ) {
+                            FundiSection.entries.forEach { section ->
+                                val selected = activeSection == section
+                                val shortLabel = when (section) {
+                                    FundiSection.OVERVIEW -> "Home"
+                                    FundiSection.REQUESTS -> "Requests"
+                                    FundiSection.PROFILE -> "Profile"
+                                    FundiSection.SERVICES -> "Services"
+                                    FundiSection.MESSAGES -> "Inbox"
+                                }
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { activeSection = section },
+                                    icon = {
+                                        Icon(
+                                            section.icon,
+                                            contentDescription = section.title,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = shortLabel,
+                                            fontSize = 10.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = FundiNavy,
+                                        selectedTextColor = FundiNavy,
+                                        indicatorColor = FundiNavy.copy(alpha = 0.12f),
+                                        unselectedIconColor = Color(0xFF64748B),
+                                        unselectedTextColor = Color(0xFF64748B)
+                                    )
+                                )
                             }
                         }
                     }

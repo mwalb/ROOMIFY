@@ -213,7 +213,7 @@ object ApiClient {
             if (!jwt.isNullOrBlank()) {
                 header(HttpHeaders.Authorization, "Bearer $jwt")
             }
-            if (body != null) {
+            if (body != null && body !== Unit) {
                 contentType(ContentType.Application.Json)
                 setBody(body)
             }
@@ -243,7 +243,7 @@ object ApiClient {
             if (!jwt.isNullOrBlank()) {
                 header(HttpHeaders.Authorization, "Bearer $jwt")
             }
-            if (body != null) {
+            if (body != null && body !== Unit) {
                 contentType(ContentType.Application.Json)
                 setBody(body)
             }

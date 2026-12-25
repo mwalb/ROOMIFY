@@ -402,7 +402,9 @@ public class Room {
     @Transient
     public void approve() {
         this.status = "AVAILABLE";
+        this.isAvailable = true;
         this.verificationStatus = VerificationStatus.VERIFIED;
+        this.rejectionReason = null;
         this.verifiedAt = LocalDateTime.now();
         this.approvedAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
@@ -411,6 +413,7 @@ public class Room {
     @Transient
     public void reject(String reason) {
         this.status = "REJECTED";
+        this.isAvailable = false;
         this.verificationStatus = VerificationStatus.REJECTED;
         this.rejectionReason = reason;
         this.updatedAt = LocalDateTime.now();

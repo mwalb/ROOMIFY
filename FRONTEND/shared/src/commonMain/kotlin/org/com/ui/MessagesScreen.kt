@@ -51,17 +51,20 @@ fun MessagesScreen(
             )
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .roomifyAmbientBackground()
+                .roomifyAmbientBackground(),
+            contentAlignment = Alignment.TopCenter
         ) {
             if (conversations.isEmpty()) {
                 EmptyMessagesState()
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .widthIn(max = 860.dp)
+                        .fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

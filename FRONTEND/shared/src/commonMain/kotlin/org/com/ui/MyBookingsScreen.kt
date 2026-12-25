@@ -9,8 +9,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
@@ -73,12 +75,14 @@ fun MyBookingsScreen(
             if (bookings.isEmpty()) {
                 EmptyBookingsState()
             } else {
-                LazyColumn(
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 320.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(bookings) { booking ->
+                    items(bookings, key = { it.id ?: it.hashCode() }) { booking ->
                         val room = allRooms.find { it.id == booking.roomId }
                         BookingStatusCard(booking, room) {
                             room?.let { onViewProperty(it) }
@@ -138,7 +142,13 @@ private fun BookingStatusCard(booking: Booking, room: Room?, onClick: () -> Unit
             
             Column(Modifier.weight(1f)) {
                 @Suppress("DEPRECATION")
-                Text(booking.roomTitle ?: room?.title ?: "Room", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    booking.roomTitle ?: room?.title ?: "Room",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 
                 if (room != null) {
                     Text(room.propertyType ?: "Property", fontSize = 12.sp, color = Color.Gray)
