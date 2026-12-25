@@ -875,8 +875,17 @@ public class RoomController {
                     Room first = group.get(0);
                     double minRent = group.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
                     List<Long> ids = group.stream().map(Room::getId).toList();
-                    int availCount = (int) group.stream().filter(Room::isAvailable).count();
-                    if (availCount == 0) availCount = group.size();
+                    int availCount = (int) group.stream()
+                            .filter(r -> "AVAILABLE".equalsIgnoreCase(r.getStatus() != null ? r.getStatus().trim() : "AVAILABLE") && r.isAvailable())
+                            .count();
+                    int inProcessCount = (int) group.stream()
+                            .filter(r -> {
+                                String st = r.getStatus() != null ? r.getStatus().trim().toUpperCase() : "";
+                                return "PENDING".equals(st) || "IN_PROCESS".equals(st) || "PROCESSING".equals(st) || "PROCESSED".equals(st) || "RESERVED".equals(st);
+                            })
+                            .count();
+                    int rentedCount = Math.max(0, group.size() - availCount - inProcessCount);
+                    String buildingStatus = availCount > 0 ? "AVAILABLE" : (inProcessCount > 0 ? "PENDING" : "RENTED");
 
                     markers.add(RoomMapMarkerDto.builder()
                             .id("building_" + (first.getPropertyId() != null ? first.getPropertyId() : entry.getKey()))
@@ -885,6 +894,9 @@ public class RoomController {
                             .startingRent(minRent)
                             .category(first.getPropertyType() != null ? first.getPropertyType() : "Building")
                             .availableUnitCount(availCount)
+                            .inProcessUnitCount(inProcessCount)
+                            .rentedUnitCount(rentedCount)
+                            .status(buildingStatus)
                             .markerType("BUILDING")
                             .title(first.getTitle() != null ? first.getTitle() : "Building Complex")
                             .address(first.getAddress())
@@ -937,8 +949,17 @@ public class RoomController {
                     if (group.size() > 1) {
                         double minRent = group.stream().mapToDouble(Room::getPrice).min().orElse(0.0);
                         List<Long> ids = group.stream().map(Room::getId).toList();
-                        int availCount = (int) group.stream().filter(Room::isAvailable).count();
-                        if (availCount == 0) availCount = group.size();
+                        int availCount = (int) group.stream()
+                                .filter(r -> "AVAILABLE".equalsIgnoreCase(r.getStatus() != null ? r.getStatus().trim() : "AVAILABLE") && r.isAvailable())
+                                .count();
+                        int inProcessCount = (int) group.stream()
+                                .filter(r -> {
+                                    String st = r.getStatus() != null ? r.getStatus().trim().toUpperCase() : "";
+                                    return "PENDING".equals(st) || "IN_PROCESS".equals(st) || "PROCESSING".equals(st) || "PROCESSED".equals(st) || "RESERVED".equals(st);
+                                })
+                                .count();
+                        int rentedCount = Math.max(0, group.size() - availCount - inProcessCount);
+                        String buildingStatus = availCount > 0 ? "AVAILABLE" : (inProcessCount > 0 ? "PENDING" : "RENTED");
 
                         markers.add(RoomMapMarkerDto.builder()
                                 .id("building_" + (first.getPropertyId() != null ? first.getPropertyId() : entry.getKey()))
@@ -947,6 +968,9 @@ public class RoomController {
                                 .startingRent(minRent)
                                 .category(first.getPropertyType() != null ? first.getPropertyType() : "Building")
                                 .availableUnitCount(availCount)
+                                .inProcessUnitCount(inProcessCount)
+                                .rentedUnitCount(rentedCount)
+                                .status(buildingStatus)
                                 .markerType("BUILDING")
                                 .title(first.getTitle() != null ? first.getTitle() : "Multi-Unit Property")
                                 .address(first.getAddress())
@@ -954,13 +978,20 @@ public class RoomController {
                                 .roomIds(ids)
                                 .build());
                     } else {
+                        String singleStatus = first.getStatus() != null ? first.getStatus().trim().toUpperCase() : "AVAILABLE";
+                        int isAvail = ("AVAILABLE".equals(singleStatus) && first.isAvailable()) ? 1 : 0;
+                        int isProc = ("PENDING".equals(singleStatus) || "IN_PROCESS".equals(singleStatus) || "PROCESSING".equals(singleStatus) || "PROCESSED".equals(singleStatus) || "RESERVED".equals(singleStatus)) ? 1 : 0;
+                        int isRented = (isAvail == 0 && isProc == 0) ? 1 : 0;
                         markers.add(RoomMapMarkerDto.builder()
                                 .id("room_" + first.getId())
                                 .latitude(first.getLatitude())
                                 .longitude(first.getLongitude())
                                 .startingRent(first.getPrice())
                                 .category(first.getPropertyType() != null ? first.getPropertyType() : "Room")
-                                .availableUnitCount(1)
+                                .availableUnitCount(isAvail)
+                                .inProcessUnitCount(isProc)
+                                .rentedUnitCount(isRented)
+                                .status(singleStatus)
                                 .markerType("SINGLE")
                                 .title(first.getTitle())
                                 .address(first.getAddress())

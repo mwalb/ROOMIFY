@@ -18,6 +18,9 @@ public class RoomMapMarkerDto {
     private Double startingRent;
     private String category;
     private Integer availableUnitCount;
+    private Integer inProcessUnitCount;
+    private Integer rentedUnitCount;
+    private String status;             // "AVAILABLE", "PENDING" (in process), "RENTED"
     private String markerType;         // "SINGLE", "BUILDING", "CLUSTER"
     private String title;
     private String address;

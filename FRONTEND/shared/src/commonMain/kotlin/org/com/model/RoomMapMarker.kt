@@ -17,6 +17,12 @@ data class RoomMapMarker(
     val category: String = "",
     @SerialName("availableUnitCount")
     val availableUnitCount: Int = 1,
+    @SerialName("inProcessUnitCount")
+    val inProcessUnitCount: Int = 0,
+    @SerialName("rentedUnitCount")
+    val rentedUnitCount: Int = 0,
+    @SerialName("status")
+    val status: String = "AVAILABLE",
     @SerialName("markerType")
     val markerType: String = "SINGLE", // SINGLE, BUILDING, CLUSTER
     @SerialName("title")

@@ -176,6 +176,12 @@ public class PaymentController {
         );
 
         Payment savedPayment = paymentRepository.save(payment);
+        if (room != null && "AVAILABLE".equalsIgnoreCase(room.getStatus())) {
+            room.setStatus("PENDING");
+            room.setAvailable(false);
+            room.setUpdatedAt(LocalDateTime.now());
+            roomRepository.save(room);
+        }
         return ResponseEntity.ok(new ApiResponse<>(true, savedPayment, "Payment processed successfully"));
     }
 
@@ -209,6 +215,14 @@ public class PaymentController {
                 b.setStatus("CONFIRMED");
                 b.setUpdatedAt(LocalDateTime.now());
                 bookingRepository.save(b);
+                Room bRoom = b.getRoom();
+                if (bRoom != null) {
+                    bRoom.setStatus("RENTED");
+                    bRoom.setAvailable(false);
+                    bRoom.setRentedAt(LocalDateTime.now());
+                    bRoom.setUpdatedAt(LocalDateTime.now());
+                    roomRepository.save(bRoom);
+                }
             });
         }
 
@@ -246,6 +260,14 @@ public class PaymentController {
                 b.setStatus("CHECKED_IN");
                 b.setUpdatedAt(LocalDateTime.now());
                 bookingRepository.save(b);
+                Room bRoom = b.getRoom();
+                if (bRoom != null) {
+                    bRoom.setStatus("RENTED");
+                    bRoom.setAvailable(false);
+                    bRoom.setRentedAt(LocalDateTime.now());
+                    bRoom.setUpdatedAt(LocalDateTime.now());
+                    roomRepository.save(bRoom);
+                }
             });
         }
 

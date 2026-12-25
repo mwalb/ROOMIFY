@@ -171,6 +171,20 @@ public class BookingController {
 
             Booking savedBooking = bookingRepository.save(booking);
 
+            if (isReservation) {
+                room.setStatus("PENDING");
+                room.setAvailable(false);
+                room.setUpdatedAt(LocalDateTime.now());
+                roomRepository.save(room);
+                if (roomNotifier != null) {
+                    try {
+                        roomNotifier.notifyRoomUpdate(room);
+                    } catch (Exception wsEx) {
+                        log.warn("Failed to broadcast room in-process update for roomId={}: {}", room.getId(), wsEx.getMessage());
+                    }
+                }
+            }
+
             try {
                 notificationService.notifyBookingCreated(savedBooking);
             } catch (Exception notifEx) {
@@ -377,6 +391,13 @@ public class BookingController {
                         }
                     }
                 }
+                if (roomNotifier != null) {
+                    try {
+                        roomNotifier.notifyRoomUpdate(room);
+                    } catch (Exception wsEx) {
+                        log.warn("Failed to broadcast room rented update for roomId={}: {}", room.getId(), wsEx.getMessage());
+                    }
+                }
             }
 
             try {
@@ -407,13 +428,24 @@ public class BookingController {
             booking.setUpdatedAt(LocalDateTime.now());
             Booking savedBooking = bookingRepository.save(booking);
 
-            // Ensure room is AVAILABLE if it was pending
+            // Ensure room returns to AVAILABLE if it was in-process (PENDING / IN_PROCESS / RESERVED) and no other blocking booking remains
             Room room = booking.getRoom();
-            if (room != null && "PENDING".equals(room.getStatus())) {
-                room.setStatus("AVAILABLE");
-                room.setAvailable(true);
-                room.setUpdatedAt(LocalDateTime.now());
-                roomRepository.save(room);
+            if (room != null) {
+                String rs = room.getStatus() != null ? room.getStatus().trim().toUpperCase() : "";
+                boolean isInProcessStatus = "PENDING".equals(rs) || "IN_PROCESS".equals(rs) || "PROCESSING".equals(rs) || "PROCESSED".equals(rs) || "RESERVED".equals(rs);
+                if (isInProcessStatus && !bookingRepository.existsBlockingBookingByRoomId(room.getId())) {
+                    room.setStatus("AVAILABLE");
+                    room.setAvailable(true);
+                    room.setUpdatedAt(LocalDateTime.now());
+                    roomRepository.save(room);
+                    if (roomNotifier != null) {
+                        try {
+                            roomNotifier.notifyRoomUpdate(room);
+                        } catch (Exception wsEx) {
+                            log.warn("Failed to broadcast room available update for roomId={}: {}", room.getId(), wsEx.getMessage());
+                        }
+                    }
+                }
             }
 
             BookingResponseDTO responseDTO = convertToDTO(savedBooking);
@@ -447,14 +479,25 @@ public class BookingController {
                 log.warn("Failed to send booking cancellation notification for bookingId={}: {}", bookingId, notifEx.getMessage());
             }
 
-            // If an ACCEPTED/CONFIRMED booking is cancelled, room becomes AVAILABLE again
-            if ("ACCEPTED".equals(oldStatus) || "CONFIRMED".equals(oldStatus)) {
-                Room room = booking.getRoom();
-                if (room != null) {
+            // If an ACCEPTED/CONFIRMED booking OR an in-process PENDING/PENDING_CASH reservation is cancelled, room becomes AVAILABLE again
+            Room room = booking.getRoom();
+            if (room != null) {
+                String rs = room.getStatus() != null ? room.getStatus().trim().toUpperCase() : "";
+                boolean wasAccepted = "ACCEPTED".equalsIgnoreCase(oldStatus) || "CONFIRMED".equalsIgnoreCase(oldStatus);
+                boolean wasInProcess = ("PENDING".equalsIgnoreCase(oldStatus) || "PENDING_CASH".equalsIgnoreCase(oldStatus))
+                        && ("PENDING".equals(rs) || "IN_PROCESS".equals(rs) || "PROCESSING".equals(rs) || "PROCESSED".equals(rs) || "RESERVED".equals(rs));
+                if ((wasAccepted || wasInProcess) && !bookingRepository.existsBlockingBookingByRoomId(room.getId())) {
                     room.setStatus("AVAILABLE");
                     room.setAvailable(true);
                     room.setUpdatedAt(LocalDateTime.now());
                     roomRepository.save(room);
+                    if (roomNotifier != null) {
+                        try {
+                            roomNotifier.notifyRoomUpdate(room);
+                        } catch (Exception wsEx) {
+                            log.warn("Failed to broadcast room cancellation update for roomId={}: {}", room.getId(), wsEx.getMessage());
+                        }
+                    }
                     try {
                         notificationService.notifyRoomAvailable(room);
                     } catch (Exception availEx) {
@@ -618,6 +661,24 @@ public class BookingController {
             booking.setStatus("REJECTED");
             booking.setUpdatedAt(LocalDateTime.now());
             Booking savedBooking = bookingRepository.save(booking);
+
+            if (room != null) {
+                String rs = room.getStatus() != null ? room.getStatus().trim().toUpperCase() : "";
+                boolean isInProcessStatus = "PENDING".equals(rs) || "IN_PROCESS".equals(rs) || "PROCESSING".equals(rs) || "PROCESSED".equals(rs) || "RESERVED".equals(rs);
+                if (isInProcessStatus && !bookingRepository.existsBlockingBookingByRoomId(room.getId())) {
+                    room.setStatus("AVAILABLE");
+                    room.setAvailable(true);
+                    room.setUpdatedAt(LocalDateTime.now());
+                    roomRepository.save(room);
+                    if (roomNotifier != null) {
+                        try {
+                            roomNotifier.notifyRoomUpdate(room);
+                        } catch (Exception wsEx) {
+                            log.warn("Failed to broadcast room update on email reject for roomId={}: {}", room.getId(), wsEx.getMessage());
+                        }
+                    }
+                }
+            }
 
             try {
                 notificationService.notifyBookingStatusUpdated(savedBooking, "REJECTED", "Declined by property owner via email action");

@@ -32,7 +32,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.room.id = :roomId")
     boolean existsAnyBookingByRoomId(@Param("roomId") Long roomId);
 
-    @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.room.id = :roomId AND (b.status = 'PENDING' OR b.status = 'ACCEPTED' OR b.status = 'CONFIRMED')")
+    @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.room.id = :roomId AND (b.status = 'PENDING' OR b.status = 'PENDING_CASH' OR b.status = 'ACCEPTED' OR b.status = 'CONFIRMED')")
     boolean existsBlockingBookingByRoomId(@Param("roomId") Long roomId);
 
     @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.room.id = :roomId AND (b.status = 'ACCEPTED' OR b.status = 'CONFIRMED')")

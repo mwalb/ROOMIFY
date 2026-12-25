@@ -59,10 +59,13 @@ class RoomViewModel(
                 
                 val matchesPrice = filterMaxPrice == null || room.price <= filterMaxPrice!!
                 
+                val roomStatusNorm = (room.status ?: "").uppercase().trim()
                 val matchesStatus = when (filterStatus?.uppercase()?.trim()) {
-                    "AVAILABLE" -> (room.status ?: "").uppercase().trim() == "AVAILABLE"
-                    "PENDING" -> (room.status ?: "").uppercase().trim() == "PENDING"
-                    "RENTED" -> (room.status ?: "").uppercase().trim() == "RENTED"
+                    "AVAILABLE" -> roomStatusNorm == "AVAILABLE"
+                    "PENDING", "IN_PROCESS", "IN PROCESS", "PROCESSING", "PROCESSED", "RESERVED" ->
+                        roomStatusNorm in setOf("PENDING", "IN_PROCESS", "IN PROCESS", "PROCESSING", "PROCESSED", "RESERVED")
+                    "RENTED", "BOOKED", "OCCUPIED" ->
+                        roomStatusNorm in setOf("RENTED", "BOOKED", "OCCUPIED")
                     else -> true // ALL
                 }
 

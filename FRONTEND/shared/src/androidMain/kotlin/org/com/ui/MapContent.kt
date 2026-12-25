@@ -143,16 +143,24 @@ private val RoomifyWhite80 = Color(0xCCFFFFFF)
 private val RoomifyWhite70 = Color(0xB3FFFFFF)
 private val RoomifyWhite55 = Color(0x8CFFFFFF)
 private val RoomifyGreen = Color(0xFF16A34A)
-private val RoomifyYellow = Color(0xFFEAB308)
+private val RoomifyYellow = Color(0xFFFACC15)
 private val RoomifyRed = Color(0xFFDC2626)
 private val RoomifyViewedGray = Color(0xFF16A34A)
 private val RoomifySavedPink = Color(0xFFE91E63)
 
 private const val ROOMIFY_VIEWED_GRAY = 0xFF16A34A
 private const val ROOMIFY_SAVED_PINK = 0xFFE91E63
-private const val ROOMIFY_YELLOW = 0xFFEAB308
+private const val ROOMIFY_YELLOW = 0xFFFACC15
 private const val ROOMIFY_RED = 0xFFDC2626
 private const val ROOMIFY_ORANGE = 0xFFD97706
+
+private fun normalizeRoomMapStatus(status: String?): String {
+    return when (status?.uppercase()?.trim() ?: "AVAILABLE") {
+        "PENDING", "IN_PROCESS", "IN PROCESS", "PROCESSING", "PROCESSED", "RESERVED" -> "PENDING"
+        "RENTED", "BOOKED", "OCCUPIED" -> "RENTED"
+        else -> "AVAILABLE"
+    }
+}
 
 /*
  * ============================================================
@@ -166,17 +174,8 @@ private fun statusColor(
     isSaved: Boolean = false,
     isViewed: Boolean = false
 ): Int {
-    if (selected) {
-        return ROOMIFY_ORANGE.toInt()
-    }
-    
-    if (isSaved) {
-        return ROOMIFY_SAVED_PINK.toInt()
-    }
-
-    return when (status?.uppercase() ?: "AVAILABLE") {
-        "AVAILABLE" -> ROOMIFY_GREEN.toInt()
-        "PENDING", "PROCESSED", "PROCESSING" -> ROOMIFY_YELLOW.toInt()
+    return when (normalizeRoomMapStatus(status)) {
+        "PENDING" -> ROOMIFY_YELLOW.toInt()
         "RENTED" -> ROOMIFY_RED.toInt()
         else -> ROOMIFY_GREEN.toInt()
     }
@@ -189,9 +188,9 @@ private fun statusColor(
  */
 
 private fun statusText(status: String?): String {
-    return when (status?.uppercase() ?: "AVAILABLE") {
+    return when (normalizeRoomMapStatus(status)) {
         "AVAILABLE" -> "Available"
-        "PENDING" -> "Pending"
+        "PENDING" -> "In Process"
         "RENTED" -> "Rented"
         else -> status?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Available"
     }
@@ -255,35 +254,45 @@ private fun drawCompactTeardropPin(
     colorInt: Int,
     selected: Boolean,
     isBuilding: Boolean,
+    isSaved: Boolean = false,
     countBadgeText: String? = null
 ): BitmapDescriptor {
     val scale = if (selected) 1.25f else 1.0f
-    val width = (118 * scale).toInt()
-    val height = (130 * scale).toInt()
+    val width = (122 * scale).toInt()
+    val height = (134 * scale).toInt()
 
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     val cx = width / 2f - (4f * scale)
-    val headCy = 52f * scale
+    val headCy = 54f * scale
     val outerRadius = 35f * scale
     val tipY = height - (10f * scale)
+    val isYellow = colorInt == ROOMIFY_YELLOW.toInt()
+    val glyphColor = if (isYellow) 0xFF422006.toInt() else android.graphics.Color.WHITE
 
-    // Soft outer glow halo when selected or multi-unit building
-    if (selected || isBuilding) {
-        paint.color = android.graphics.Color.argb(
-            if (selected) 72 else 46,
-            android.graphics.Color.red(colorInt),
-            android.graphics.Color.green(colorInt),
-            android.graphics.Color.blue(colorInt)
-        )
-        canvas.drawCircle(cx, headCy, outerRadius + ((if (selected) 10f else 7f) * scale), paint)
+    // High-opacity pulsing/beacon outer halo so Green / Yellow / Red pops immediately
+    paint.color = android.graphics.Color.argb(
+        if (selected) 128 else 92,
+        android.graphics.Color.red(colorInt),
+        android.graphics.Color.green(colorInt),
+        android.graphics.Color.blue(colorInt)
+    )
+    canvas.drawCircle(cx, headCy, outerRadius + ((if (selected) 12f else 9f) * scale), paint)
+
+    if (selected) {
+        val selPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF1E293B.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 5f * scale
+        }
+        canvas.drawCircle(cx, headCy, outerRadius + (4f * scale), selPaint)
     }
 
     // Teardrop shadow
     val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb(55, 15, 23, 42)
+        color = android.graphics.Color.argb(72, 15, 23, 42)
     }
     val shadowPath = Path().apply {
         val dy = 4f * scale
@@ -298,8 +307,7 @@ private fun drawCompactTeardropPin(
     }
     canvas.drawPath(shadowPath, shadowPaint)
 
-    // White teardrop outer body
-    paint.color = android.graphics.Color.WHITE
+    // Full 100%-opacity vivid status color filling the entire teardrop body
     val teardropPath = Path().apply {
         addArc(
             RectF(cx - outerRadius, headCy - outerRadius, cx + outerRadius, headCy + outerRadius),
@@ -310,23 +318,29 @@ private fun drawCompactTeardropPin(
         quadTo(cx - outerRadius * 0.85f, headCy + outerRadius * 0.8f, cx - outerRadius * 0.866f, headCy + outerRadius * 0.5f)
         close()
     }
+    paint.style = Paint.Style.FILL
+    paint.color = colorInt
     canvas.drawPath(teardropPath, paint)
 
-    // Inner circular badge
-    val innerRadius = 25f * scale
-    paint.color = colorInt
-    canvas.drawCircle(cx, headCy, innerRadius, paint)
+    // Crisp white border around the full teardrop
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 4.5f * scale
+        strokeJoin = Paint.Join.ROUND
+    }
+    canvas.drawPath(teardropPath, borderPaint)
 
-    // Subtle gloss ring
-    paint.color = android.graphics.Color.argb(45, 255, 255, 255)
-    canvas.drawCircle(cx - 5f * scale, headCy - 6f * scale, innerRadius * 0.55f, paint)
+    // Subtle gloss highlight
+    paint.color = android.graphics.Color.argb(42, 255, 255, 255)
+    canvas.drawCircle(cx - 5f * scale, headCy - 7f * scale, 18f * scale, paint)
 
-    // Inner icon
-    paint.color = android.graphics.Color.WHITE
+    // Inner icon (white on green/red, dark contrast amber on yellow)
+    paint.color = glyphColor
     paint.style = Paint.Style.FILL
     if (isBuilding) {
-        val bWidth = 18f * scale
-        val bHeight = 24f * scale
+        val bWidth = 19f * scale
+        val bHeight = 25f * scale
         val bLeft = cx - bWidth / 2f
         val bTop = headCy - bHeight / 2f + (1f * scale)
         canvas.drawRoundRect(RectF(bLeft, bTop, bLeft + bWidth, bTop + bHeight), 2.5f * scale, 2.5f * scale, paint)
@@ -335,12 +349,12 @@ private fun drawCompactTeardropPin(
             color = colorInt
             style = Paint.Style.FILL
         }
-        val wWidth = 3.5f * scale
-        val wHeight = 3.8f * scale
-        val wGapX = 3.5f * scale
+        val wWidth = 3.6f * scale
+        val wHeight = 3.9f * scale
+        val wGapX = 3.6f * scale
         val wGapY = 2.8f * scale
-        val wStartLeft = bLeft + 3.8f * scale
-        val wStartTop = bTop + 3.5f * scale
+        val wStartLeft = bLeft + 4.0f * scale
+        val wStartTop = bTop + 3.6f * scale
         for (row in 0..2) {
             for (col in 0..1) {
                 val wx = wStartLeft + col * (wWidth + wGapX)
@@ -349,13 +363,13 @@ private fun drawCompactTeardropPin(
             }
         }
     } else {
-        val hWidth = 22f * scale
-        val hHeight = 14f * scale
+        val hWidth = 23f * scale
+        val hHeight = 14.5f * scale
         val hLeft = cx - hWidth / 2f
-        val hBottom = headCy + 11f * scale
+        val hBottom = headCy + 11.5f * scale
         val hTop = hBottom - hHeight
         val roofPath = Path().apply {
-            moveTo(cx, headCy - 13f * scale)
+            moveTo(cx, headCy - 13.5f * scale)
             lineTo(cx - hWidth / 2f - 3f * scale, hTop + 1f * scale)
             lineTo(cx + hWidth / 2f + 3f * scale, hTop + 1f * scale)
             close()
@@ -367,7 +381,17 @@ private fun drawCompactTeardropPin(
             color = colorInt
             style = Paint.Style.FILL
         }
-        canvas.drawRect(cx - 3f * scale, hBottom - 8f * scale, cx + 3f * scale, hBottom, doorPaint)
+        canvas.drawRect(cx - 3.2f * scale, hBottom - 8.5f * scale, cx + 3.2f * scale, hBottom, doorPaint)
+    }
+
+    // Small saved accent dot without overwriting primary status color
+    if (isSaved) {
+        val sx = cx - outerRadius * 0.72f
+        val sy = headCy - outerRadius * 0.68f
+        paint.color = android.graphics.Color.WHITE
+        canvas.drawCircle(sx, sy, 8.5f * scale, paint)
+        paint.color = ROOMIFY_SAVED_PINK.toInt()
+        canvas.drawCircle(sx, sy, 6.2f * scale, paint)
     }
 
     // Prominent glowing unit-count badge on bulk buildings
@@ -375,14 +399,14 @@ private fun drawCompactTeardropPin(
         val bx = cx + outerRadius * 0.78f
         val by = headCy - outerRadius * 0.72f
         val br = 16.5f * scale
-        paint.color = android.graphics.Color.argb(80, 245, 158, 11)
-        canvas.drawCircle(bx, by, br + 5f * scale, paint)
+        paint.color = android.graphics.Color.argb(95, 30, 41, 59)
+        canvas.drawCircle(bx, by, br + 4.5f * scale, paint)
         paint.color = android.graphics.Color.WHITE
         canvas.drawCircle(bx, by, br + 2.8f * scale, paint)
-        paint.color = 0xFFEA580C.toInt()
+        paint.color = 0xFF1E3A8A.toInt()
         canvas.drawCircle(bx, by, br, paint)
-        paint.color = 0xFFF59E0B.toInt()
-        canvas.drawCircle(bx - 1.5f * scale, by - 1.5f * scale, br * 0.78f, paint)
+        paint.color = 0xFF0F172A.toInt()
+        canvas.drawCircle(bx + 1f * scale, by + 1f * scale, br * 0.78f, paint)
 
         val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
@@ -407,7 +431,8 @@ private fun createPriceMarker(
     return drawCompactTeardropPin(
         colorInt = color,
         selected = selected,
-        isBuilding = room.propertyId != null
+        isBuilding = room.propertyId != null,
+        isSaved = isSaved
     )
 }
 
@@ -423,18 +448,19 @@ private fun createBuildingPriceMarker(
     isSaved: Boolean = false,
     isViewed: Boolean = false
 ): BitmapDescriptor {
-    val availableCount = buildingRooms.count { it.status.equals("AVAILABLE", ignoreCase = true) }
+    val availableCount = buildingRooms.count { normalizeRoomMapStatus(it.status) == "AVAILABLE" }
+    val inProcessCount = buildingRooms.count { normalizeRoomMapStatus(it.status) == "PENDING" }
     val color = when {
-        selected -> ROOMIFY_ORANGE.toInt()
-        isSaved -> ROOMIFY_SAVED_PINK.toInt()
-        availableCount <= 0 -> 0xFF64748B.toInt()
-        else -> ROOMIFY_GREEN.toInt()
+        availableCount > 0 -> ROOMIFY_GREEN.toInt()
+        inProcessCount > 0 -> ROOMIFY_YELLOW.toInt()
+        else -> ROOMIFY_RED.toInt()
     }
     val badgeText = if (buildingRooms.size > 99) "99+" else buildingRooms.size.toString()
     return drawCompactTeardropPin(
         colorInt = color,
         selected = selected,
         isBuilding = true,
+        isSaved = isSaved,
         countBadgeText = badgeText
     )
 }
@@ -451,7 +477,7 @@ private fun createDotMarker(
     isSaved: Boolean = false,
     isViewed: Boolean = false
 ): BitmapDescriptor {
-    val size = if (selected) 64 else 48
+    val size = if (selected) 68 else 52
     val color = statusColor(room.status, selected, isSaved, isViewed)
     
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -459,11 +485,11 @@ private fun createDotMarker(
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     
     // Outer glow/shadow
-    paint.color = android.graphics.Color.argb(60, 0, 0, 0)
+    paint.color = android.graphics.Color.argb(90, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
     canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
     
-    // White border
-    paint.color = android.graphics.Color.WHITE
+    // Border
+    paint.color = if (selected) 0xFF1E293B.toInt() else android.graphics.Color.WHITE
     canvas.drawCircle(size / 2f, size / 2f, size / 2f - 2f, paint)
     
     // Main dot
@@ -1349,11 +1375,20 @@ private fun RoomPropertyPopup(
     val showBuildingList = isBulkHouse && inspectedUnit == null
 
     val availableCount = remember(buildingRooms) {
-        buildingRooms.count { it.status.equals("AVAILABLE", ignoreCase = true) }
+        buildingRooms.count { normalizeRoomMapStatus(it.status) == "AVAILABLE" }
+    }
+    val inProcessCount = remember(buildingRooms) {
+        buildingRooms.count { normalizeRoomMapStatus(it.status) == "PENDING" }
     }
     val sortedUnits = remember(buildingRooms) {
         buildingRooms.sortedWith(
-            compareBy<Room> { if (it.status.equals("AVAILABLE", ignoreCase = true)) 0 else 1 }
+            compareBy<Room> {
+                when (normalizeRoomMapStatus(it.status)) {
+                    "AVAILABLE" -> 0
+                    "PENDING" -> 1
+                    else -> 2
+                }
+            }
                 .thenBy { it.floorNumber ?: 0 }
                 .thenBy { it.unitNumber ?: it.id?.toString() ?: "" }
         )
@@ -1442,6 +1477,16 @@ private fun RoomPropertyPopup(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         if (showBuildingList) {
+                            val bannerDotColor = when {
+                                availableCount > 0 -> Color(0xFF22C55E)
+                                inProcessCount > 0 -> Color(0xFFFACC15)
+                                else -> Color(0xFFEF4444)
+                            }
+                            val bannerStatusText = when {
+                                availableCount > 0 -> "BULK HOUSE • $availableCount/${buildingRooms.size} ROOMS AVAILABLE"
+                                inProcessCount > 0 -> "BULK HOUSE • $inProcessCount/${buildingRooms.size} IN PROCESS"
+                                else -> "BULK HOUSE • 0/${buildingRooms.size} RENTED"
+                            }
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = Color(0xFF0F172A),
@@ -1454,13 +1499,13 @@ private fun RoomPropertyPopup(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(7.dp)
+                                            .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF22C55E).copy(alpha = dotAlpha))
+                                            .background(bannerDotColor.copy(alpha = dotAlpha))
                                     )
                                     Text(
-                                        text = "BULK HOUSE • $availableCount/${buildingRooms.size} ROOMS AVAILABLE",
-                                        color = Color(0xFF38BDF8),
+                                        text = bannerStatusText,
+                                        color = bannerDotColor,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         letterSpacing = 0.5.sp
@@ -1648,15 +1693,25 @@ private fun RoomPropertyPopup(
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         sortedUnits.forEachIndexed { idx, unit ->
-                            val isAvail = unit.status.equals("AVAILABLE", ignoreCase = true)
-                            val isPend = unit.status.equals("PENDING", ignoreCase = true) ||
-                                unit.status.equals("PROCESSED", ignoreCase = true) ||
-                                unit.status.equals("PROCESSING", ignoreCase = true)
+                            val normStatus = normalizeRoomMapStatus(unit.status)
+                            val isAvail = normStatus == "AVAILABLE"
+                            val isPend = normStatus == "PENDING"
                             val accentColor = when {
                                 isAvail -> Color(0xFF16A34A)
-                                isPend -> Color(0xFFD97706)
+                                isPend -> Color(0xFFFACC15)
                                 else -> Color(0xFFDC2626)
                             }
+                            val cardBgColor = when {
+                                isAvail -> Color(0xFFDCFCE7)
+                                isPend -> Color(0xFFFEF08A)
+                                else -> Color(0xFFFEE2E2)
+                            }
+                            val cardBorderColor = when {
+                                isAvail -> Color(0xFF22C55E)
+                                isPend -> Color(0xFFEAB308)
+                                else -> Color(0xFFEF4444)
+                            }
+                            val pillTextColor = if (isPend) Color(0xFF422006) else Color.White
                             val unitChipLabel = unit.unitNumber?.takeIf { it.isNotBlank() }?.let { "U-${it.trim()}" } ?: "#${idx + 1}"
                             val unitTitle = unit.unitNumber?.takeIf { it.isNotBlank() }?.let { "Unit $it" }
                                 ?: unit.title?.takeIf { it.isNotBlank() }
@@ -1690,20 +1745,9 @@ private fun RoomPropertyPopup(
                                         onSelectRoom(unit)
                                     },
                                 shape = RoundedCornerShape(13.dp),
-                                color = when {
-                                    isAvail -> Color(0xFFF8FAFC)
-                                    isPend -> Color(0xFFFFFBEB)
-                                    else -> Color(0xFFFEF2F2)
-                                },
-                                border = BorderStroke(
-                                    1.2.dp,
-                                    when {
-                                        isAvail -> Color(0xFFBFDBFE)
-                                        isPend -> Color(0xFFFDE68A)
-                                        else -> Color(0xFFFECACA)
-                                    }
-                                ),
-                                shadowElevation = 3.dp
+                                color = cardBgColor,
+                                border = BorderStroke(1.8.dp, cardBorderColor),
+                                shadowElevation = 4.dp
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -1713,7 +1757,7 @@ private fun RoomPropertyPopup(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .width(4.5.dp)
+                                            .width(6.dp)
                                             .fillMaxHeight()
                                             .background(accentColor)
                                     )
@@ -1780,7 +1824,7 @@ private fun RoomPropertyPopup(
                                                     append(if (unit.roomsCount > 0) "${unit.roomsCount} Bed" else (unit.propertyType ?: "Room"))
                                                 },
                                                 fontSize = 10.5.sp,
-                                                color = Color(0xFF64748B)
+                                                color = Color(0xFF334155)
                                             )
                                         }
                                         Column(horizontalAlignment = Alignment.End) {
@@ -1797,24 +1841,25 @@ private fun RoomPropertyPopup(
                                             ) {
                                                 Surface(
                                                     shape = RoundedCornerShape(999.dp),
-                                                    color = accentColor.copy(alpha = 0.14f)
+                                                    color = accentColor,
+                                                    border = BorderStroke(1.dp, cardBorderColor)
                                                 ) {
                                                     Row(
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                                                     ) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .size(5.dp)
+                                                                .size(6.dp)
                                                                 .clip(CircleShape)
-                                                                .background(accentColor.copy(alpha = if (isAvail) dotAlpha else 1f))
+                                                                .background(pillTextColor.copy(alpha = if (isAvail || isPend) dotAlpha else 1f))
                                                         )
                                                         Text(
                                                             text = statusText(unit.status),
                                                             fontSize = 9.5.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = accentColor
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = pillTextColor
                                                         )
                                                     }
                                                 }
@@ -1965,19 +2010,19 @@ private fun formatLocationDisplay(
 
 @Composable
 private fun StatusBadge(status: String?) {
-    val normalized = status?.uppercase()?.trim() ?: "AVAILABLE"
+    val normalized = normalizeRoomMapStatus(status)
     val (bgColor, dotColor, textColor) = when (normalized) {
-        "AVAILABLE" -> Triple(Color(0xFFDCFCE7), Color(0xFF16A34A), Color(0xFF15803D))
-        "PENDING", "PROCESSED", "PROCESSING" -> Triple(Color(0xFFFEF9C3), Color(0xFFEAB308), Color(0xFFA16207))
-        "RENTED" -> Triple(Color(0xFFFEF2F2), Color(0xFFDC2626), Color(0xFF991B1B))
-        else -> Triple(Color(0xFFF1F5F9), Color(0xFF64748B), Color(0xFF334155))
+        "AVAILABLE" -> Triple(Color(0xFF16A34A), Color.White, Color.White)
+        "PENDING" -> Triple(Color(0xFFFACC15), Color(0xFF422006), Color(0xFF422006))
+        "RENTED" -> Triple(Color(0xFFDC2626), Color.White, Color.White)
+        else -> Triple(Color(0xFF16A34A), Color.White, Color.White)
     }
 
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50.dp))
             .background(bgColor)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 11.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -1991,7 +2036,7 @@ private fun StatusBadge(status: String?) {
             text = statusText(status),
             color = textColor,
             fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.ExtraBold
         )
     }
 }

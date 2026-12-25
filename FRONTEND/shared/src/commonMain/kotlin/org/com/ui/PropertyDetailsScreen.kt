@@ -54,9 +54,20 @@ private val PrimaryColor = Color(0xFF1A237E)
 private val PrimaryLight = Color(0xFF3F51B5)
 private val SuccessColor = Color(0xFF2E7D32)
 
+private fun isRoomInProcess(room: Room): Boolean {
+    val statusUpper = room.status.uppercase().trim()
+    return statusUpper == "PENDING" ||
+        statusUpper == "IN_PROCESS" ||
+        statusUpper == "IN PROCESS" ||
+        statusUpper == "PROCESSING" ||
+        statusUpper == "PROCESSED" ||
+        statusUpper == "RESERVED"
+}
+
 private fun isRoomBooked(room: Room): Boolean {
     val statusUpper = room.status.uppercase().trim()
     return !room.isAvailable ||
+        isRoomInProcess(room) ||
         statusUpper == "RENTED" ||
         statusUpper == "BOOKED" ||
         statusUpper == "OCCUPIED"
@@ -65,10 +76,11 @@ private fun isRoomBooked(room: Room): Boolean {
 private fun getRoomStatusDisplay(room: Room): Triple<String, Color, Color> {
     val statusUpper = room.status.uppercase().trim()
     return when {
-        !room.isAvailable || statusUpper == "RENTED" -> Triple("Rented", Color(0xFFFEF2F2), Color(0xFFDC2626))
-        statusUpper == "BOOKED" -> Triple("Booked", Color(0xFFFEF2F2), Color(0xFFDC2626))
-        statusUpper == "OCCUPIED" -> Triple("Occupied", Color(0xFFFEF2F2), Color(0xFFDC2626))
-        else -> Triple("Available", Color(0xFFDCFCE7), Color(0xFF16A34A))
+        isRoomInProcess(room) -> Triple("In Process", Color(0xFFFACC15), Color(0xFF422006))
+        !room.isAvailable || statusUpper == "RENTED" -> Triple("Rented", Color(0xFFDC2626), Color.White)
+        statusUpper == "BOOKED" -> Triple("Booked", Color(0xFFDC2626), Color.White)
+        statusUpper == "OCCUPIED" -> Triple("Occupied", Color(0xFFDC2626), Color.White)
+        else -> Triple("Available", Color(0xFF16A34A), Color.White)
     }
 }
 
@@ -1071,18 +1083,23 @@ private fun PropertyHeaderDetails(
 
 @Composable
 private fun StatusBadgeChip(statusUpper: String, verificationStatus: String) {
+    val norm = statusUpper.uppercase().trim()
     val (statusBg, statusFg, statusText) = when {
-        verificationStatus == "PENDING" -> Triple(Color(0xFFFEF3C7), Color(0xFFD97706), "Pending Verification")
-        statusUpper == "RENTED" || statusUpper == "BOOKED" || statusUpper == "OCCUPIED" -> Triple(Color(0xFFFEF2F2), Color(0xFFDC2626), statusUpper.lowercase().replaceFirstChar { it.uppercase() })
-        else -> Triple(Color(0xFFDCFCE7), Color(0xFF16A34A), "Available")
+        norm in setOf("PENDING", "IN_PROCESS", "IN PROCESS", "PROCESSING", "PROCESSED", "RESERVED") ->
+            Triple(Color(0xFFFACC15), Color(0xFF422006), "In Process")
+        verificationStatus == "PENDING" ->
+            Triple(Color(0xFFFACC15), Color(0xFF422006), "Pending Verification")
+        norm == "RENTED" || norm == "BOOKED" || norm == "OCCUPIED" ->
+            Triple(Color(0xFFDC2626), Color.White, "Rented")
+        else -> Triple(Color(0xFF16A34A), Color.White, "Available")
     }
 
-    Surface(color = statusBg, shape = RoundedCornerShape(6.dp)) {
+    Surface(color = statusBg, shape = RoundedCornerShape(8.dp)) {
         Text(
             text = statusText,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = statusFg
         )
     }
@@ -1865,10 +1882,12 @@ private fun BuildingInventoryList(
 
     val filteredUnits = remember(units, selectedStatusFilter) {
         units.filter { unit ->
+            val inProcess = isRoomInProcess(unit)
             val booked = isRoomBooked(unit)
             when (selectedStatusFilter) {
                 "AVAILABLE" -> !booked
-                "RENTED" -> booked
+                "PENDING" -> inProcess
+                "RENTED" -> booked && !inProcess
                 else -> true
             }
         }
@@ -1896,7 +1915,7 @@ private fun BuildingInventoryList(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("ALL" to "All", "AVAILABLE" to "Available", "RENTED" to "Rented").forEach { (key, label) ->
+                    listOf("ALL" to "All", "AVAILABLE" to "Available", "PENDING" to "In Process", "RENTED" to "Rented").forEach { (key, label) ->
                         val isSelected = selectedStatusFilter == key
                         FilterChip(
                             selected = isSelected,
@@ -1931,14 +1950,27 @@ private fun BuildingInventoryList(
                     filteredUnits.forEach { unit ->
                         val isSelected = unit.id == currentRoomId
                         val unitBooked = isRoomBooked(unit)
+                        val unitInProcess = isRoomInProcess(unit)
                         val (statusText, statusBg, statusFg) = getRoomStatusDisplay(unit)
+                        val cardBg = when {
+                            isSelected -> Color(0xFFEEF2FF)
+                            unitInProcess -> Color(0xFFFEF9C3)
+                            unitBooked -> Color(0xFFFEE2E2)
+                            else -> Color(0xFFDCFCE7)
+                        }
+                        val cardBorder = when {
+                            isSelected -> PrimaryColor
+                            unitInProcess -> Color(0xFFEAB308)
+                            unitBooked -> Color(0xFFEF4444)
+                            else -> Color(0xFF22C55E)
+                        }
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onViewUnit(unit) },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) Color(0xFFEEF2FF) else Color.White,
-                            border = BorderStroke(1.dp, if (isSelected) PrimaryColor else Color(0xFFE2E8F0))
+                            color = cardBg,
+                            border = BorderStroke(1.6.dp, cardBorder)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(

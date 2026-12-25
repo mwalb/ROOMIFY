@@ -1196,6 +1196,7 @@ fun App() {
                                         }
                                     }
                                     loadTenantBookings()
+                                    viewModel.loadRooms(force = true)
                                     org.com.ui.BookingConfirmationResult(
                                         success = true,
                                         booking = createdBooking,
@@ -1320,6 +1321,7 @@ fun App() {
                                             scope.launch {
                                                 if (booking.id != null && bookingApi.acceptBooking(booking.id)) {
                                                     loadOwnerBookings()
+                                                    viewModel.loadRooms(force = true)
                                                 }
                                             }
                                         },
@@ -1327,6 +1329,7 @@ fun App() {
                                             scope.launch {
                                                 if (booking.id != null && bookingApi.rejectBooking(booking.id)) {
                                                     loadOwnerBookings()
+                                                    viewModel.loadRooms(force = true)
                                                 }
                                             }
                                         },
@@ -1394,6 +1397,7 @@ fun App() {
                                             scope.launch {
                                                 if (booking.id != null && bookingApi.acceptBooking(booking.id)) {
                                                     loadOwnerBookings()
+                                                    viewModel.loadRooms(force = true)
                                                 }
                                             }
                                         },
@@ -1401,6 +1405,7 @@ fun App() {
                                             scope.launch {
                                                 if (booking.id != null && bookingApi.rejectBooking(booking.id)) {
                                                     loadOwnerBookings()
+                                                    viewModel.loadRooms(force = true)
                                                 }
                                             }
                                         },
