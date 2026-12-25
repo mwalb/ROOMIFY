@@ -40,11 +40,19 @@ import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
 import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
+import androidx.compose.ui.platform.LocalUriHandler
 import kotlinx.coroutines.launch
+import org.com.i18n.LocalRoomifyStrings
 import org.com.model.*
 import org.com.network.RoomifyApi
+import org.com.ui.components.EmptyState
 import org.com.ui.components.LocationPickerModal
+import org.com.ui.components.ServiceRequestStatusBadge
+import org.com.ui.components.SkeletonBox
+import org.com.ui.components.serviceCategoryLabel
+import org.com.ui.theme.RoomifyColors
 import org.com.util.CurrencyUtils
+import org.com.viewmodel.ServiceRequestViewModel
 
 private val FundiNavy = Color(0xFF142170)
 private val FundiIndigo = Color(0xFF283593)
@@ -60,6 +68,7 @@ private val FundiSlate = Color(0xFF0F172A)
 
 enum class FundiSection(val title: String, val icon: ImageVector) {
     OVERVIEW("Fundi Overview", Icons.Rounded.Dashboard),
+    REQUESTS("Service Requests", Icons.Rounded.Assignment),
     PROFILE("Service Profile & Map", Icons.Rounded.Build),
     SERVICES("Services & Rate Cards", Icons.Rounded.Handyman),
     MESSAGES("Client Inbox", Icons.Rounded.Chat)
@@ -73,6 +82,7 @@ fun FundiDashboardScreen(
     allShops: List<Shop>,
     conversations: List<Conversation>,
     initialSection: FundiSection = FundiSection.OVERVIEW,
+    serviceRequestViewModel: ServiceRequestViewModel? = null,
     onBack: () -> Unit,
     onLogout: () -> Unit,
     onNavigate: (String) -> Unit,
@@ -97,6 +107,8 @@ fun FundiDashboardScreen(
 
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val requestsVm = serviceRequestViewModel ?: remember(scope) { ServiceRequestViewModel(scope = scope) }
+    val requestsState by requestsVm.uiState.collectAsState()
 
     var activeSection by remember(initialSection) { mutableStateOf(initialSection) }
     var myProfiles by remember(allShops, user.id) {
@@ -156,6 +168,7 @@ fun FundiDashboardScreen(
 
                 onMarketplaceDataUpdated(latestFurn, latestShops)
                 onRefreshConversations()
+                requestsVm.loadIncomingRequests()
                 if (feedback != null) {
                     statusBanner = feedback
                 }
@@ -171,17 +184,24 @@ fun FundiDashboardScreen(
         refreshFundiData()
     }
 
+    val pendingRequestsCount = remember(requestsState.incomingRequests) {
+        requestsState.incomingRequests.count { it.parsedStatus == ServiceRequestStatus.REQUESTED }
+    }
+
     val sidebarContent: @Composable () -> Unit = {
         FundiSidebarContent(
             user = user,
             primaryProfile = myProfiles.firstOrNull(),
             servicesCount = myServices.size,
             conversationsCount = conversations.size,
+            pendingRequestsCount = pendingRequestsCount,
             activeSection = activeSection,
             onSelectSection = { section ->
                 activeSection = section
                 if (section == FundiSection.MESSAGES) {
                     onRefreshConversations()
+                } else if (section == FundiSection.REQUESTS) {
+                    requestsVm.loadIncomingRequests()
                 }
                 scope.launch { drawerState.close() }
             },
@@ -352,6 +372,26 @@ fun FundiDashboardScreen(
                                     onOpenMarketMap = { onNavigate("market_map") },
                                     onViewService = onViewService,
                                     onOpenChat = onOpenChat
+                                )
+                            }
+
+                            FundiSection.REQUESTS -> {
+                                FundiRequestsTab(
+                                    viewModel = requestsVm,
+                                    onOpenClientChat = { req ->
+                                        onOpenChat(
+                                            Conversation(
+                                                conversationId = req.id,
+                                                otherPartyId = req.clientUserId,
+                                                otherPartyName = req.clientName ?: "Client",
+                                                otherPartyRole = "TENANT",
+                                                lastMessage = req.description,
+                                                lastMessageTime = req.createdAt ?: "",
+                                                roomId = 0L,
+                                                roomTitle = "${req.serviceCategory}: ${req.description.take(40)}"
+                                            )
+                                        )
+                                    }
                                 )
                             }
 
@@ -625,6 +665,7 @@ private fun FundiSidebarContent(
     primaryProfile: Shop?,
     servicesCount: Int,
     conversationsCount: Int,
+    pendingRequestsCount: Int = 0,
     activeSection: FundiSection,
     onSelectSection: (FundiSection) -> Unit,
     onAddService: () -> Unit,
@@ -690,6 +731,7 @@ private fun FundiSidebarContent(
         FundiSection.entries.forEach { section ->
             val selected = activeSection == section
             val badge = when (section) {
+                FundiSection.REQUESTS -> if (pendingRequestsCount > 0) "$pendingRequestsCount" else null
                 FundiSection.SERVICES -> "$servicesCount"
                 FundiSection.MESSAGES -> "$conversationsCount"
                 else -> null
@@ -1928,4 +1970,404 @@ private fun FundiBoostModal(
             OutlinedButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+}
+
+@Composable
+private fun FundiRequestsTab(
+    viewModel: ServiceRequestViewModel,
+    onOpenClientChat: (ServiceRequest) -> Unit
+) {
+    val strings = LocalRoomifyStrings.current
+    val state by viewModel.uiState.collectAsState()
+    val uriHandler = LocalUriHandler.current
+
+    var counterTarget by remember { mutableStateOf<ServiceRequest?>(null) }
+    var counterPriceInput by remember { mutableStateOf("") }
+    var counterNoteInput by remember { mutableStateOf("") }
+
+    var declineTarget by remember { mutableStateOf<ServiceRequest?>(null) }
+    var declineReasonInput by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadIncomingRequests()
+    }
+
+    counterTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { counterTarget = null },
+            containerColor = RoomifyColors.Surface,
+            title = {
+                Text(
+                    text = strings.counterOfferLabel,
+                    fontWeight = FontWeight.Black,
+                    color = RoomifyColors.TextStrong
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = counterPriceInput,
+                        onValueChange = { counterPriceInput = it.filter { c -> c.isDigit() } },
+                        label = { Text("${strings.quotedPriceLabel} (TZS)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = counterNoteInput,
+                        onValueChange = { counterNoteInput = it },
+                        label = { Text(strings.jobDescriptionLabel) },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = (counterPriceInput.toDoubleOrNull() ?: 0.0) > 0.0 && !state.isSubmitting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RoomifyColors.Primary,
+                        contentColor = RoomifyColors.Surface
+                    ),
+                    onClick = {
+                        val price = counterPriceInput.toDoubleOrNull() ?: return@Button
+                        viewModel.counterOffer(target.id, price, counterNoteInput.trim().ifBlank { null })
+                        counterTarget = null
+                    }
+                ) {
+                    Text(strings.send, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { counterTarget = null }) {
+                    Text(strings.cancel, color = RoomifyColors.TextSecondary)
+                }
+            }
+        )
+    }
+
+    declineTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { declineTarget = null },
+            containerColor = RoomifyColors.Surface,
+            title = {
+                Text(
+                    text = strings.declineRequest,
+                    fontWeight = FontWeight.Black,
+                    color = RoomifyColors.Error
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = declineReasonInput,
+                    onValueChange = { declineReasonInput = it },
+                    label = { Text(strings.cancel) },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !state.isSubmitting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RoomifyColors.Error,
+                        contentColor = RoomifyColors.Surface
+                    ),
+                    onClick = {
+                        viewModel.declineRequest(target.id, declineReasonInput.trim().ifBlank { null })
+                        declineTarget = null
+                    }
+                ) {
+                    Text(strings.declineRequest, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { declineTarget = null }) {
+                    Text(strings.cancel, color = RoomifyColors.TextSecondary)
+                }
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (!state.successMessage.isNullOrBlank()) {
+            Surface(
+                color = RoomifyColors.Success.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = state.successMessage!!,
+                    color = RoomifyColors.Success,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+
+        if (!state.errorMessage.isNullOrBlank()) {
+            Surface(
+                color = RoomifyColors.Error.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = state.errorMessage!!,
+                    color = RoomifyColors.Error,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+
+        when {
+            state.isLoadingIncoming -> {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    repeat(3) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = RoomifyColors.Surface),
+                            border = BorderStroke(1.dp, RoomifyColors.CardBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SkeletonBox(Modifier.fillMaxWidth(0.45f).height(16.dp), 6)
+                                SkeletonBox(Modifier.fillMaxWidth(0.85f).height(13.dp), 6)
+                                SkeletonBox(Modifier.fillMaxWidth(0.5f).height(13.dp), 6)
+                            }
+                        }
+                    }
+                }
+            }
+
+            state.incomingRequests.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        icon = Icons.Rounded.Assignment,
+                        title = strings.noRequestsFoundTitle,
+                        subtitle = strings.noRequestsFoundSubtitle
+                    )
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(state.incomingRequests, key = { it.id }) { req ->
+                        val status = req.parsedStatus
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = RoomifyColors.Surface),
+                            border = BorderStroke(1.dp, RoomifyColors.CardBorder),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = serviceCategoryLabel(req.serviceCategory, strings),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = RoomifyColors.TextStrong
+                                        )
+                                        Text(
+                                            text = req.clientName ?: "Client",
+                                            fontSize = 12.5.sp,
+                                            color = RoomifyColors.TextSecondary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    ServiceRequestStatusBadge(status)
+                                }
+
+                                Text(
+                                    text = req.description,
+                                    fontSize = 13.sp,
+                                    color = RoomifyColors.TextPrimary
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Rounded.LocationOn, null, tint = RoomifyColors.Primary, modifier = Modifier.size(15.dp))
+                                    Text(
+                                        text = req.address + (if (!req.preferredDate.isNullOrBlank()) " • ${req.preferredDate}" else ""),
+                                        fontSize = 12.sp,
+                                        color = RoomifyColors.TextMuted
+                                    )
+                                }
+
+                                if (req.agreedPrice != null || req.quotedPrice != null) {
+                                    val priceLabel = if (req.agreedPrice != null) {
+                                        "${strings.agreedPriceLabel}: ${CurrencyUtils.formatTzs(req.agreedPrice)}"
+                                    } else {
+                                        "${strings.quotedPriceLabel}: ${CurrencyUtils.formatTzs(req.quotedPrice ?: 0.0)}"
+                                    }
+                                    Text(
+                                        text = priceLabel,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = RoomifyColors.Primary
+                                    )
+                                }
+
+                                if (status == ServiceRequestStatus.ACCEPTED || status == ServiceRequestStatus.IN_PROGRESS) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = { onOpenClientChat(req) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, RoomifyColors.Primary)
+                                        ) {
+                                            Icon(Icons.Rounded.Chat, null, modifier = Modifier.size(15.dp), tint = RoomifyColors.Primary)
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(strings.chatWithFundi, color = RoomifyColors.Primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        }
+                                        if (!req.clientPhone.isNullOrBlank()) {
+                                            OutlinedButton(
+                                                onClick = { uriHandler.openUri("tel:${req.clientPhone}") },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(1.dp, RoomifyColors.Primary)
+                                            ) {
+                                                Icon(Icons.Rounded.Call, null, modifier = Modifier.size(15.dp), tint = RoomifyColors.Primary)
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Call", color = RoomifyColors.Primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    when (status) {
+                                        ServiceRequestStatus.REQUESTED -> {
+                                            Button(
+                                                enabled = !state.isSubmitting,
+                                                onClick = { viewModel.acceptRequest(req.id, req.agreedPrice ?: req.quotedPrice) },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(10.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = RoomifyColors.Success,
+                                                    contentColor = RoomifyColors.Surface
+                                                )
+                                            ) {
+                                                Text(strings.acceptRequest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            }
+                                            OutlinedButton(
+                                                enabled = !state.isSubmitting,
+                                                onClick = {
+                                                    counterPriceInput = ((req.agreedPrice ?: req.quotedPrice)?.toLong()?.toString()) ?: ""
+                                                    counterNoteInput = ""
+                                                    counterTarget = req
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(1.dp, RoomifyColors.Primary)
+                                            ) {
+                                                Text(strings.counterOfferLabel, color = RoomifyColors.Primary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                            }
+                                            OutlinedButton(
+                                                enabled = !state.isSubmitting,
+                                                onClick = {
+                                                    declineReasonInput = ""
+                                                    declineTarget = req
+                                                },
+                                                modifier = Modifier.weight(0.9f),
+                                                shape = RoundedCornerShape(10.dp),
+                                                border = BorderStroke(1.dp, RoomifyColors.Error)
+                                            ) {
+                                                Text(strings.declineRequest, color = RoomifyColors.Error, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            }
+                                        }
+
+                                        ServiceRequestStatus.ACCEPTED -> {
+                                            Button(
+                                                enabled = !state.isSubmitting,
+                                                onClick = { viewModel.startRequest(req.id) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(10.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = RoomifyColors.Primary,
+                                                    contentColor = RoomifyColors.Surface
+                                                )
+                                            ) {
+                                                Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(strings.startJobLabel, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+
+                                        ServiceRequestStatus.IN_PROGRESS -> {
+                                            Button(
+                                                enabled = !state.isSubmitting,
+                                                onClick = { viewModel.completeRequest(req.id, req.agreedPrice) },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                shape = RoundedCornerShape(10.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = RoomifyColors.Success,
+                                                    contentColor = RoomifyColors.Surface
+                                                )
+                                            ) {
+                                                Icon(Icons.Rounded.CheckCircle, null, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(strings.completeJobLabel, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+
+                                        ServiceRequestStatus.COMPLETED -> {
+                                            if (req.rating != null) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.Star, null, tint = RoomifyColors.Warning, modifier = Modifier.size(16.dp))
+                                                    Text(
+                                                        text = "${req.rating}/5" + (if (!req.ratingComment.isNullOrBlank()) " — ${req.ratingComment}" else ""),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = RoomifyColors.TextSecondary
+                                                    )
+                                                }
+                                            } else if (req.clientConfirmed) {
+                                                Text(
+                                                    text = strings.verifiedConfirmed,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = RoomifyColors.Success
+                                                )
+                                            }
+                                        }
+
+                                        else -> {}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

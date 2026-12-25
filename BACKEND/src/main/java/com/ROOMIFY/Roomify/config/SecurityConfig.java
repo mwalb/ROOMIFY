@@ -117,6 +117,10 @@ public class SecurityConfig {
                         // Bookings require authentication
                         .requestMatchers("/api/bookings/**").authenticated()
 
+                        // Fundi directory browse is public; all service request mutations & reads require auth
+                        .requestMatchers(HttpMethod.GET, "/api/service-requests/fundis").permitAll()
+                        .requestMatchers("/api/service-requests/**").authenticated()
+
                         // User endpoints require authentication
                         .requestMatchers("/api/users/profile", "/api/users/profile/**", "/api/users/change-password", "/api/users/delete-account").authenticated()
                         .requestMatchers("/api/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")

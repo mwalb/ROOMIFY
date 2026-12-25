@@ -76,13 +76,17 @@ import org.com.ui.MyBookingsScreen
 import org.com.ui.FavouriteScreen
 import org.com.ui.MapContent
 import org.com.ui.AdminDashboardScreen
+import org.com.ui.FindFundiScreen
 import org.com.ui.FundiDashboardScreen
 import org.com.ui.FundiSection
 import org.com.ui.FurnitureSellerDashboardScreen
+import org.com.ui.MyServiceRequestsScreen
 import org.com.ui.auth.LoginScreen
 import org.com.ui.auth.RegisterScreen
+import org.com.ui.components.ServiceRequestModal
 import org.com.viewmodel.MapViewModel
 import org.com.viewmodel.PostRoomViewModel
+import org.com.viewmodel.ServiceRequestViewModel
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -199,6 +203,26 @@ fun App() {
     var showFurnitureDialog by remember { mutableStateOf(false) }
     var activeConversation by remember { mutableStateOf<Conversation?>(null) }
     var fundiInitialSection by remember { mutableStateOf(FundiSection.OVERVIEW) }
+    var pendingRequestFundi by remember { mutableStateOf<FundiListing?>(null) }
+
+    val serviceRequestViewModel = remember(scope) {
+        ServiceRequestViewModel(scope = scope)
+    }
+    val serviceRequestState by serviceRequestViewModel.uiState.collectAsState()
+
+    val clientBookedRoom = remember(tenantBookings, viewModel.rooms) {
+        val preferred = tenantBookings.firstOrNull {
+            it.status.equals("CONFIRMED", true) ||
+                it.status.equals("ACCEPTED", true) ||
+                it.status.equals("PAID", true)
+        } ?: tenantBookings.firstOrNull()
+        preferred?.roomId?.let { rid -> viewModel.rooms.find { it.id == rid } }
+    }
+    val defaultClientAddress = clientBookedRoom?.address
+        ?: (authState as? AuthState.Authenticated)?.user?.locationArea
+        ?: ""
+    val defaultClientLat = clientBookedRoom?.latitude?.takeIf { it != 0.0 }
+    val defaultClientLng = clientBookedRoom?.longitude?.takeIf { it != 0.0 }
 
     fun loadOwnerBookings() {
         val user = (authState as? AuthState.Authenticated)?.user
@@ -672,8 +696,46 @@ fun App() {
             "profile" -> {
                 currentRoute = "profile"
             }
+            "find_fundi" -> {
+                loadTenantBookings()
+                previousRoute = currentRoute
+                currentRoute = "find_fundi"
+            }
+            "my_service_requests" -> {
+                withAuth("my_service_requests") {
+                    previousRoute = currentRoute
+                    currentRoute = "my_service_requests"
+                }
+            }
             else -> {
-                currentRoute = route
+                if (route.startsWith("request_fundi:")) {
+                    val shopId = route.removePrefix("request_fundi:").toLongOrNull() ?: 0L
+                    val shop = shopList.find { it.id == shopId }
+                    if (shop != null) {
+                        withAuth(currentRoute) {
+                            loadTenantBookings()
+                            pendingRequestFundi = FundiListing(
+                                shopId = shop.id ?: 0L,
+                                fundiUserId = shop.ownerId,
+                                name = shop.name,
+                                category = shop.sellerCategory ?: "Fundi",
+                                description = shop.description,
+                                address = shop.address,
+                                latitude = shop.latitude,
+                                longitude = shop.longitude,
+                                contactPhone = shop.contactPhone,
+                                whatsappPhone = shop.whatsappPhone,
+                                verified = shop.verified,
+                                rating = shop.rating,
+                                ratingCount = shop.ratingCount
+                            )
+                        }
+                    } else {
+                        navigateTo("find_fundi")
+                    }
+                } else {
+                    currentRoute = route
+                }
             }
         }
     }
@@ -1007,6 +1069,69 @@ fun App() {
                                 if (uid > 0L) {
                                     openDirectChat(uid, shop.name, "Huduma / Duka: ${shop.name}", "shop_detail")
                                 }
+                            },
+                            onRequestService = { shop ->
+                                withAuth("shop_detail") {
+                                    loadTenantBookings()
+                                    pendingRequestFundi = FundiListing(
+                                        shopId = shop.id ?: 0L,
+                                        fundiUserId = shop.ownerId,
+                                        name = shop.name,
+                                        category = shop.sellerCategory ?: "Fundi",
+                                        description = shop.description,
+                                        address = shop.address,
+                                        latitude = shop.latitude,
+                                        longitude = shop.longitude,
+                                        contactPhone = shop.contactPhone,
+                                        whatsappPhone = shop.whatsappPhone,
+                                        verified = shop.verified,
+                                        rating = shop.rating,
+                                        ratingCount = shop.ratingCount
+                                    )
+                                }
+                            }
+                        )
+                    }
+
+                    activeRoute == "find_fundi" -> {
+                        FindFundiScreen(
+                            viewModel = serviceRequestViewModel,
+                            defaultAddress = defaultClientAddress,
+                            clientLat = defaultClientLat,
+                            clientLng = defaultClientLng,
+                            isAuthenticated = authState is AuthState.Authenticated,
+                            onRequireAuth = { withAuth("find_fundi") {} },
+                            onBack = { navigateBack("map") },
+                            onOpenMyRequests = { navigateTo("my_service_requests") },
+                            onViewFundiProfile = { fundi ->
+                                val matchedShop = shopList.find { it.id == fundi.shopId }
+                                if (matchedShop != null) {
+                                    previousRoute = "find_fundi"
+                                    pendingShop = matchedShop
+                                    currentRoute = "shop_detail"
+                                } else if (fundi.shopId > 0L) {
+                                    scope.launch {
+                                        try {
+                                            val res = RoomifyApi.getShopById(fundi.shopId)
+                                            if (res.success && res.data != null) {
+                                                previousRoute = "find_fundi"
+                                                pendingShop = res.data
+                                                currentRoute = "shop_detail"
+                                            }
+                                        } catch (_: Exception) {}
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    activeRoute == "my_service_requests" && authState is AuthState.Authenticated -> {
+                        MyServiceRequestsScreen(
+                            viewModel = serviceRequestViewModel,
+                            onBack = { navigateBack("find_fundi") },
+                            onFindFundis = { navigateTo("find_fundi") },
+                            onChatWithFundi = { uid, name, title ->
+                                openDirectChat(uid, name, title, "my_service_requests")
                             }
                         )
                     }
@@ -1674,6 +1799,7 @@ fun App() {
                                         allShops = shopList,
                                         conversations = ownerConversations,
                                         initialSection = fundiInitialSection,
+                                        serviceRequestViewModel = serviceRequestViewModel,
                                         onBack = { currentRoute = "map" },
                                         onLogout = {
                                             scope.launch {
@@ -1897,6 +2023,25 @@ fun App() {
                             showFurnitureDialog = false
                             val authUser = (authState as? AuthState.Authenticated)?.user
                             navigateTo(if (authUser?.isFundi() == true) "fundi_dashboard" else "seller_dashboard")
+                        }
+                    )
+                }
+
+                pendingRequestFundi?.let { targetFundi ->
+                    ServiceRequestModal(
+                        targetFundi = targetFundi,
+                        initialCategory = targetFundi.category.ifBlank { "Plumber" },
+                        defaultAddress = defaultClientAddress,
+                        defaultLat = defaultClientLat,
+                        defaultLng = defaultClientLng,
+                        quickRequestMode = false,
+                        isSubmitting = serviceRequestState.isSubmitting,
+                        onDismiss = { pendingRequestFundi = null },
+                        onSubmit = { payload ->
+                            serviceRequestViewModel.submitRequest(payload) {
+                                pendingRequestFundi = null
+                                navigateTo("my_service_requests")
+                            }
                         }
                     )
                 }

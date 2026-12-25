@@ -428,6 +428,95 @@ fun RoomifySidebar(
 
                 Spacer(Modifier.height(24.dp))
 
+                // 4b. Find a Verified Fundi & My Service Requests
+                Surface(
+                    onClick = { onNavigate("find_fundi"); onClose() },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = org.com.ui.theme.RoomifyColors.Surface,
+                    border = BorderStroke(1.5.dp, org.com.ui.theme.RoomifyColors.Primary.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(org.com.ui.theme.RoomifyColors.Primary),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Build,
+                                contentDescription = strings.findFundiTitle,
+                                tint = org.com.ui.theme.RoomifyColors.Surface,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                strings.findFundiTitle,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = org.com.ui.theme.RoomifyColors.Primary
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                strings.findFundiSubtitle,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.5.sp,
+                                color = org.com.ui.theme.RoomifyColors.TextSecondary,
+                                maxLines = 2
+                            )
+                        }
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = org.com.ui.theme.RoomifyColors.Primary
+                        )
+                    }
+                }
+
+                if (user != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        onClick = { onNavigate("my_service_requests"); onClose() },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = org.com.ui.theme.RoomifyColors.SurfaceTint,
+                        border = BorderStroke(1.dp, org.com.ui.theme.RoomifyColors.CardBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Assignment,
+                                contentDescription = strings.myServiceRequests,
+                                tint = org.com.ui.theme.RoomifyColors.Secondary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                strings.myServiceRequests,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = org.com.ui.theme.RoomifyColors.TextStrong,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = org.com.ui.theme.RoomifyColors.TextMuted
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
                 // 5. AI Panga Chumba Banner
                 Surface(
                     onClick = { onNavigate("ai_arranger"); onClose() },

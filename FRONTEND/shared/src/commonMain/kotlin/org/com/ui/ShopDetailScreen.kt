@@ -48,7 +48,8 @@ fun ShopDetailScreen(
     shopFurniture: List<Furniture>,
     onBack: () -> Unit,
     onViewFurniture: (Furniture) -> Unit,
-    onChatWithOwner: ((Shop) -> Unit)? = null
+    onChatWithOwner: ((Shop) -> Unit)? = null,
+    onRequestService: ((Shop) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -263,7 +264,8 @@ fun ShopDetailScreen(
                                     isFundiProfile = isFundiProfile,
                                     uriHandler = uriHandler,
                                     onTrackAction = { trackAction(it) },
-                                    onChatWithOwner = onChatWithOwner
+                                    onChatWithOwner = onChatWithOwner,
+                                    onRequestService = onRequestService
                                 )
                             }
                         }
@@ -275,7 +277,8 @@ fun ShopDetailScreen(
                                 isFundiProfile = isFundiProfile,
                                 uriHandler = uriHandler,
                                 onTrackAction = { trackAction(it) },
-                                onChatWithOwner = onChatWithOwner
+                                onChatWithOwner = onChatWithOwner,
+                                onRequestService = onRequestService
                             )
 
                             ShopCatalogSection(
@@ -481,7 +484,8 @@ private fun ShopInfoCard(
     isFundiProfile: Boolean,
     uriHandler: androidx.compose.ui.platform.UriHandler,
     onTrackAction: (String) -> Unit,
-    onChatWithOwner: ((Shop) -> Unit)? = null
+    onChatWithOwner: ((Shop) -> Unit)? = null,
+    onRequestService: ((Shop) -> Unit)? = null
 ) {
     Surface(
         color = Color.White,
@@ -577,6 +581,31 @@ private fun ShopInfoCard(
 
             // Direct Contact & Navigation Actions
             Text("Mawasiliano na Elekezo", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+
+            // 0a. Request Fundi Service Button (only for Fundi profiles)
+            if (isFundiProfile && onRequestService != null) {
+                val strings = org.com.i18n.LocalRoomifyStrings.current
+                Button(
+                    onClick = {
+                        onTrackAction("inquiry")
+                        onRequestService(shop)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = org.com.ui.theme.RoomifyColors.Primary,
+                        contentColor = org.com.ui.theme.RoomifyColors.Surface
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Rounded.Build, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        strings.requestService,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp
+                    )
+                }
+            }
 
             // 0. Direct In-App Roomify Chat
             if (onChatWithOwner != null && shop.ownerId != null && shop.ownerId > 0) {

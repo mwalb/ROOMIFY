@@ -269,6 +269,51 @@ interface RoomifyStrings {
     val summaryOfListing: String
     val verifiedConfirmed: String
     val notConfirmed: String
+
+    // Fundi Service Requests
+    val findFundiTitle: String
+    val findFundiSubtitle: String
+    val myServiceRequests: String
+    val myServiceRequestsSubtitle: String
+    val incomingServiceRequests: String
+    val requestService: String
+    val quickRequestTitle: String
+    val quickRequestDesc: String
+    val sendQuickRequest: String
+    val serviceCategoryPlumber: String
+    val serviceCategoryElectrician: String
+    val serviceCategoryCarpenter: String
+    val serviceCategoryPainter: String
+    val serviceCategoryDecor: String
+    val verifiedFundisOnly: String
+    val jobDescriptionLabel: String
+    val jobAddressLabel: String
+    val preferredDateLabel: String
+    val optionalBudgetLabel: String
+    val attachJobPhotos: String
+    val submitServiceRequest: String
+    val noFundisFoundTitle: String
+    val noFundisFoundSubtitle: String
+    val noRequestsFoundTitle: String
+    val noRequestsFoundSubtitle: String
+    val acceptRequest: String
+    val declineRequest: String
+    val counterOfferLabel: String
+    val startJobLabel: String
+    val completeJobLabel: String
+    val cancelRequestLabel: String
+    val confirmCompletionLabel: String
+    val rateFundiLabel: String
+    val agreedPriceLabel: String
+    val quotedPriceLabel: String
+    val rateCardsLabel: String
+    val chatWithFundi: String
+    val statusRequested: String
+    val statusAccepted: String
+    val statusInProgress: String
+    val statusCompleted: String
+    val statusDeclined: String
+    val statusCancelled: String
 }
 
 object EnStrings : RoomifyStrings {
@@ -539,6 +584,51 @@ object EnStrings : RoomifyStrings {
     override val summaryOfListing = "PROPERTY SUMMARY"
     override val verifiedConfirmed = "Confirmed"
     override val notConfirmed = "Not Confirmed"
+
+    // Fundi Service Requests
+    override val findFundiTitle = "Find a Verified Fundi"
+    override val findFundiSubtitle = "Pick a service category to browse nearby Fundis ranked by distance, rating & verification"
+    override val myServiceRequests = "My Service Requests"
+    override val myServiceRequestsSubtitle = "Track quotes, ongoing Fundi jobs & completed ratings"
+    override val incomingServiceRequests = "Service Requests"
+    override val requestService = "Request Service"
+    override val quickRequestTitle = "Quick Request (3 Nearest Verified Fundis)"
+    override val quickRequestDesc = "Send this job to the 3 nearest verified Fundis — first to accept gets the job."
+    override val sendQuickRequest = "Send Quick Request"
+    override val serviceCategoryPlumber = "Plumber"
+    override val serviceCategoryElectrician = "Electrician"
+    override val serviceCategoryCarpenter = "Carpenter"
+    override val serviceCategoryPainter = "Painter"
+    override val serviceCategoryDecor = "Decor"
+    override val verifiedFundisOnly = "Verified Only"
+    override val jobDescriptionLabel = "Job Description"
+    override val jobAddressLabel = "Job Address"
+    override val preferredDateLabel = "Preferred Date (e.g. 2026-12-28)"
+    override val optionalBudgetLabel = "Estimated Budget (TZS, optional)"
+    override val attachJobPhotos = "Attach Photos (optional)"
+    override val submitServiceRequest = "Send Request"
+    override val noFundisFoundTitle = "No Fundis Found"
+    override val noFundisFoundSubtitle = "Try another service category or turn off Verified Only."
+    override val noRequestsFoundTitle = "No Service Requests Yet"
+    override val noRequestsFoundSubtitle = "Pick a Fundi service to request plumbing, electrical, carpentry, painting or decor help."
+    override val acceptRequest = "Accept"
+    override val declineRequest = "Decline"
+    override val counterOfferLabel = "Counter-offer"
+    override val startJobLabel = "Start Job"
+    override val completeJobLabel = "Mark Completed"
+    override val cancelRequestLabel = "Cancel Request"
+    override val confirmCompletionLabel = "Confirm Completion"
+    override val rateFundiLabel = "Rate Fundi"
+    override val agreedPriceLabel = "Agreed Price"
+    override val quotedPriceLabel = "Quoted Price"
+    override val rateCardsLabel = "Rate Card"
+    override val chatWithFundi = "Chat"
+    override val statusRequested = "Requested"
+    override val statusAccepted = "Accepted"
+    override val statusInProgress = "In Progress"
+    override val statusCompleted = "Completed"
+    override val statusDeclined = "Declined"
+    override val statusCancelled = "Cancelled"
 }
 
 object SwStrings : RoomifyStrings {
@@ -808,4 +898,49 @@ object SwStrings : RoomifyStrings {
     override val summaryOfListing = "Muhtasari wa Tangazo"
     override val verifiedConfirmed = "Imethibitishwa"
     override val notConfirmed = "Haijathibitishwa"
+
+    // Fundi Service Requests
+    override val findFundiTitle = "Tafuta Fundi Aliyethibitishwa"
+    override val findFundiSubtitle = "Chagua huduma kuona mafundi wa karibu kwa umbali, ubora na uthibitisho"
+    override val myServiceRequests = "Maombi Yangu ya Huduma"
+    override val myServiceRequestsSubtitle = "Fuatilia bei, kazi zinazoendelea na kutoa alama"
+    override val incomingServiceRequests = "Maombi ya Kazi"
+    override val requestService = "Omba Huduma"
+    override val quickRequestTitle = "Ombi la Haraka (Mafundi 3 wa Karibu)"
+    override val quickRequestDesc = "Tuma kazi kwa mafundi 3 waliothibitishwa wa karibu — wa kwanza kukubali atapata kazi."
+    override val sendQuickRequest = "Tuma Ombi la Haraka"
+    override val serviceCategoryPlumber = "Fundi Bomba"
+    override val serviceCategoryElectrician = "Fundi Umeme"
+    override val serviceCategoryCarpenter = "Seremala"
+    override val serviceCategoryPainter = "Fundi Rangi"
+    override val serviceCategoryDecor = "Mapambo"
+    override val verifiedFundisOnly = "Waliothibitishwa Tu"
+    override val jobDescriptionLabel = "Maelezo ya Kazi"
+    override val jobAddressLabel = "Anwani ya Kazi"
+    override val preferredDateLabel = "Tarehe Unayopendelea (mf. 2026-12-28)"
+    override val optionalBudgetLabel = "Makadirio ya Bei (TZS, hiari)"
+    override val attachJobPhotos = "Weka Picha (hiari)"
+    override val submitServiceRequest = "Tuma Ombi"
+    override val noFundisFoundTitle = "Hakuna Fundi Aliyepatikana"
+    override val noFundisFoundSubtitle = "Jaribu huduma nyingine au ondoa kichujio cha Waliothibitishwa Tu."
+    override val noRequestsFoundTitle = "Bado Huna Maombi ya Huduma"
+    override val noRequestsFoundSubtitle = "Chagua huduma ya Fundi kuomba msaada wa bomba, umeme, seremala, rangi au mapambo."
+    override val acceptRequest = "Kubali"
+    override val declineRequest = "Kataa"
+    override val counterOfferLabel = "Pendekeza Bei"
+    override val startJobLabel = "Anza Kazi"
+    override val completeJobLabel = "Maliza Kazi"
+    override val cancelRequestLabel = "Ghairi Ombi"
+    override val confirmCompletionLabel = "Thibitisha Kukamilika"
+    override val rateFundiLabel = "Toa Alama"
+    override val agreedPriceLabel = "Bei Iliyokubaliwa"
+    override val quotedPriceLabel = "Bei Iliyotajwa"
+    override val rateCardsLabel = "Orodha ya Bei"
+    override val chatWithFundi = "Chat"
+    override val statusRequested = "Imeombwa"
+    override val statusAccepted = "Imekubaliwa"
+    override val statusInProgress = "Inaendelea"
+    override val statusCompleted = "Imekamilika"
+    override val statusDeclined = "Imekataliwa"
+    override val statusCancelled = "Imeghairiwa"
 }

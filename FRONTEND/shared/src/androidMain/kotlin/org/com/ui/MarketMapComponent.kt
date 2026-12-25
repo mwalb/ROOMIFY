@@ -292,6 +292,12 @@ actual fun MarketMapComponent(
                     previewMarker = null
                     onMarketMarkerSelected(mm)
                 },
+                onRequestService = if (mm.type.equals("FUNDI", ignoreCase = true)) {
+                    {
+                        previewMarker = null
+                        onNavigate("request_fundi:${mm.shopId ?: 0L}")
+                    }
+                } else null,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .widthIn(max = 400.dp)
@@ -317,6 +323,7 @@ private fun MarketMarkerPreviewCard(
     marker: MarketMapMarker,
     onClose: () -> Unit,
     onViewDetails: () -> Unit,
+    onRequestService: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val kindLabel = when (marker.type.uppercase()) {
@@ -484,13 +491,34 @@ private fun MarketMarkerPreviewCard(
                 }
             }
 
-            Button(
-                onClick = onViewDetails,
-                modifier = Modifier.fillMaxWidth().height(42.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MarketNavy)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Onyesha Maelezo / View Details", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (onRequestService != null) {
+                    val strings = org.com.i18n.LocalRoomifyStrings.current
+                    Button(
+                        onClick = onRequestService,
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = RoomifyColors.Secondary,
+                            contentColor = RoomifyColors.Surface
+                        )
+                    ) {
+                        Icon(Icons.Rounded.Handyman, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.requestService, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Button(
+                    onClick = onViewDetails,
+                    modifier = Modifier.weight(1f).height(42.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MarketNavy)
+                ) {
+                    Text("View Details", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
