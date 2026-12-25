@@ -86,7 +86,7 @@ actual fun createMapController(
 ): MapController {
     return remember {
         WebMapController(
-            apiKey = apiKey ?: "AIzaSyB2lTB18NnQnji93MsfCix2hRzA0jbPCac",
+            apiKey = apiKey ?: "AIzaSyC5dFWyMxkYrIsNETjiuT4gajRzKEiIngg",
             onLocationSelected = onLocationSelected,
             onError = onError
         )
