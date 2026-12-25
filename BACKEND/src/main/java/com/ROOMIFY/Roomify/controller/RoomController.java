@@ -364,23 +364,40 @@ public class RoomController {
         room.setCategory(category);
         room.setPropertyType(category);
 
-        // 2. Location Information (Auto-defaulted if location is selected via map pin)
-        if (room.getRegion() == null || room.getRegion().isBlank()) {
-            room.setRegion("Dar es Salaam");
+        // 2. Location Information (Derived cleanly from map-pinned address & coordinates)
+        String rawAddress = room.getAddress() != null ? room.getAddress().trim() : "";
+        if ("No location selected".equalsIgnoreCase(rawAddress)) {
+            rawAddress = "";
         }
-        if (room.getDistrict() == null || room.getDistrict().isBlank()) {
-            room.setDistrict("Kinondoni");
+        List<String> addressParts = new ArrayList<>();
+        if (!rawAddress.isBlank()) {
+            for (String seg : rawAddress.split(",")) {
+                String t = seg.trim();
+                if (!t.isBlank() && !"Tanzania".equalsIgnoreCase(t)) {
+                    addressParts.add(t);
+                }
+            }
         }
         if (room.getMtaa() == null || room.getMtaa().isBlank()) {
-            room.setMtaa(room.getAddress() != null && !room.getAddress().isBlank() ? room.getAddress() : "Dar es Salaam");
+            room.setMtaa(!addressParts.isEmpty() ? addressParts.get(0)
+                    : (!rawAddress.isBlank() ? rawAddress : "Dar es Salaam"));
+        }
+        if (room.getDistrict() == null || room.getDistrict().isBlank()) {
+            room.setDistrict(addressParts.size() >= 2 ? addressParts.get(1) : "Kinondoni");
+        }
+        if (room.getRegion() == null || room.getRegion().isBlank()) {
+            room.setRegion(addressParts.size() >= 3 ? addressParts.get(addressParts.size() - 1)
+                    : (addressParts.size() >= 2 ? addressParts.get(1) : "Dar es Salaam"));
         }
         room.setRegion(room.getRegion().trim());
         room.setDistrict(room.getDistrict().trim());
         room.setMtaa(room.getMtaa().trim());
 
         // Address synchronization if empty or placeholder
-        if (room.getAddress() == null || room.getAddress().isBlank() || "No location selected".equalsIgnoreCase(room.getAddress().trim())) {
+        if (rawAddress.isBlank()) {
             room.setAddress(room.getMtaa() + ", " + room.getDistrict() + ", " + room.getRegion());
+        } else {
+            room.setAddress(rawAddress);
         }
 
         // 3. Accessibility (distance from nearest/main road in meters)

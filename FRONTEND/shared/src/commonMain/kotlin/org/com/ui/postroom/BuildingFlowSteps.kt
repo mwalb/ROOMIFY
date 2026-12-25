@@ -434,6 +434,152 @@ internal fun BuildingUnitListRow(
 }
 
 // =============================================================================
+// REUSABLE MAP-FIRST LOCATION PICKER CARD (USED BY SINGLE ROOM & BUILDING)
+// =============================================================================
+
+@Composable
+internal fun MapLocationPickerCard(
+    selectedAddress: String,
+    latitude: String,
+    longitude: String,
+    isError: Boolean,
+    errorMessage: String,
+    onOpenMap: () -> Unit,
+    onClear: () -> Unit
+) {
+    val strings = LocalRoomifyStrings.current
+    val latVal = latitude.trim().toDoubleOrNull()
+    val lngVal = longitude.trim().toDoubleOrNull()
+    val hasPinned = latVal != null && lngVal != null && (latVal != 0.0 || lngVal != 0.0)
+    val displayAddress = selectedAddress.trim()
+        .takeIf { it.isNotBlank() && !it.equals("No location selected", ignoreCase = true) }
+
+    val cardBg = when {
+        isError -> Color(0xFFFEF2F2)
+        hasPinned -> Color(0xFFF0FDF4)
+        else -> Color(0xFFF8FAFC)
+    }
+    val cardBorder = when {
+        isError -> Color(0xFFDC2626)
+        hasPinned -> Color(0xFF16A34A).copy(alpha = 0.45f)
+        else -> BuildingNavy.copy(alpha = 0.28f)
+    }
+
+    Surface(
+        onClick = onOpenMap,
+        shape = RoundedCornerShape(14.dp),
+        color = cardBg,
+        border = BorderStroke(if (isError || hasPinned) 1.5.dp else 1.dp, cardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerHoverIcon(PointerIcon.Hand)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(
+                        color = if (hasPinned) Color(0xFFDCFCE7) else BuildingNavy.copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(12.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (hasPinned) Icons.Rounded.LocationOn else Icons.Rounded.Map,
+                    contentDescription = null,
+                    tint = if (hasPinned) Color(0xFF15803D) else BuildingNavy,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = displayAddress ?: strings.pinLocationOnMapLabel,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasPinned) BuildingTextDark else BuildingNavy,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (hasPinned) {
+                        Surface(
+                            color = Color(0xFFDCFCE7),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = strings.locationPinnedBadge,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF15803D),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = if (hasPinned) {
+                        "${latitude.take(9)}, ${longitude.take(9)}"
+                    } else {
+                        strings.tapToPinOnMapSubtitle
+                    },
+                    fontSize = 12.sp,
+                    color = BuildingTextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (hasPinned) {
+                OutlinedButton(
+                    onClick = onOpenMap,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                ) {
+                    Text(strings.changeMapPinLabel, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
+                IconButton(
+                    onClick = onClear,
+                    modifier = Modifier.size(32.dp).pointerHoverIcon(PointerIcon.Hand)
+                ) {
+                    Icon(Icons.Rounded.Clear, contentDescription = null, tint = BuildingTextMuted, modifier = Modifier.size(18.dp))
+                }
+            } else {
+                Button(
+                    onClick = onOpenMap,
+                    colors = ButtonDefaults.buttonColors(containerColor = BuildingNavy),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                ) {
+                    Icon(Icons.Rounded.MyLocation, null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(strings.pinLocationOnMapLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    if (isError) {
+        ValidationErrorText(errorMessage)
+    }
+}
+
+// =============================================================================
 // BUILDING STEP 1: BUILDING BASICS, FLOORS & AREA
 // =============================================================================
 
@@ -459,18 +605,8 @@ internal fun BuildingStep1Basics(
     val strings = LocalRoomifyStrings.current
     val isSwahili = strings.language == "Swahili"
 
-    var regionDropdownExpanded by remember { mutableStateOf(false) }
-    var districtDropdownExpanded by remember { mutableStateOf(false) }
     var showMapPickerModal by remember { mutableStateOf(false) }
     var showOptionalFields by remember { mutableStateOf(false) }
-
-    val regions = remember { TanzaniaLocations.getRegions() }
-    val districtsForRegion = remember(state.region) {
-        if (state.region.isNotBlank()) TanzaniaLocations.getDistricts(state.region) else emptyList()
-    }
-    val popularMitaa = remember(state.district) {
-        if (state.district.isNotBlank()) TanzaniaLocations.getMtaaList(state.district) else emptyList()
-    }
     val currentFloorsInt = (state.numFloors.toIntOrNull() ?: state.buildingFloors.size).coerceIn(1, 30)
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -619,151 +755,23 @@ internal fun BuildingStep1Basics(
         HorizontalDivider(color = BuildingBorder)
         Spacer(Modifier.height(18.dp))
 
-        // 3. Location / Area
+        // 3. Map Location (Required on Map)
         SectionTitle(
             title = strings.location,
-            subtitle = if (isSwahili) "Mkoa, Wilaya na Mtaa wa jengo" else "Region, District and Area of the building",
+            subtitle = strings.tapToPinOnMapSubtitle,
             icon = Icons.Rounded.LocationOn
         )
         Spacer(Modifier.height(12.dp))
 
-        if (isExpanded) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    DropdownSelector(
-                        label = if (isSwahili) "Mkoa (Region) *" else "Region *",
-                        selectedText = state.region.ifBlank { if (isSwahili) "Chagua Mkoa" else "Select Region" },
-                        isExpanded = regionDropdownExpanded,
-                        onExpandChange = { regionDropdownExpanded = it },
-                        items = regions,
-                        onItemSelected = {
-                            onRegionSelected(it)
-                            regionDropdownExpanded = false
-                        },
-                        isError = state.showValidationErrors && state.step1Errors.containsKey("region")
-                    )
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    DropdownSelector(
-                        label = if (isSwahili) "Wilaya (District) *" else "District *",
-                        selectedText = state.district.ifBlank { if (isSwahili) "Chagua Wilaya" else "Select District" },
-                        isExpanded = districtDropdownExpanded,
-                        onExpandChange = { districtDropdownExpanded = it },
-                        items = districtsForRegion,
-                        enabled = districtsForRegion.isNotEmpty(),
-                        onItemSelected = {
-                            onDistrictSelected(it)
-                            districtDropdownExpanded = false
-                        },
-                        isError = state.showValidationErrors && state.step1Errors.containsKey("district")
-                    )
-                }
-            }
-        } else {
-            DropdownSelector(
-                label = if (isSwahili) "Mkoa (Region) *" else "Region *",
-                selectedText = state.region.ifBlank { if (isSwahili) "Chagua Mkoa" else "Select Region" },
-                isExpanded = regionDropdownExpanded,
-                onExpandChange = { regionDropdownExpanded = it },
-                items = regions,
-                onItemSelected = {
-                    onRegionSelected(it)
-                    regionDropdownExpanded = false
-                },
-                isError = state.showValidationErrors && state.step1Errors.containsKey("region")
-            )
-            Spacer(Modifier.height(10.dp))
-            DropdownSelector(
-                label = if (isSwahili) "Wilaya (District) *" else "District *",
-                selectedText = state.district.ifBlank { if (isSwahili) "Chagua Wilaya" else "Select District" },
-                isExpanded = districtDropdownExpanded,
-                onExpandChange = { districtDropdownExpanded = it },
-                items = districtsForRegion,
-                enabled = districtsForRegion.isNotEmpty(),
-                onItemSelected = {
-                    onDistrictSelected(it)
-                    districtDropdownExpanded = false
-                },
-                isError = state.showValidationErrors && state.step1Errors.containsKey("district")
-            )
-        }
-        if (state.showValidationErrors && state.step1Errors.containsKey("region")) {
-            ValidationErrorText(strings.errRegionRequired)
-        }
-        if (state.showValidationErrors && state.step1Errors.containsKey("district")) {
-            ValidationErrorText(strings.errDistrictRequired)
-        }
-
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = state.mtaa,
-            onValueChange = onMtaaSelected,
-            label = { Text(if (isSwahili) "Mtaa / Eneo *" else "Street / Neighborhood *") },
-            placeholder = { Text("Sinza, Kijitonyama, Mikocheni...", fontSize = 13.sp) },
-            leadingIcon = { Icon(Icons.Rounded.MyLocation, null, tint = BuildingNavy) },
-            isError = state.showValidationErrors && state.step1Errors.containsKey("mtaa"),
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
+        MapLocationPickerCard(
+            selectedAddress = state.selectedAddress,
+            latitude = state.latitude,
+            longitude = state.longitude,
+            isError = state.showValidationErrors && state.step1Errors.containsKey("location"),
+            errorMessage = strings.errMapLocationRequired,
+            onOpenMap = { showMapPickerModal = true },
+            onClear = onClearLocation
         )
-        if (state.showValidationErrors && state.step1Errors.containsKey("mtaa")) {
-            ValidationErrorText(strings.errMtaaRequired)
-        }
-
-        if (popularMitaa.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(popularMitaa) { mtaaName ->
-                    val isSelected = state.mtaa.equals(mtaaName, ignoreCase = true)
-                    HoverableBadge(
-                        text = mtaaName,
-                        containerColor = if (isSelected) BuildingNavy else Color(0xFFF1F5F9),
-                        contentColor = if (isSelected) Color.White else BuildingTextDark,
-                        hoverContainerColor = if (isSelected) BuildingBlue else Color(0xFFE0E7FF),
-                        hoverContentColor = if (isSelected) Color.White else BuildingNavy,
-                        borderColor = if (isSelected) BuildingNavy else BuildingBorder,
-                        onClick = { onMtaaSelected(mtaaName) }
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = { showMapPickerModal = true },
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f).pointerHoverIcon(PointerIcon.Hand)
-            ) {
-                Icon(Icons.Rounded.Map, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (state.selectedAddress.isNotBlank() && state.selectedAddress != "No location selected") {
-                        state.selectedAddress
-                    } else {
-                        if (isSwahili) "Chagua kwenye Ramani (Hiari)" else "Pin on Map (Optional)"
-                    },
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (state.selectedAddress.isNotBlank() && state.selectedAddress != "No location selected") {
-                IconButton(
-                    onClick = onClearLocation,
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
-                ) {
-                    Icon(Icons.Rounded.Clear, null, tint = BuildingTextMuted)
-                }
-            }
-        }
 
         Spacer(Modifier.height(20.dp))
         HorizontalDivider(color = BuildingBorder)

@@ -162,11 +162,16 @@ public class PropertyController {
             if (property.getTitle() == null || property.getTitle().isBlank()) {
                 return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Building property title is required."));
             }
-            if (property.getRegion() == null || property.getRegion().isBlank() ||
-                property.getDistrict() == null || property.getDistrict().isBlank() ||
-                property.getMtaa() == null || property.getMtaa().isBlank()) {
-                return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Region, District, and Mtaa are required for building property."));
+
+            boolean hasCoords = property.getLatitude() != 0.0 || property.getLongitude() != 0.0;
+            boolean hasAddress = property.getAddress() != null && !property.getAddress().isBlank()
+                    && !"No location selected".equalsIgnoreCase(property.getAddress().trim());
+            if (!hasCoords && !hasAddress) {
+                return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Please pin the building location on the map."));
             }
+
+            // Auto-populate region/district/mtaa from the map address when not explicitly provided
+            populateLocationMetadata(property);
 
             if (property.getStatus() == null || property.getStatus().isBlank()) {
                 property.setStatus("AVAILABLE");
@@ -567,5 +572,52 @@ public class PropertyController {
     @GetMapping("/owner/{ownerId}")
     public ResponseEntity<ApiResponse<List<PropertyResponseDTO>>> getByOwner(@PathVariable Long ownerId) {
         return ResponseEntity.ok(new ApiResponse<>(true, toDTOList(repository.findByOwnerId(ownerId)), "Owner properties retrieved"));
+    }
+
+    /**
+     * Populates region/district/mtaa/address cleanly from map-pinned coordinates & address
+     * so building creation never fails when the user picks a location directly on the map.
+     */
+    private void populateLocationMetadata(Property property) {
+        String rawAddress = property.getAddress() != null ? property.getAddress().trim() : "";
+        if ("No location selected".equalsIgnoreCase(rawAddress)) {
+            rawAddress = "";
+        }
+
+        List<String> parts = new ArrayList<>();
+        if (!rawAddress.isBlank()) {
+            for (String segment : rawAddress.split(",")) {
+                String trimmed = segment.trim();
+                if (!trimmed.isBlank() && !"Tanzania".equalsIgnoreCase(trimmed)) {
+                    parts.add(trimmed);
+                }
+            }
+        }
+
+        if (property.getMtaa() == null || property.getMtaa().isBlank()) {
+            String fallbackMtaa = !parts.isEmpty() ? parts.get(0)
+                    : (!rawAddress.isBlank() ? rawAddress : String.format("%.4f, %.4f", property.getLatitude(), property.getLongitude()));
+            property.setMtaa(fallbackMtaa);
+        }
+        if (property.getDistrict() == null || property.getDistrict().isBlank()) {
+            String fallbackDistrict = parts.size() >= 2 ? parts.get(1)
+                    : (!parts.isEmpty() ? parts.get(0) : property.getMtaa());
+            property.setDistrict(fallbackDistrict);
+        }
+        if (property.getRegion() == null || property.getRegion().isBlank()) {
+            String fallbackRegion = parts.size() >= 3 ? parts.get(parts.size() - 1)
+                    : (parts.size() >= 2 ? parts.get(1) : "Dar es Salaam");
+            property.setRegion(fallbackRegion);
+        }
+
+        property.setMtaa(property.getMtaa().trim());
+        property.setDistrict(property.getDistrict().trim());
+        property.setRegion(property.getRegion().trim());
+
+        if (rawAddress.isBlank()) {
+            property.setAddress(property.getMtaa() + ", " + property.getDistrict() + ", " + property.getRegion());
+        } else {
+            property.setAddress(rawAddress);
+        }
     }
 }

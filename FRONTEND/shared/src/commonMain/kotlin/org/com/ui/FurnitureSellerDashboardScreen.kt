@@ -60,10 +60,10 @@ private val SellerBorder = Color(0xFFE2E8F0)
 private val SellerSlate = Color(0xFF0F172A)
 
 private enum class SellerSection(val title: String, val icon: ImageVector) {
-    OVERVIEW("Dashboard Overview", Icons.Rounded.Dashboard),
-    MY_SHOP("My Official Shop", Icons.Rounded.Storefront),
-    INVENTORY("My Inventory", Icons.Rounded.Inventory2),
-    ANALYTICS("Performance & Leads", Icons.Rounded.BarChart)
+    OVERVIEW("Overview", Icons.Rounded.Dashboard),
+    MY_SHOP("My Shop", Icons.Rounded.Storefront),
+    INVENTORY("Inventory", Icons.Rounded.Inventory2),
+    ANALYTICS("Analytics", Icons.Rounded.BarChart)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -179,10 +179,6 @@ fun FurnitureSellerDashboardScreen(
                 activeSection = section
                 scope.launch { drawerState.close() }
             },
-            onPostFurniture = {
-                scope.launch { drawerState.close() }
-                onNavigate("post_furniture")
-            },
             onBrowsePublicMarket = {
                 scope.launch { drawerState.close() }
                 onNavigate("furniture_dashboard")
@@ -230,15 +226,8 @@ fun FurnitureSellerDashboardScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "OFFICIAL SELLER WORKSPACE",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = SellerAmber,
-                                    letterSpacing = 1.sp
-                                )
-                                Text(
                                     text = activeSection.title,
-                                    fontSize = 18.sp,
+                                    fontSize = 19.sp,
                                     fontWeight = FontWeight.Black,
                                     color = SellerSlate,
                                     maxLines = 1,
@@ -261,15 +250,20 @@ fun FurnitureSellerDashboardScreen(
                                 }
                             }
 
+                            // Single unified Post CTA across the entire Seller Dashboard
                             Button(
                                 onClick = { onNavigate("post_furniture") },
-                                colors = ButtonDefaults.buttonColors(containerColor = SellerNavy),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SellerNavy,
+                                    contentColor = Color.White
+                                ),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) {
-                                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Post Item", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                Text("Post Product", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
@@ -328,7 +322,6 @@ fun FurnitureSellerDashboardScreen(
                                     user = user,
                                     myShops = myShops,
                                     myFurniture = myFurniture,
-                                    onPostItem = { onNavigate("post_furniture") },
                                     onManageShop = { activeSection = SellerSection.MY_SHOP },
                                     onManageInventory = { activeSection = SellerSection.INVENTORY },
                                     onOpenAnalytics = { activeSection = SellerSection.ANALYTICS },
@@ -358,7 +351,6 @@ fun FurnitureSellerDashboardScreen(
                                 SellerInventoryTab(
                                     myShops = myShops,
                                     myFurniture = myFurniture,
-                                    onPostItem = { onNavigate("post_furniture") },
                                     onViewDetail = onViewFurniture,
                                     onEditItem = { editingItem = it },
                                     onDeleteItem = { deletingItem = it },
@@ -634,7 +626,6 @@ private fun SellerSidebarContent(
     myListingsCount: Int,
     activeSection: SellerSection,
     onSelectSection: (SellerSection) -> Unit,
-    onPostFurniture: () -> Unit,
     onBrowsePublicMarket: () -> Unit,
     onBackToMap: () -> Unit,
     onLogout: () -> Unit
@@ -650,27 +641,30 @@ private fun SellerSidebarContent(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                    .size(44.dp)
+                    .background(
+                        Brush.linearGradient(listOf(Color(0xFFFFB300), Color(0xFFF59E0B))),
+                        RoundedCornerShape(13.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Storefront, null, tint = Color(0xFFFFB300), modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.Storefront, null, tint = SellerNavy, modifier = Modifier.size(24.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = primaryShop?.name ?: user.businessName ?: user.name,
                     color = Color.White,
                     fontWeight = FontWeight.Black,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (primaryShop?.verified == true) "✔ Verified Seller" else "Official Seller Portal",
+                    text = if (primaryShop?.verified == true) "Verified Seller" else "Seller Portal",
                     color = if (primaryShop?.verified == true) Color(0xFF86EFAC) else Color(0xFFFDE68A),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -679,19 +673,6 @@ private fun SellerSidebarContent(
         }
 
         HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
-        Spacer(Modifier.height(4.dp))
-
-        Button(
-            onClick = onPostFurniture,
-            modifier = Modifier.fillMaxWidth().height(44.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300), contentColor = SellerNavy),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Rounded.AddCircle, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Post New Product", fontWeight = FontWeight.Black, fontSize = 13.sp)
-        }
-
         Spacer(Modifier.height(6.dp))
 
         SellerSection.entries.forEach { section ->
@@ -704,11 +685,11 @@ private fun SellerSidebarContent(
             Surface(
                 onClick = { onSelectSection(section) },
                 color = if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -722,20 +703,20 @@ private fun SellerSidebarContent(
                         text = section.title,
                         color = if (selected) Color.White else Color.White.copy(alpha = 0.85f),
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         modifier = Modifier.weight(1f)
                     )
                     if (badge != null) {
                         Surface(
-                            color = Color.White.copy(alpha = 0.18f),
+                            color = if (selected) Color(0xFFFFB300).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.15f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
                                 text = badge,
                                 color = Color.White,
-                                fontSize = 10.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -758,7 +739,7 @@ private fun SellerSidebarContent(
             ) {
                 Icon(Icons.Rounded.Public, null, tint = Color.White, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Public Marketplace", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("Marketplace", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -774,7 +755,7 @@ private fun SellerSidebarContent(
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Back to Roomify Map", color = Color.White.copy(alpha = 0.9f), fontSize = 12.5.sp)
+                Text("Back to Map", color = Color.White.copy(alpha = 0.9f), fontSize = 12.5.sp)
             }
         }
 
@@ -801,7 +782,6 @@ private fun SellerOverviewTab(
     user: User,
     myShops: List<Shop>,
     myFurniture: List<Furniture>,
-    onPostItem: () -> Unit,
     onManageShop: () -> Unit,
     onManageInventory: () -> Unit,
     onOpenAnalytics: () -> Unit,
@@ -819,91 +799,134 @@ private fun SellerOverviewTab(
             myShops.sumOf { it.whatsappClicks + it.callClicks + it.inquiriesCount }
 
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        // Hero Banner
+        // Sleek Hero Card
         item {
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = SellerNavy,
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
                     modifier = Modifier
-                        .background(Brush.horizontalGradient(listOf(SellerNavy, SellerIndigo)))
-                        .padding(20.dp)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF0F1B5C), SellerNavy, Color(0xFF283593))
+                            )
+                        )
+                        .padding(22.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = "Welcome back, ${user.name}",
+                                    text = primaryShop?.name ?: user.businessName ?: user.name,
                                     color = Color.White,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Black
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = primaryShop?.let { "Managing Shop: ${it.name}" }
-                                        ?: "Set up your official shop profile to build buyer trust & get verified.",
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 12.5.sp
-                                )
+                                if (primaryShop?.address?.isNotBlank() == true) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.LocationOn,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFDE68A),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = primaryShop.address ?: "",
+                                            color = Color.White.copy(alpha = 0.82f),
+                                            fontSize = 12.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
 
                             Surface(
-                                color = if (primaryShop?.verified == true) SellerGreen else SellerAmber,
-                                shape = RoundedCornerShape(8.dp)
+                                color = when {
+                                    primaryShop?.verified == true -> SellerGreen
+                                    primaryShop != null -> SellerAmber
+                                    else -> Color.White.copy(alpha = 0.16f)
+                                },
+                                shape = RoundedCornerShape(999.dp)
                             ) {
-                                Text(
-                                    text = if (primaryShop?.verified == true) "✔ VERIFIED SHOP"
-                                    else if (primaryShop != null) "⏳ PENDING VERIFICATION"
-                                    else "NO SHOP YET",
-                                    color = Color.White,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (primaryShop?.verified == true) Icons.Rounded.Verified else Icons.Rounded.Storefront,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = when {
+                                            primaryShop?.verified == true -> "Verified"
+                                            primaryShop != null -> "Pending"
+                                            else -> "Setup Shop"
+                                        },
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
 
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Button(
-                                onClick = onPostItem,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300), contentColor = SellerNavy),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Post Product", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                            }
-                            OutlinedButton(
+                            Surface(
                                 onClick = onManageShop,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                color = Color.White.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Icon(Icons.Rounded.Storefront, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (primaryShop == null) "Create Official Shop" else "Edit Shop Profile", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Storefront, null, tint = Color(0xFFFFB300), modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = if (primaryShop == null) "Create Shop" else "Edit Shop",
+                                        color = Color.White,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
-                            OutlinedButton(
+                            Surface(
                                 onClick = onViewPublicMarket,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                color = Color.White.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Icon(Icons.Rounded.Public, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("View Public Market", fontSize = 12.sp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Public, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Text("Marketplace", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
@@ -913,40 +936,22 @@ private fun SellerOverviewTab(
 
         // KPI Grid
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    SellerKpiCard("Total Items", "${myFurniture.size}", Icons.Rounded.Inventory2, SellerNavy, Modifier.weight(1f), onClick = onManageInventory)
+                    SellerKpiCard("Products", "${myFurniture.size}", Icons.Rounded.Inventory2, SellerNavy, Modifier.weight(1f), onClick = onManageInventory)
                     SellerKpiCard("Available", "$availableCount", Icons.Rounded.CheckCircle, SellerGreen, Modifier.weight(1f), onClick = onManageInventory)
                     SellerKpiCard("Sold", "$soldCount", Icons.Rounded.Sell, Color(0xFF64748B), Modifier.weight(1f), onClick = onManageInventory)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    SellerKpiCard("Boosted Ads", "$boostedCount", Icons.Rounded.RocketLaunch, SellerAmber, Modifier.weight(1f), onClick = onManageInventory)
-                    SellerKpiCard("Total Views", "$totalViews", Icons.Rounded.Visibility, Color(0xFF2563EB), Modifier.weight(1f), onClick = onOpenAnalytics)
-                    SellerKpiCard("Buyer Leads", "$totalLeads", Icons.Rounded.Chat, Color(0xFF059669), Modifier.weight(1f), onClick = onOpenAnalytics)
-                }
-            }
-        }
-
-        // Seller Readiness Checklist
-        item {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, SellerBorder)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Official Store Readiness Checklist", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = SellerNavy)
-                    ReadinessRow("Official Shop Profile Created", primaryShop != null)
-                    ReadinessRow("Business Phone & WhatsApp Configured", !primaryShop?.contactPhone.isNullOrBlank())
-                    ReadinessRow("Storefront Photos Added", primaryShop?.images?.isNotEmpty() == true)
-                    ReadinessRow("At Least 1 Active Product Listed", availableCount > 0)
-                    ReadinessRow("Verified by Roomify Admin", primaryShop?.verified == true)
+                    SellerKpiCard("Boosted", "$boostedCount", Icons.Rounded.RocketLaunch, SellerAmber, Modifier.weight(1f), onClick = onManageInventory)
+                    SellerKpiCard("Views", "$totalViews", Icons.Rounded.Visibility, Color(0xFF2563EB), Modifier.weight(1f), onClick = onOpenAnalytics)
+                    SellerKpiCard("Leads", "$totalLeads", Icons.Rounded.Chat, Color(0xFF059669), Modifier.weight(1f), onClick = onOpenAnalytics)
                 }
             }
         }
@@ -958,9 +963,9 @@ private fun SellerOverviewTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Your Managed Products (${myFurniture.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = SellerNavy)
+                Text("Recent Products", fontWeight = FontWeight.Black, fontSize = 16.sp, color = SellerSlate)
                 TextButton(onClick = onManageInventory) {
-                    Text("Manage All →", fontWeight = FontWeight.Bold, color = SellerNavy)
+                    Text("See All", fontWeight = FontWeight.Bold, color = SellerNavy)
                 }
             }
         }
@@ -969,21 +974,24 @@ private fun SellerOverviewTab(
             item {
                 Surface(
                     color = Color.White,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(1.dp, SellerBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(28.dp),
+                        modifier = Modifier.padding(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Chair, null, tint = Color.LightGray, modifier = Modifier.size(44.dp))
-                        Text("No products posted yet", fontWeight = FontWeight.Bold, color = SellerSlate)
-                        Text("Publish your first furniture or interior item to reach buyers on Roomify.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
-                        Button(onClick = onPostItem, colors = ButtonDefaults.buttonColors(containerColor = SellerNavy)) {
-                            Text("+ Post First Product", fontWeight = FontWeight.Bold)
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .background(SellerNavy.copy(alpha = 0.08f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Chair, null, tint = SellerNavy, modifier = Modifier.size(28.dp))
                         }
+                        Text("No products yet", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = SellerSlate)
                     }
                 }
             }
@@ -1013,39 +1021,35 @@ private fun SellerKpiCard(
         onClick = onClick,
         modifier = modifier,
         color = Color.White,
-        shape = RoundedCornerShape(14.dp),
+        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, SellerBorder)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .background(tint.copy(alpha = 0.12f), RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(tint.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
+                }
+                Text(value, fontSize = 21.sp, fontWeight = FontWeight.Black, color = SellerSlate)
             }
-            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Black, color = SellerSlate)
-            Text(label, fontSize = 11.5.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF64748B),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-    }
-}
-
-@Composable
-private fun ReadinessRow(label: String, done: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(
-            imageVector = if (done) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (done) SellerGreen else Color(0xFF94A3B8),
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            color = if (done) SellerSlate else Color(0xFF64748B),
-            fontWeight = if (done) FontWeight.SemiBold else FontWeight.Normal
-        )
     }
 }
 
@@ -1119,36 +1123,41 @@ private fun SellerShopManagementTab(
     val ctx = LocalPlatformContext.current
 
     if (myShops.isEmpty()) {
-        // Inline Create Official Shop Screen
-        ShopEditorForm(
-            initialShop = Shop(
-                name = user.businessName ?: "${user.name}'s Shop",
-                contactPhone = user.phone ?: "",
-                whatsappPhone = user.phone ?: "",
-                contactEmail = user.email,
-                address = user.locationArea ?: "Dar es Salaam",
-                sellerCategory = "Furniture",
-                ownerId = user.id,
-                latitude = -6.7924,
-                longitude = 39.2083
-            ),
-            isNew = true,
-            onSave = { draft, newImages ->
-                scope.launch {
-                    val res = RoomifyApi.createShop(draft.copy(ownerId = user.id))
-                    if (res.success && res.data?.id != null) {
-                        val shopId = res.data!!.id!!
-                        if (newImages.isNotEmpty()) {
-                            val bytes = newImages.map { it.readByteArray(ctx) }
-                            RoomifyApi.uploadShopImages(shopId, bytes)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+        ) {
+            ShopEditorForm(
+                initialShop = Shop(
+                    name = user.businessName ?: "${user.name}'s Shop",
+                    contactPhone = user.phone ?: "",
+                    whatsappPhone = user.phone ?: "",
+                    contactEmail = user.email,
+                    address = "",
+                    sellerCategory = "Furniture",
+                    ownerId = user.id,
+                    latitude = 0.0,
+                    longitude = 0.0
+                ),
+                isNew = true,
+                onSave = { draft, newImages ->
+                    scope.launch {
+                        val res = RoomifyApi.createShop(draft.copy(ownerId = user.id))
+                        if (res.success && res.data?.id != null) {
+                            val shopId = res.data!!.id!!
+                            if (newImages.isNotEmpty()) {
+                                val bytes = newImages.map { it.readByteArray(ctx) }
+                                RoomifyApi.uploadShopImages(shopId, bytes)
+                            }
+                            onShopSaved("Shop '${res.data!!.name}' created!")
+                        } else {
+                            onShopError(res.message.ifBlank { "Failed to create shop" })
                         }
-                        onShopSaved("Official shop '${res.data!!.name}' created!")
-                    } else {
-                        onShopError(res.message.ifBlank { "Failed to create shop" })
                     }
                 }
-            }
-        )
+            )
+        }
         return
     }
 
@@ -1303,8 +1312,8 @@ private fun ShopEditorForm(
     var email by remember { mutableStateOf(initialShop.contactEmail ?: "") }
     var website by remember { mutableStateOf(initialShop.websiteUrl ?: "") }
     var address by remember { mutableStateOf(initialShop.address ?: "") }
-    var latitude by remember { mutableStateOf(if (initialShop.latitude != 0.0) initialShop.latitude.toString() else "-6.7924") }
-    var longitude by remember { mutableStateOf(if (initialShop.longitude != 0.0) initialShop.longitude.toString() else "39.2083") }
+    var latitude by remember { mutableStateOf(if (initialShop.latitude != 0.0) initialShop.latitude.toString() else "") }
+    var longitude by remember { mutableStateOf(if (initialShop.longitude != 0.0) initialShop.longitude.toString() else "") }
     var deliveryAvailable by remember { mutableStateOf(initialShop.deliveryAvailable) }
     var storePickup by remember { mutableStateOf(initialShop.storePickup) }
     var selectedImages by remember { mutableStateOf<List<KmpFile>>(emptyList()) }
@@ -1334,7 +1343,7 @@ private fun ShopEditorForm(
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = if (isNew) "Create Your Official Shop Profile" else "Edit Shop Details",
+                text = if (isNew) "Create Shop" else "Edit Shop",
                 fontWeight = FontWeight.Black,
                 fontSize = 16.sp,
                 color = SellerNavy
@@ -1343,12 +1352,13 @@ private fun ShopEditorForm(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Shop / Business Name *") },
+                label = { Text("Shop Name *") },
                 singleLine = true,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text("Shop Category", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = SellerSlate)
+            Text("Category", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = SellerSlate)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 shopCategories.forEach { cat ->
                     FilterChip(
@@ -1362,9 +1372,10 @@ private fun ShopEditorForm(
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Shop Description & Specialties") },
-                minLines = 3,
-                maxLines = 5,
+                label = { Text("Description") },
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1374,13 +1385,15 @@ private fun ShopEditorForm(
                     onValueChange = { phone = it },
                     label = { Text("Phone *") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = whatsapp,
                     onValueChange = { whatsapp = it },
-                    label = { Text("WhatsApp Phone") },
+                    label = { Text("WhatsApp") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1389,39 +1402,76 @@ private fun ShopEditorForm(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Business Email") },
+                    label = { Text("Email") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = website,
                     onValueChange = { website = it },
-                    label = { Text("Website / Instagram URL") },
+                    label = { Text("Website / Instagram") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            // Map-first shop location picker
+            val hasMapPin = (latitude.toDoubleOrNull() ?: 0.0) != 0.0 || (longitude.toDoubleOrNull() ?: 0.0) != 0.0
+            Surface(
+                onClick = { showMapPicker = true },
+                shape = RoundedCornerShape(14.dp),
+                color = if (hasMapPin) Color(0xFFF0FDF4) else Color(0xFFF8FAFC),
+                border = BorderStroke(
+                    width = if (hasMapPin) 1.5.dp else 1.dp,
+                    color = if (hasMapPin) SellerGreen.copy(alpha = 0.5f) else SellerNavy.copy(alpha = 0.3f)
+                ),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = { address = it },
-                    label = { Text("Shop Address / Area *") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedButton(
-                    onClick = { showMapPicker = true },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.height(54.dp)
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Rounded.Map, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Pin Map", fontSize = 12.sp)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(
+                                if (hasMapPin) SellerGreenLight else SellerNavy.copy(alpha = 0.1f),
+                                RoundedCornerShape(10.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (hasMapPin) Icons.Rounded.LocationOn else Icons.Rounded.Map,
+                            contentDescription = null,
+                            tint = if (hasMapPin) SellerGreen else SellerNavy,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = address.ifBlank { "Pin Shop Location on Map *" },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            color = if (hasMapPin) SellerSlate else SellerNavy,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (hasMapPin) "${latitude.take(9)}, ${longitude.take(9)}" else "Tap to select exact location on map",
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF64748B)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showMapPicker = true },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(if (hasMapPin) "Change" else "Pin Map", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -1429,12 +1479,12 @@ private fun ShopEditorForm(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Switch(checked = deliveryAvailable, onCheckedChange = { deliveryAvailable = it })
                     Spacer(Modifier.width(8.dp))
-                    Text("Delivery Available", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Delivery", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Switch(checked = storePickup, onCheckedChange = { storePickup = it })
                     Spacer(Modifier.width(8.dp))
-                    Text("Store Pickup", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Pickup", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -1445,7 +1495,7 @@ private fun ShopEditorForm(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Storefront Photos (${initialShop.images.size} saved, ${selectedImages.size} new)",
+                    text = "Photos (${initialShop.images.size} saved, ${selectedImages.size} new)",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.5.sp,
                     color = SellerSlate
@@ -1488,7 +1538,7 @@ private fun ShopEditorForm(
                         whatsappPhone = whatsapp.trim().ifBlank { phone.trim() },
                         contactEmail = email.trim(),
                         websiteUrl = website.trim().ifBlank { null },
-                        address = address.trim(),
+                        address = address.trim().ifBlank { "${latitude.take(8)}, ${longitude.take(8)}" },
                         latitude = latitude.toDoubleOrNull() ?: initialShop.latitude,
                         longitude = longitude.toDoubleOrNull() ?: initialShop.longitude,
                         deliveryAvailable = deliveryAvailable,
@@ -1497,27 +1547,27 @@ private fun ShopEditorForm(
                     onSave(updated, selectedImages)
                     isSaving = false
                 },
-                enabled = !isSaving && name.isNotBlank() && phone.isNotBlank() && address.isNotBlank(),
+                enabled = !isSaving && name.isNotBlank() && phone.isNotBlank() && hasMapPin,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = SellerNavy)
             ) {
                 Icon(Icons.Rounded.Save, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (isNew) "Create Official Shop" else "Save Shop Changes", fontWeight = FontWeight.Bold)
+                Text(if (isNew) "Create Shop" else "Save Changes", fontWeight = FontWeight.Bold)
             }
         }
     }
 
     if (showMapPicker) {
         LocationPickerModal(
-            currentLat = latitude,
-            currentLng = longitude,
-            initialSearch = address,
+            currentLat = latitude.takeIf { it.isNotBlank() },
+            currentLng = longitude.takeIf { it.isNotBlank() },
+            initialSearch = address.takeIf { it.isNotBlank() },
             onConfirmed = { res ->
                 latitude = res.latitude.toString()
                 longitude = res.longitude.toString()
-                if (res.address.isNotBlank()) address = res.address
+                address = res.formattedAddress.ifBlank { res.address }.ifBlank { "${res.latitude}, ${res.longitude}" }
                 showMapPicker = false
             },
             onDismiss = { showMapPicker = false }
@@ -1535,19 +1585,60 @@ private fun CreateShopModalDialog(
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf(user.phone ?: "") }
-    var address by remember { mutableStateOf(user.locationArea ?: "") }
+    var address by remember { mutableStateOf("") }
+    var latitude by remember { mutableStateOf("") }
+    var longitude by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Furniture") }
+    var showMapPicker by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+
+    val hasMapPin = (latitude.toDoubleOrNull() ?: 0.0) != 0.0 || (longitude.toDoubleOrNull() ?: 0.0) != 0.0
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create Additional Official Shop", fontWeight = FontWeight.Bold) },
+        title = { Text("New Shop", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Shop Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Area / Address *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Surface(
+                    onClick = { showMapPicker = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (hasMapPin) Color(0xFFF0FDF4) else Color(0xFFF8FAFC),
+                    border = BorderStroke(1.dp, if (hasMapPin) SellerGreen else SellerNavy.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            if (hasMapPin) Icons.Rounded.LocationOn else Icons.Rounded.Map,
+                            contentDescription = null,
+                            tint = if (hasMapPin) SellerGreen else SellerNavy,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = address.ifBlank { "Pin Shop on Map *" },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (hasMapPin) SellerSlate else SellerNavy,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (hasMapPin) {
+                                Text(
+                                    text = "${latitude.take(8)}, ${longitude.take(8)}",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -1556,17 +1647,19 @@ private fun CreateShopModalDialog(
                     scope.launch {
                         isSaving = true
                         try {
+                            val latVal = latitude.toDoubleOrNull() ?: -6.7924
+                            val lngVal = longitude.toDoubleOrNull() ?: 39.2083
                             val res = RoomifyApi.createShop(
                                 Shop(
                                     name = name.trim(),
                                     contactPhone = phone.trim(),
                                     whatsappPhone = phone.trim(),
                                     contactEmail = user.email,
-                                    address = address.trim(),
+                                    address = address.trim().ifBlank { "$latVal, $lngVal" },
                                     sellerCategory = category.trim().ifBlank { "Furniture" },
                                     ownerId = user.id,
-                                    latitude = -6.7924,
-                                    longitude = 39.2083
+                                    latitude = latVal,
+                                    longitude = lngVal
                                 )
                             )
                             if (res.success && res.data != null) {
@@ -1579,7 +1672,7 @@ private fun CreateShopModalDialog(
                         }
                     }
                 },
-                enabled = !isSaving && name.isNotBlank() && phone.isNotBlank() && address.isNotBlank(),
+                enabled = !isSaving && name.isNotBlank() && phone.isNotBlank() && hasMapPin,
                 colors = ButtonDefaults.buttonColors(containerColor = SellerNavy)
             ) {
                 Text("Create Shop", fontWeight = FontWeight.Bold)
@@ -1589,13 +1682,27 @@ private fun CreateShopModalDialog(
             OutlinedButton(onClick = onDismiss) { Text("Cancel") }
         }
     )
+
+    if (showMapPicker) {
+        LocationPickerModal(
+            currentLat = latitude.takeIf { it.isNotBlank() },
+            currentLng = longitude.takeIf { it.isNotBlank() },
+            initialSearch = address.takeIf { it.isNotBlank() },
+            onConfirmed = { res ->
+                latitude = res.latitude.toString()
+                longitude = res.longitude.toString()
+                address = res.formattedAddress.ifBlank { res.address }.ifBlank { "${res.latitude}, ${res.longitude}" }
+                showMapPicker = false
+            },
+            onDismiss = { showMapPicker = false }
+        )
+    }
 }
 
 @Composable
 private fun SellerInventoryTab(
     myShops: List<Shop>,
     myFurniture: List<Furniture>,
-    onPostItem: () -> Unit,
     onViewDetail: (Furniture) -> Unit,
     onEditItem: (Furniture) -> Unit,
     onDeleteItem: (Furniture) -> Unit,
@@ -1621,31 +1728,15 @@ private fun SellerInventoryTab(
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                placeholder = { Text("Search your products...") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f)
-            )
-            Button(
-                onClick = onPostItem,
-                colors = ButtonDefaults.buttonColors(containerColor = SellerNavy),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.height(52.dp)
-            ) {
-                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Add Item", fontWeight = FontWeight.Bold)
-            }
-        }
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = { Text("Search products...") },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = SellerNavy) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1668,20 +1759,24 @@ private fun SellerInventoryTab(
         if (filtered.isEmpty()) {
             Surface(
                 color = Color.White,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(1.dp, SellerBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Inventory2, null, tint = Color.LightGray, modifier = Modifier.size(46.dp))
-                    Text("No matching products found", fontWeight = FontWeight.Bold, color = SellerNavy)
-                    Button(onClick = onPostItem, colors = ButtonDefaults.buttonColors(containerColor = SellerNavy)) {
-                        Text("+ Post New Product", fontWeight = FontWeight.Bold)
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .background(SellerNavy.copy(alpha = 0.08f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.Inventory2, null, tint = SellerNavy, modifier = Modifier.size(26.dp))
                     }
+                    Text("No products found", fontWeight = FontWeight.Bold, color = SellerSlate)
                 }
             }
         } else {
@@ -1876,17 +1971,17 @@ private fun SellerAnalyticsTab(
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
         item {
-            Surface(color = Color.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, SellerBorder)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Marketplace Engagement Funnel", fontWeight = FontWeight.Black, fontSize = 16.sp, color = SellerNavy)
+            Surface(color = Color.White, shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, SellerBorder)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Engagement", fontWeight = FontWeight.Black, fontSize = 16.sp, color = SellerNavy)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                        ShopStatBadge("Total Views", "${itemViews + shopViews}", Icons.Rounded.Visibility)
-                        ShopStatBadge("WhatsApp Leads", "${itemWa + shopWa}", Icons.Rounded.Chat)
-                        ShopStatBadge("Phone Calls", "${itemCalls + shopCalls}", Icons.Rounded.Call)
+                        ShopStatBadge("Views", "${itemViews + shopViews}", Icons.Rounded.Visibility)
+                        ShopStatBadge("WhatsApp", "${itemWa + shopWa}", Icons.Rounded.Chat)
+                        ShopStatBadge("Calls", "${itemCalls + shopCalls}", Icons.Rounded.Call)
                         ShopStatBadge("Inquiries", "${itemInq + shopInq}", Icons.Rounded.MarkEmailUnread)
                     }
                     Text(
-                        text = "Product Views: $itemViews • Shop Profile Views: $shopViews",
+                        text = "Products: $itemViews • Shop: $shopViews",
                         fontSize = 12.sp,
                         color = Color(0xFF64748B)
                     )
@@ -1895,12 +1990,12 @@ private fun SellerAnalyticsTab(
         }
 
         item {
-            Text("Top Performing Products", fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = SellerNavy)
+            Text("Top Products", fontWeight = FontWeight.Black, fontSize = 15.5.sp, color = SellerSlate)
         }
 
         if (sortedByEngagement.isEmpty()) {
             item {
-                Text("Post products to track buyer engagement and conversions.", fontSize = 13.sp, color = Color(0xFF64748B))
+                Text("No analytics yet.", fontSize = 13.sp, color = Color(0xFF64748B))
             }
         } else {
             items(sortedByEngagement, key = { it.id ?: it.hashCode() }) { item ->

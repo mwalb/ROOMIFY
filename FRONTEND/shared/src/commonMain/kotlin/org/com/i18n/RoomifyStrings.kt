@@ -347,6 +347,11 @@ interface RoomifyStrings {
     val errRegionRequired: String
     val errDistrictRequired: String
     val errMtaaRequired: String
+    val errMapLocationRequired: String
+    val pinLocationOnMapLabel: String
+    val changeMapPinLabel: String
+    val locationPinnedBadge: String
+    val tapToPinOnMapSubtitle: String
     val errPhoneRequired: String
     val errViewingFeeRequired: String
     val errMinPhotosRequired: String
@@ -745,6 +750,11 @@ object EnStrings : RoomifyStrings {
     override val errRegionRequired = "Please select a region."
     override val errDistrictRequired = "Please select a district."
     override val errMtaaRequired = "Please enter the street or neighborhood."
+    override val errMapLocationRequired = "Please pin the location on the map."
+    override val pinLocationOnMapLabel = "Pin Location on Map"
+    override val changeMapPinLabel = "Change Pin"
+    override val locationPinnedBadge = "Pinned on Map"
+    override val tapToPinOnMapSubtitle = "Tap to pick exact coordinates on Google Maps"
     override val errPhoneRequired = "Enter a valid contact phone number (at least 9 digits)."
     override val errViewingFeeRequired = "Enter a viewing fee greater than 0."
     override val errMinPhotosRequired = "Please add at least 3 photos before continuing."
@@ -1142,6 +1152,11 @@ object SwStrings : RoomifyStrings {
     override val errRegionRequired = "Tafadhali chagua mkoa."
     override val errDistrictRequired = "Tafadhali chagua wilaya."
     override val errMtaaRequired = "Tafadhali andika mtaa au eneo."
+    override val errMapLocationRequired = "Tafadhali weka eneo kwenye ramani."
+    override val pinLocationOnMapLabel = "Weka Eneo Kwenye Ramani"
+    override val changeMapPinLabel = "Badili Eneo"
+    override val locationPinnedBadge = "Imewekwa Kwenye Ramani"
+    override val tapToPinOnMapSubtitle = "Gusa kuchagua eneo sahihi kwenye ramani"
     override val errPhoneRequired = "Weka namba sahihi ya simu (angalau tarakimu 9)."
     override val errViewingFeeRequired = "Weka ada ya kuona nyumba inayozidi 0."
     override val errMinPhotosRequired = "Tafadhali weka angalau picha 3 kabla ya kuendelea."

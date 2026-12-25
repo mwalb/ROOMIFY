@@ -50,6 +50,7 @@ import org.com.ui.postroom.BuildingStep2FloorsAndUnits
 import org.com.ui.postroom.BuildingStep3RoomTypeDetails
 import org.com.ui.postroom.BuildingStep4MediaReview
 import org.com.ui.postroom.CategoryDetails
+import org.com.ui.postroom.MapLocationPickerCard
 import org.com.ui.postroom.UploadItemStatus
 import org.com.ui.postroom.UploadProgressItem
 import org.com.ui.theme.RoomifyMotion
@@ -1141,125 +1142,23 @@ private fun SingleRoomStep1Basics(
 
         Spacer(Modifier.height(22.dp))
 
-        // 3. Area & Contact Phone
+        // 3. Map Location & Contact Phone
         SectionTitle(
-            title = if (isSwahili) "3. Eneo na Simu ya Mawasiliano" else "3. Area & Contact Phone",
-            subtitle = if (isSwahili) "Mkoa, wilaya, mtaa na namba yako ya simu" else "Region, district, neighborhood & phone",
+            title = if (isSwahili) "3. Eneo Kwenye Ramani na Simu" else "3. Map Location & Contact Phone",
+            subtitle = strings.tapToPinOnMapSubtitle,
             icon = Icons.Rounded.LocationOn
         )
         Spacer(Modifier.height(12.dp))
 
-        val regions = remember { TanzaniaLocations.getRegions() }
-        var regionExpanded by remember { mutableStateOf(false) }
-        DropdownSelector(
-            label = if (isSwahili) "Mkoa (Region) *" else "Region *",
-            selectedText = state.region.ifBlank { if (isSwahili) "Chagua Mkoa" else "Select Region" },
-            isExpanded = regionExpanded,
-            onExpandChange = { regionExpanded = it },
-            items = regions,
-            onItemSelected = {
-                onRegionSelected(it)
-                regionExpanded = false
-            },
-            isError = state.showValidationErrors && state.step1Errors.containsKey("region")
+        MapLocationPickerCard(
+            selectedAddress = state.selectedAddress,
+            latitude = state.latitude,
+            longitude = state.longitude,
+            isError = state.showValidationErrors && state.step1Errors.containsKey("location"),
+            errorMessage = strings.errMapLocationRequired,
+            onOpenMap = { showMapModal = true },
+            onClear = onClearLocation
         )
-        if (state.showValidationErrors && state.step1Errors.containsKey("region")) {
-            ValidationErrorText(strings.errRegionRequired)
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        val districts = remember(state.region) {
-            if (state.region.isNotBlank()) TanzaniaLocations.getDistricts(state.region) else emptyList()
-        }
-        var districtExpanded by remember { mutableStateOf(false) }
-        DropdownSelector(
-            label = if (isSwahili) "Wilaya (District) *" else "District *",
-            selectedText = state.district.ifBlank {
-                if (state.region.isBlank()) (if (isSwahili) "Kwanza chagua mkoa" else "Select region first")
-                else (if (isSwahili) "Chagua Wilaya" else "Select District")
-            },
-            isExpanded = districtExpanded,
-            onExpandChange = { if (state.region.isNotBlank()) districtExpanded = it },
-            items = districts,
-            enabled = state.region.isNotBlank(),
-            onItemSelected = {
-                onDistrictSelected(it)
-                districtExpanded = false
-            },
-            isError = state.showValidationErrors && state.step1Errors.containsKey("district")
-        )
-        if (state.showValidationErrors && state.step1Errors.containsKey("district")) {
-            ValidationErrorText(strings.errDistrictRequired)
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        val suggestedMtaa = remember(state.district) {
-            if (state.district.isNotBlank()) TanzaniaLocations.getMtaaList(state.district) else emptyList()
-        }
-        OutlinedTextField(
-            value = state.mtaa,
-            onValueChange = onMtaaSelected,
-            label = { Text(if (isSwahili) "Mtaa / Eneo *" else "Street / Neighborhood *") },
-            placeholder = { Text(if (isSwahili) "Mf. Sinza Mori, Mikocheni B..." else "e.g. Sinza Mori, Mikocheni B...") },
-            leadingIcon = { Icon(Icons.Rounded.Signpost, null, tint = PrimaryNavy) },
-            isError = state.showValidationErrors && state.step1Errors.containsKey("mtaa"),
-            shape = RoundedCornerShape(12.dp),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (suggestedMtaa.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(suggestedMtaa) { m ->
-                    SuggestionChip(
-                        onClick = { onMtaaSelected(m) },
-                        label = { Text(m, fontSize = 11.sp) },
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = if (state.mtaa == m) PrimaryNavy else Color(0xFFF1F5F9),
-                            labelColor = if (state.mtaa == m) Color.White else TextDark
-                        ),
-                        border = null,
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                }
-            }
-        }
-        if (state.showValidationErrors && state.step1Errors.containsKey("mtaa")) {
-            ValidationErrorText(strings.errMtaaRequired)
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Quick Map Pin Row (Optional)
-        OutlinedButton(
-            onClick = { showMapModal = true },
-            shape = RoundedCornerShape(10.dp),
-            border = BorderStroke(1.dp, BorderMuted),
-            modifier = Modifier.fillMaxWidth().height(44.dp).pressScale()
-        ) {
-            Icon(Icons.Rounded.Place, null, tint = PrimaryNavy, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            val pinLabel = if (state.manualAddress.isNotBlank()) {
-                state.manualAddress
-            } else if (isSwahili) {
-                "Weka Pin Kwenye Ramani (Hiari)"
-            } else {
-                "Pin Exact Location on Map (Optional)"
-            }
-            Text(
-                text = pinLabel,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = PrimaryNavy,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
 
         Spacer(Modifier.height(14.dp))
 

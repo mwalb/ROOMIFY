@@ -148,14 +148,8 @@ class PostRoomViewModel(
             errors["advanceMonths"] = "advanceMonths"
         }
 
-        if (state.region.isBlank()) {
-            errors["region"] = "region"
-        }
-        if (state.district.isBlank()) {
-            errors["district"] = "district"
-        }
-        if (state.mtaa.trim().isBlank()) {
-            errors["mtaa"] = "mtaa"
+        if (!hasPinnedMapLocation(state)) {
+            errors["location"] = "location"
         }
 
         if (!isValidPhone(state.contactPhone)) {
@@ -213,14 +207,8 @@ class PostRoomViewModel(
             errors["advanceMonths"] = "advanceMonths"
         }
 
-        if (state.region.isBlank()) {
-            errors["region"] = "region"
-        }
-        if (state.district.isBlank()) {
-            errors["district"] = "district"
-        }
-        if (state.mtaa.trim().isBlank()) {
-            errors["mtaa"] = "mtaa"
+        if (!hasPinnedMapLocation(state)) {
+            errors["location"] = "location"
         }
 
         if (!isValidPhone(state.contactPhone)) {
@@ -996,18 +984,61 @@ class PostRoomViewModel(
         _uiState.value = _uiState.value.copy(contactEmail = email)
     }
 
+    private fun hasPinnedMapLocation(state: PropertyFormState): Boolean {
+        val lat = state.latitude.trim().toDoubleOrNull() ?: return false
+        val lng = state.longitude.trim().toDoubleOrNull() ?: return false
+        return lat != 0.0 || lng != 0.0
+    }
+
+    private fun resolveMapAddressParts(rawAddress: String, lat: Double, lng: Double): Triple<String, String, String> {
+        val nearest = PlaceSuggestionEngine.findNearestPlace(lat, lng)
+        val cleanParts = rawAddress
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotBlank() && !it.equals("Tanzania", ignoreCase = true) && !it.equals("No location selected", ignoreCase = true) }
+
+        val mtaa = nearest?.name?.takeIf { it.isNotBlank() }
+            ?: cleanParts.firstOrNull()
+            ?: rawAddress.trim().takeIf { it.isNotBlank() && !it.equals("No location selected", ignoreCase = true) }
+            ?: "${lat.toString().take(7)}, ${lng.toString().take(7)}"
+        val district = nearest?.district?.takeIf { it.isNotBlank() }
+            ?: cleanParts.getOrNull(1)
+            ?: mtaa
+        val region = nearest?.city?.takeIf { it.isNotBlank() }
+            ?: cleanParts.lastOrNull()?.takeIf { cleanParts.size >= 2 }
+            ?: "Dar es Salaam"
+        return Triple(region, district, mtaa)
+    }
+
+    private fun resolveSubmissionAddress(state: PropertyFormState): String {
+        val pinned = state.selectedAddress.trim().takeIf {
+            it.isNotBlank() && !it.equals("No location selected", ignoreCase = true)
+        } ?: state.manualAddress.trim().takeIf {
+            it.isNotBlank() && !it.equals("No location selected", ignoreCase = true)
+        }
+        if (!pinned.isNullOrBlank()) return pinned
+        val joined = listOf(state.mtaa.trim(), state.district.trim(), state.region.trim())
+            .filter { it.isNotBlank() }
+            .joinToString(", ")
+        return joined.ifBlank {
+            val lat = state.latitude.trim()
+            val lng = state.longitude.trim()
+            if (lat.isNotBlank() && lng.isNotBlank()) "$lat, $lng" else "Dar es Salaam"
+        }
+    }
+
     fun onLocationSelected(result: AddressResult) {
         val lat = result.latitude
         val lng = result.longitude
         val latStr = lat.toString()
         val lngStr = lng.toString()
 
-        val nearest = PlaceSuggestionEngine.findNearestPlace(lat, lng)
-        val resolvedName = PlaceSuggestionEngine.resolvePlaceName(result.formattedAddress.ifBlank { result.address }, lat, lng)
-
-        val newRegion = nearest?.city?.ifBlank { _uiState.value.region } ?: _uiState.value.region
-        val newDistrict = nearest?.district?.ifBlank { _uiState.value.district } ?: _uiState.value.district
-        val newMtaa = nearest?.name?.ifBlank { _uiState.value.mtaa } ?: _uiState.value.mtaa
+        val resolvedName = PlaceSuggestionEngine.resolvePlaceName(
+            result.formattedAddress.ifBlank { result.address },
+            lat,
+            lng
+        )
+        val (newRegion, newDistrict, newMtaa) = resolveMapAddressParts(resolvedName, lat, lng)
 
         _uiState.value = _uiState.value.copy(
             selectedAddress = resolvedName,
@@ -1019,7 +1050,7 @@ class PostRoomViewModel(
             mtaa = newMtaa,
             locationResolvingState = LocationResolvingState.RESOLVED,
             locationErrorMessage = null,
-            step1Errors = _uiState.value.step1Errors - listOf("region", "district", "mtaa")
+            step1Errors = _uiState.value.step1Errors - listOf("location", "region", "district", "mtaa")
         )
     }
 
@@ -1319,12 +1350,18 @@ class PostRoomViewModel(
         scope.launch {
             try {
                 val state = _uiState.value
-                val resolvedAddress = "${state.mtaa.trim()}, ${state.district.trim()}, ${state.region.trim()}"
+                val resolvedLat = state.latitude.toDoubleOrNull() ?: -6.7924
+                val resolvedLng = state.longitude.toDoubleOrNull() ?: 39.2083
+                val resolvedAddress = resolveSubmissionAddress(state)
+                val (derivedRegion, derivedDistrict, derivedMtaa) = resolveMapAddressParts(resolvedAddress, resolvedLat, resolvedLng)
+                val finalRegion = state.region.trim().ifBlank { derivedRegion }
+                val finalDistrict = state.district.trim().ifBlank { derivedDistrict }
+                val finalMtaa = state.mtaa.trim().ifBlank { derivedMtaa }
                 val resolvedTitle = state.title.trim().ifBlank {
                     if (state.postMode == org.com.ui.PostMode.BUILDING && state.propertyName.isNotBlank()) {
-                        state.propertyName
+                        state.propertyName.trim()
                     } else {
-                        "${state.category} in ${state.mtaa.trim()}, ${state.district.trim()}"
+                        "${state.category} in $finalMtaa"
                     }
                 }
                 val constraintsMap = buildConstraintsMap()
@@ -1339,9 +1376,9 @@ class PostRoomViewModel(
                         category = state.category,
                         propertyType = state.category,
                         price = state.price.trim().replace(",", "").toDoubleOrNull() ?: 0.0,
-                        region = state.region,
-                        district = state.district,
-                        mtaa = state.mtaa,
+                        region = finalRegion,
+                        district = finalDistrict,
+                        mtaa = finalMtaa,
                         address = resolvedAddress,
                         distanceFromRoad = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0,
                         rentAdvanceMonths = state.advanceMonths,
@@ -1403,9 +1440,9 @@ class PostRoomViewModel(
                         contactPhone = state.contactPhone,
                         contactEmail = state.contactEmail,
                         propertyType = "BUILDING",
-                        region = state.region,
-                        district = state.district,
-                        mtaa = state.mtaa,
+                        region = finalRegion,
+                        district = finalDistrict,
+                        mtaa = finalMtaa,
                         distanceFromRoad = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0,
                         rentAdvanceMonths = state.advanceMonths,
                         hasViewingFee = state.hasViewingFee == true,
@@ -1548,9 +1585,15 @@ class PostRoomViewModel(
         scope.launch {
             try {
                 val state = _uiState.value
-                val resolvedAddress = "${state.mtaa.trim()}, ${state.district.trim()}, ${state.region.trim()}"
+                val resolvedLat = state.latitude.toDoubleOrNull() ?: -6.7924
+                val resolvedLng = state.longitude.toDoubleOrNull() ?: 39.2083
+                val resolvedAddress = resolveSubmissionAddress(state)
+                val (derivedRegion, derivedDistrict, derivedMtaa) = resolveMapAddressParts(resolvedAddress, resolvedLat, resolvedLng)
+                val finalRegion = state.region.trim().ifBlank { derivedRegion }
+                val finalDistrict = state.district.trim().ifBlank { derivedDistrict }
+                val finalMtaa = state.mtaa.trim().ifBlank { derivedMtaa }
                 val resolvedTitle = state.title.trim().ifBlank {
-                    "${state.category} in ${state.mtaa.trim()}, ${state.district.trim()}"
+                    "${state.category} in $finalMtaa"
                 }
                 val constraintsMap = buildConstraintsMap()
                 val resolvedPhone = state.contactPhone.ifBlank { auth.user.phone.orEmpty() }.trim()
@@ -1586,9 +1629,9 @@ class PostRoomViewModel(
                             category = state.category,
                             propertyType = state.category,
                             price = state.price.trim().replace(",", "").toDoubleOrNull() ?: 0.0,
-                            region = state.region,
-                            district = state.district,
-                            mtaa = state.mtaa,
+                            region = finalRegion,
+                            district = finalDistrict,
+                            mtaa = finalMtaa,
                             address = resolvedAddress,
                             distanceFromRoad = state.distanceFromRoad.trim().toDoubleOrNull() ?: 0.0,
                             rentAdvanceMonths = state.advanceMonths,
@@ -1678,8 +1721,6 @@ class PostRoomViewModel(
                     onSuccess()
                 } else {
                     // BUILDING MODE: Save DRAFT -> Upload Building Media + Unit Extras -> Publish
-                    val resolvedLat = state.latitude.toDoubleOrNull() ?: -6.7924
-                    val resolvedLng = state.longitude.toDoubleOrNull() ?: 39.2083
                     val resolvedOwnerName = state.ownerName.ifBlank { auth.user.name }
                     val resolvedEmail = state.contactEmail.ifBlank { auth.user.email ?: "" }
                     val resolvedFee = if (state.hasViewingFee == true) {
@@ -1709,9 +1750,9 @@ class PostRoomViewModel(
                             contactPhone = resolvedPhone,
                             contactEmail = resolvedEmail,
                             propertyType = "BUILDING",
-                            region = state.region,
-                            district = state.district,
-                            mtaa = state.mtaa,
+                            region = finalRegion,
+                            district = finalDistrict,
+                            mtaa = finalMtaa,
                             distanceFromRoad = resolvedDistance,
                             rentAdvanceMonths = state.advanceMonths,
                             hasViewingFee = state.hasViewingFee == true,
@@ -1740,9 +1781,9 @@ class PostRoomViewModel(
                                     distanceFromRoad = resolvedDistance,
                                     category = unitCategory,
                                     propertyType = unitCategory,
-                                    region = state.region,
-                                    district = state.district,
-                                    mtaa = state.mtaa,
+                                    region = finalRegion,
+                                    district = finalDistrict,
+                                    mtaa = finalMtaa,
                                     rentAdvanceMonths = state.advanceMonths,
                                     hasViewingFee = state.hasViewingFee == true,
                                     facilitationFee = resolvedFee,
