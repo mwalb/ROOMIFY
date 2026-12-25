@@ -72,18 +72,36 @@ public class SmsService {
         }
 
         try {
-            Map<String, String> payload = new LinkedHashMap<>();
-            payload.put("to", to);
-            payload.put("message", message);
+            String targetUrl = gatewayUrl.trim();
+            Object payload;
+            if (targetUrl.contains("sms-gate") || targetUrl.endsWith("/message") || targetUrl.endsWith("/messages")) {
+                Map<String, Object> capcomPayload = new LinkedHashMap<>();
+                capcomPayload.put("message", message);
+                capcomPayload.put("phoneNumbers", java.util.List.of(to));
+                payload = capcomPayload;
+            } else {
+                Map<String, String> simplePayload = new LinkedHashMap<>();
+                simplePayload.put("to", to);
+                simplePayload.put("message", message);
+                payload = simplePayload;
+            }
 
             String json = objectMapper.writeValueAsString(payload);
             Request.Builder reqBuilder = new Request.Builder()
-                    .url(gatewayUrl.trim())
+                    .url(targetUrl)
                     .post(RequestBody.create(json, JSON))
                     .addHeader("Content-Type", "application/json");
 
             if (gatewayToken != null && !gatewayToken.isBlank()) {
-                reqBuilder.addHeader("Authorization", "Bearer " + gatewayToken.trim());
+                String tokenTrimmed = gatewayToken.trim();
+                if (tokenTrimmed.contains(":")) {
+                    String basic = java.util.Base64.getEncoder().encodeToString(
+                            tokenTrimmed.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                    );
+                    reqBuilder.addHeader("Authorization", "Basic " + basic);
+                } else {
+                    reqBuilder.addHeader("Authorization", "Bearer " + tokenTrimmed);
+                }
             }
 
             try (Response response = httpClient.newCall(reqBuilder.build()).execute()) {

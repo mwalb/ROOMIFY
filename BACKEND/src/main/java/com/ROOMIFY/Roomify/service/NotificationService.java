@@ -251,23 +251,25 @@ public class NotificationService {
             log.warn("Phone OTP push dispatch failed for userId={}: {}", user.getId(), e.getMessage());
         }
 
-        // 3. Real account email (skip placeholder local domains like @roomify.local / @dalali.local)
-        try {
-            String email = user.getEmail() != null ? user.getEmail().trim() : "";
-            String lowerEmail = email.toLowerCase(Locale.ROOT);
-            boolean hasRealEmail = !email.isBlank()
-                    && email.contains("@")
-                    && !lowerEmail.endsWith("@roomify.local")
-                    && !lowerEmail.endsWith("@dalali.local");
-            if (hasRealEmail) {
-                String html = emailService.buildPhoneLoginOtpEmail(
-                        user.getName() != null ? user.getName() : "Roomify Member",
-                        otpCode
-                );
-                emailSent = emailService.sendEmail(email, user.getName(), "ROOMIFY - Your Phone Login Code", html);
+        // 3. Fallback to real account email only when SMS was not sent (skip @roomify.local / @dalali.local)
+        if (!smsSent) {
+            try {
+                String email = user.getEmail() != null ? user.getEmail().trim() : "";
+                String lowerEmail = email.toLowerCase(Locale.ROOT);
+                boolean hasRealEmail = !email.isBlank()
+                        && email.contains("@")
+                        && !lowerEmail.endsWith("@roomify.local")
+                        && !lowerEmail.endsWith("@dalali.local");
+                if (hasRealEmail) {
+                    String html = emailService.buildPhoneLoginOtpEmail(
+                            user.getName() != null ? user.getName() : "Roomify Member",
+                            otpCode
+                    );
+                    emailSent = emailService.sendEmail(email, user.getName(), "ROOMIFY - Your Phone Login Code", html);
+                }
+            } catch (Exception e) {
+                log.warn("Phone OTP email dispatch failed for userId={}: {}", user.getId(), e.getMessage());
             }
-        } catch (Exception e) {
-            log.warn("Phone OTP email dispatch failed for userId={}: {}", user.getId(), e.getMessage());
         }
 
         return new OtpDeliveryResult(smsSent, pushSent, emailSent);
