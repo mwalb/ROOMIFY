@@ -43,14 +43,18 @@ object RoomifyApi {
     // ============================================================
 
     suspend fun register(request: RegisterRequest): AuthResponse {
-        return ApiClient.post("auth/register", request)  // ✅ Fixed
+        val response: AuthResponse = ApiClient.post("auth/register", request)
+        response.token?.let { token ->
+            ApiClient.setToken(token, response.expiresAt)
+        }
+        return response
     }
 
     suspend fun login(request: LoginRequest): AuthResponse {
         val response: AuthResponse = ApiClient.post("auth/login", request)  // ✅ Fixed
 
         response.token?.let { token ->
-            ApiClient.setToken(token)
+            ApiClient.setToken(token, response.expiresAt)
         }
 
         return response
@@ -59,7 +63,7 @@ object RoomifyApi {
     suspend fun googleLogin(request: GoogleLoginRequest): AuthResponse {
         val response: AuthResponse = ApiClient.post("auth/google", request)
         response.token?.let { token ->
-            ApiClient.setToken(token)
+            ApiClient.setToken(token, response.expiresAt)
         }
         return response
     }
@@ -68,7 +72,7 @@ object RoomifyApi {
         val response: AuthResponse = ApiClient.post("auth/google/register", request)  // ✅ Fixed
 
         response.token?.let { token ->
-            ApiClient.setToken(token)
+            ApiClient.setToken(token, response.expiresAt)
         }
 
         return response
@@ -108,7 +112,7 @@ object RoomifyApi {
             mapOf("phone" to phone.trim(), "code" to code.trim())
         )
         response.token?.let { token ->
-            ApiClient.setToken(token)
+            ApiClient.setToken(token, response.expiresAt)
         }
         return response
     }

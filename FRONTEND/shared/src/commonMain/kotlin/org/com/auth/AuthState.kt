@@ -22,7 +22,9 @@ sealed class AuthState {
     /** User is logged in - show home screen */
     data class Authenticated(
         val user: User,      // User info (name, email, role, etc.)
-        val token: String    // JWT token for API calls
+        val token: String,   // JWT token for API calls
+        val expiresAt: Long? = null,
+        val isRestoredSession: Boolean = false
     ) : AuthState()
 
     /** Error occurred - show error message */

@@ -11,12 +11,20 @@ public class AuthResponse {
     private boolean requiresRoleSelection;
     private String email;
     private String name;
+    private Long expiresAt;
+    private Long sessionDurationMs;
 
     public AuthResponse(boolean success, String token, User user, String message) {
         this.success = success;
         this.token = token;
         this.user = user;
         this.message = message;
+    }
+
+    public AuthResponse(boolean success, String token, User user, String message, Long expiresAt, Long sessionDurationMs) {
+        this(success, token, user, message);
+        this.expiresAt = expiresAt;
+        this.sessionDurationMs = sessionDurationMs;
     }
 
     // Getters and Setters
@@ -40,4 +48,10 @@ public class AuthResponse {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public Long getExpiresAt() { return expiresAt; }
+    public void setExpiresAt(Long expiresAt) { this.expiresAt = expiresAt; }
+
+    public Long getSessionDurationMs() { return sessionDurationMs; }
+    public void setSessionDurationMs(Long sessionDurationMs) { this.sessionDurationMs = sessionDurationMs; }
 }

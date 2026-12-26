@@ -52,6 +52,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.com.auth.AuthManager
 import org.com.auth.AuthState
+import org.com.auth.PersistedRouteState
+import org.com.auth.initSessionStorage
+import org.com.auth.persistActiveRoute
+import org.com.auth.readPersistedActiveRoute
+import org.com.auth.readPersistedSessionToken
 import org.com.i18n.LocalRoomifyStrings
 import androidx.compose.ui.zIndex
 import org.com.model.*
@@ -119,12 +124,27 @@ fun App() {
         labelSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 11.sp)
     )
 
+    val platformContext = LocalPlatformContext.current
+    remember(platformContext) {
+        initSessionStorage(platformContext)
+        true
+    }
+
+    val initialRestoredRoute = remember {
+        readPersistedActiveRoute()
+    }
+    val hasRestorableSession = remember {
+        !readPersistedSessionToken().isNullOrBlank()
+    }
+
     // ============================================================
     // SPLASH
     // ============================================================
 
     var splashFinished by remember {
-        mutableStateOf(false)
+        mutableStateOf(
+            hasRestorableSession || (initialRestoredRoute != null && initialRestoredRoute.route != "map")
+        )
     }
 
     if (!splashFinished) {
@@ -146,6 +166,7 @@ fun App() {
     }
 
     val authState by authManager.authState.collectAsState()
+    val sessionExpiredMessage by authManager.sessionExpiredMessage.collectAsState()
 
     // ============================================================
     // RESTORE SESSION
@@ -154,6 +175,21 @@ fun App() {
     LaunchedEffect(Unit) {
         println("Roomify: Restoring authentication session...")
         authManager.restoreSession()
+    }
+
+    // Enforce finite session lifetime while app stays open
+    LaunchedEffect(authState) {
+        val authed = authState as? AuthState.Authenticated ?: return@LaunchedEffect
+        val expiresAt = authed.expiresAt ?: return@LaunchedEffect
+        while (true) {
+            val remaining = expiresAt - currentTimeMillis()
+            if (remaining <= 0L) {
+                println("App: Session time elapsed -> logging out")
+                authManager.expireSession()
+                break
+            }
+            delay(remaining.coerceAtMost(60_000L))
+        }
     }
 
     // ============================================================
@@ -334,11 +370,21 @@ fun App() {
     // ============================================================
 
     var currentRoute by remember {
-        mutableStateOf("map")
+        mutableStateOf(initialRestoredRoute?.route ?: "map")
     }
 
     var pendingRoom by remember {
         mutableStateOf<Room?>(null)
+    }
+
+    var isRestoringRoomDetail by remember {
+        mutableStateOf(initialRestoredRoute?.roomId != null)
+    }
+    var isRestoringFurnitureDetail by remember {
+        mutableStateOf(initialRestoredRoute?.furnitureId != null)
+    }
+    var isRestoringShopDetail by remember {
+        mutableStateOf(initialRestoredRoute?.shopId != null)
     }
 
     // Track where to go after login
@@ -366,7 +412,86 @@ fun App() {
 
     val uriHandler = LocalUriHandler.current
 
-    val platformContext = LocalPlatformContext.current
+    // Persist active route & selected entity IDs so browser refresh stays on the same page
+    LaunchedEffect(currentRoute, pendingRoom?.id, pendingFurniture?.id, pendingShop?.id, authState) {
+        if (authState !is AuthState.Loading && currentRoute != "loading" && currentRoute != "logout") {
+            persistActiveRoute(
+                PersistedRouteState(
+                    route = currentRoute,
+                    roomId = pendingRoom?.id ?: initialRestoredRoute?.roomId?.takeIf { isRestoringRoomDetail },
+                    furnitureId = pendingFurniture?.id ?: initialRestoredRoute?.furnitureId?.takeIf { isRestoringFurnitureDetail },
+                    shopId = pendingShop?.id ?: initialRestoredRoute?.shopId?.takeIf { isRestoringShopDetail }
+                )
+            )
+        }
+    }
+
+    // Rehydrate detail selections after page refresh
+    LaunchedEffect(initialRestoredRoute?.roomId, viewModel.rooms) {
+        val targetId = initialRestoredRoute?.roomId ?: return@LaunchedEffect
+        if (pendingRoom != null) {
+            isRestoringRoomDetail = false
+            return@LaunchedEffect
+        }
+        val fromList = viewModel.rooms.find { it.id == targetId }
+        if (fromList != null) {
+            pendingRoom = fromList
+            isRestoringRoomDetail = false
+        } else {
+            try {
+                pendingRoom = roomApi.getRoomById(targetId)
+            } catch (_: Throwable) {
+            } finally {
+                isRestoringRoomDetail = false
+            }
+        }
+    }
+
+    LaunchedEffect(initialRestoredRoute?.furnitureId, furnitureList) {
+        val targetId = initialRestoredRoute?.furnitureId ?: return@LaunchedEffect
+        if (pendingFurniture != null) {
+            isRestoringFurnitureDetail = false
+            return@LaunchedEffect
+        }
+        val fromList = furnitureList.find { it.id == targetId }
+        if (fromList != null) {
+            pendingFurniture = fromList
+            isRestoringFurnitureDetail = false
+        } else {
+            try {
+                val res = RoomifyApi.getFurnitureById(targetId)
+                if (res.success && res.data != null) {
+                    pendingFurniture = res.data
+                }
+            } catch (_: Throwable) {
+            } finally {
+                isRestoringFurnitureDetail = false
+            }
+        }
+    }
+
+    LaunchedEffect(initialRestoredRoute?.shopId, shopList) {
+        val targetId = initialRestoredRoute?.shopId ?: return@LaunchedEffect
+        if (pendingShop != null) {
+            isRestoringShopDetail = false
+            return@LaunchedEffect
+        }
+        val fromList = shopList.find { it.id == targetId }
+        if (fromList != null) {
+            pendingShop = fromList
+            isRestoringShopDetail = false
+        } else {
+            try {
+                val res = RoomifyApi.getShopById(targetId)
+                if (res.success && res.data != null) {
+                    pendingShop = res.data
+                }
+            } catch (_: Throwable) {
+            } finally {
+                isRestoringShopDetail = false
+            }
+        }
+    }
 
     LaunchedEffect(currentRoute) {
         when (currentRoute) {
@@ -450,8 +575,36 @@ fun App() {
             println("App: ✅✅✅ pendingRoom: ${pendingRoom?.id}")
             println("App: ✅✅✅ postLoginDestination: $postLoginDestination")
 
-            // Determine where to go after login
-            when {
+            // Determine where to go after login vs session restore
+            if (authenticatedState.isRestoredSession) {
+                println("App: ♻️ Session restored — keeping user on currentRoute=$currentRoute")
+                when {
+                    authenticatedState.user.role.equals("OWNER", ignoreCase = true) ||
+                        authenticatedState.user.role.equals("DALALI", ignoreCase = true) -> {
+                        loadOwnerBookings()
+                        loadOwnerConversations()
+                    }
+                    authenticatedState.user.role.equals("TENANT", ignoreCase = true) -> {
+                        loadTenantBookings()
+                        loadTenantConversations()
+                    }
+                    authenticatedState.user.isFundi() -> {
+                        loadOwnerConversations()
+                    }
+                }
+                if (currentRoute == "login" || currentRoute == "register" || currentRoute == "loading") {
+                    currentRoute = when {
+                        authenticatedState.user.role.equals("OWNER", ignoreCase = true) -> "ownerdashboard"
+                        authenticatedState.user.role.equals("DALALI", ignoreCase = true) -> "dalalidashboard"
+                        authenticatedState.user.role.equals("TENANT", ignoreCase = true) -> "tenant"
+                        authenticatedState.user.role.equals("FURNITURE_SELLER", ignoreCase = true) -> "seller_dashboard"
+                        authenticatedState.user.isFundi() -> "fundi_dashboard"
+                        authenticatedState.user.role.equals("ADMIN", ignoreCase = true) ||
+                            authenticatedState.user.role.equals("SUPER_ADMIN", ignoreCase = true) -> "admindashboard"
+                        else -> "map"
+                    }
+                }
+            } else when {
                 // Case 1: User came from View Details - show PropertyDetailsScreen
                 postLoginDestination == "details" && pendingRoom != null -> {
                     println("App: 📋 Navigating to specific property details after login")
@@ -918,6 +1071,10 @@ fun App() {
                                     }
                                 )
                             }
+                        } else if (isRestoringRoomDetail) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Color(0xFF1A237E), modifier = Modifier.size(48.dp))
+                            }
                         } else {
                             LaunchedEffect(Unit) {
                                 navigateBack("map")
@@ -1056,10 +1213,12 @@ fun App() {
                         )
                     }
 
-                    activeRoute == "shop_detail" && pendingShop != null -> {
+                    activeRoute == "shop_detail" -> {
+                        val activeShop = pendingShop
+                        if (activeShop != null) {
                         org.com.ui.ShopDetailScreen(
-                            shop = pendingShop!!,
-                            shopFurniture = furnitureList.filter { it.shopId == pendingShop?.id },
+                            shop = activeShop,
+                            shopFurniture = furnitureList.filter { it.shopId == activeShop.id },
                             onBack = { navigateBack("furniture_dashboard") },
                             onViewFurniture = {
                                 previousRoute = "shop_detail"
@@ -1093,6 +1252,14 @@ fun App() {
                                 }
                             }
                         )
+                        } else if (isRestoringShopDetail) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Color(0xFF1A237E), modifier = Modifier.size(48.dp))
+                            }
+                        } else {
+                            LaunchedEffect(Unit) { navigateBack("furniture_dashboard") }
+                            Box(Modifier.fillMaxSize())
+                        }
                     }
 
                     activeRoute == "find_fundi" -> {
@@ -1138,9 +1305,11 @@ fun App() {
                         )
                     }
 
-                    activeRoute == "furniture_detail" && pendingFurniture != null -> {
+                    activeRoute == "furniture_detail" -> {
+                        val activeFurniture = pendingFurniture
+                        if (activeFurniture != null) {
                         org.com.ui.FurnitureDetailScreen(
-                            furniture = pendingFurniture!!,
+                            furniture = activeFurniture,
                             onBack = { navigateBack("furniture_dashboard") },
                             onViewShop = { shopId ->
                                 previousRoute = "furniture_detail"
@@ -1157,6 +1326,14 @@ fun App() {
                                 }
                             }
                         )
+                        } else if (isRestoringFurnitureDetail) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Color(0xFF1A237E), modifier = Modifier.size(48.dp))
+                            }
+                        } else {
+                            LaunchedEffect(Unit) { navigateBack("furniture_dashboard") }
+                            Box(Modifier.fillMaxSize())
+                        }
                     }
 
                     activeRoute == "ai_arranger" || activeRoute == "ai_room_arranger" -> {
@@ -2068,6 +2245,43 @@ fun App() {
                             }
                         }
                     )
+                }
+
+                sessionExpiredMessage?.let { expiredMsg ->
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .zIndex(50f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF1E293B),
+                        shadowElevation = 8.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = expiredMsg,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            TextButton(
+                                onClick = {
+                                    authManager.clearSessionExpiredMessage()
+                                    currentRoute = "login"
+                                }
+                            ) {
+                                Text("Sign In", color = Color(0xFF93C5FD), fontWeight = FontWeight.Bold)
+                            }
+                            TextButton(onClick = { authManager.clearSessionExpiredMessage() }) {
+                                Text("Dismiss", color = Color(0xFFCBD5E1))
+                            }
+                        }
+                    }
                 }
                 }
             }

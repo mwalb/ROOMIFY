@@ -5,6 +5,7 @@ import com.ROOMIFY.Roomify.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,9 @@ public class NotificationService {
 
     @Autowired(required = false)
     private SimpMessagingTemplate messagingTemplate;
+
+    @Value("${roomify.auth.login-alert-email.enabled:false}")
+    private boolean loginAlertEmailEnabled;
 
     // =========================================================================
     // Core Dispatcher: In-App DB + WebSocket + FCM Push
@@ -140,21 +144,25 @@ public class NotificationService {
                     user.getId()
             );
 
-            // 2. Security Login Alert Email
-            String timestamp = java.time.LocalDateTime.now()
-                    .format(java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm:ss"));
-            String html = emailService.buildLoginAlertEmail(
-                    user.getName() != null ? user.getName() : "Roomify Member",
-                    ipAddress,
-                    userAgent,
-                    timestamp
-            );
-            emailService.sendEmail(
-                    user.getEmail(),
-                    user.getName(),
-                    "ROOMIFY - Security Alert: New Sign-in Detected",
-                    html
-            );
+            // 2. Security Login Alert Email (disabled on routine logins unless explicitly enabled)
+            if (loginAlertEmailEnabled) {
+                String timestamp = java.time.LocalDateTime.now()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm:ss"));
+                String html = emailService.buildLoginAlertEmail(
+                        user.getName() != null ? user.getName() : "Roomify Member",
+                        ipAddress,
+                        userAgent,
+                        timestamp
+                );
+                emailService.sendEmail(
+                        user.getEmail(),
+                        user.getName(),
+                        "ROOMIFY - Security Alert: New Sign-in Detected",
+                        html
+                );
+            } else {
+                log.debug("Skipping routine login alert email for userId={}", user.getId());
+            }
         } catch (Exception e) {
             log.error("Error in notifyUserLogin for userId={}: {}", user.getId(), e.getMessage(), e);
         }

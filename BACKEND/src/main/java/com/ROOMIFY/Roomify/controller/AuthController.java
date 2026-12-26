@@ -69,6 +69,9 @@ public class AuthController {
     @Value("${google.client.id:}")
     private String googleClientId;
 
+    @Value("${roomify.auth.sliding-session.enabled:false}")
+    private boolean slidingSessionEnabled;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RestTemplate restTemplate = new RestTemplate();
 
@@ -455,6 +458,8 @@ public class AuthController {
         resp.put("requiresRoleSelection", false);
         resp.put("message", message);
         resp.put("token", jwt);
+        resp.put("expiresAt", jwtUtil.extractExpirationMillis(jwt));
+        resp.put("sessionDurationMs", jwtUtil.getExpirationMillis());
         resp.put("user", userData);
         return resp;
     }
@@ -555,7 +560,9 @@ public class AuthController {
                     true,
                     token,
                     savedUser,
-                    "Registration successful"
+                    "Registration successful",
+                    jwtUtil.extractExpirationMillis(token),
+                    jwtUtil.getExpirationMillis()
             );
 
             return ResponseEntity.ok(response);
@@ -643,6 +650,8 @@ public class AuthController {
             response.put("success", true);
             response.put("message", "Login successful");
             response.put("token", token);
+            response.put("expiresAt", jwtUtil.extractExpirationMillis(token));
+            response.put("sessionDurationMs", jwtUtil.getExpirationMillis());
             response.put("user", userData);
 
             return ResponseEntity.ok(response);
@@ -684,25 +693,42 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ResponseEntity<AuthResponse> getCurrentUser(@RequestHeader("Authorization") String authHeader) {
+    public ResponseEntity<AuthResponse> getCurrentUser(@RequestHeader(value = "Authorization", required = false) String authHeader) {
         try {
             if (authHeader == null || !authHeader.startsWith("Bearer ")) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new AuthResponse(false, null, null, "No token provided"));
             }
 
-            String token = authHeader.substring(7);
-            String email = jwtUtil.extractEmail(token);
+            String token = authHeader.substring(7).trim();
+            if (token.isEmpty() || !jwtUtil.validateToken(token)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new AuthResponse(false, null, null, "Session expired or invalid token"));
+            }
 
+            String email = jwtUtil.extractEmail(token);
             User user = userRepository.findByEmail(email).orElse(null);
             if (user == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new AuthResponse(false, null, null, "User not found"));
             }
 
-            // Return user and the same token (or refresh it)
-            return ResponseEntity.ok(new AuthResponse(true, token, user, "Session restored"));
+            if ("SUSPENDED".equalsIgnoreCase(user.getStatus())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new AuthResponse(false, null, null, "Your account has been suspended by an Administrator."));
+            }
+
+            String effectiveToken = token;
+            long sessionDurationMs = jwtUtil.getExpirationMillis();
+            if (slidingSessionEnabled) {
+                long remaining = jwtUtil.extractRemainingMillis(token);
+                if (remaining < (sessionDurationMs / 4)) {
+                    String role = user.getRole() != null ? user.getRole().name() : UserRole.TENANT.name();
+                    effectiveToken = jwtUtil.generateToken(user.getEmail(), role);
+                }
+            }
+
+            Long expiresAt = jwtUtil.extractExpirationMillis(effectiveToken);
+            return ResponseEntity.ok(new AuthResponse(true, effectiveToken, user, "Session restored", expiresAt, sessionDurationMs));
 
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new AuthResponse(false, null, null, "Invalid token"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new AuthResponse(false, null, null, "Session expired or invalid token"));
         }
     }
 
@@ -724,6 +750,8 @@ public class AuthController {
             response.put("success", true);
             response.put("message", "Guest login successful");
             response.put("token", guestToken);
+            response.put("expiresAt", jwtUtil.extractExpirationMillis(guestToken));
+            response.put("sessionDurationMs", jwtUtil.getExpirationMillis());
             response.put("user", userData);
 
             return ResponseEntity.ok(response);
@@ -962,6 +990,8 @@ public class AuthController {
             response.put("success", true);
             response.put("message", "Login successful");
             response.put("token", token);
+            response.put("expiresAt", jwtUtil.extractExpirationMillis(token));
+            response.put("sessionDurationMs", jwtUtil.getExpirationMillis());
             response.put("user", userData);
             return ResponseEntity.ok(response);
         } catch (Exception e) {

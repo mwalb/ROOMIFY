@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.com.currentTimeMillis
 import org.com.model.GoogleLoginRequest
 import org.com.model.GoogleRegisterRequest
 import org.com.model.LoginRequest
@@ -21,9 +22,43 @@ class AuthManager {
     private val _authState = MutableStateFlow<AuthState>(AuthState.LoggedOut)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
+    private val _sessionExpiredMessage = MutableStateFlow<String?>(null)
+    val sessionExpiredMessage: StateFlow<String?> = _sessionExpiredMessage.asStateFlow()
+
     private var currentSession: UserSession? = null
 
+    init {
+        ApiClient.onSessionExpired = {
+            expireSession()
+        }
+    }
+
     fun getSession(): UserSession? = currentSession
+
+    fun clearSessionExpiredMessage() {
+        _sessionExpiredMessage.value = null
+    }
+
+    fun expireSession(message: String = "Your session has expired. Please log in again.") {
+        ApiClient.clearToken()
+        currentSession = null
+        _sessionExpiredMessage.value = message
+        _authState.value = AuthState.LoggedOut
+    }
+
+    fun checkSessionExpiry(): Boolean {
+        val current = _authState.value as? AuthState.Authenticated ?: return false
+        val apiExpiresAt = ApiClient.getSessionExpiresAt()
+        if (_authState.value !is AuthState.Authenticated) {
+            return true
+        }
+        val expiresAt = apiExpiresAt ?: current.expiresAt
+        if (expiresAt != null && expiresAt > 0L && currentTimeMillis() >= expiresAt) {
+            expireSession()
+            return true
+        }
+        return false
+    }
 
     // ============================================================
     // LOGIN
@@ -184,7 +219,9 @@ class AuthManager {
             println("AuthManager: Logout error: ${e.message}")
         } finally {
             ApiClient.clearToken()
+            clearPersistedActiveRoute()
             currentSession = null
+            _sessionExpiredMessage.value = null
             _authState.value = AuthState.LoggedOut
             println("AuthManager: Logged out")
         }
@@ -210,16 +247,24 @@ class AuthManager {
 
             if (response.success && response.user != null && !response.token.isNullOrBlank()) {
                 val user = response.user!!
-                val token = response.token!!
+                val restoredToken = response.token!!
 
                 if (user.isUserSuspended()) {
                     ApiClient.clearToken()
+                    clearPersistedActiveRoute()
                     currentSession = null
                     _authState.value = AuthState.LoggedOut
                 } else {
-                    ApiClient.setToken(token)
-                    currentSession = UserSession(user = user, token = token)
-                    _authState.value = AuthState.Authenticated(user = user, token = token)
+                    val expiresAt = response.expiresAt ?: ApiClient.getSessionExpiresAt()
+                    ApiClient.setToken(restoredToken, expiresAt)
+                    currentSession = UserSession(user = user, token = restoredToken, expiresAt = expiresAt)
+                    _sessionExpiredMessage.value = null
+                    _authState.value = AuthState.Authenticated(
+                        user = user,
+                        token = restoredToken,
+                        expiresAt = expiresAt,
+                        isRestoredSession = true
+                    )
                     println("AuthManager: Session restored for ${user.name}")
                 }
             } else {
@@ -272,10 +317,16 @@ class AuthManager {
     /**
      * Directly set authenticated state (useful for tests or token restore).
      */
-    fun setAuthenticatedUser(user: User, token: String = "mock_test_token") {
-        ApiClient.setToken(token)
-        currentSession = UserSession(user = user, token = token)
-        _authState.value = AuthState.Authenticated(user = user, token = token)
+    fun setAuthenticatedUser(user: User, token: String = "mock_test_token", expiresAtMillis: Long? = null) {
+        ApiClient.setToken(token, expiresAtMillis)
+        val effectiveExpiresAt = ApiClient.getSessionExpiresAt()
+        currentSession = UserSession(user = user, token = token, expiresAt = effectiveExpiresAt)
+        _authState.value = AuthState.Authenticated(
+            user = user,
+            token = token,
+            expiresAt = effectiveExpiresAt,
+            isRestoredSession = false
+        )
     }
 
     // ============================================================
@@ -308,9 +359,16 @@ class AuthManager {
             return
         }
 
-        ApiClient.setToken(token)
-        currentSession = UserSession(user = user, token = token)
-        _authState.value = AuthState.Authenticated(user = user, token = token)
+        val expiresAt = response.expiresAt
+        ApiClient.setToken(token, expiresAt)
+        currentSession = UserSession(user = user, token = token, expiresAt = expiresAt)
+        _sessionExpiredMessage.value = null
+        _authState.value = AuthState.Authenticated(
+            user = user,
+            token = token,
+            expiresAt = expiresAt,
+            isRestoredSession = false
+        )
         println("AuthManager: ✅ Authenticated as ${user.name} (${user.role})")
     }
 
@@ -358,7 +416,8 @@ class AuthManager {
 
 data class UserSession(
     val user: User,
-    val token: String
+    val token: String,
+    val expiresAt: Long? = null
 ) {
     fun isLoggedIn(): Boolean = token.isNotBlank()
     fun getRole(): String = user.role

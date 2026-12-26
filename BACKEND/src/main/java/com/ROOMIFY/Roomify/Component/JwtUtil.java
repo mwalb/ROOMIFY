@@ -37,12 +37,18 @@ public class JwtUtil {
         log.info("JWT signing key initialized (algorithm=HS512, expirationMs={})", expiration);
     }
 
+    public long getExpirationMillis() {
+        return expiration != null ? expiration : 86400000L;
+    }
+
     public String generateToken(String email, String role) {
+        long ttl = getExpirationMillis();
+        Date now = new Date();
         return Jwts.builder()
                 .setSubject(email)
                 .claim("role", role)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + expiration))
+                .setIssuedAt(now)
+                .setExpiration(new Date(now.getTime() + ttl))
                 .signWith(key, SignatureAlgorithm.HS512)
                 .compact();
     }
@@ -67,6 +73,22 @@ public class JwtUtil {
                 .parseClaimsJws(token)
                 .getBody()
                 .getSubject();
+    }
+
+    public Long extractExpirationMillis(String token) {
+        Date exp = Jwts.parser()
+                .setSigningKey(key)
+                .build()
+                .parseClaimsJws(token)
+                .getBody()
+                .getExpiration();
+        return exp != null ? exp.getTime() : null;
+    }
+
+    public long extractRemainingMillis(String token) {
+        Long exp = extractExpirationMillis(token);
+        if (exp == null) return 0L;
+        return Math.max(0L, exp - System.currentTimeMillis());
     }
 
     public boolean validateToken(String token) {

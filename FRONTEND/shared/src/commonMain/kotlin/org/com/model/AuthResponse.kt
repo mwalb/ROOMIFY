@@ -25,7 +25,13 @@ data class AuthResponse(
     val email: String? = null,
 
     @SerialName("name")
-    val name: String? = null
+    val name: String? = null,
+
+    @SerialName("expiresAt")
+    val expiresAt: Long? = null,
+
+    @SerialName("sessionDurationMs")
+    val sessionDurationMs: Long? = null
 ) {
 
     fun isAuthenticated(): Boolean {

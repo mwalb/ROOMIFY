@@ -24,6 +24,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import org.com.auth.persistSessionToken
+import org.com.auth.readPersistedSessionExpiresAt
+import org.com.auth.readPersistedSessionToken
+import org.com.currentTimeMillis
 import org.com.getPlatformBaseUrl
 
 class ApiException(
@@ -50,9 +54,13 @@ inline fun <T> safeApiCatching(
 
 object ApiClient {
 
+    const val DEFAULT_SESSION_DURATION_MS: Long = 24L * 60L * 60L * 1000L
+
     val MEDIA_BASE_URL: String = getPlatformBaseUrl()
     val BASE_URL: String = "$MEDIA_BASE_URL/api/"
     private var token: String? = null
+    private var tokenExpiresAt: Long? = null
+    var onSessionExpired: (() -> Unit)? = null
 
     init {
         println("Roomify API base URL: $BASE_URL")
@@ -87,21 +95,60 @@ object ApiClient {
         return "$base$relative"
     }
 
-    fun setToken(newToken: String?) {
+    fun setToken(newToken: String?, expiresAtMillis: Long? = null) {
+        if (newToken.isNullOrBlank()) {
+            clearToken()
+            return
+        }
+        val effectiveExpiresAt = expiresAtMillis?.takeIf { it > 0L }
+            ?: readPersistedSessionExpiresAt()?.takeIf { it > currentTimeMillis() }
+            ?: (currentTimeMillis() + DEFAULT_SESSION_DURATION_MS)
         token = newToken
-
-        println(
-            "ApiClient: token ${if (newToken != null) "SET" else "CLEARED"}"
-        )
+        tokenExpiresAt = effectiveExpiresAt
+        persistSessionToken(newToken, effectiveExpiresAt)
+        println("ApiClient: token SET (expiresAt=$effectiveExpiresAt)")
     }
 
     fun getToken(): String? {
+        if (token == null) {
+            token = readPersistedSessionToken()
+            tokenExpiresAt = readPersistedSessionExpiresAt()
+        }
+        val exp = tokenExpiresAt
+        if (token != null && exp != null && exp > 0L && currentTimeMillis() >= exp) {
+            println("ApiClient: persisted token expired (exp=$exp) -> clearing")
+            clearToken()
+            onSessionExpired?.invoke()
+            return null
+        }
         return token
+    }
+
+    fun getSessionExpiresAt(): Long? {
+        getToken()
+        return tokenExpiresAt
     }
 
     fun clearToken() {
         token = null
+        tokenExpiresAt = null
+        persistSessionToken(null, null)
         println("ApiClient: token CLEARED")
+    }
+
+    fun handleUnauthorizedResponse(statusCode: Int, endpoint: String) {
+        if (statusCode != 401) return
+        val normalized = endpoint.trimStart('/')
+        val isCredentialAttempt = normalized.startsWith("auth/login") ||
+            normalized.startsWith("auth/register") ||
+            normalized.startsWith("auth/google") ||
+            normalized.startsWith("auth/phone/") ||
+            normalized.startsWith("auth/me")
+        if (!isCredentialAttempt && !getToken().isNullOrBlank()) {
+            println("ApiClient: received HTTP 401 on $endpoint -> expiring active session")
+            clearToken()
+            onSessionExpired?.invoke()
+        }
     }
 
     val client = HttpClient {
@@ -149,7 +196,7 @@ object ApiClient {
                 ContentType.Application.Json
             )
 
-            token?.let { jwt ->
+            getToken()?.let { jwt ->
 
                 header(
                     HttpHeaders.Authorization,
@@ -207,14 +254,11 @@ object ApiClient {
         ) {
             val response = client.get {
                 url(endpoint)
-                val jwt = getToken()
-                if (!jwt.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $jwt")
-                }
             }
             if (response.status.value in 200..299) {
                 response.body()
             } else {
+                handleUnauthorizedResponse(response.status.value, endpoint)
                 val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
                 val errorMsg = parseErrorMessage(errorText, response.status.value)
                 throw ApiException(response.status.value, errorMsg)
@@ -240,10 +284,6 @@ object ApiClient {
         ) {
             val response = client.post {
                 url(endpoint)
-                val jwt = getToken()
-                if (!jwt.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $jwt")
-                }
                 if (body != null && body !== Unit) {
                     contentType(ContentType.Application.Json)
                     setBody(body)
@@ -252,6 +292,7 @@ object ApiClient {
             if (response.status.value in 200..299) {
                 response.body()
             } else {
+                handleUnauthorizedResponse(response.status.value, endpoint)
                 val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
                 val errorMsg = parseErrorMessage(errorText, response.status.value)
                 throw ApiException(response.status.value, errorMsg)
@@ -277,10 +318,6 @@ object ApiClient {
         ) {
             val response = client.put {
                 url(endpoint)
-                val jwt = getToken()
-                if (!jwt.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $jwt")
-                }
                 if (body != null && body !== Unit) {
                     contentType(ContentType.Application.Json)
                     setBody(body)
@@ -289,6 +326,7 @@ object ApiClient {
             if (response.status.value in 200..299) {
                 response.body()
             } else {
+                handleUnauthorizedResponse(response.status.value, endpoint)
                 val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
                 val errorMsg = parseErrorMessage(errorText, response.status.value)
                 throw ApiException(response.status.value, errorMsg)
@@ -313,14 +351,11 @@ object ApiClient {
         ) {
             val response = client.delete {
                 url(endpoint)
-                val jwt = getToken()
-                if (!jwt.isNullOrBlank()) {
-                    header(HttpHeaders.Authorization, "Bearer $jwt")
-                }
             }
             if (response.status.value in 200..299) {
                 response.body()
             } else {
+                handleUnauthorizedResponse(response.status.value, endpoint)
                 val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
                 val errorMsg = parseErrorMessage(errorText, response.status.value)
                 throw ApiException(response.status.value, errorMsg)
