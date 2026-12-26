@@ -44,7 +44,9 @@ import org.com.model.Property
 import org.com.model.Review
 import org.com.model.Room
 import org.com.model.User
+import org.com.network.ApiClient
 import org.com.network.RoomifyApi
+import org.com.network.safeApiCatching
 import org.com.ui.components.AIRoomArrangerDialog
 import org.com.ui.components.AmenityPill
 import org.com.ui.components.SpacePlannerDialog
@@ -116,6 +118,7 @@ fun PropertyDetailsScreen(
     var selectedImageIndex by remember { mutableStateOf<Int?>(null) }
     var previewAsTenant by remember { mutableStateOf(false) }
 
+    var hydratedRoom by remember(room) { mutableStateOf(room) }
     var parentProperty by remember { mutableStateOf<Property?>(null) }
     var otherUnitsInComplex by remember { mutableStateOf<List<Room>>(emptyList()) }
 
@@ -123,6 +126,18 @@ fun PropertyDetailsScreen(
     var showWriteReviewDialog by remember { mutableStateOf(false) }
     var showContractDialog by remember { mutableStateOf(false) }
     var routeErrorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(room.id) {
+        val rid = room.id ?: return@LaunchedEffect
+        val fresh = safeApiCatching({ null }) { RoomifyApi.getRoomById(rid) }
+        if (fresh != null) {
+            val mergedImages = (fresh.images + hydratedRoom.images)
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+            hydratedRoom = fresh.copy(images = mergedImages)
+        }
+    }
 
     LaunchedEffect(room.id) {
         try {
@@ -255,6 +270,26 @@ fun PropertyDetailsScreen(
         }
     }
 
+    val effectiveImageUrls = remember(hydratedRoom, parentProperty, otherUnitsInComplex, otherProperties) {
+        val directAndParent = buildList {
+            addAll(hydratedRoom.fullImageUrls)
+            parentProperty?.images?.forEach { add(ApiClient.resolveUrl(it)) }
+        }.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+
+        if (directAndParent.isNotEmpty()) {
+            directAndParent
+        } else {
+            buildList {
+                otherUnitsInComplex.forEach { addAll(it.fullImageUrls) }
+                if (hydratedRoom.propertyId != null) {
+                    otherProperties.filter { it.propertyId == hydratedRoom.propertyId }
+                        .forEach { addAll(it.fullImageUrls) }
+                }
+            }.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        }
+    }
+    val imageUrls = effectiveImageUrls
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -264,8 +299,6 @@ fun PropertyDetailsScreen(
         val width = maxWidth
         val isExpanded = width >= 840.dp
         val isMedium = width in 600.dp..839.dp
-
-        val imageUrls = room.fullImageUrls
 
         if (isExpanded) {
             // Expanded 2-Column Desktop Layout
@@ -877,22 +910,22 @@ fun PropertyDetailsScreen(
 
     if (showSpacePlanner) {
         SpacePlannerDialog(
-            roomArea = room.area,
-            roomImageUrl = room.firstImageUrl,
+            roomArea = hydratedRoom.area,
+            roomImageUrl = imageUrls.firstOrNull(),
             onDismiss = onDismissSpacePlanner
         )
     }
 
     if (showAIRoomArranger) {
         AIRoomArrangerDialog(
-            room = room,
+            room = hydratedRoom,
             onDismiss = onDismissAIRoomArranger
         )
     }
 
-    if (selectedImageIndex != null && room.fullImageUrls.isNotEmpty()) {
+    if (selectedImageIndex != null && imageUrls.isNotEmpty()) {
         FullscreenImageViewerModal(
-            imageUrls = room.fullImageUrls,
+            imageUrls = imageUrls,
             initialIndex = selectedImageIndex!!,
             onDismiss = { selectedImageIndex = null }
         )
@@ -1759,7 +1792,7 @@ private fun PropertyHeroMediaGallery(
                 Icon(
                     imageVector = if (isSaved) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = "Save",
-                    tint = if (isSaved) Color(0xFFECFDF5) else Color(0xFF64748B),
+                    tint = if (isSaved) Color(0xFFEC4899) else Color(0xFF64748B),
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -1790,6 +1823,58 @@ private fun PropertyPhotoCarousel(
         )
 
         if (imageUrls.size > 1) {
+            IconButton(
+                onClick = {
+                    currentIndex = if (safeIndex == 0) imageUrls.lastIndex else safeIndex - 1
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 10.dp)
+                    .size(34.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Previous Photo",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            IconButton(
+                onClick = {
+                    currentIndex = (safeIndex + 1) % imageUrls.size
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp)
+                    .size(34.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Next Photo",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Surface(
+                color = Color.Black.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 12.dp)
+            ) {
+                Text(
+                    text = "${safeIndex + 1} / ${imageUrls.size}",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1849,6 +1934,30 @@ private fun FullscreenImageViewerModal(
             }
 
             if (imageUrls.size > 1) {
+                IconButton(
+                    onClick = {
+                        currentIndex = if (safeIndex == 0) imageUrls.lastIndex else safeIndex - 1
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 16.dp)
+                        .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Previous", tint = Color.White)
+                }
+
+                IconButton(
+                    onClick = {
+                        currentIndex = (safeIndex + 1) % imageUrls.size
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 16.dp)
+                        .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, "Next", tint = Color.White)
+                }
+
                 Text(
                     text = "${safeIndex + 1} / ${imageUrls.size}",
                     color = Color.White,

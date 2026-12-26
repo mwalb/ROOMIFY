@@ -59,6 +59,7 @@ public class MediaController {
             headers.setContentType(mediaType);
             headers.setContentLength(data.length);
             headers.set(HttpHeaders.ACCEPT_RANGES, "bytes");
+            headers.set("Cross-Origin-Resource-Policy", "cross-origin");
             headers.setCacheControl(CacheControl.maxAge(java.time.Duration.ofHours(24)).cachePublic());
             return new ResponseEntity<>(data, headers, HttpStatus.OK);
         }
@@ -71,6 +72,7 @@ public class MediaController {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.IMAGE_JPEG);
             headers.setContentLength(fallbackJpg.length);
+            headers.set("Cross-Origin-Resource-Policy", "cross-origin");
             headers.setCacheControl(CacheControl.noStore().mustRevalidate());
             headers.set("X-Roomify-Media-Fallback", "placeholder");
             return new ResponseEntity<>(fallbackJpg, headers, HttpStatus.OK);

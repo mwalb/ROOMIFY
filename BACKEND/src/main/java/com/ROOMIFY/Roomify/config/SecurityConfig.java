@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    @Value("${cors.allowed-origins:http://localhost:8080,http://localhost:8081,http://localhost:8082,https://roomify.co.tz,https://roomify-api3.fly.dev,https://roomifytz-api3.fly.dev,https://roomifytz-api.fly.dev,https://roomify-api.fly.dev}")
+    @Value("${cors.allowed-origins:http://localhost:8080,http://localhost:8081,http://localhost:8082,https://roomify.co.tz,https://www.roomify.co.tz,https://roomify-api3.fly.dev,https://roomifytz-api3.fly.dev,https://roomifytz-api.fly.dev,https://roomify-api.fly.dev}")
     private String allowedOriginsProperty;
 
     @Autowired
@@ -206,7 +206,11 @@ public class SecurityConfig {
 
         configuration.setExposedHeaders(Arrays.asList(
                 "Authorization",
-                "Content-Type"
+                "Content-Type",
+                "Content-Length",
+                "Accept-Ranges",
+                "Content-Range",
+                "X-Roomify-Media-Fallback"
         ));
 
         configuration.setAllowCredentials(true);

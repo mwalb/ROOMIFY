@@ -125,29 +125,43 @@ class RoomApi {
      * =========================================================
      */
 
+    sealed class RoomLookupResult {
+        data class Found(val room: Room) : RoomLookupResult()
+        data class DeniedOrMissing(val statusCode: Int, val message: String) : RoomLookupResult()
+        data class NetworkError(val message: String) : RoomLookupResult()
+    }
+
+    suspend fun lookupRoomById(id: Long): RoomLookupResult {
+        val token = ApiClient.getToken()
+        return try {
+            val response = client.get("rooms/$id") {
+                if (!token.isNullOrBlank()) {
+                    header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                }
+                parameter("t", currentTimeMillis())
+            }
+            if (response.status.value in 200..299) {
+                RoomLookupResult.Found(response.body<Room>())
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
+                val msg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                ApiClient.handleUnauthorizedResponse(response.status.value, "rooms/$id")
+                RoomLookupResult.DeniedOrMissing(response.status.value, msg)
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            println("RoomApi: lookupRoomById($id) network failure: ${e.message}")
+            RoomLookupResult.NetworkError(e.message ?: "Network error")
+        }
+    }
+
     suspend fun getRoomById(
         id: Long
     ): Room? {
-
-        val token = ApiClient.getToken()
-        return try {
-
-            client
-                .get("rooms/$id") {
-                    if (!token.isNullOrBlank()) {
-                        header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
-                    }
-                    parameter("t", currentTimeMillis())
-                }
-                .body<Room>()
-
-        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
-
-            println(
-                "RoomApi: failed to fetch room $id: ${e.message}"
-            )
-
-            null
+        return when (val res = lookupRoomById(id)) {
+            is RoomLookupResult.Found -> res.room
+            else -> null
         }
     }
 

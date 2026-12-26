@@ -75,11 +75,12 @@ object ApiClient {
         if (path.isNullOrBlank()) return ""
 
         val trimmed = path.trim()
-        // Strip any local/dev host prefix (localhost, 127.0.0.1, emulator 10.0.2.2, or 192.168.x.x LAN IPs)
-        // so stored media paths resolve against MEDIA_BASE_URL regardless of which dev machine uploaded them.
+        // Strip local/dev/private-LAN/retired-Fly hosts so stored media paths always
+        // resolve cleanly against MEDIA_BASE_URL without mixed-content or dead-host failures.
         val cleanPath = trimmed
-            .replace(Regex("^https?://(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2|192\\.168\\.\\d+\\.\\d+)(:\\d+)?", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("^(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2|192\\.168\\.\\d+\\.\\d+):\\d+", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)(:\\d+)?", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^(localhost|127\\.0\\.0\\.1|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+):\\d+", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^https?://(roomify-api3|roomifytz-api3|roomifytz-api|roomify-api)\\.fly\\.dev(?=/uploads/)", RegexOption.IGNORE_CASE), "")
 
         if (cleanPath.startsWith("http://", ignoreCase = true) ||
             cleanPath.startsWith("https://", ignoreCase = true) ||

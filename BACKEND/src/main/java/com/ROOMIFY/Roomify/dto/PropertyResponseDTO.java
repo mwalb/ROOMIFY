@@ -55,6 +55,11 @@ public class PropertyResponseDTO {
     public PropertyResponseDTO() {}
 
     public static PropertyResponseDTO fromEntity(Property p, User owner) {
+        List<Room> unitList = p.getUnits() != null ? p.getUnits() : new ArrayList<>();
+        return fromEntity(p, owner, unitList);
+    }
+
+    public static PropertyResponseDTO fromEntity(Property p, User owner, List<Room> filteredUnits) {
         PropertyResponseDTO dto = new PropertyResponseDTO();
         dto.setId(p.getId());
         dto.setTitle(p.getTitle());
@@ -79,14 +84,14 @@ public class PropertyResponseDTO {
         dto.setContractUrl(p.getContractUrl());
         dto.setCreatedAt(p.getCreatedAt());
         dto.setUpdatedAt(p.getUpdatedAt());
-        
-        List<Room> unitList = p.getUnits() != null ? p.getUnits() : new ArrayList<>();
+
+        List<Room> unitList = filteredUnits != null ? new ArrayList<>(filteredUnits) : new ArrayList<>();
         dto.setUnits(unitList);
         dto.setImages(p.getImages() != null ? new ArrayList<>(p.getImages()) : new ArrayList<>());
         dto.setAmenities(p.getAmenities() != null ? new ArrayList<>(p.getAmenities()) : new ArrayList<>());
         dto.setRules(p.getRules() != null ? new ArrayList<>(p.getRules()) : new ArrayList<>());
 
-        // Automatic availability calculation from unit records
+        // Automatic availability calculation from visible unit records
         dto.setTotalUnits(unitList.size());
         int availableCount = 0;
         int reservedCount = 0;

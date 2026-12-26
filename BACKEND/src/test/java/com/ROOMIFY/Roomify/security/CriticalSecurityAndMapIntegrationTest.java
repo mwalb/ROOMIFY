@@ -29,12 +29,18 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.mock.web.MockMultipartFile;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -273,5 +279,207 @@ public class CriticalSecurityAndMapIntegrationTest {
         assertTrue(restored.isPresent(), "Media should still be served from database fallback after disk wipe");
         assertArrayEquals(sampleBytes, restored.get().bytes());
         assertEquals("image/jpeg", restored.get().contentType());
+    }
+
+    @Test
+    @DisplayName("6. Strict IDOR & unpublished/draft room/property enumeration controls")
+    void idorAndUnpublishedPropertyEnumerationBlocked() throws Exception {
+        Property draftProperty = new Property();
+        draftProperty.setTitle("Secret Draft Complex");
+        draftProperty.setOwnerId(ownerA.getId());
+        draftProperty.setLatitude(-6.78);
+        draftProperty.setLongitude(39.22);
+        draftProperty.setAddress("Mikocheni, Dar es Salaam");
+        draftProperty.setStatus("DRAFT");
+        draftProperty.setCreatedAt(LocalDateTime.now());
+        draftProperty.setUpdatedAt(LocalDateTime.now());
+        draftProperty = propertyRepository.save(draftProperty);
+
+        Room draftRoom = new Room();
+        draftRoom.setProperty(draftProperty);
+        draftRoom.setPostedBy(ownerA.getId());
+        draftRoom.setTitle("Owner A Draft Room");
+        draftRoom.setPrice(300000.0);
+        draftRoom.setLatitude(-6.78);
+        draftRoom.setLongitude(39.22);
+        draftRoom.setStatus("DRAFT");
+        draftRoom.setAvailable(false);
+        draftRoom.setVerificationStatus(VerificationStatus.PENDING);
+        draftRoom = roomRepository.save(draftRoom);
+
+        Room verifiedRoom = new Room();
+        verifiedRoom.setPostedBy(ownerA.getId());
+        verifiedRoom.setTitle("Owner A Verified Room");
+        verifiedRoom.setPrice(250000.0);
+        verifiedRoom.setLatitude(-6.79);
+        verifiedRoom.setLongitude(39.21);
+        verifiedRoom.setStatus("AVAILABLE");
+        verifiedRoom.setAvailable(true);
+        verifiedRoom.setFeatured(true);
+        verifiedRoom.setVerificationStatus(VerificationStatus.VERIFIED);
+        verifiedRoom = roomRepository.save(verifiedRoom);
+
+        Room unownedRoom = new Room();
+        unownedRoom.setPostedBy(null);
+        unownedRoom.setTitle("Legacy Unowned Room");
+        unownedRoom.setPrice(180000.0);
+        unownedRoom.setLatitude(-6.80);
+        unownedRoom.setLongitude(39.23);
+        unownedRoom.setStatus("AVAILABLE");
+        unownedRoom.setAvailable(true);
+        unownedRoom.setVerificationStatus(VerificationStatus.VERIFIED);
+        unownedRoom = roomRepository.save(unownedRoom);
+
+        String ownerAToken = jwtUtil.generateToken(ownerA.getEmail(), UserRole.OWNER.name());
+        String ownerBToken = jwtUtil.generateToken(ownerB.getEmail(), UserRole.OWNER.name());
+        String tenantToken = jwtUtil.generateToken(tenant.getEmail(), UserRole.TENANT.name());
+
+        // Anonymous & tenant cannot inspect draft/pending room or draft property directly
+        mockMvc.perform(get("/api/rooms/" + draftRoom.getId()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/rooms/" + draftRoom.getId())
+                        .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/rooms/map/inspect")
+                        .param("roomId", String.valueOf(draftRoom.getId())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/properties/" + draftProperty.getId()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/rooms/property/" + draftProperty.getId()))
+                .andExpect(status().isForbidden());
+
+        // Draft/pending room must be excluded from public list/search/featured/available endpoints
+        for (String publicEndpoint : List.of(
+                "/api/rooms",
+                "/api/rooms/available",
+                "/api/rooms/search?keyword=Room",
+                "/api/rooms/price-range?min=0&max=500000",
+                "/api/rooms/featured"
+        )) {
+            MvcResult listRes = mockMvc.perform(get(publicEndpoint))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            String body = listRes.getResponse().getContentAsString();
+            assertFalse(body.contains("Owner A Draft Room"), "Draft room leaked in " + publicEndpoint);
+            assertTrue(body.contains("Owner A Verified Room"), "Verified room missing from " + publicEndpoint);
+        }
+
+        // Owner A can view their own draft property and draft room
+        mockMvc.perform(get("/api/rooms/" + draftRoom.getId())
+                        .header("Authorization", "Bearer " + ownerAToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/properties/" + draftProperty.getId())
+                        .header("Authorization", "Bearer " + ownerAToken))
+                .andExpect(status().isOk());
+
+        // Owner B receives 403 on Owner A's rooms, owner listings, and mutations
+        mockMvc.perform(get("/api/rooms/" + verifiedRoom.getId())
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/rooms/owner/" + ownerA.getId())
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/properties/owner/" + ownerA.getId())
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/rooms/" + verifiedRoom.getId() + "/rented")
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isForbidden());
+
+        MockMultipartFile sampleImage = new MockMultipartFile(
+                "images", "hack.jpg", "image/jpeg", "fake-bytes".getBytes(StandardCharsets.UTF_8)
+        );
+        mockMvc.perform(multipart("/api/rooms/" + verifiedRoom.getId() + "/images")
+                        .file(sampleImage)
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isForbidden());
+
+        // Owner B must NOT hijack an unowned legacy room (postedBy == null)
+        mockMvc.perform(multipart("/api/rooms/" + unownedRoom.getId() + "/images")
+                        .file(sampleImage)
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("7. Building-level media hydrates onto units and /uploads returns cross-origin CORP header")
+    void buildingMediaHydratesOntoUnitsAndUploadsExposeCorpHeader() throws Exception {
+        String buildingPhotoPath = "/uploads/properties/777/images/" + UUID.randomUUID() + ".jpg";
+        byte[] sampleBytes = "jpeg-image-data".getBytes(StandardCharsets.UTF_8);
+        mediaStorageService.storeMedia(buildingPhotoPath, "image/jpeg", sampleBytes);
+
+        Property building = new Property();
+        building.setTitle("Mikocheni Plaza");
+        building.setOwnerId(ownerA.getId());
+        building.setLatitude(-6.77);
+        building.setLongitude(39.24);
+        building.setAddress("Mikocheni B, Dar es Salaam");
+        building.setStatus("AVAILABLE");
+        building.setImages(List.of(buildingPhotoPath));
+        building.setCreatedAt(LocalDateTime.now());
+        building.setUpdatedAt(LocalDateTime.now());
+        building = propertyRepository.save(building);
+
+        Room unit = new Room();
+        unit.setProperty(building);
+        unit.setPostedBy(ownerA.getId());
+        unit.setTitle("Unit B2");
+        unit.setPrice(350000.0);
+        unit.setLatitude(-6.77);
+        unit.setLongitude(39.24);
+        unit.setStatus("AVAILABLE");
+        unit.setAvailable(true);
+        unit.setVerificationStatus(VerificationStatus.VERIFIED);
+        unit = roomRepository.save(unit);
+
+        // Unverified/draft unit inside same building must NOT leak in PropertyResponseDTO
+        Room draftUnit = new Room();
+        draftUnit.setProperty(building);
+        draftUnit.setPostedBy(ownerA.getId());
+        draftUnit.setTitle("Hidden Draft Unit");
+        draftUnit.setPrice(400000.0);
+        draftUnit.setLatitude(-6.77);
+        draftUnit.setLongitude(39.24);
+        draftUnit.setStatus("DRAFT");
+        draftUnit.setAvailable(false);
+        draftUnit.setVerificationStatus(VerificationStatus.PENDING);
+        roomRepository.save(draftUnit);
+
+        // /api/rooms/{unitId} hydrates parent building photo
+        MvcResult roomRes = mockMvc.perform(get("/api/rooms/" + unit.getId()))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode roomJson = objectMapper.readTree(roomRes.getResponse().getContentAsString());
+        assertTrue(roomJson.path("images").toString().contains(buildingPhotoPath));
+
+        // /api/rooms/property/{propId} hydrates parent building photo and hides draft unit
+        MvcResult propRoomsRes = mockMvc.perform(get("/api/rooms/property/" + building.getId()))
+                .andExpect(status().isOk())
+                .andReturn();
+        String propRoomsBody = propRoomsRes.getResponse().getContentAsString();
+        assertTrue(propRoomsBody.contains(buildingPhotoPath));
+        assertFalse(propRoomsBody.contains("Hidden Draft Unit"));
+
+        // /api/properties/{propId} DTO units hydrate building photo and filter out draft unit
+        MvcResult propDtoRes = mockMvc.perform(get("/api/properties/" + building.getId()))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode propUnits = objectMapper.readTree(propDtoRes.getResponse().getContentAsString()).path("data").path("units");
+        assertEquals(1, propUnits.size());
+        assertTrue(propUnits.get(0).path("images").toString().contains(buildingPhotoPath));
+
+        // /api/rooms/map/inspect?buildingId=... hydrates building photo and filters out draft unit
+        MvcResult inspectRes = mockMvc.perform(get("/api/rooms/map/inspect")
+                        .param("buildingId", String.valueOf(building.getId())))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode inspectUnits = objectMapper.readTree(inspectRes.getResponse().getContentAsString()).path("data");
+        assertEquals(1, inspectUnits.size());
+        assertTrue(inspectUnits.get(0).path("images").toString().contains(buildingPhotoPath));
+
+        // /uploads/... returns Cross-Origin-Resource-Policy: cross-origin
+        mockMvc.perform(get(buildingPhotoPath))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cross-Origin-Resource-Policy", "cross-origin"));
     }
 }

@@ -7,16 +7,32 @@ private object AndroidSessionStore {
     var token: String? = null
     var expiresAt: Long? = null
     var routeEncoded: String? = null
+    var routeSecret: String? = null
 }
 
 private const val PREFS_NAME = "roomify_session_prefs"
 private const val TOKEN_KEY = "roomify_auth_token"
 private const val EXPIRES_AT_KEY = "roomify_auth_expires_at"
 private const val ROUTE_KEY = "roomify_active_route"
+private const val ROUTE_SECRET_KEY = "roomify_route_secret"
 
 actual fun initSessionStorage(platformContext: Any?) {
     val ctx = platformContext as? Context ?: return
     AndroidSessionStore.appContext = ctx.applicationContext ?: ctx
+}
+
+actual fun readOrCreateRouteSecret(): String {
+    AndroidSessionStore.routeSecret?.takeIf { it.length >= 16 }?.let { return it }
+    val prefs = AndroidSessionStore.appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    val stored = prefs?.getString(ROUTE_SECRET_KEY, null)?.takeIf { it.length >= 16 }
+    if (stored != null) {
+        AndroidSessionStore.routeSecret = stored
+        return stored
+    }
+    val generated = generateHexSecret(16)
+    AndroidSessionStore.routeSecret = generated
+    prefs?.edit()?.putString(ROUTE_SECRET_KEY, generated)?.apply()
+    return generated
 }
 
 actual fun persistSessionToken(token: String?, expiresAtMillis: Long?) {
@@ -56,7 +72,7 @@ actual fun readPersistedSessionExpiresAt(): Long? {
 
 actual fun persistActiveRoute(state: PersistedRouteState) {
     if (!RoutePersistence.isPersistable(state.route)) return
-    val encoded = RoutePersistence.encode(state)
+    val encoded = RoutePersistence.encode(state, readOrCreateRouteSecret())
     AndroidSessionStore.routeEncoded = encoded
     val prefs = AndroidSessionStore.appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     prefs?.edit()?.putString(ROUTE_KEY, encoded)?.apply()
@@ -65,7 +81,7 @@ actual fun persistActiveRoute(state: PersistedRouteState) {
 actual fun readPersistedActiveRoute(): PersistedRouteState? {
     val prefs = AndroidSessionStore.appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val raw = AndroidSessionStore.routeEncoded ?: prefs?.getString(ROUTE_KEY, null)
-    return RoutePersistence.decode(raw)
+    return RoutePersistence.decode(raw, readOrCreateRouteSecret())
 }
 
 actual fun clearPersistedActiveRoute() {
@@ -73,3 +89,5 @@ actual fun clearPersistedActiveRoute() {
     val prefs = AndroidSessionStore.appContext?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     prefs?.edit()?.remove(ROUTE_KEY)?.apply()
 }
+
+actual fun registerExternalRouteChangeListener(onRouteChanged: (PersistedRouteState?, Boolean) -> Unit) {}

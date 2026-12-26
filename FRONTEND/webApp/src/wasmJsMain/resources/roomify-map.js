@@ -98,11 +98,14 @@
 
     function resolveMediaUrl(url) {
         if (!url) return '';
-        var clean = String(url).trim();
-        if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('data:')) {
+        var clean = String(url).trim()
+            .replace(/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?/i, '')
+            .replace(/^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+):\d+/i, '')
+            .replace(/^https?:\/\/(roomify-api3|roomifytz-api3|roomifytz-api|roomify-api)\.fly\.dev(?=\/uploads\/)/i, '');
+        if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('data:') || clean.startsWith('blob:')) {
             return clean;
         }
-        var mediaBase = getBackendBaseUrl();
+        var mediaBase = String(getBackendBaseUrl() || '').replace(/\/+$/, '');
         if (!clean.startsWith('/')) {
             clean = '/' + clean;
         }

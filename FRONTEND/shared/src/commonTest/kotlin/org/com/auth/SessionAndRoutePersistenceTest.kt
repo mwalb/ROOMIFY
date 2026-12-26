@@ -21,27 +21,96 @@ class SessionAndRoutePersistenceTest {
     }
 
     @Test
-    fun routeEncodeAndDecodePreservesDashboardsAndEntityIds() {
-        assertEquals("#ownerdashboard", RoutePersistence.encode(PersistedRouteState("ownerdashboard")))
+    fun routeEncodeAndDecodeUsesOpaqueEncryptedTokensAndRejectsTampering() {
+        val secret = "test-route-secret-0123456789abcdef"
+
+        assertEquals("#ownerdashboard", RoutePersistence.encode(PersistedRouteState("ownerdashboard"), secret))
         assertEquals(
             PersistedRouteState("ownerdashboard"),
-            RoutePersistence.decode("#ownerdashboard")
+            RoutePersistence.decode("#ownerdashboard", secret)
         )
 
         val detailState = PersistedRouteState(route = "details", roomId = 42L)
-        val encoded = RoutePersistence.encode(detailState)
-        assertEquals("#details?roomId=42", encoded)
-        assertEquals(detailState, RoutePersistence.decode(encoded))
-        assertEquals(detailState, RoutePersistence.decode("/#details?roomId=42"))
+        val encoded = RoutePersistence.encode(detailState, secret)
+        assertTrue(encoded.startsWith("#details?ref="), "Expected encrypted ref token, got $encoded")
+        assertFalse(encoded.contains("roomId"), "Plaintext roomId must not appear in URL")
+        assertFalse(encoded.contains("42"), "Plaintext entity ID must not appear in URL")
+
+        val validResult = RoutePersistence.decodeResult(encoded, secret)
+        assertEquals(detailState, validResult.state)
+        assertFalse(validResult.tampered)
 
         val shopState = PersistedRouteState(route = "shop_detail", shopId = 19L)
-        assertEquals(shopState, RoutePersistence.decode(RoutePersistence.encode(shopState)))
+        val encodedShop = RoutePersistence.encode(shopState, secret)
+        assertTrue(encodedShop.startsWith("#shop_detail?ref="))
+        assertEquals(shopState, RoutePersistence.decode(encodedShop, secret))
 
-        assertNull(RoutePersistence.decode("#loading"))
-        assertNull(RoutePersistence.decode("#logout"))
-        assertNull(RoutePersistence.decode(""))
+        // Plaintext ID tampering in URL bar must be rejected and flagged as tampered
+        val rawRoomDecode = RoutePersistence.decodeResult("#details?roomId=42", secret)
+        assertNull(rawRoomDecode.state)
+        assertTrue(rawRoomDecode.tampered)
+
+        val slashRawRoomDecode = RoutePersistence.decodeResult("/#details?roomId=10", secret)
+        assertNull(slashRawRoomDecode.state)
+        assertTrue(slashRawRoomDecode.tampered)
+
+        val rawFurnitureDecode = RoutePersistence.decodeResult("#furniture_detail?furnitureId=88", secret)
+        assertNull(rawFurnitureDecode.state)
+        assertTrue(rawFurnitureDecode.tampered)
+
+        val rawShopDecode = RoutePersistence.decodeResult("#shop_detail?shopId=19", secret)
+        assertNull(rawShopDecode.state)
+        assertTrue(rawShopDecode.tampered)
+
+        // Modified token, swapped route, missing token, or wrong secret must be rejected as tampered
+        val corruptedToken = encoded.dropLast(1) + if (encoded.endsWith("A")) "B" else "A"
+        val corruptedResult = RoutePersistence.decodeResult(corruptedToken, secret)
+        assertNull(corruptedResult.state)
+        assertTrue(corruptedResult.tampered)
+
+        val tokenOnly = encoded.substringAfter("?ref=")
+        val swappedRouteResult = RoutePersistence.decodeResult("#shop_detail?ref=$tokenOnly", secret)
+        assertNull(swappedRouteResult.state)
+        assertTrue(swappedRouteResult.tampered)
+
+        val missingRefResult = RoutePersistence.decodeResult("#details", secret)
+        assertNull(missingRefResult.state)
+        assertTrue(missingRefResult.tampered)
+
+        val wrongSecretResult = RoutePersistence.decodeResult(encoded, "different-secret-xyz")
+        assertNull(wrongSecretResult.state)
+        assertTrue(wrongSecretResult.tampered)
+
+        assertNull(RoutePersistence.decode("#loading", secret))
+        assertNull(RoutePersistence.decode("#logout", secret))
+        assertNull(RoutePersistence.decode("", secret))
         assertFalse(RoutePersistence.isPersistable("loading"))
         assertTrue(RoutePersistence.isPersistable("bookings"))
+    }
+
+    @Test
+    fun apiClientResolveUrlNormalizesDeadAndLocalHostsToActiveMediaBaseUrl() {
+        val base = ApiClient.MEDIA_BASE_URL.trimEnd('/')
+        assertEquals(
+            "$base/uploads/rooms/10/photo.jpg",
+            ApiClient.resolveUrl("http://localhost:8080/uploads/rooms/10/photo.jpg")
+        )
+        assertEquals(
+            "$base/uploads/properties/4/hero.png",
+            ApiClient.resolveUrl("http://192.168.1.22:8080/uploads/properties/4/hero.png")
+        )
+        assertEquals(
+            "$base/uploads/properties/4/unit.jpg",
+            ApiClient.resolveUrl("https://172.20.10.3:8443/uploads/properties/4/unit.jpg")
+        )
+        assertEquals(
+            "$base/uploads/rooms/10/migrated.jpg",
+            ApiClient.resolveUrl("https://roomifytz-api.fly.dev/uploads/rooms/10/migrated.jpg")
+        )
+        assertEquals(
+            "https://cdn.example.com/exterior.jpg",
+            ApiClient.resolveUrl("https://cdn.example.com/exterior.jpg")
+        )
     }
 
     @Test

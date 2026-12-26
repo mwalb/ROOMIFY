@@ -5,6 +5,8 @@ import com.ROOMIFY.Roomify.dto.PropertyResponseDTO;
 import com.ROOMIFY.Roomify.model.Property;
 import com.ROOMIFY.Roomify.model.Room;
 import com.ROOMIFY.Roomify.model.User;
+import com.ROOMIFY.Roomify.model.UserRole;
+import com.ROOMIFY.Roomify.model.VerificationStatus;
 import com.ROOMIFY.Roomify.repository.PropertyRepository;
 import com.ROOMIFY.Roomify.repository.RoomRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
@@ -51,6 +53,17 @@ public class PropertyController {
         return property.getOwnerId() != null && property.getOwnerId().equals(currentUser.getId());
     }
 
+    private boolean isInactiveStatus(String status) {
+        if (status == null) return false;
+        String norm = status.trim().toUpperCase(Locale.ROOT);
+        return "DRAFT".equals(norm) || "REJECTED".equals(norm) || "SUSPENDED".equals(norm);
+    }
+
+    private boolean isPubliclyVisibleUnit(Room unit) {
+        if (unit == null) return false;
+        return unit.getVerificationStatus() == VerificationStatus.VERIFIED && !isInactiveStatus(unit.getStatus());
+    }
+
     /**
      * Merges building-level images onto a unit while keeping any unit-specific extra photos.
      * Building images appear first (preserving cover order) without duplicates.
@@ -82,10 +95,34 @@ public class PropertyController {
         }
     }
 
-    private List<PropertyResponseDTO> toDTOList(List<Property> properties) {
+    private List<Room> resolveVisibleUnits(Property p, User currentUser) {
+        List<Room> rawUnits = p.getUnits() != null ? new ArrayList<>(p.getUnits()) : new ArrayList<>();
+        boolean privileged = canManageProperty(p, currentUser);
+        List<Room> visibleUnits = privileged
+                ? rawUnits
+                : rawUnits.stream().filter(this::isPubliclyVisibleUnit).collect(Collectors.toCollection(ArrayList::new));
+        mergeBuildingMediaOntoUnits(p, visibleUnits);
+        return visibleUnits;
+    }
+
+    private boolean canViewProperty(Property p, User currentUser) {
+        if (p == null) return false;
+        if (canManageProperty(p, currentUser)) return true;
+        if (isInactiveStatus(p.getStatus())) return false;
+        List<Room> rawUnits = p.getUnits() != null ? p.getUnits() : Collections.emptyList();
+        if (rawUnits.isEmpty()) return true;
+        return rawUnits.stream().anyMatch(this::isPubliclyVisibleUnit);
+    }
+
+    private List<PropertyResponseDTO> toDTOList(List<Property> properties, User currentUser) {
         if (properties.isEmpty()) return Collections.emptyList();
 
-        Set<Long> ownerIds = properties.stream()
+        List<Property> visibleProperties = properties.stream()
+                .filter(p -> canViewProperty(p, currentUser))
+                .collect(Collectors.toList());
+        if (visibleProperties.isEmpty()) return Collections.emptyList();
+
+        Set<Long> ownerIds = visibleProperties.stream()
                 .map(Property::getOwnerId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
@@ -94,8 +131,8 @@ public class PropertyController {
                 userRepository.findAllById(ownerIds).stream()
                         .collect(Collectors.toMap(User::getId, Function.identity()));
 
-        return properties.stream()
-                .map(p -> PropertyResponseDTO.fromEntity(p, ownerMap.get(p.getOwnerId())))
+        return visibleProperties.stream()
+                .map(p -> PropertyResponseDTO.fromEntity(p, ownerMap.get(p.getOwnerId()), resolveVisibleUnits(p, currentUser)))
                 .collect(Collectors.toList());
     }
 
@@ -105,20 +142,28 @@ public class PropertyController {
     }
 
     @GetMapping
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<PropertyResponseDTO>>> getAll() {
-        return ResponseEntity.ok(new ApiResponse<>(true, toDTOList(repository.findAll()), "Properties retrieved"));
+        User currentUser = currentUserService.getCurrentUser();
+        return ResponseEntity.ok(new ApiResponse<>(true, toDTOList(repository.findAll(), currentUser), "Properties retrieved"));
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<PropertyResponseDTO>> getById(@PathVariable Long id) {
-        return repository.findById(id)
-                .map(p -> {
-                    // Force load units if lazy
-                    p.getUnits().size(); 
-                    return ResponseEntity.ok(new ApiResponse<>(true, toDTO(p), "Property found"));
-                })
-                .orElse(ResponseEntity.notFound().build());
+        Property p = repository.findById(id).orElse(null);
+        if (p == null) {
+            return ResponseEntity.notFound().build();
+        }
+        User currentUser = currentUserService.getCurrentUser();
+        p.getUnits().size();
+        if (!canViewProperty(p, currentUser)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Access denied: This property is not publicly visible."));
+        }
+        User owner = p.getOwnerId() != null ? userRepository.findById(p.getOwnerId()).orElse(null) : null;
+        List<Room> visibleUnits = resolveVisibleUnits(p, currentUser);
+        return ResponseEntity.ok(new ApiResponse<>(true, PropertyResponseDTO.fromEntity(p, owner, visibleUnits), "Property found"));
     }
 
     @PostMapping
@@ -582,8 +627,16 @@ public class PropertyController {
     }
 
     @GetMapping("/owner/{ownerId}")
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<PropertyResponseDTO>>> getByOwner(@PathVariable Long ownerId) {
-        return ResponseEntity.ok(new ApiResponse<>(true, toDTOList(repository.findByOwnerId(ownerId)), "Owner properties retrieved"));
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser != null && UserRole.OWNER.equals(currentUser.getRole())
+                && !currentUser.getId().equals(ownerId)
+                && !currentUserService.isAdmin(currentUser)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "Access denied: Owners cannot browse another owner's private buildings."));
+        }
+        return ResponseEntity.ok(new ApiResponse<>(true, toDTOList(repository.findByOwnerId(ownerId), currentUser), "Owner properties retrieved"));
     }
 
     /**

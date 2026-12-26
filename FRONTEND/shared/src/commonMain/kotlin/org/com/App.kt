@@ -53,10 +53,13 @@ import kotlinx.coroutines.launch
 import org.com.auth.AuthManager
 import org.com.auth.AuthState
 import org.com.auth.PersistedRouteState
+import org.com.auth.RoutePersistence
+import org.com.auth.clearPersistedActiveRoute
 import org.com.auth.initSessionStorage
 import org.com.auth.persistActiveRoute
 import org.com.auth.readPersistedActiveRoute
 import org.com.auth.readPersistedSessionToken
+import org.com.auth.registerExternalRouteChangeListener
 import org.com.i18n.LocalRoomifyStrings
 import androidx.compose.ui.zIndex
 import org.com.model.*
@@ -133,6 +136,9 @@ fun App() {
     val initialRestoredRoute = remember {
         readPersistedActiveRoute()
     }
+    val initialTamperDetected = remember {
+        RoutePersistence.consumeTamperFlag()
+    }
     val hasRestorableSession = remember {
         !readPersistedSessionToken().isNullOrBlank()
     }
@@ -143,7 +149,7 @@ fun App() {
 
     var splashFinished by remember {
         mutableStateOf(
-            hasRestorableSession || (initialRestoredRoute != null && initialRestoredRoute.route != "map")
+            hasRestorableSession || initialTamperDetected || (initialRestoredRoute != null && initialRestoredRoute.route != "map")
         )
     }
 
@@ -370,21 +376,37 @@ fun App() {
     // ============================================================
 
     var currentRoute by remember {
-        mutableStateOf(initialRestoredRoute?.route ?: "map")
+        mutableStateOf(if (initialTamperDetected) "map" else (initialRestoredRoute?.route ?: "map"))
     }
 
     var pendingRoom by remember {
         mutableStateOf<Room?>(null)
     }
 
+    var restoredRoomIdTarget by remember {
+        mutableStateOf(if (initialTamperDetected) null else initialRestoredRoute?.roomId)
+    }
+    var restoredFurnitureIdTarget by remember {
+        mutableStateOf(if (initialTamperDetected) null else initialRestoredRoute?.furnitureId)
+    }
+    var restoredShopIdTarget by remember {
+        mutableStateOf(if (initialTamperDetected) null else initialRestoredRoute?.shopId)
+    }
+
     var isRestoringRoomDetail by remember {
-        mutableStateOf(initialRestoredRoute?.roomId != null)
+        mutableStateOf(restoredRoomIdTarget != null)
     }
     var isRestoringFurnitureDetail by remember {
-        mutableStateOf(initialRestoredRoute?.furnitureId != null)
+        mutableStateOf(restoredFurnitureIdTarget != null)
     }
     var isRestoringShopDetail by remember {
-        mutableStateOf(initialRestoredRoute?.shopId != null)
+        mutableStateOf(restoredShopIdTarget != null)
+    }
+
+    var routeSecurityWarning by remember {
+        mutableStateOf(
+            if (initialTamperDetected) "Invalid or modified link was blocked for security." else null
+        )
     }
 
     // Track where to go after login
@@ -412,82 +434,205 @@ fun App() {
 
     val uriHandler = LocalUriHandler.current
 
-    // Persist active route & selected entity IDs so browser refresh stays on the same page
+    fun canUserAccessRestoredRoom(room: Room, state: AuthState): Boolean {
+        val statusUpper = room.status.uppercase().trim()
+        val isPublic = room.verificationStatus.equals("VERIFIED", ignoreCase = true) &&
+            statusUpper != "DRAFT" &&
+            statusUpper != "REJECTED" &&
+            statusUpper != "SUSPENDED"
+        return when (state) {
+            is AuthState.Authenticated -> {
+                val u = state.user
+                when {
+                    u.role.equals("ADMIN", ignoreCase = true) ||
+                        u.role.equals("SUPER_ADMIN", ignoreCase = true) -> true
+                    u.role.equals("OWNER", ignoreCase = true) ->
+                        room.postedBy != null && room.postedBy == u.id
+                    u.role.equals("DALALI", ignoreCase = true) ->
+                        (room.dalaliId != null && room.dalaliId == u.id) ||
+                            (room.postedBy != null && room.postedBy == u.id)
+                    else -> isPublic
+                }
+            }
+            else -> isPublic
+        }
+    }
+
+    // Listen for manual address-bar / hash edits while app is open and reject tampered IDs
+    LaunchedEffect(Unit) {
+        registerExternalRouteChangeListener { newState, tampered ->
+            if (tampered || newState == null) {
+                pendingRoom = null
+                pendingFurniture = null
+                pendingShop = null
+                restoredRoomIdTarget = null
+                restoredFurnitureIdTarget = null
+                restoredShopIdTarget = null
+                isRestoringRoomDetail = false
+                isRestoringFurnitureDetail = false
+                isRestoringShopDetail = false
+                clearPersistedActiveRoute()
+                currentRoute = "map"
+                if (tampered) {
+                    routeSecurityWarning = "Direct URL ID modification is blocked for security."
+                }
+            } else {
+                routeSecurityWarning = null
+                currentRoute = newState.route
+                if (newState.roomId != null) {
+                    if (pendingRoom?.id != newState.roomId) {
+                        pendingRoom = null
+                        isRestoringRoomDetail = true
+                        restoredRoomIdTarget = newState.roomId
+                    }
+                } else {
+                    restoredRoomIdTarget = null
+                    isRestoringRoomDetail = false
+                }
+                if (newState.furnitureId != null) {
+                    if (pendingFurniture?.id != newState.furnitureId) {
+                        pendingFurniture = null
+                        isRestoringFurnitureDetail = true
+                        restoredFurnitureIdTarget = newState.furnitureId
+                    }
+                } else {
+                    restoredFurnitureIdTarget = null
+                    isRestoringFurnitureDetail = false
+                }
+                if (newState.shopId != null) {
+                    if (pendingShop?.id != newState.shopId) {
+                        pendingShop = null
+                        isRestoringShopDetail = true
+                        restoredShopIdTarget = newState.shopId
+                    }
+                } else {
+                    restoredShopIdTarget = null
+                    isRestoringShopDetail = false
+                }
+            }
+        }
+    }
+
+    // Persist active route & encrypted entity IDs so browser refresh stays on the same page securely
     LaunchedEffect(currentRoute, pendingRoom?.id, pendingFurniture?.id, pendingShop?.id, authState) {
         if (authState !is AuthState.Loading && currentRoute != "loading" && currentRoute != "logout") {
             persistActiveRoute(
                 PersistedRouteState(
                     route = currentRoute,
-                    roomId = pendingRoom?.id ?: initialRestoredRoute?.roomId?.takeIf { isRestoringRoomDetail },
-                    furnitureId = pendingFurniture?.id ?: initialRestoredRoute?.furnitureId?.takeIf { isRestoringFurnitureDetail },
-                    shopId = pendingShop?.id ?: initialRestoredRoute?.shopId?.takeIf { isRestoringShopDetail }
+                    roomId = pendingRoom?.id ?: restoredRoomIdTarget?.takeIf { isRestoringRoomDetail },
+                    furnitureId = pendingFurniture?.id ?: restoredFurnitureIdTarget?.takeIf { isRestoringFurnitureDetail },
+                    shopId = pendingShop?.id ?: restoredShopIdTarget?.takeIf { isRestoringShopDetail }
                 )
             )
         }
     }
 
-    // Rehydrate detail selections after page refresh
-    LaunchedEffect(initialRestoredRoute?.roomId, viewModel.rooms) {
-        val targetId = initialRestoredRoute?.roomId ?: return@LaunchedEffect
-        if (pendingRoom != null) {
+    // Rehydrate detail selections after page refresh with backend + role access verification
+    LaunchedEffect(restoredRoomIdTarget, authState, viewModel.rooms) {
+        val targetId = restoredRoomIdTarget ?: return@LaunchedEffect
+        if (authState is AuthState.Loading) return@LaunchedEffect
+        if (pendingRoom?.id == targetId) {
             isRestoringRoomDetail = false
+            restoredRoomIdTarget = null
             return@LaunchedEffect
         }
-        val fromList = viewModel.rooms.find { it.id == targetId }
-        if (fromList != null) {
-            pendingRoom = fromList
-            isRestoringRoomDetail = false
-        } else {
-            try {
-                pendingRoom = roomApi.getRoomById(targetId)
-            } catch (_: Throwable) {
-            } finally {
+
+        when (val lookup = roomApi.lookupRoomById(targetId)) {
+            is RoomApi.RoomLookupResult.Found -> {
+                if (canUserAccessRestoredRoom(lookup.room, authState)) {
+                    pendingRoom = lookup.room
+                } else {
+                    pendingRoom = null
+                    clearPersistedActiveRoute()
+                    currentRoute = "map"
+                    routeSecurityWarning = "Access denied: You do not have permission to view that property."
+                }
+                restoredRoomIdTarget = null
                 isRestoringRoomDetail = false
+            }
+            is RoomApi.RoomLookupResult.DeniedOrMissing -> {
+                pendingRoom = null
+                clearPersistedActiveRoute()
+                currentRoute = "map"
+                routeSecurityWarning = "Property unavailable or access restricted."
+                restoredRoomIdTarget = null
+                isRestoringRoomDetail = false
+            }
+            is RoomApi.RoomLookupResult.NetworkError -> {
+                val fromList = viewModel.rooms.find { it.id == targetId }
+                if (fromList != null) {
+                    if (canUserAccessRestoredRoom(fromList, authState)) {
+                        pendingRoom = fromList
+                    } else {
+                        pendingRoom = null
+                        clearPersistedActiveRoute()
+                        currentRoute = "map"
+                        routeSecurityWarning = "Access denied: You do not have permission to view that property."
+                    }
+                    restoredRoomIdTarget = null
+                    isRestoringRoomDetail = false
+                }
             }
         }
     }
 
-    LaunchedEffect(initialRestoredRoute?.furnitureId, furnitureList) {
-        val targetId = initialRestoredRoute?.furnitureId ?: return@LaunchedEffect
-        if (pendingFurniture != null) {
+    LaunchedEffect(restoredFurnitureIdTarget, furnitureList) {
+        val targetId = restoredFurnitureIdTarget ?: return@LaunchedEffect
+        if (pendingFurniture?.id == targetId) {
             isRestoringFurnitureDetail = false
+            restoredFurnitureIdTarget = null
             return@LaunchedEffect
         }
         val fromList = furnitureList.find { it.id == targetId }
         if (fromList != null) {
             pendingFurniture = fromList
+            restoredFurnitureIdTarget = null
             isRestoringFurnitureDetail = false
         } else {
             try {
                 val res = RoomifyApi.getFurnitureById(targetId)
                 if (res.success && res.data != null) {
                     pendingFurniture = res.data
+                } else {
+                    clearPersistedActiveRoute()
+                    currentRoute = "map"
                 }
             } catch (_: Throwable) {
+                clearPersistedActiveRoute()
+                currentRoute = "map"
             } finally {
+                restoredFurnitureIdTarget = null
                 isRestoringFurnitureDetail = false
             }
         }
     }
 
-    LaunchedEffect(initialRestoredRoute?.shopId, shopList) {
-        val targetId = initialRestoredRoute?.shopId ?: return@LaunchedEffect
-        if (pendingShop != null) {
+    LaunchedEffect(restoredShopIdTarget, shopList) {
+        val targetId = restoredShopIdTarget ?: return@LaunchedEffect
+        if (pendingShop?.id == targetId) {
             isRestoringShopDetail = false
+            restoredShopIdTarget = null
             return@LaunchedEffect
         }
         val fromList = shopList.find { it.id == targetId }
         if (fromList != null) {
             pendingShop = fromList
+            restoredShopIdTarget = null
             isRestoringShopDetail = false
         } else {
             try {
                 val res = RoomifyApi.getShopById(targetId)
                 if (res.success && res.data != null) {
                     pendingShop = res.data
+                } else {
+                    clearPersistedActiveRoute()
+                    currentRoute = "map"
                 }
             } catch (_: Throwable) {
+                clearPersistedActiveRoute()
+                currentRoute = "map"
             } finally {
+                restoredShopIdTarget = null
                 isRestoringShopDetail = false
             }
         }
@@ -2257,6 +2402,41 @@ fun App() {
                             }
                         }
                     )
+                }
+
+                routeSecurityWarning?.let { warningMsg ->
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .zIndex(55f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF7F1D1D),
+                        shadowElevation = 8.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = Color(0xFFFCA5A5),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = warningMsg,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            TextButton(onClick = { routeSecurityWarning = null }) {
+                                Text("Dismiss", color = Color(0xFFFEE2E2), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
 
                 sessionExpiredMessage?.let { expiredMsg ->

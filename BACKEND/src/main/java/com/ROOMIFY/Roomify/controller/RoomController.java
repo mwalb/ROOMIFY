@@ -98,7 +98,7 @@ public class RoomController {
     }
 
     private boolean canManageRoomMedia(Room room, User currentUser) {
-        if (currentUser == null) {
+        if (currentUser == null || room == null) {
             return false;
         }
         if (isAdminRole(currentUser)) {
@@ -116,13 +116,103 @@ public class RoomController {
                 return true;
             }
         }
-        // If room has no owner assigned yet (e.g. freshly created), claim it for the current user
-        if (room.getPostedBy() == null || room.getPostedBy() == 0L) {
-            room.setPostedBy(currentUser.getId());
-            repo.save(room);
-            return true;
-        }
         return false;
+    }
+
+    private boolean isInactiveOrUnpublishedStatus(String status) {
+        if (status == null) return false;
+        String norm = status.trim().toUpperCase(Locale.ROOT);
+        return "DRAFT".equals(norm) || "REJECTED".equals(norm) || "SUSPENDED".equals(norm);
+    }
+
+    private Map<Long, Property> loadParentProperties(Collection<Room> rooms) {
+        if (rooms == null || rooms.isEmpty()) return Collections.emptyMap();
+        Set<Long> propIds = rooms.stream()
+                .map(Room::getPropertyId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (propIds.isEmpty()) return Collections.emptyMap();
+        Map<Long, Property> map = new HashMap<>();
+        for (Property p : propertyRepository.findAllById(propIds)) {
+            map.put(p.getId(), p);
+        }
+        return map;
+    }
+
+    private boolean isPubliclyVisible(Room room, Map<Long, Property> propertyCache) {
+        if (room == null) return false;
+        if (room.getVerificationStatus() != VerificationStatus.VERIFIED) return false;
+        if (isInactiveOrUnpublishedStatus(room.getStatus())) return false;
+        if (room.getPropertyId() != null) {
+            Property prop = propertyCache != null
+                    ? propertyCache.get(room.getPropertyId())
+                    : propertyRepository.findById(room.getPropertyId()).orElse(null);
+            if (prop != null && isInactiveOrUnpublishedStatus(prop.getStatus())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean canViewRoom(Room room, User user, Map<Long, Property> propertyCache) {
+        if (room == null) return false;
+        if (isAdminRole(user)) return true;
+        if (user != null) {
+            if (UserRole.OWNER.equals(user.getRole())) {
+                if (room.getPostedBy() != null && room.getPostedBy().equals(user.getId())) {
+                    return true;
+                }
+                if (room.getPropertyId() != null) {
+                    Property prop = propertyCache != null
+                            ? propertyCache.get(room.getPropertyId())
+                            : propertyRepository.findById(room.getPropertyId()).orElse(null);
+                    if (prop != null && prop.getOwnerId() != null && prop.getOwnerId().equals(user.getId())) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (UserRole.DALALI.equals(user.getRole())) {
+                boolean isMyDalali = room.getDalaliId() != null && room.getDalaliId().equals(user.getId());
+                boolean isMyPosted = room.getPostedBy() != null && room.getPostedBy().equals(user.getId());
+                return isMyDalali || isMyPosted;
+            }
+        }
+        return isPubliclyVisible(room, propertyCache);
+    }
+
+    private void hydrateBuildingMedia(Room room, Property prop) {
+        if (room == null || prop == null) return;
+        List<String> buildingImages = prop.getImages();
+        if (buildingImages != null && !buildingImages.isEmpty()) {
+            LinkedHashSet<String> merged = new LinkedHashSet<>(buildingImages);
+            if (room.getImages() != null) {
+                merged.addAll(room.getImages());
+            }
+            List<String> mergedList = new ArrayList<>(merged);
+            room.setImages(mergedList);
+            room.setImageCount(mergedList.size());
+        }
+        if (prop.getVideoUrl() != null && !prop.getVideoUrl().isBlank()
+                && (room.getVideoUrl() == null || room.getVideoUrl().isBlank())) {
+            room.setVideoUrl(prop.getVideoUrl());
+            room.setHasVideo(true);
+        }
+        if (prop.getContractUrl() != null && !prop.getContractUrl().isBlank()
+                && (room.getContractUrl() == null || room.getContractUrl().isBlank())) {
+            room.setContractUrl(prop.getContractUrl());
+            room.setHasContract(true);
+        }
+    }
+
+    private void hydrateBuildingMedia(List<Room> rooms, Map<Long, Property> propertyCache) {
+        if (rooms == null || rooms.isEmpty()) return;
+        Map<Long, Property> cache = propertyCache != null ? propertyCache : loadParentProperties(rooms);
+        for (Room r : rooms) {
+            if (r.getPropertyId() != null) {
+                hydrateBuildingMedia(r, cache.get(r.getPropertyId()));
+            }
+        }
     }
 
     // ==================== EXISTING ENDPOINTS ====================
@@ -287,13 +377,21 @@ public class RoomController {
             room.setBathroomsCount(roomDetails.getBathroomsCount());
             room.setArea(roomDetails.getArea());
             room.setAvailable(roomDetails.isAvailable());
-            room.setHasVideo(roomDetails.isHasVideo());
-            room.setHasContract(roomDetails.isHasContract());
-            room.setVideoUrl(roomDetails.getVideoUrl());
-            room.setContractUrl(roomDetails.getContractUrl());
-            room.setImages(roomDetails.getImages());
-            room.setImageCount(roomDetails.getImages() != null ? roomDetails.getImages().size() : 0);
-            room.setStatus(roomDetails.getStatus());
+            if (roomDetails.getVideoUrl() != null) {
+                room.setVideoUrl(roomDetails.getVideoUrl());
+                room.setHasVideo(roomDetails.isHasVideo() || !roomDetails.getVideoUrl().isBlank());
+            }
+            if (roomDetails.getContractUrl() != null) {
+                room.setContractUrl(roomDetails.getContractUrl());
+                room.setHasContract(roomDetails.isHasContract() || !roomDetails.getContractUrl().isBlank());
+            }
+            if (roomDetails.getImages() != null) {
+                room.setImages(roomDetails.getImages());
+                room.setImageCount(roomDetails.getImages().size());
+            }
+            if (roomDetails.getStatus() != null && !roomDetails.getStatus().isBlank()) {
+                room.setStatus(roomDetails.getStatus());
+            }
             room.setUpdatedAt(LocalDateTime.now());
 
             if (roomDetails.getCategory() != null) room.setCategory(roomDetails.getCategory());
@@ -666,7 +764,7 @@ public class RoomController {
 
     // ==================== FIXED METHODS ====================
 
-    // Get room by ID - STRICT ROLE-BASED ACCESS CONTROL
+    // Get room by ID - STRICT ROLE-BASED & VISIBILITY ACCESS CONTROL
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getRoomById(@PathVariable Long id) {
@@ -678,21 +776,13 @@ public class RoomController {
             }
 
             User user = getAuthenticatedUser();
-            if (user != null && !isAdminRole(user)) {
-                if (UserRole.OWNER.equals(user.getRole())) {
-                    if (room.getPostedBy() != null && !room.getPostedBy().equals(user.getId())) {
-                        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                                .body(new ApiResponse<>(false, null, "Access denied: Owners can only view details of their own properties."));
-                    }
-                } else if (UserRole.DALALI.equals(user.getRole())) {
-                    boolean isMyDalali = room.getDalaliId() != null && room.getDalaliId().equals(user.getId());
-                    boolean isMyPosted = room.getPostedBy() != null && room.getPostedBy().equals(user.getId());
-                    if (!isMyDalali && !isMyPosted) {
-                        return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                                .body(new ApiResponse<>(false, null, "Access denied: Dalalis can only view details of properties managed by them."));
-                    }
-                }
+            Map<Long, Property> propCache = loadParentProperties(List.of(room));
+            if (!canViewRoom(room, user, propCache)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to view this property."));
             }
+
+            hydrateBuildingMedia(room, room.getPropertyId() != null ? propCache.get(room.getPropertyId()) : null);
 
             // Increment view count
             try {
@@ -734,46 +824,52 @@ public class RoomController {
     public ResponseEntity<?> getAllRooms() {
         try {
             User user = getAuthenticatedUser();
+            List<Room> candidateVerified = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
+            final Map<Long, Property> verifiedPropCache = loadParentProperties(candidateVerified);
+            Map<Long, Property> propCache = verifiedPropCache;
+
             List<Room> rooms;
             if (user != null) {
                 if (isAdminRole(user)) {
-                    rooms = repo.findAll();
+                    rooms = new ArrayList<>(repo.findAll());
+                    propCache = loadParentProperties(rooms);
                 } else if (UserRole.OWNER.equals(user.getRole())) {
-                    // Return all verified market rooms so explore/map works, plus owner's own rooms (including pending)
-                    List<Room> verified = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
                     List<Room> myRooms = repo.findByPostedBy(user.getId());
+                    Map<Long, Property> ownPropCache = loadParentProperties(myRooms);
+                    propCache = new HashMap<>(verifiedPropCache);
+                    propCache.putAll(ownPropCache);
                     Set<Long> seenIds = new HashSet<>();
                     rooms = new ArrayList<>();
                     for (Room r : myRooms) {
                         if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
                     }
-                    for (Room r : verified) {
-                        if (r.getId() != null && !"DRAFT".equalsIgnoreCase(r.getStatus()) && seenIds.add(r.getId())) rooms.add(r);
+                    for (Room r : candidateVerified) {
+                        if (r.getId() != null && isPubliclyVisible(r, propCache) && seenIds.add(r.getId())) rooms.add(r);
                     }
                 } else if (UserRole.DALALI.equals(user.getRole())) {
-                    // Return all verified market rooms plus dalali's assigned/posted rooms
-                    List<Room> verified = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
                     List<Room> myRooms = repo.findByDalaliIdOrPostedBy(user.getId(), user.getId());
+                    Map<Long, Property> dalaliPropCache = loadParentProperties(myRooms);
+                    propCache = new HashMap<>(verifiedPropCache);
+                    propCache.putAll(dalaliPropCache);
                     Set<Long> seenIds = new HashSet<>();
                     rooms = new ArrayList<>();
                     for (Room r : myRooms) {
                         if (r.getId() != null && seenIds.add(r.getId())) rooms.add(r);
                     }
-                    for (Room r : verified) {
-                        if (r.getId() != null && !"DRAFT".equalsIgnoreCase(r.getStatus()) && seenIds.add(r.getId())) rooms.add(r);
+                    for (Room r : candidateVerified) {
+                        if (r.getId() != null && isPubliclyVisible(r, propCache) && seenIds.add(r.getId())) rooms.add(r);
                     }
                 } else {
-                    // TENANT
-                    rooms = repo.findByVerificationStatus(VerificationStatus.VERIFIED).stream()
-                            .filter(r -> !"DRAFT".equalsIgnoreCase(r.getStatus()))
-                            .toList();
+                    rooms = candidateVerified.stream()
+                            .filter(r -> isPubliclyVisible(r, verifiedPropCache))
+                            .collect(Collectors.toList());
                 }
             } else {
-                // Anonymous Guest
-                rooms = repo.findByVerificationStatus(VerificationStatus.VERIFIED).stream()
-                        .filter(r -> !"DRAFT".equalsIgnoreCase(r.getStatus()))
-                        .toList();
+                rooms = candidateVerified.stream()
+                        .filter(r -> isPubliclyVisible(r, verifiedPropCache))
+                        .collect(Collectors.toList());
             }
+            hydrateBuildingMedia(rooms, propCache);
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
             log.error("Error fetching rooms", e);
@@ -826,6 +922,10 @@ public class RoomController {
                     actualMinLat, actualMaxLat, actualMinLng, actualMaxLng,
                     cleanCategory, cleanBudget, cleanStatus, VerificationStatus.VERIFIED
             );
+            Map<Long, Property> mapPropCache = loadParentProperties(matchingRooms);
+            matchingRooms = matchingRooms.stream()
+                    .filter(r -> isPubliclyVisible(r, mapPropCache))
+                    .collect(Collectors.toList());
 
             // Geographic radius filter for Nearby Me
             if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
@@ -1051,15 +1151,35 @@ public class RoomController {
             @RequestParam(defaultValue = "20") int size
     ) {
         try {
+            User currentUser = getAuthenticatedUser();
             if (buildingId != null) {
-                List<Room> buildingRooms = repo.findByPropertyId(buildingId);
+                Property prop = propertyRepository.findById(buildingId).orElse(null);
+                Map<Long, Property> propCache = prop != null ? Map.of(prop.getId(), prop) : Collections.emptyMap();
+                boolean canManageBuilding = currentUser != null && (isAdminRole(currentUser)
+                        || (prop != null && prop.getOwnerId() != null && prop.getOwnerId().equals(currentUser.getId())));
+                if (prop != null && isInactiveOrUnpublishedStatus(prop.getStatus()) && !canManageBuilding) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(new ApiResponse<>(false, null, "Access denied: This building is not publicly visible."));
+                }
+                List<Room> buildingRooms = repo.findByPropertyId(buildingId).stream()
+                        .filter(r -> canManageBuilding || isPubliclyVisible(r, propCache))
+                        .collect(Collectors.toList());
+                hydrateBuildingMedia(buildingRooms, propCache);
                 return ResponseEntity.ok(new ApiResponse<>(true, buildingRooms, "Building units retrieved successfully"));
             }
 
             if (roomId != null) {
-                Optional<Room> single = repo.findById(roomId);
-                List<Room> result = single.map(List::of).orElse(Collections.emptyList());
-                return ResponseEntity.ok(new ApiResponse<>(true, result, "Room retrieved successfully"));
+                Room single = repo.findById(roomId).orElse(null);
+                if (single == null) {
+                    return ResponseEntity.ok(new ApiResponse<>(true, Collections.emptyList(), "Room retrieved successfully"));
+                }
+                Map<Long, Property> propCache = loadParentProperties(List.of(single));
+                if (!canViewRoom(single, currentUser, propCache)) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to view this property."));
+                }
+                hydrateBuildingMedia(single, single.getPropertyId() != null ? propCache.get(single.getPropertyId()) : null);
+                return ResponseEntity.ok(new ApiResponse<>(true, List.of(single), "Room retrieved successfully"));
             }
 
             if (minLat != null && maxLat != null && minLng != null && maxLng != null) {
@@ -1070,6 +1190,11 @@ public class RoomController {
                 List<Room> matching = repo.findRoomsInViewport(
                         minLat, maxLat, minLng, maxLng, cleanCategory, cleanBudget, cleanStatus, VerificationStatus.VERIFIED
                 );
+                Map<Long, Property> propCache = loadParentProperties(matching);
+                matching = matching.stream()
+                        .filter(r -> isPubliclyVisible(r, propCache))
+                        .collect(Collectors.toList());
+                hydrateBuildingMedia(matching, propCache);
 
                 int start = Math.min(page * size, matching.size());
                 int end = Math.min(start + size, matching.size());
@@ -1104,8 +1229,13 @@ public class RoomController {
             } else if (isAdminRole(user)) {
                 rooms = repo.findAll();
             } else {
-                rooms = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
+                List<Room> verified = repo.findByVerificationStatus(VerificationStatus.VERIFIED);
+                Map<Long, Property> cache = loadParentProperties(verified);
+                rooms = verified.stream().filter(r -> isPubliclyVisible(r, cache)).collect(Collectors.toList());
+                hydrateBuildingMedia(rooms, cache);
+                return ResponseEntity.ok(rooms);
             }
+            hydrateBuildingMedia(rooms, null);
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
             log.error("Error fetching my-properties", e);
@@ -1120,18 +1250,19 @@ public class RoomController {
     public ResponseEntity<?> getRoomsByOwner(@PathVariable Long postedBy) {
         try {
             User user = getAuthenticatedUser();
-            Long effectiveOwnerId = postedBy;
             if (user != null && UserRole.OWNER.equals(user.getRole()) && !user.getId().equals(postedBy) && !isAdminRole(user)) {
-                effectiveOwnerId = user.getId();
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: Owners cannot browse another owner's private listings."));
             }
-            List<Room> rooms = repo.findByPostedBy(effectiveOwnerId);
-            // Only the owner themself (or an admin) may see unverified / rejected listings.
-            boolean privileged = user != null && (user.getId().equals(effectiveOwnerId) || isAdminRole(user));
+            List<Room> rooms = repo.findByPostedBy(postedBy);
+            Map<Long, Property> propCache = loadParentProperties(rooms);
+            boolean privileged = user != null && (user.getId().equals(postedBy) || isAdminRole(user));
             if (!privileged) {
                 rooms = rooms.stream()
-                        .filter(r -> r.getVerificationStatus() == VerificationStatus.VERIFIED)
-                        .collect(java.util.stream.Collectors.toList());
+                        .filter(r -> isPubliclyVisible(r, propCache))
+                        .collect(Collectors.toList());
             }
+            hydrateBuildingMedia(rooms, propCache);
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
             log.error("Error fetching rooms for owner {}", postedBy, e);
@@ -1145,7 +1276,12 @@ public class RoomController {
     @Transactional(readOnly = true)
     public ResponseEntity<?> getAvailableRooms() {
         try {
-            List<Room> rooms = repo.findByIsAvailableTrueAndVerificationStatus(VerificationStatus.VERIFIED);
+            List<Room> candidate = repo.findByIsAvailableTrueAndVerificationStatus(VerificationStatus.VERIFIED);
+            Map<Long, Property> propCache = loadParentProperties(candidate);
+            List<Room> rooms = candidate.stream()
+                    .filter(r -> isPubliclyVisible(r, propCache))
+                    .collect(Collectors.toList());
+            hydrateBuildingMedia(rooms, propCache);
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
             log.error("Error fetching available rooms", e);
@@ -1413,12 +1549,18 @@ public class RoomController {
         }
     }
 
-    // Get rooms by status - FIXED
+    // Get rooms by status - strict visibility filtering
     @GetMapping("/status/{status}")
     @Transactional(readOnly = true)
     public ResponseEntity<?> getRoomsByStatus(@PathVariable String status) {
         try {
-            List<Room> rooms = repo.findByStatus(status);
+            User user = getAuthenticatedUser();
+            List<Room> candidate = repo.findByStatus(status);
+            Map<Long, Property> propCache = loadParentProperties(candidate);
+            List<Room> rooms = candidate.stream()
+                    .filter(r -> canViewRoom(r, user, propCache))
+                    .collect(Collectors.toList());
+            hydrateBuildingMedia(rooms, propCache);
             return ResponseEntity.ok(rooms);
         } catch (Exception e) {
             log.error("Error fetching rooms by status {}", status, e);
@@ -1431,7 +1573,22 @@ public class RoomController {
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Room>>> getRoomsByProperty(@PathVariable Long propertyId) {
         try {
-            List<Room> rooms = new ArrayList<>(repo.findByPropertyId(propertyId));
+            User user = getAuthenticatedUser();
+            Property prop = propertyRepository.findById(propertyId).orElse(null);
+            Map<Long, Property> propCache = prop != null ? Map.of(prop.getId(), prop) : Collections.emptyMap();
+            boolean privileged = user != null && (isAdminRole(user)
+                    || (prop != null && prop.getOwnerId() != null && prop.getOwnerId().equals(user.getId())));
+
+            if (prop != null && isInactiveOrUnpublishedStatus(prop.getStatus()) && !privileged) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: This property is not publicly visible."));
+            }
+
+            List<Room> rooms = repo.findByPropertyId(propertyId).stream()
+                    .filter(r -> privileged || isPubliclyVisible(r, propCache))
+                    .collect(Collectors.toCollection(ArrayList::new));
+            hydrateBuildingMedia(rooms, propCache);
+
             rooms.sort(Comparator
                     .comparing((Room r) -> r.getFloorNumber() != null ? r.getFloorNumber() : Integer.MAX_VALUE)
                     .thenComparing(r -> r.getUnitNumber() != null ? r.getUnitNumber() : "")
@@ -1520,17 +1677,19 @@ public class RoomController {
     public ResponseEntity<ApiResponse<List<Room>>> getRoomsByDalali(@PathVariable Long dalaliId) {
         try {
             User user = getAuthenticatedUser();
-            Long effectiveDalaliId = dalaliId;
             if (user != null && UserRole.DALALI.equals(user.getRole()) && !user.getId().equals(dalaliId) && !isAdminRole(user)) {
-                effectiveDalaliId = user.getId();
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: Dalalis cannot browse another agent's private listings."));
             }
-            List<Room> rooms = repo.findByDalaliId(effectiveDalaliId);
-            boolean privileged = user != null && (user.getId().equals(effectiveDalaliId) || isAdminRole(user));
+            List<Room> rooms = repo.findByDalaliId(dalaliId);
+            Map<Long, Property> propCache = loadParentProperties(rooms);
+            boolean privileged = user != null && (user.getId().equals(dalaliId) || isAdminRole(user));
             if (!privileged) {
                 rooms = rooms.stream()
-                        .filter(r -> r.getVerificationStatus() == VerificationStatus.VERIFIED)
-                        .collect(java.util.stream.Collectors.toList());
+                        .filter(r -> isPubliclyVisible(r, propCache))
+                        .collect(Collectors.toList());
             }
+            hydrateBuildingMedia(rooms, propCache);
             return ResponseEntity.ok(new ApiResponse<>(true, rooms, "Properties retrieved successfully"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -1549,6 +1708,7 @@ public class RoomController {
         }
         try {
             List<Room> rooms = repo.findPendingPropertiesByDalali(dalaliId);
+            hydrateBuildingMedia(rooms, null);
             return ResponseEntity.ok(new ApiResponse<>(true, rooms, "Pending properties retrieved successfully"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -1567,6 +1727,7 @@ public class RoomController {
         }
         try {
             List<Room> rooms = repo.findRentedPropertiesByDalali(dalaliId);
+            hydrateBuildingMedia(rooms, null);
             return ResponseEntity.ok(new ApiResponse<>(true, rooms, "Rented properties retrieved successfully"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -1579,7 +1740,12 @@ public class RoomController {
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Room>>> getAvailablePropertiesByDalali(@PathVariable Long dalaliId) {
         try {
-            List<Room> rooms = repo.findAvailablePropertiesByDalali(dalaliId);
+            List<Room> candidate = repo.findAvailablePropertiesByDalali(dalaliId);
+            Map<Long, Property> propCache = loadParentProperties(candidate);
+            List<Room> rooms = candidate.stream()
+                    .filter(r -> isPubliclyVisible(r, propCache))
+                    .collect(Collectors.toList());
+            hydrateBuildingMedia(rooms, propCache);
             return ResponseEntity.ok(new ApiResponse<>(true, rooms, "Available properties retrieved successfully"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -1587,11 +1753,20 @@ public class RoomController {
         }
     }
 
-    // Approve a property (for admin or owner)
+    // Approve a property (Admin only)
     @PutMapping("/{roomId}/approve")
     @Transactional
     public ResponseEntity<ApiResponse<Void>> approveProperty(@PathVariable Long roomId) {
         try {
+            User currentUser = getAuthenticatedUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            if (!isAdminRole(currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Admin access required to approve properties."));
+            }
             Room room = repo.findById(roomId).orElse(null);
             if (room == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -1599,6 +1774,7 @@ public class RoomController {
             }
 
             room.approve();
+            room.setVerifiedBy(currentUser.getId());
             repo.save(room);
             
             auditService.log("APPROVE_PROPERTY", "Room", roomId.toString(), "Property approved: " + room.getTitle());
@@ -1610,13 +1786,22 @@ public class RoomController {
         }
     }
 
-    // Reject a property
+    // Reject a property (Admin only)
     @PutMapping("/{roomId}/reject")
     @Transactional
     public ResponseEntity<ApiResponse<Void>> rejectProperty(
             @PathVariable Long roomId,
             @RequestParam(required = false) String reason) {
         try {
+            User currentUser = getAuthenticatedUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            if (!isAdminRole(currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Admin access required to reject properties."));
+            }
             Room room = repo.findById(roomId).orElse(null);
             if (room == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -1624,6 +1809,7 @@ public class RoomController {
             }
 
             room.reject(reason != null ? reason : "No reason provided");
+            room.setVerifiedBy(currentUser.getId());
             repo.save(room);
             
             auditService.log("REJECT_PROPERTY", "Room", roomId.toString(), "Property rejected: " + room.getTitle() + ". Reason: " + reason);
@@ -1635,15 +1821,24 @@ public class RoomController {
         }
     }
 
-    // Mark property as rented
+    // Mark property as rented (Owner, Dalali, or Admin only)
     @PutMapping("/{roomId}/rented")
     @Transactional
     public ResponseEntity<ApiResponse<Void>> markAsRented(@PathVariable Long roomId) {
         try {
+            User currentUser = getAuthenticatedUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
             Room room = repo.findById(roomId).orElse(null);
             if (room == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(new ApiResponse<>(false, null, "Room not found"));
+            }
+            if (!canManageRoomMedia(room, currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to update this property."));
             }
 
             room.markAsRented();
@@ -1656,11 +1851,20 @@ public class RoomController {
         }
     }
 
-    // Mark property as featured
+    // Mark property as featured (Admin only)
     @PutMapping("/{roomId}/featured")
     @Transactional
     public ResponseEntity<ApiResponse<Void>> markAsFeatured(@PathVariable Long roomId) {
         try {
+            User currentUser = getAuthenticatedUser();
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required"));
+            }
+            if (!isAdminRole(currentUser)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Admin access required to feature properties."));
+            }
             Room room = repo.findById(roomId).orElse(null);
             if (room == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -1703,12 +1907,17 @@ public class RoomController {
         }
     }
 
-    // Get featured properties
+    // Get featured properties (publicly visible only)
     @GetMapping("/featured")
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Room>>> getFeaturedProperties() {
         try {
-            List<Room> featured = repo.findByFeaturedTrue();
+            List<Room> candidate = repo.findByFeaturedTrue();
+            Map<Long, Property> propCache = loadParentProperties(candidate);
+            List<Room> featured = candidate.stream()
+                    .filter(r -> isPubliclyVisible(r, propCache))
+                    .collect(Collectors.toList());
+            hydrateBuildingMedia(featured, propCache);
             return ResponseEntity.ok(new ApiResponse<>(true, featured, "Featured properties retrieved"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -1716,12 +1925,17 @@ public class RoomController {
         }
     }
 
-    // Search properties by keyword
+    // Search properties by keyword (publicly visible only)
     @GetMapping("/search")
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Room>>> searchProperties(@RequestParam String keyword) {
         try {
-            List<Room> results = repo.searchByKeyword(keyword);
+            List<Room> candidate = repo.searchByKeyword(keyword);
+            Map<Long, Property> propCache = loadParentProperties(candidate);
+            List<Room> results = candidate.stream()
+                    .filter(r -> isPubliclyVisible(r, propCache))
+                    .collect(Collectors.toList());
+            hydrateBuildingMedia(results, propCache);
             return ResponseEntity.ok(new ApiResponse<>(true, results, "Search results retrieved"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -1729,14 +1943,19 @@ public class RoomController {
         }
     }
 
-    // Get properties by price range
+    // Get properties by price range (publicly visible only)
     @GetMapping("/price-range")
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<Room>>> getPropertiesByPriceRange(
             @RequestParam double min,
             @RequestParam double max) {
         try {
-            List<Room> results = repo.findByPriceBetween(min, max);
+            List<Room> candidate = repo.findByPriceBetween(min, max);
+            Map<Long, Property> propCache = loadParentProperties(candidate);
+            List<Room> results = candidate.stream()
+                    .filter(r -> isPubliclyVisible(r, propCache))
+                    .collect(Collectors.toList());
+            hydrateBuildingMedia(results, propCache);
             return ResponseEntity.ok(new ApiResponse<>(true, results, "Properties retrieved by price range"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -1774,7 +1993,11 @@ public class RoomController {
 
             // Verify Ownership for media upload
             User currentUser = getAuthenticatedUser();
-            if (currentUser != null && !canManageRoomMedia(room, currentUser)) {
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to upload media."));
+            }
+            if (!canManageRoomMedia(room, currentUser)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to upload media to this property."));
             }
@@ -1853,7 +2076,11 @@ public class RoomController {
 
             // Verify Ownership for video upload
             User currentUser = getAuthenticatedUser();
-            if (currentUser != null && !canManageRoomMedia(room, currentUser)) {
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to upload video."));
+            }
+            if (!canManageRoomMedia(room, currentUser)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to upload video to this property."));
             }
@@ -1904,7 +2131,11 @@ public class RoomController {
 
             // Verify Ownership for contract upload
             User currentUser = getAuthenticatedUser();
-            if (currentUser != null && !canManageRoomMedia(room, currentUser)) {
+            if (currentUser == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to upload contract."));
+            }
+            if (!canManageRoomMedia(room, currentUser)) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to upload contract to this property."));
             }

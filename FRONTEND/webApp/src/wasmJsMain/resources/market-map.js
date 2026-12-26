@@ -37,8 +37,11 @@
 
     function resolveMediaUrl(path) {
         if (!path) return "";
-        var clean = String(path).trim();
-        if (clean.indexOf("http://") === 0 || clean.indexOf("https://") === 0 || clean.indexOf("data:") === 0) {
+        var clean = String(path).trim()
+            .replace(/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+)(:\d+)?/i, "")
+            .replace(/^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|192\.168\.\d+\.\d+):\d+/i, "")
+            .replace(/^https?:\/\/(roomify-api3|roomifytz-api3|roomifytz-api|roomify-api)\.fly\.dev(?=\/uploads\/)/i, "");
+        if (clean.indexOf("http://") === 0 || clean.indexOf("https://") === 0 || clean.indexOf("data:") === 0 || clean.indexOf("blob:") === 0) {
             return clean;
         }
         var base = window.roomifyApiBaseUrlOverride || window.roomifyApiBaseUrl;
@@ -49,6 +52,7 @@
                 base = window.roomifyRemoteApiBaseUrl || "https://roomify-api3.fly.dev";
             }
         }
+        base = String(base).replace(/\/+$/, "");
         var cleanPath = clean.indexOf("/") === 0 ? clean : "/" + clean;
         return base + cleanPath;
     }
