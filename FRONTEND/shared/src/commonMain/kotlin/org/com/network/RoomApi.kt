@@ -14,6 +14,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
 import org.com.currentTimeMillis
 import org.com.model.Room
 
@@ -81,7 +82,7 @@ class RoomApi {
                     parameter("t", currentTimeMillis())
                 }
                 .body<List<Room>>()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: failed to fetch my-properties: ${e.message}")
             emptyList()
         }
@@ -140,7 +141,7 @@ class RoomApi {
                 }
                 .body<Room>()
 
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
 
             println(
                 "RoomApi: failed to fetch room $id: ${e.message}"
@@ -176,7 +177,7 @@ class RoomApi {
                 }
                 .body<List<Room>>()
 
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
 
             println(
                 "RoomApi: failed to fetch rooms for owner $ownerId: ${e.message}"
@@ -208,7 +209,7 @@ class RoomApi {
         if (response.status.value in 200..299) {
             return try {
                 response.body<Room>()
-            } catch (e: Exception) {
+            } catch (c: CancellationException) { throw c } catch (e: Throwable) {
                 val apiResp = response.body<org.com.model.ApiResponse<Room>>()
                 apiResp.data
             }
@@ -242,7 +243,7 @@ class RoomApi {
         if (response.status.value in 200..299) {
             return try {
                 response.body<Room>()
-            } catch (e: Exception) {
+            } catch (c: CancellationException) { throw c } catch (e: Throwable) {
                 val apiResp = response.body<org.com.model.ApiResponse<Room>>()
                 apiResp.data
             }
@@ -274,7 +275,7 @@ class RoomApi {
             }
         } catch (e: ApiException) {
             throw e
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: failed to delete room $id: ${e.message}")
             false
         }
@@ -313,7 +314,7 @@ class RoomApi {
                 val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
                 UploadResult(false, errorMsg)
             }
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: Image upload failed: ${e.message}")
             UploadResult(false, e.message ?: "Image upload failed")
         }
@@ -360,7 +361,7 @@ class RoomApi {
                 val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
                 UploadResult(false, errorMsg)
             }
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: Video upload failed: ${e.message}")
             UploadResult(false, e.message ?: "Video upload failed")
         }
@@ -391,7 +392,7 @@ class RoomApi {
                 val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
                 UploadResult(false, errorMsg)
             }
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: Contract upload failed: ${e.message}")
             UploadResult(false, e.message ?: "Contract upload failed")
         }
@@ -412,7 +413,7 @@ class RoomApi {
                 val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
                 UploadResult(false, errorMsg)
             }
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: Room publish failed: ${e.message}")
             UploadResult(false, e.message ?: "Room publish failed")
         }
@@ -445,7 +446,7 @@ class RoomApi {
                 val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
                 UploadResult(false, errorMsg)
             }
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: Building image upload failed: ${e.message}")
             UploadResult(false, e.message ?: "Building image upload failed")
         }
@@ -492,7 +493,7 @@ class RoomApi {
                 val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
                 UploadResult(false, errorMsg)
             }
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: Building video upload failed: ${e.message}")
             UploadResult(false, e.message ?: "Building video upload failed")
         }
@@ -523,7 +524,7 @@ class RoomApi {
                 val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
                 UploadResult(false, errorMsg)
             }
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: Building contract upload failed: ${e.message}")
             UploadResult(false, e.message ?: "Building contract upload failed")
         }
@@ -539,7 +540,7 @@ class RoomApi {
         return try {
             val response = client.post("rooms/$roomId/interested")
             response.status.value in 200..299
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomApi: Failed to increment interested count: ${e.message}")
             false
         }

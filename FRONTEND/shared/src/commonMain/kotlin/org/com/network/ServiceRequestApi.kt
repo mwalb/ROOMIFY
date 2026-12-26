@@ -9,6 +9,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.CancellationException
 import org.com.model.*
 
 class ServiceRequestApi {
@@ -29,7 +30,9 @@ class ServiceRequestApi {
         val query = if (params.isEmpty()) "" else "?${params.joinToString("&")}"
         return try {
             ApiClient.get("service-requests/fundis$query")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to load Fundis")
         }
     }
@@ -37,7 +40,9 @@ class ServiceRequestApi {
     suspend fun create(payload: ServiceRequestCreatePayload): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests", payload)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to create service request")
         }
     }
@@ -45,7 +50,9 @@ class ServiceRequestApi {
     suspend fun createQuick(payload: ServiceRequestCreatePayload): ApiResponse<List<ServiceRequest>> {
         return try {
             ApiClient.post("service-requests/quick", payload.copy(quickRequest = true))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to send quick request")
         }
     }
@@ -53,7 +60,9 @@ class ServiceRequestApi {
     suspend fun getMine(): ApiResponse<List<ServiceRequest>> {
         return try {
             ApiClient.get("service-requests/mine")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to load your service requests")
         }
     }
@@ -61,7 +70,9 @@ class ServiceRequestApi {
     suspend fun getIncoming(): ApiResponse<List<ServiceRequest>> {
         return try {
             ApiClient.get("service-requests/incoming")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to load incoming requests")
         }
     }
@@ -69,7 +80,9 @@ class ServiceRequestApi {
     suspend fun accept(id: Long, agreedPrice: Double? = null): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests/$id/accept", ServiceRequestPriceBody(agreedPrice))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to accept request")
         }
     }
@@ -77,7 +90,9 @@ class ServiceRequestApi {
     suspend fun decline(id: Long, reason: String? = null): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests/$id/decline", ServiceRequestReasonBody(reason))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to decline request")
         }
     }
@@ -85,7 +100,9 @@ class ServiceRequestApi {
     suspend fun counterOffer(id: Long, price: Double, note: String? = null): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests/$id/counter-offer", ServiceRequestCounterOfferBody(price, note))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to send counter-offer")
         }
     }
@@ -93,7 +110,9 @@ class ServiceRequestApi {
     suspend fun start(id: Long): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests/$id/start", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to start job")
         }
     }
@@ -101,7 +120,9 @@ class ServiceRequestApi {
     suspend fun complete(id: Long, agreedPrice: Double? = null): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests/$id/complete", ServiceRequestPriceBody(agreedPrice))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to complete job")
         }
     }
@@ -109,7 +130,9 @@ class ServiceRequestApi {
     suspend fun cancel(id: Long, reason: String? = null): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests/$id/cancel", ServiceRequestReasonBody(reason))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to cancel request")
         }
     }
@@ -117,7 +140,9 @@ class ServiceRequestApi {
     suspend fun confirm(id: Long): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests/$id/confirm", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to confirm completion")
         }
     }
@@ -125,7 +150,9 @@ class ServiceRequestApi {
     suspend fun rate(id: Long, rating: Int, comment: String? = null): ApiResponse<ServiceRequest> {
         return try {
             ApiClient.post("service-requests/$id/rate", ServiceRequestRateBody(rating, comment))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to submit rating")
         }
     }
@@ -149,7 +176,9 @@ class ServiceRequestApi {
                 )
             }
             response.body()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Photo upload failed")
         }
     }

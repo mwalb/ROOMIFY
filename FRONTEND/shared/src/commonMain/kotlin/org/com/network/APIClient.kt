@@ -20,6 +20,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -29,6 +30,23 @@ class ApiException(
     val statusCode: Int,
     override val message: String
 ) : Exception(message)
+
+/**
+ * Runs [block] while preserving coroutine [CancellationException] and converting
+ * any other [Throwable] (including Kotlin/Wasm `Error("Fail to fetch")`) via [onError].
+ */
+inline fun <T> safeApiCatching(
+    onError: (Throwable) -> T,
+    block: () -> T
+): T {
+    return try {
+        block()
+    } catch (c: CancellationException) {
+        throw c
+    } catch (t: Throwable) {
+        onError(t)
+    }
+}
 
 object ApiClient {
 
@@ -181,19 +199,26 @@ object ApiClient {
         endpoint: String
     ): T {
         println("ApiClient: GET $endpoint")
-        val response = client.get {
-            url(endpoint)
-            val jwt = getToken()
-            if (!jwt.isNullOrBlank()) {
-                header(HttpHeaders.Authorization, "Bearer $jwt")
+        return safeApiCatching(
+            onError = { t ->
+                if (t is ApiException) throw t
+                throw ApiException(0, t.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
             }
-        }
-        if (response.status.value in 200..299) {
-            return response.body()
-        } else {
-            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
-            val errorMsg = parseErrorMessage(errorText, response.status.value)
-            throw ApiException(response.status.value, errorMsg)
+        ) {
+            val response = client.get {
+                url(endpoint)
+                val jwt = getToken()
+                if (!jwt.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $jwt")
+                }
+            }
+            if (response.status.value in 200..299) {
+                response.body()
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
+                val errorMsg = parseErrorMessage(errorText, response.status.value)
+                throw ApiException(response.status.value, errorMsg)
+            }
         }
     }
 
@@ -207,23 +232,30 @@ object ApiClient {
         body: Any?
     ): T {
         println("ApiClient: POST $endpoint")
-        val response = client.post {
-            url(endpoint)
-            val jwt = getToken()
-            if (!jwt.isNullOrBlank()) {
-                header(HttpHeaders.Authorization, "Bearer $jwt")
+        return safeApiCatching(
+            onError = { t ->
+                if (t is ApiException) throw t
+                throw ApiException(0, t.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
             }
-            if (body != null && body !== Unit) {
-                contentType(ContentType.Application.Json)
-                setBody(body)
+        ) {
+            val response = client.post {
+                url(endpoint)
+                val jwt = getToken()
+                if (!jwt.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $jwt")
+                }
+                if (body != null && body !== Unit) {
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
             }
-        }
-        if (response.status.value in 200..299) {
-            return response.body()
-        } else {
-            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
-            val errorMsg = parseErrorMessage(errorText, response.status.value)
-            throw ApiException(response.status.value, errorMsg)
+            if (response.status.value in 200..299) {
+                response.body()
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
+                val errorMsg = parseErrorMessage(errorText, response.status.value)
+                throw ApiException(response.status.value, errorMsg)
+            }
         }
     }
 
@@ -237,23 +269,30 @@ object ApiClient {
         body: Any?
     ): T {
         println("ApiClient: PUT $endpoint")
-        val response = client.put {
-            url(endpoint)
-            val jwt = getToken()
-            if (!jwt.isNullOrBlank()) {
-                header(HttpHeaders.Authorization, "Bearer $jwt")
+        return safeApiCatching(
+            onError = { t ->
+                if (t is ApiException) throw t
+                throw ApiException(0, t.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
             }
-            if (body != null && body !== Unit) {
-                contentType(ContentType.Application.Json)
-                setBody(body)
+        ) {
+            val response = client.put {
+                url(endpoint)
+                val jwt = getToken()
+                if (!jwt.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $jwt")
+                }
+                if (body != null && body !== Unit) {
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
             }
-        }
-        if (response.status.value in 200..299) {
-            return response.body()
-        } else {
-            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
-            val errorMsg = parseErrorMessage(errorText, response.status.value)
-            throw ApiException(response.status.value, errorMsg)
+            if (response.status.value in 200..299) {
+                response.body()
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
+                val errorMsg = parseErrorMessage(errorText, response.status.value)
+                throw ApiException(response.status.value, errorMsg)
+            }
         }
     }
 
@@ -266,19 +305,26 @@ object ApiClient {
         endpoint: String
     ): T {
         println("ApiClient: DELETE $endpoint")
-        val response = client.delete {
-            url(endpoint)
-            val jwt = getToken()
-            if (!jwt.isNullOrBlank()) {
-                header(HttpHeaders.Authorization, "Bearer $jwt")
+        return safeApiCatching(
+            onError = { t ->
+                if (t is ApiException) throw t
+                throw ApiException(0, t.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
             }
-        }
-        if (response.status.value in 200..299) {
-            return response.body()
-        } else {
-            val errorText = try { response.bodyAsText() } catch (_: Exception) { "" }
-            val errorMsg = parseErrorMessage(errorText, response.status.value)
-            throw ApiException(response.status.value, errorMsg)
+        ) {
+            val response = client.delete {
+                url(endpoint)
+                val jwt = getToken()
+                if (!jwt.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $jwt")
+                }
+            }
+            if (response.status.value in 200..299) {
+                response.body()
+            } else {
+                val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
+                val errorMsg = parseErrorMessage(errorText, response.status.value)
+                throw ApiException(response.status.value, errorMsg)
+            }
         }
     }
 

@@ -2,16 +2,21 @@ package com.ROOMIFY.Roomify.repository;
 
 import com.ROOMIFY.Roomify.model.Room;
 import com.ROOMIFY.Roomify.model.VerificationStatus;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 @Repository
-public interface RoomRepository extends JpaRepository<Room, Long> {
+public interface RoomRepository extends JpaRepository<Room, Long>, JpaSpecificationExecutor<Room> {
 
     // ==================== OWNER QUERIES ====================
 
@@ -168,21 +173,48 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     // ==================== SPATIAL VIEWPORT DISCOVERY ====================
 
-    @Query("SELECT r FROM Room r WHERE r.latitude >= :minLat AND r.latitude <= :maxLat " +
-           "AND r.longitude >= :minLng AND r.longitude <= :maxLng " +
-           "AND (:category IS NULL OR LOWER(r.propertyType) LIKE LOWER(CONCAT('%', :category, '%')) OR LOWER(r.category) LIKE LOWER(CONCAT('%', :category, '%'))) " +
-           "AND (:maxBudget IS NULL OR r.price <= :maxBudget) " +
-           "AND (:status IS NULL OR LOWER(r.status) = LOWER(:status)) " +
-           "AND r.verificationStatus = :verificationStatus " +
-           "AND r.latitude IS NOT NULL AND r.latitude != 0.0 " +
-           "AND r.longitude IS NOT NULL AND r.longitude != 0.0")
-    List<Room> findRoomsInViewport(
-            @Param("minLat") double minLat,
-            @Param("maxLat") double maxLat,
-            @Param("minLng") double minLng,
-            @Param("maxLng") double maxLng,
-            @Param("category") String category,
-            @Param("maxBudget") Double maxBudget,
-            @Param("status") String status,
-            @Param("verificationStatus") VerificationStatus verificationStatus);
+    /**
+     * Uses JPA Specifications so optional filters (category, maxBudget, status) never bind
+     * untyped NULL parameters into LOWER(...) or CONCAT(...) on PostgreSQL / Hibernate 6.
+     */
+    default List<Room> findRoomsInViewport(
+            double minLat,
+            double maxLat,
+            double minLng,
+            double maxLng,
+            String category,
+            Double maxBudget,
+            String status,
+            VerificationStatus verificationStatus) {
+        Specification<Room> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.greaterThanOrEqualTo(root.get("latitude"), minLat));
+            predicates.add(cb.lessThanOrEqualTo(root.get("latitude"), maxLat));
+            predicates.add(cb.greaterThanOrEqualTo(root.get("longitude"), minLng));
+            predicates.add(cb.lessThanOrEqualTo(root.get("longitude"), maxLng));
+            predicates.add(cb.isNotNull(root.get("latitude")));
+            predicates.add(cb.notEqual(root.get("latitude"), 0.0));
+            predicates.add(cb.isNotNull(root.get("longitude")));
+            predicates.add(cb.notEqual(root.get("longitude"), 0.0));
+
+            if (verificationStatus != null) {
+                predicates.add(cb.equal(root.get("verificationStatus"), verificationStatus));
+            }
+            if (category != null && !category.isBlank()) {
+                String pattern = "%" + category.trim().toLowerCase(Locale.ROOT) + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("propertyType")), pattern),
+                        cb.like(cb.lower(root.get("category")), pattern)
+                ));
+            }
+            if (maxBudget != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("price"), maxBudget));
+            }
+            if (status != null && !status.isBlank()) {
+                predicates.add(cb.equal(cb.lower(root.get("status")), status.trim().toLowerCase(Locale.ROOT)));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+        return findAll(spec);
+    }
 }

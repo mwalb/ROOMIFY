@@ -6,7 +6,9 @@ import com.ROOMIFY.Roomify.model.Review;
 import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.repository.ReviewRepository;
 import com.ROOMIFY.Roomify.repository.UserRepository;
+import com.ROOMIFY.Roomify.service.CurrentUserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +26,9 @@ public class ReviewController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private CurrentUserService currentUserService;
 
     private List<ReviewResponseDTO> toDTOList(List<Review> reviews) {
         if (reviews.isEmpty()) return Collections.emptyList();
@@ -61,20 +66,26 @@ public class ReviewController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<ReviewResponseDTO>> addReview(@RequestBody Review review) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required to submit a review"));
+        }
+        if (review == null || review.getRoomId() == null) {
+            return ResponseEntity.badRequest()
+                    .body(new ApiResponse<>(false, null, "roomId is required"));
+        }
         if (review.getRating() < 1 || review.getRating() > 5) {
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Rating must be between 1 and 5 stars"));
         }
+
+        // Always bind the review author to the authenticated user (prevents impersonation)
+        review.setId(null);
+        review.setUserId(currentUser.getId());
+        review.setUserName(currentUser.getName());
         review.setCreatedAt(LocalDateTime.now());
 
-        // Obey 3NF: Link with User entity
-        User user = null;
-        if (review.getUserId() != null) {
-            user = userRepository.findById(review.getUserId()).orElse(null);
-            if (user != null) {
-                review.setUserName(user.getName());
-            }
-        }
         Review saved = reviewRepository.save(review);
-        return ResponseEntity.ok(new ApiResponse<>(true, ReviewResponseDTO.fromEntity(saved, user), "Review submitted successfully"));
+        return ResponseEntity.ok(new ApiResponse<>(true, ReviewResponseDTO.fromEntity(saved, currentUser), "Review submitted successfully"));
     }
 }

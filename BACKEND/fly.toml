@@ -29,9 +29,6 @@ primary_region = 'fra'
   cpus = 1
   memory_mb = 1024
 
-# To enable a persistent local volume instead of S3/R2 object storage:
-# 1. Run: fly volumes create roomify_uploads --region fra --size 3 --app roomify-api3
-# 2. Uncomment the [[mounts]] block below:
-# [[mounts]]
-#   source = "roomify_uploads"
-#   destination = "/app/uploads"
+# NOTE: Canonical deployment uses the repository root /fly.toml and /Dockerfile (which mount roomify_uploads).
+# If deploying manually from BACKEND/, run: fly deploy --config ../fly.toml --dockerfile ../Dockerfile
+# (Or rely on PostgreSQL DB media fallback via V9__media_assets_db_fallback.sql / S3 secrets.)

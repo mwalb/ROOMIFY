@@ -129,17 +129,17 @@ public class PropertyController {
                 return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, "Property payload cannot be null"));
             }
 
-            // Resolve authenticated user if ownerId is missing
+            // Always require an authenticated user before creating a building property
             User currentUser = currentUserService.getCurrentUser();
+            if (currentUser == null) {
+                log.warn("Property creation rejected: unauthenticated request");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(new ApiResponse<>(false, null, "Authentication required to create property."));
+            }
+
             if (property.getOwnerId() == null || property.getOwnerId() == 0L) {
-                if (currentUser != null) {
-                    property.setOwnerId(currentUser.getId());
-                } else {
-                    log.warn("Property creation rejected: unauthenticated request");
-                    return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                            .body(new ApiResponse<>(false, null, "Authentication required to create property."));
-                }
-            } else if (currentUser != null && !currentUser.getId().equals(property.getOwnerId()) && !currentUserService.isAdmin(currentUser)) {
+                property.setOwnerId(currentUser.getId());
+            } else if (!currentUser.getId().equals(property.getOwnerId()) && !currentUserService.isAdmin(currentUser)) {
                 log.warn("Property creation rejected: userId={} attempted to create property for ownerId={}",
                         currentUser.getId(), property.getOwnerId());
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -515,7 +515,11 @@ public class PropertyController {
             @PathVariable Long propertyId,
             @RequestParam Long sourceUnitId) {
         User currentUser = currentUserService.getCurrentUser();
-        Long currentUserId = currentUser != null ? currentUser.getId() : null;
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required to sync property media."));
+        }
+        Long currentUserId = currentUser.getId();
 
         try {
             Room source = roomRepository.findById(sourceUnitId).orElse(null);
@@ -523,9 +527,17 @@ public class PropertyController {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(new ApiResponse<>(false, null, "Source unit not found with id: " + sourceUnitId));
             }
+            if (!currentUserService.canManageRoom(currentUser, source)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to sync media from this unit."));
+            }
 
             if (propertyId != null) {
                 Property property = repository.findById(propertyId).orElse(null);
+                if (property != null && !canManageProperty(property, currentUser)) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(new ApiResponse<>(false, null, "Access denied: You do not have permission to update this building."));
+                }
                 boolean hasImages = source.getImages() != null && !source.getImages().isEmpty();
                 boolean hasVideo = source.getVideoUrl() != null && !source.getVideoUrl().isBlank();
                 if (property != null && (hasImages || hasVideo)) {

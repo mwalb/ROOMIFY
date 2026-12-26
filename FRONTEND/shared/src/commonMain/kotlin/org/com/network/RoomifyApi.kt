@@ -17,6 +17,7 @@ import io.ktor.client.request.url
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.encodeURLParameter
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
 import org.com.model.*
 
@@ -96,7 +97,7 @@ object RoomifyApi {
     suspend fun requestPhoneLoginOtp(phone: String): ApiResponse<PhoneOtpRequestResponse> {
         return try {
             ApiClient.post("auth/phone/request-otp", mapOf("phone" to phone.trim()))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to send login code")
         }
     }
@@ -143,7 +144,7 @@ object RoomifyApi {
     suspend fun getPropertyTypes(): List<String> {
         return try {
             ApiClient.get("rooms/types")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             listOf("Single Room", "Self-Contained", "Apartment", "House", "Office / Frame")
         }
     }
@@ -151,7 +152,7 @@ object RoomifyApi {
     suspend fun getAreaSuggestions(): List<String> {
         return try {
             ApiClient.get("rooms/areas")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             emptyList()
         }
     }
@@ -159,7 +160,7 @@ object RoomifyApi {
     suspend fun getStandardAmenities(): List<String> {
         return try {
             ApiClient.get("rooms/amenities")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             listOf(
                 "Maji ya DAWASA (24/7 Flow)",
                 "LUKU ya Kujitegemea (Private Meter)",
@@ -231,7 +232,7 @@ object RoomifyApi {
             ApiClient.post("properties", property)
         } catch (e: ApiException) {
             ApiResponse(success = false, message = e.message)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to create property")
         }
     }
@@ -241,7 +242,7 @@ object RoomifyApi {
             ApiClient.post("properties/$propertyId/sync-shared-media?sourceUnitId=$sourceUnitId", Unit)
         } catch (e: ApiException) {
             ApiResponse(success = false, message = e.message)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to sync shared media")
         }
     }
@@ -251,7 +252,7 @@ object RoomifyApi {
             ApiClient.put("properties/$propertyId/publish", Unit)
         } catch (e: ApiException) {
             ApiResponse(success = false, message = e.message)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to publish property")
         }
     }
@@ -325,7 +326,7 @@ object RoomifyApi {
 
             val query = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
             ApiClient.get("shops/map-markers$query")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch market map markers")
         }
     }
@@ -361,7 +362,7 @@ object RoomifyApi {
 
             val query = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
             ApiClient.get("rooms/map$query")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch room map markers")
         }
     }
@@ -369,7 +370,7 @@ object RoomifyApi {
     suspend fun createShop(shop: Shop): ApiResponse<Shop> {
         return try {
             ApiClient.post("shops", shop)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to create shop")
         }
     }
@@ -377,7 +378,7 @@ object RoomifyApi {
     suspend fun updateShop(id: Long, shop: Shop): ApiResponse<Shop> {
         return try {
             ApiClient.put("shops/$id", shop)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to update shop")
         }
     }
@@ -385,7 +386,7 @@ object RoomifyApi {
     suspend fun deleteShop(id: Long): ApiResponse<Unit> {
         return try {
             ApiClient.delete("shops/$id")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to delete shop")
         }
     }
@@ -393,7 +394,7 @@ object RoomifyApi {
     suspend fun verifyShop(id: Long, verified: Boolean = true): ApiResponse<Shop> {
         return try {
             ApiClient.put("shops/$id/verify?verified=$verified", null)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to verify shop")
         }
     }
@@ -419,7 +420,7 @@ object RoomifyApi {
                 )
             }
             response.body()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Upload failed")
         }
     }
@@ -459,7 +460,7 @@ object RoomifyApi {
                 )
             }
             response.body()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Upload failed")
         }
     }
@@ -505,7 +506,7 @@ object RoomifyApi {
                 )
             }
             response.body()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Upload failed")
         }
     }
@@ -545,7 +546,7 @@ object RoomifyApi {
                 )
             }
             response.body()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Upload failed")
         }
     }
@@ -586,7 +587,7 @@ object RoomifyApi {
         return try {
             val url = "furniture/$id/boost?durationDays=$durationDays" + if (paymentRef != null) "&paymentRef=$paymentRef" else ""
             ApiClient.post(url, null)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to boost item")
         }
     }
@@ -622,7 +623,7 @@ object RoomifyApi {
                     message = "Profile image upload failed (HTTP ${response.status.value})"
                 )
             }
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             println("RoomifyApi: Profile image upload error: ${e.message}")
             ApiResponse(success = false, message = e.message ?: "Upload failed")
         }
@@ -657,7 +658,7 @@ object RoomifyApi {
     suspend fun visualizeRoom(request: AIRoomRequest): ApiResponse<AIRoomResponse> {
         return try {
             ApiClient.post("ai/visualize", request)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "AI Generation failed")
         }
     }
@@ -680,7 +681,7 @@ object RoomifyApi {
                 )
             }
             response.body()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "AI Generation failed")
         }
     }
@@ -709,7 +710,7 @@ object RoomifyApi {
     suspend fun getLocationSuggestions(query: String): List<String> {
         return try {
             ApiClient.get("rooms/locations/suggestions?query=$query")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             emptyList()
         }
     }
@@ -717,7 +718,7 @@ object RoomifyApi {
     suspend fun subscribeToNotification(propertyId: Long): ApiResponse<Unit> {
         return try {
             ApiClient.post("notifications/subscribe?propertyId=$propertyId", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to subscribe")
         }
     }
@@ -725,7 +726,7 @@ object RoomifyApi {
     suspend fun getOwnerNotifiedUsers(ownerId: Long): ApiResponse<List<User>> {
         return try {
             ApiClient.get("notifications/owner/$ownerId/notified-users")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch notified users")
         }
     }
@@ -733,7 +734,7 @@ object RoomifyApi {
     suspend fun broadcastOwnerAlert(ownerId: Long, title: String, message: String): ApiResponse<BroadcastResult> {
         return try {
             ApiClient.post("notifications/owner/$ownerId/broadcast?title=$title&message=$message", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to broadcast alert")
         }
     }
@@ -741,7 +742,7 @@ object RoomifyApi {
     suspend fun checkSubscription(propertyId: Long): ApiResponse<Boolean> {
         return try {
             ApiClient.get("notifications/subscribed?propertyId=$propertyId")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, data = false, message = e.message ?: "Failed to check subscription")
         }
     }
@@ -750,7 +751,7 @@ object RoomifyApi {
         return try {
             val rooms = ApiClient.get<List<Room>>("rooms")
             ApiResponse(success = true, data = rooms, message = "Properties retrieved")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch all properties")
         }
     }
@@ -758,7 +759,7 @@ object RoomifyApi {
     suspend fun getPendingProperties(): ApiResponse<List<Room>> {
         return try {
             ApiClient.get("rooms/admin/pending")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch pending properties")
         }
     }
@@ -767,7 +768,7 @@ object RoomifyApi {
         return try {
             val res: ApiResponse<JsonElement> = ApiClient.put("rooms/admin/$id/verify", null)
             ApiResponse(success = res.success, message = res.message, data = Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to verify property")
         }
     }
@@ -776,7 +777,7 @@ object RoomifyApi {
         return try {
             val res: ApiResponse<JsonElement> = ApiClient.put("rooms/admin/$id/reject", mapOf("reason" to reason))
             ApiResponse(success = res.success, message = res.message, data = Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to reject property")
         }
     }
@@ -784,7 +785,7 @@ object RoomifyApi {
     suspend fun getPendingUsers(): ApiResponse<List<User>> {
         return try {
             ApiClient.get("admin-management/users/pending")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch pending users")
         }
     }
@@ -792,7 +793,7 @@ object RoomifyApi {
     suspend fun verifyUser(id: Long): ApiResponse<User> {
         return try {
             ApiClient.put("admin-management/users/$id/verify", null)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to verify user")
         }
     }
@@ -800,7 +801,7 @@ object RoomifyApi {
     suspend fun rejectUser(id: Long, reason: String): ApiResponse<User> {
         return try {
             ApiClient.put("admin-management/users/$id/reject", mapOf("reason" to reason))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to reject user")
         }
     }
@@ -808,7 +809,7 @@ object RoomifyApi {
     suspend fun getAllUsers(): ApiResponse<List<User>> {
         return try {
             ApiClient.get("admin-management/users")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch users")
         }
     }
@@ -816,7 +817,7 @@ object RoomifyApi {
     suspend fun suspendUser(id: Long): ApiResponse<User> {
         return try {
             ApiClient.put("admin-management/users/$id/suspend", null)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to suspend user")
         }
     }
@@ -824,7 +825,7 @@ object RoomifyApi {
     suspend fun unsuspendUser(id: Long): ApiResponse<User> {
         return try {
             ApiClient.put("admin-management/users/$id/unsuspend", null)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to unsuspend user")
         }
     }
@@ -833,7 +834,7 @@ object RoomifyApi {
         return try {
             val res: ApiResponse<JsonElement> = ApiClient.put("rooms/admin/$id/suspend", null)
             ApiResponse(success = res.success, message = res.message, data = Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to suspend property")
         }
     }
@@ -842,7 +843,7 @@ object RoomifyApi {
         return try {
             val res: ApiResponse<JsonElement> = ApiClient.put("rooms/admin/$id/unsuspend", null)
             ApiResponse(success = res.success, message = res.message, data = Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to unsuspend property")
         }
     }
@@ -850,7 +851,7 @@ object RoomifyApi {
     suspend fun getAllBookingsAdmin(): ApiResponse<List<org.com.model.Booking>> {
         return try {
             ApiClient.get("admin-management/bookings")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch bookings")
         }
     }
@@ -858,7 +859,7 @@ object RoomifyApi {
     suspend fun getSystemLogs(): ApiResponse<List<org.com.model.SystemLog>> {
         return try {
             ApiClient.get("admin-management/system-logs")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch system logs")
         }
     }
@@ -866,7 +867,7 @@ object RoomifyApi {
     suspend fun getAdministrators(): ApiResponse<List<User>> {
         return try {
             ApiClient.get("admin-management/administrators")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch administrators")
         }
     }
@@ -874,7 +875,7 @@ object RoomifyApi {
     suspend fun createAdmin(user: User): ApiResponse<User> {
         return try {
             ApiClient.post("admin-management/administrators", user)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to create administrator")
         }
     }
@@ -882,7 +883,7 @@ object RoomifyApi {
     suspend fun getAdminStats(): ApiResponse<AdminStats> {
         return try {
             ApiClient.get("admin-management/stats")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to fetch admin stats")
         }
     }
@@ -890,7 +891,7 @@ object RoomifyApi {
     suspend fun deleteAdmin(id: Long): ApiResponse<Unit> {
         return try {
             ApiClient.delete("admin-management/administrators/$id")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Failed to delete administrator")
         }
     }
@@ -902,7 +903,7 @@ object RoomifyApi {
     suspend fun getAnalyticsPriceRanges(): ApiResponse<List<PriceRangeAnalytics>> {
         return try {
             ApiClient.get("analytics/price-ranges")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch price ranges")
         }
     }
@@ -910,7 +911,7 @@ object RoomifyApi {
     suspend fun getAnalyticsMostBookedAreas(): ApiResponse<List<AreaBookingAnalytics>> {
         return try {
             ApiClient.get("analytics/most-booked-areas")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch booked areas")
         }
     }
@@ -918,7 +919,7 @@ object RoomifyApi {
     suspend fun getAnalyticsMonthlyTrends(): ApiResponse<List<MonthlyTrendAnalytics>> {
         return try {
             ApiClient.get("analytics/monthly-trends")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch monthly trends")
         }
     }
@@ -926,7 +927,7 @@ object RoomifyApi {
     suspend fun getAnalyticsTopRooms(): ApiResponse<List<TopRoomAnalytics>> {
         return try {
             ApiClient.get("analytics/top-rooms")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch top rooms")
         }
     }
@@ -938,7 +939,7 @@ object RoomifyApi {
     suspend fun getRoomReviews(roomId: Long): ApiResponse<List<Review>> {
         return try {
             ApiClient.get("reviews/room/$roomId")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch reviews")
         }
     }
@@ -946,7 +947,7 @@ object RoomifyApi {
     suspend fun createReview(review: Review): ApiResponse<Review> {
         return try {
             ApiClient.post("reviews", review)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to submit review")
         }
     }
@@ -967,7 +968,7 @@ object RoomifyApi {
                 payload["userId"] = userId
             }
             ApiClient.post("payments/checkout", payload)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Payment failed")
         }
     }
@@ -975,7 +976,7 @@ object RoomifyApi {
     suspend fun getOwnerFinances(ownerId: Long): ApiResponse<FinancesSummary> {
         return try {
             ApiClient.get("payments/finances/$ownerId")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch finances")
         }
     }
@@ -983,7 +984,7 @@ object RoomifyApi {
     suspend fun getUserPayments(userId: Long): ApiResponse<List<Payment>> {
         return try {
             ApiClient.get("payments/user/$userId")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch payments")
         }
     }
@@ -991,7 +992,7 @@ object RoomifyApi {
     suspend fun getDalaliStats(): ApiResponse<org.com.model.DalaliStats> {
         return try {
             ApiClient.get("dalali/stats")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch dalali stats")
         }
     }
@@ -999,7 +1000,7 @@ object RoomifyApi {
     suspend fun getOwnerSupportiveAgents(): ApiResponse<List<User>> {
         return try {
             ApiClient.get("dalali/owner-agents")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to load supportive agents")
         }
     }
@@ -1020,7 +1021,7 @@ object RoomifyApi {
                 "assignToMyProperties" to assignToMyProperties
             )
             ApiClient.post("dalali/owner-agents", payload)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to save supportive agent")
         }
     }
@@ -1028,7 +1029,7 @@ object RoomifyApi {
     suspend fun removeOwnerSupportiveAgent(agentId: Long): ApiResponse<Unit> {
         return try {
             ApiClient.delete("dalali/owner-agents/$agentId")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to unlink supportive agent")
         }
     }
@@ -1036,7 +1037,7 @@ object RoomifyApi {
     suspend fun suspendAgentAccess(agentId: Long): ApiResponse<Unit> {
         return try {
             ApiClient.put("dalali/owner-agents/$agentId/suspend", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to suspend agent access")
         }
     }
@@ -1044,7 +1045,7 @@ object RoomifyApi {
     suspend fun restoreAgentAccess(agentId: Long): ApiResponse<Unit> {
         return try {
             ApiClient.put("dalali/owner-agents/$agentId/restore", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to restore agent access")
         }
     }
@@ -1052,7 +1053,7 @@ object RoomifyApi {
     suspend fun revokeAgentAccess(agentId: Long): ApiResponse<Unit> {
         return try {
             ApiClient.delete("dalali/owner-agents/$agentId/revoke")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to revoke agent authorization")
         }
     }
@@ -1060,7 +1061,7 @@ object RoomifyApi {
     suspend fun confirmCashPayment(paymentId: Long): ApiResponse<Payment> {
         return try {
             ApiClient.put("payments/$paymentId/confirm-cash", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to confirm cash payment")
         }
     }
@@ -1068,7 +1069,7 @@ object RoomifyApi {
     suspend fun releaseEscrow(paymentId: Long): ApiResponse<Payment> {
         return try {
             ApiClient.put("payments/$paymentId/release-escrow", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to release escrow payment")
         }
     }
@@ -1081,7 +1082,7 @@ object RoomifyApi {
         return try {
             val payload = mapOf("oldPassword" to oldPassword, "newPassword" to newPassword)
             ApiClient.post("users/change-password", payload)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to change password")
         }
     }
@@ -1089,7 +1090,7 @@ object RoomifyApi {
     suspend fun deleteAccount(): ApiResponse<Unit> {
         return try {
             ApiClient.post("users/delete-account", emptyMap<String, String>())
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to delete account")
         }
     }
@@ -1101,7 +1102,7 @@ object RoomifyApi {
     suspend fun getInAppNotifications(userId: Long): ApiResponse<List<InAppNotification>> {
         return try {
             ApiClient.get("notifications/user/$userId")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to fetch notifications")
         }
     }
@@ -1109,7 +1110,7 @@ object RoomifyApi {
     suspend fun markNotificationAsRead(notificationId: Long): ApiResponse<Unit> {
         return try {
             ApiClient.put("notifications/$notificationId/read", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to update notification")
         }
     }
@@ -1117,7 +1118,7 @@ object RoomifyApi {
     suspend fun getNotificationUnreadCount(userId: Long): ApiResponse<Long> {
         return try {
             ApiClient.get("notifications/user/$userId/unread-count")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to get unread count")
         }
     }
@@ -1129,7 +1130,7 @@ object RoomifyApi {
     suspend fun requestForgotPassword(email: String): ApiResponse<String> {
         return try {
             ApiClient.post("auth/forgot-password", mapOf("email" to email))
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Password reset failed")
         }
     }
@@ -1140,7 +1141,7 @@ object RoomifyApi {
                 "auth/reset-password",
                 mapOf("email" to email, "code" to code, "newPassword" to newPassword)
             )
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Password reset failed")
         }
     }
@@ -1152,7 +1153,7 @@ object RoomifyApi {
     suspend fun getActiveCampaigns(placement: String = "ALL"): ApiResponse<List<PromoCampaign>> {
         return try {
             ApiClient.get("campaigns/active?placement=${placement.encodeURLParameter()}")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to load active campaigns")
         }
     }
@@ -1160,7 +1161,7 @@ object RoomifyApi {
     suspend fun trackCampaignEvent(id: Long, eventType: String = "impression"): ApiResponse<Unit> {
         return try {
             ApiClient.post("campaigns/$id/track?eventType=${eventType.encodeURLParameter()}", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to track campaign event")
         }
     }
@@ -1168,7 +1169,7 @@ object RoomifyApi {
     suspend fun getAdminCampaigns(): ApiResponse<List<PromoCampaign>> {
         return try {
             ApiClient.get("admin/campaigns")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to load campaigns")
         }
     }
@@ -1176,7 +1177,7 @@ object RoomifyApi {
     suspend fun createAdminCampaign(campaign: PromoCampaign): ApiResponse<PromoCampaign> {
         return try {
             ApiClient.post("admin/campaigns", campaign)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to create campaign")
         }
     }
@@ -1184,7 +1185,7 @@ object RoomifyApi {
     suspend fun updateAdminCampaign(id: Long, campaign: PromoCampaign): ApiResponse<PromoCampaign> {
         return try {
             ApiClient.put("admin/campaigns/$id", campaign)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to update campaign")
         }
     }
@@ -1192,7 +1193,7 @@ object RoomifyApi {
     suspend fun toggleAdminCampaign(id: Long): ApiResponse<PromoCampaign> {
         return try {
             ApiClient.put("admin/campaigns/$id/toggle", Unit)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to toggle campaign")
         }
     }
@@ -1200,7 +1201,7 @@ object RoomifyApi {
     suspend fun deleteAdminCampaign(id: Long): ApiResponse<Unit> {
         return try {
             ApiClient.delete("admin/campaigns/$id")
-        } catch (e: Exception) {
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse.failure(e.message ?: "Failed to delete campaign")
         }
     }

@@ -7,6 +7,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
 import org.com.model.ApiResponse
 import org.com.model.Booking
 
@@ -19,7 +20,9 @@ class BookingApi {
                 setBody(booking)
                 contentType(ContentType.Application.Json)
             }.body<ApiResponse<Booking>>()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("BookingApi: Create booking failed: ${e.message}")
             null
         }
@@ -29,7 +32,9 @@ class BookingApi {
         return try {
             val response = client.get("bookings/user/$userId").body<ApiResponse<List<Booking>>>()
             response.data ?: emptyList()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("BookingApi: Get user bookings failed: ${e.message}")
             emptyList()
         }
@@ -39,7 +44,9 @@ class BookingApi {
         return try {
             val response = client.get("bookings/owner/$ownerId").body<ApiResponse<List<Booking>>>()
             response.data ?: emptyList()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("BookingApi: Get owner bookings failed: ${e.message}")
             emptyList()
         }
@@ -49,7 +56,9 @@ class BookingApi {
         return try {
             val response = client.put("bookings/$bookingId/accept").body<ApiResponse<Booking>>()
             response.success
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             false
         }
     }
@@ -58,7 +67,9 @@ class BookingApi {
         return try {
             val response = client.put("bookings/$bookingId/reject").body<ApiResponse<Booking>>()
             response.success
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             false
         }
     }

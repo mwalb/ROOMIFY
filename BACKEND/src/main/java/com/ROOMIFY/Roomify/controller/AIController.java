@@ -3,9 +3,12 @@ package com.ROOMIFY.Roomify.controller;
 import com.ROOMIFY.Roomify.dto.ApiResponse;
 import com.ROOMIFY.Roomify.dto.ai.AIRoomRequest;
 import com.ROOMIFY.Roomify.dto.ai.AIRoomResponse;
+import com.ROOMIFY.Roomify.model.User;
 import com.ROOMIFY.Roomify.service.AIService;
+import com.ROOMIFY.Roomify.service.CurrentUserService;
 import com.ROOMIFY.Roomify.service.MediaStorageService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,8 +25,16 @@ public class AIController {
     @Autowired
     private MediaStorageService mediaStorageService;
 
+    @Autowired
+    private CurrentUserService currentUserService;
+
     @PostMapping("/visualize")
     public ResponseEntity<ApiResponse<AIRoomResponse>> visualizeRoom(@RequestBody AIRoomRequest request) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required to use AI room visualizer."));
+        }
         try {
             byte[] imageBytes = null;
             String sourceUrl = request.getSourceImageUrl();
@@ -51,6 +62,11 @@ public class AIController {
     public ResponseEntity<ApiResponse<AIRoomResponse>> visualizeCustomRoom(
             @RequestPart("request") AIRoomRequest request,
             @RequestPart("image") MultipartFile file) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required to use AI room visualizer."));
+        }
         try {
             byte[] imageBytes = file.getBytes();
             AIRoomResponse response = aiService.generateRoomArrangement(request, imageBytes);

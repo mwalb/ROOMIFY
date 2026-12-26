@@ -27,9 +27,8 @@ jobs:
       - uses: superfly/flyctl-actions/setup-flyctl@master
         if: steps.check_token.outputs.configured == 'true'
 
-      - name: Deploy backend to Fly.io
+      - name: Deploy backend to Fly.io using root fly.toml
         if: steps.check_token.outputs.configured == 'true'
-        working-directory: BACKEND
-        run: flyctl deploy --remote-only --app roomify-api3
+        run: flyctl deploy --remote-only --app roomify-api3 --config fly.toml --dockerfile Dockerfile
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

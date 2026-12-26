@@ -76,8 +76,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
 
-                        .requestMatchers("/api/properties/**").permitAll()
-                        .requestMatchers("/api/reviews/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/properties/**").permitAll()
+                        .requestMatchers("/api/properties/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/reviews/**").permitAll()
+                        .requestMatchers("/api/reviews/**").authenticated()
                         // Guests may check subscription status (returns false when anonymous)
                         .requestMatchers(HttpMethod.GET, "/api/notifications/subscribed").permitAll()
                         // Payments, favorites and notifications are user-scoped: login required.
@@ -87,7 +89,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/notifications/**").authenticated()
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers("/favicon.ico").permitAll()
-                        .requestMatchers("/api/ai/**").permitAll()
+                        .requestMatchers("/api/ai/**").authenticated()
                         .requestMatchers("/error").permitAll()
 
                         // Anyone can VIEW rooms

@@ -1,5 +1,6 @@
 package org.com.auth
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,7 +41,9 @@ class AuthManager {
             val response = RoomifyApi.login(request)
             handleResponse(response)
 
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("AuthManager: Login error: ${e.message}")
             _authState.value = AuthState.Error(getUserFriendlyError(e.message ?: "Login failed"))
         }
@@ -53,7 +56,9 @@ class AuthManager {
             println("AuthManager: Verifying phone OTP for $phone")
             val response = RoomifyApi.verifyPhoneLoginOtp(phone = phone, code = code)
             handleResponse(response)
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("AuthManager: Phone OTP login error: ${e.message}")
             _authState.value = AuthState.Error(getUserFriendlyError(e.message ?: "Phone verification failed"))
         }
@@ -71,7 +76,9 @@ class AuthManager {
             val response = RoomifyApi.register(request)
             handleResponse(response)
 
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("AuthManager: Register error: ${e.message}")
             _authState.value = AuthState.Error(getUserFriendlyError(e.message ?: "Registration failed"))
         }
@@ -89,7 +96,9 @@ class AuthManager {
             val response = RoomifyApi.guestLogin()
             handleResponse(response)
 
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("AuthManager: Guest login error: ${e.message}")
             _authState.value = AuthState.Error("Guest login failed. Please try again.")
         }
@@ -117,7 +126,9 @@ class AuthManager {
                 handleResponse(response)
             }
 
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("AuthManager: Google login error: ${e.message}")
             val msg = getUserFriendlyError(e.message?.takeIf { it.isNotBlank() } ?: "Google login failed. Please try again.")
             _authState.value = AuthState.Error(msg)
@@ -147,7 +158,9 @@ class AuthManager {
             }
             handleResponse(response)
 
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("AuthManager: Google register error: ${e.message}")
             val errorMsg = getUserFriendlyError(e.message?.takeIf { it.isNotBlank() } ?: "Google registration failed. Please try again.")
             if (pendingSelection != null) {
@@ -165,7 +178,9 @@ class AuthManager {
     suspend fun logout() {
         try {
             RoomifyApi.logout()
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("AuthManager: Logout error: ${e.message}")
         } finally {
             ApiClient.clearToken()
@@ -213,7 +228,9 @@ class AuthManager {
                 _authState.value = AuthState.LoggedOut
             }
 
-        } catch (e: Exception) {
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
             println("AuthManager: Session restore error: ${e.message}")
             ApiClient.clearToken()
             currentSession = null
