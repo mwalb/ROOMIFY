@@ -326,8 +326,8 @@ private fun StepSelectImage(images: List<String>, selected: String, onSelect: (S
                         )
                         .clickable { onSelect(imageUrl) }
                 ) {
-                    KamelImage(
-                        resource = { asyncPainterResource(fullUrl) },
+                    RoomifyImage(
+                        url = fullUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()

@@ -844,21 +844,11 @@ private fun SavedPropertyCard(
     ) {
         Column {
             Box {
-                KamelImage(
-                    resource = { asyncPainterResource(room.firstImageUrl ?: "") },
-                    contentDescription = null,
+                org.com.ui.components.RoomifyImage(
+                    url = room.firstImageUrl ?: "",
+                    contentDescription = room.title,
                     modifier = Modifier.fillMaxWidth().height(160.dp),
-                    contentScale = ContentScale.Crop,
-                    onLoading = { _: Float ->
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = PrimaryColor)
-                        }
-                    },
-                    onFailure = {
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Error, null, tint = Color.LightGray, modifier = Modifier.size(24.dp))
-                        }
-                    }
+                    contentScale = ContentScale.Crop
                 )
 
                 Surface(
@@ -1199,21 +1189,11 @@ private fun TenantBookingCardItem(
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFFF1F5F9))
             ) {
-                KamelImage(
-                    resource = { asyncPainterResource(room?.firstImageUrl ?: "") },
-                    contentDescription = null,
+                org.com.ui.components.RoomifyImage(
+                    url = room?.firstImageUrl ?: "",
+                    contentDescription = room?.title,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    onLoading = { _: Float ->
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = PrimaryColor)
-                        }
-                    },
-                    onFailure = {
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.HomeWork, null, tint = Color.LightGray, modifier = Modifier.size(20.dp))
-                        }
-                    }
+                    contentScale = ContentScale.Crop
                 )
             }
 
@@ -1300,21 +1280,11 @@ private fun TenantPropertyCard(
     ) {
         Column {
             Box {
-                KamelImage(
-                    resource = { asyncPainterResource(room.firstImageUrl ?: "") },
-                    contentDescription = null,
+                org.com.ui.components.RoomifyImage(
+                    url = room.firstImageUrl ?: "",
+                    contentDescription = room.title,
                     modifier = Modifier.fillMaxWidth().height(130.dp),
-                    contentScale = ContentScale.Crop,
-                    onLoading = { _: Float ->
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = PrimaryColor)
-                        }
-                    },
-                    onFailure = {
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Error, null, tint = Color.LightGray, modifier = Modifier.size(16.dp))
-                        }
-                    }
+                    contentScale = ContentScale.Crop
                 )
 
                 Surface(

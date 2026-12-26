@@ -493,34 +493,20 @@ private fun AvatarSummary(
                         )
                     }
                 } else if (!user.profileImage.isNullOrBlank()) {
-                    val fullUrl = ApiClient.resolveUrl(user.profileImage)
-                    key(fullUrl) {
-                        KamelImage(
-                            resource = { asyncPainterResource(fullUrl) },
-                            contentDescription = "Profile Picture",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                            onLoading = {
-                                Box(Modifier.fillMaxSize().background(Color(0xFFE2E8F0)), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        strokeWidth = 2.dp,
-                                        color = NavyPrimary
-                                    )
-                                }
-                            },
-                            onFailure = {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = user.initials,
-                                        color = NavyPrimary,
-                                        fontSize = 34.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        )
-                    }
+                    org.com.ui.components.RoomifyImage(
+                        url = user.profileImage,
+                        contentDescription = "Profile Picture",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        fallbackContent = {
+                            Text(
+                                text = user.initials,
+                                color = NavyPrimary,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    )
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(

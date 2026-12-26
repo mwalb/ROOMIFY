@@ -136,8 +136,8 @@ actual fun MapContent(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (!imgUrl.isNullOrBlank()) {
-                                            KamelImage(
-                                                resource = { asyncPainterResource(imgUrl) },
+                                            org.com.ui.components.RoomifyImage(
+                                                url = imgUrl,
                                                 contentDescription = "Property",
                                                 contentScale = ContentScale.Crop,
                                                 modifier = Modifier.fillMaxSize()

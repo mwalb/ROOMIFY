@@ -1083,8 +1083,8 @@ private fun MarketShopsView(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (shop.fullImageUrls.isNotEmpty()) {
-                                            KamelImage(
-                                                resource = { asyncPainterResource(shop.fullImageUrls.first()) },
+                                            org.com.ui.components.RoomifyImage(
+                                                url = shop.fullImageUrls.first(),
                                                 contentDescription = shop.name,
                                                 contentScale = ContentScale.Crop,
                                                 modifier = Modifier.fillMaxSize()
@@ -1192,8 +1192,8 @@ private fun MarketShopsView(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (fundi.fullImageUrls.isNotEmpty()) {
-                                            KamelImage(
-                                                resource = { asyncPainterResource(fundi.fullImageUrls.first()) },
+                                            org.com.ui.components.RoomifyImage(
+                                                url = fundi.fullImageUrls.first(),
                                                 contentDescription = fundi.name,
                                                 contentScale = ContentScale.Crop,
                                                 modifier = Modifier.fillMaxSize()
@@ -1376,7 +1376,7 @@ private fun MyListingCard(
                 Box(modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE2E8F0))) {
                     val imageUrl = item.firstImageUrl
                     if (!imageUrl.isNullOrBlank()) {
-                        KamelImage(resource = asyncPainterResource(imageUrl), contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        org.com.ui.components.RoomifyImage(url = imageUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     } else {
                         Icon(Icons.Rounded.Chair, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(30.dp))
                     }
@@ -1457,7 +1457,7 @@ fun FurnitureCard(furniture: Furniture, onClick: () -> Unit) {
             Box(modifier = Modifier.fillMaxWidth().height(130.dp).background(Color(0xFFE2E8F0))) {
                 val imageUrl = furniture.firstImageUrl
                 if (!imageUrl.isNullOrBlank()) {
-                    KamelImage(resource = asyncPainterResource(imageUrl), contentDescription = furniture.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    org.com.ui.components.RoomifyImage(url = imageUrl, contentDescription = furniture.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
                 if (furniture.isBoosted) {
                     Surface(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp), color = Color(0xFFFEF3C7), shape = RoundedCornerShape(6.dp)) {

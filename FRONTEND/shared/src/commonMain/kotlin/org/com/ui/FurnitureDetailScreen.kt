@@ -200,31 +200,11 @@ fun FurnitureDetailScreen(
                             flingBehavior = rememberSnapFlingBehavior(lazyListState)
                         ) {
                             itemsIndexed(imageUrls) { index, url ->
-                                KamelImage(
-                                    resource = { asyncPainterResource(url) },
+                                org.com.ui.components.RoomifyImage(
+                                    url = url,
                                     contentDescription = "${furniture.title} $index",
                                     modifier = Modifier.fillParentMaxSize(),
-                                    contentScale = ContentScale.Crop,
-                                    onLoading = {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize().background(Color(0xFFF1F5F9)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            CircularProgressIndicator(color = BrandNavy, strokeWidth = 2.5.dp)
-                                        }
-                                    },
-                                    onFailure = {
-                                        Box(
-                                            modifier = Modifier.fillMaxSize().background(Color(0xFFF1F5F9)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Icon(Icons.Default.BrokenImage, null, tint = Color.LightGray, modifier = Modifier.size(48.dp))
-                                                Spacer(Modifier.height(4.dp))
-                                                Text("Picha haipatikani", fontSize = 12.sp, color = Color.Gray)
-                                            }
-                                        }
-                                    }
+                                    contentScale = ContentScale.Crop
                                 )
                             }
                         }

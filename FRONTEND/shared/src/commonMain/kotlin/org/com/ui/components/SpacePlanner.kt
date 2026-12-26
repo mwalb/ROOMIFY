@@ -141,8 +141,8 @@ private fun SpacePlannerContent(roomArea: Double, roomImageUrl: String?, onDismi
         ) {
             // Room Image Background
             if (!roomImageUrl.isNullOrBlank()) {
-                KamelImage(
-                    resource = { asyncPainterResource(roomImageUrl) },
+                RoomifyImage(
+                    url = roomImageUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.4f },
                     contentScale = ContentScale.Crop

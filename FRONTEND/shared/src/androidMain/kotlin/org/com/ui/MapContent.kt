@@ -1560,24 +1560,11 @@ private fun RoomPropertyPopup(
                             .background(Color(0xFFF1F5F9))
                     ) {
                         if (imageUrls.isNotEmpty()) {
-                            KamelImage(
-                                resource = { asyncPainterResource(imageUrls.first()) },
+                            org.com.ui.components.RoomifyImage(
+                                url = imageUrls.first(),
                                 contentDescription = "Property photo",
                                 modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                                onFailure = {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.PhotoLibrary,
-                                            contentDescription = null,
-                                            tint = Color(0xFF94A3B8),
-                                            modifier = Modifier.size(36.dp)
-                                        )
-                                    }
-                                }
+                                contentScale = ContentScale.Crop
                             )
 
                             if (imageUrls.size > 1) {
@@ -1776,8 +1763,8 @@ private fun RoomPropertyPopup(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             if (!unitThumb.isNullOrBlank()) {
-                                                KamelImage(
-                                                    resource = { asyncPainterResource(unitThumb) },
+                                                org.com.ui.components.RoomifyImage(
+                                                    url = unitThumb,
                                                     contentDescription = unitTitle,
                                                     modifier = Modifier.fillMaxSize(),
                                                     contentScale = ContentScale.Crop

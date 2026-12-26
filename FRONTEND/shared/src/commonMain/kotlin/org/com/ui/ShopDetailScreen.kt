@@ -387,21 +387,11 @@ private fun ShopCatalogCard(
                     .background(Color(0xFFF1F5F9))
             ) {
                 if (!furniture.firstImageUrl.isNullOrBlank()) {
-                    KamelImage(
-                        resource = { asyncPainterResource(furniture.firstImageUrl!!) },
+                    org.com.ui.components.RoomifyImage(
+                        url = furniture.firstImageUrl!!,
                         contentDescription = furniture.title,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        onLoading = {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(color = BrandNavy, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                            }
-                        },
-                        onFailure = {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.BrokenImage, null, tint = Color.LightGray)
-                            }
-                        }
+                        modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -513,8 +503,8 @@ private fun ShopInfoCard(
                     .background(BrandBlueLight)
             ) {
                 if (shop.fullImageUrls.isNotEmpty()) {
-                    KamelImage(
-                        resource = { asyncPainterResource(shop.fullImageUrls.first()) },
+                    org.com.ui.components.RoomifyImage(
+                        url = shop.fullImageUrls.first(),
                         contentDescription = shop.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()

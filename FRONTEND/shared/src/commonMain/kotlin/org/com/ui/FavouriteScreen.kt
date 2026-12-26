@@ -91,21 +91,11 @@ private fun SavedRoomCard(room: Room, onClick: () -> Unit) {
     ) {
         Column {
             Box {
-                KamelImage(
-                    resource = { asyncPainterResource(room.firstImageUrl ?: "") },
-                    contentDescription = null,
+                org.com.ui.components.RoomifyImage(
+                    url = room.firstImageUrl ?: "",
+                    contentDescription = room.title,
                     modifier = Modifier.fillMaxWidth().height(180.dp),
-                    contentScale = ContentScale.Crop,
-                    onLoading = { _: Float ->
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = PrimaryColor)
-                        }
-                    },
-                    onFailure = {
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF5F5F5)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Error, null, tint = Color.LightGray, modifier = Modifier.size(32.dp))
-                        }
-                    }
+                    contentScale = ContentScale.Crop
                 )
                 
                 Surface(

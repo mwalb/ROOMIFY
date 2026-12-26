@@ -551,7 +551,7 @@
 
         var imageHtml = imgUrl
             ? '<div class="market-popup-image-box">' +
-              '<img src="' + escapeHtml(imgUrl) + '" class="market-popup-image" onerror="this.parentElement.style.display=\'none\';" />' +
+              '<img src="' + escapeHtml(imgUrl) + '" class="market-popup-image" onerror="if(window.roomifyRetryImg){window.roomifyRetryImg(this, true);}else{this.parentElement.style.display=\'none\';}" />' +
               "</div>"
             : "";
 

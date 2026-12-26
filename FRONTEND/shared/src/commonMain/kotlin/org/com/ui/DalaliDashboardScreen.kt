@@ -984,9 +984,9 @@ private fun DalaliPropertyCard(room: Room, onClick: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 if (room.firstImageUrl != null) {
-                    KamelImage(
-                        resource = { asyncPainterResource(room.firstImageUrl!!) },
-                        contentDescription = null,
+                    org.com.ui.components.RoomifyImage(
+                        url = room.firstImageUrl!!,
+                        contentDescription = room.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )

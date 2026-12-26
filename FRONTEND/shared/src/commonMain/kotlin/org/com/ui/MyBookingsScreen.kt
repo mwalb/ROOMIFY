@@ -120,21 +120,11 @@ private fun BookingStatusCard(booking: Booking, room: Room?, onClick: () -> Unit
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             // Property Image
             Box(Modifier.size(80.dp).clip(RoundedCornerShape(16.dp))) {
-                KamelImage(
-                    resource = { asyncPainterResource(room?.firstImageUrl ?: "") },
-                    contentDescription = null,
+                org.com.ui.components.RoomifyImage(
+                    url = room?.firstImageUrl ?: "",
+                    contentDescription = room?.title,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    onLoading = { _: Float -> 
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF0F2F5)), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                        }
-                    },
-                    onFailure = { _: Throwable ->
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF0F2F5)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Error, null, tint = Color.LightGray, modifier = Modifier.size(24.dp))
-                        }
-                    }
+                    contentScale = ContentScale.Crop
                 )
             }
             

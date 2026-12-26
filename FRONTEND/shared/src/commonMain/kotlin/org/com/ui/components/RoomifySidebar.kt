@@ -763,18 +763,15 @@ fun RoomifySidebar(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (!user.profileImage.isNullOrBlank()) {
-                                    val avatarUrl = ApiClient.resolveUrl(user.profileImage)
-                                    key(avatarUrl) {
-                                        KamelImage(
-                                            resource = { asyncPainterResource(avatarUrl) },
-                                            contentDescription = "Profile Picture",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize(),
-                                            onFailure = {
-                                                Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                            }
-                                        )
-                                    }
+                                    RoomifyImage(
+                                        url = user.profileImage,
+                                        contentDescription = "Profile Picture",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                        fallbackContent = {
+                                            Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        }
+                                    )
                                 } else {
                                     Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }

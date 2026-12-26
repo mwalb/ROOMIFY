@@ -1056,21 +1056,11 @@ private fun OwnerPropertyCardItem(
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(72.dp).clip(RoundedCornerShape(12.dp))) {
-                KamelImage(
-                    resource = { asyncPainterResource(room.firstImageUrl ?: "") },
-                    contentDescription = null,
+                org.com.ui.components.RoomifyImage(
+                    url = room.firstImageUrl ?: "",
+                    contentDescription = displayTitle,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    onLoading = {
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF1F5F9)), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = PrimaryColor)
-                        }
-                    },
-                    onFailure = {
-                        Box(Modifier.fillMaxSize().background(Color(0xFFF1F5F9)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Error, null, tint = Color.LightGray, modifier = Modifier.size(24.dp))
-                        }
-                    }
+                    contentScale = ContentScale.Crop
                 )
             }
             Spacer(Modifier.width(14.dp))

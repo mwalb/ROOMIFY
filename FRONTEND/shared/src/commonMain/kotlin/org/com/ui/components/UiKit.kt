@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,7 +53,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -80,8 +84,11 @@ import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.com.i18n.LocalRoomifyStrings
+import org.com.network.ApiClient
 import org.com.ui.theme.LocalReducedMotion
 import org.com.ui.theme.RoomifyColors
 import org.com.ui.theme.RoomifyMotion
@@ -216,39 +223,177 @@ fun EmptyState(
 }
 
 /* ============================================================
-   IMAGES (shimmer while loading, fade-in, graceful failure)
+   IMAGES (shimmer, auto-retry on network hiccup, tap-to-reload)
    ============================================================ */
+
+/**
+ * Global signal bus allowing network-recovery listeners (e.g. browser "online" event)
+ * and pull/refresh actions to automatically retry any currently failed RoomifyImage
+ * instances without flickering images that have already loaded successfully.
+ */
+object RoomifyImageReloadBus {
+    private val _epoch = MutableStateFlow(0L)
+    val epoch: StateFlow<Long> = _epoch
+
+    fun triggerReloadAll() {
+        _epoch.value = _epoch.value + 1L
+    }
+}
+
+private fun appendImageRetryParam(url: String, attempt: Int, epoch: Long): String {
+    if (attempt <= 0) return url
+    if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
+        return url
+    }
+    val separator = if ('?' in url) '&' else '?'
+    return "$url${separator}_imgRetry=${attempt}_${epoch}"
+}
 
 @Composable
 fun RoomifyImage(
     url: String,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    placeholderIcon: ImageVector = Icons.Default.BrokenImage,
+    fallbackContent: (@Composable (onRetry: () -> Unit) -> Unit)? = null
 ) {
-    val reducedMotion = LocalReducedMotion.current
-    val fadeDuration = if (reducedMotion) RoomifyMotion.Fast else RoomifyMotion.Medium
-    KamelImage(
-        resource = { asyncPainterResource(url) },
-        contentDescription = contentDescription,
-        modifier = modifier,
-        contentScale = contentScale,
-        animationSpec = RoomifyMotion.fadeSpec(fadeDuration),
-        onLoading = { Box(Modifier.fillMaxSize().shimmer()) },
-        onFailure = {
+    val resolvedUrl = remember(url) { ApiClient.resolveUrl(url).trim() }
+    if (resolvedUrl.isBlank()) {
+        if (fallbackContent != null) {
+            Box(modifier = modifier, contentAlignment = Alignment.Center) {
+                fallbackContent {}
+            }
+        } else {
             Box(
-                Modifier.fillMaxSize().background(RoomifyColors.Skeleton),
+                modifier = modifier.background(RoomifyColors.Skeleton),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.BrokenImage,
-                    contentDescription = "Image unavailable",
+                    placeholderIcon,
+                    contentDescription = contentDescription ?: "Image unavailable",
                     tint = RoomifyColors.TextMuted,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }
-    )
+        return
+    }
+
+    val reducedMotion = LocalReducedMotion.current
+    val fadeDuration = if (reducedMotion) RoomifyMotion.Fast else RoomifyMotion.Medium
+    val globalEpoch by RoomifyImageReloadBus.epoch.collectAsState()
+
+    val maxAutoRetries = 3
+    var autoRetryCount by remember(resolvedUrl) { mutableIntStateOf(0) }
+    var manualRetryCount by remember(resolvedUrl) { mutableIntStateOf(0) }
+    var failedAtAttempt by remember(resolvedUrl) { mutableIntStateOf(-1) }
+    var lastHandledEpoch by remember(resolvedUrl) { mutableStateOf(globalEpoch) }
+
+    val totalAttempt = autoRetryCount + manualRetryCount
+    val effectiveUrl = remember(resolvedUrl, totalAttempt, globalEpoch) {
+        appendImageRetryParam(resolvedUrl, totalAttempt, globalEpoch)
+    }
+
+    // If a global reload signal arrives while this image is stuck in failure state,
+    // automatically reset retries and fetch it again.
+    LaunchedEffect(globalEpoch) {
+        if (globalEpoch != lastHandledEpoch) {
+            lastHandledEpoch = globalEpoch
+            if (failedAtAttempt == totalAttempt) {
+                autoRetryCount = 0
+                manualRetryCount += 1
+            }
+        }
+    }
+
+    key(effectiveUrl) {
+        KamelImage(
+            resource = { asyncPainterResource(effectiveUrl) },
+            contentDescription = contentDescription,
+            modifier = modifier,
+            contentScale = contentScale,
+            animationSpec = RoomifyMotion.fadeSpec(fadeDuration),
+            onLoading = { Box(Modifier.fillMaxSize().shimmer()) },
+            onFailure = {
+                if (autoRetryCount < maxAutoRetries) {
+                    // Self-heal transient failures (e.g. net::ERR_NETWORK_CHANGED, slow network, cold start)
+                    LaunchedEffect(effectiveUrl) {
+                        val backoffMs = when (autoRetryCount) {
+                            0 -> 1200L
+                            1 -> 2500L
+                            else -> 4500L
+                        }
+                        delay(backoffMs)
+                        autoRetryCount += 1
+                    }
+                    Box(Modifier.fillMaxSize().shimmer())
+                } else {
+                    LaunchedEffect(effectiveUrl) {
+                        failedAtAttempt = totalAttempt
+                    }
+                    val triggerManualRetry = {
+                        failedAtAttempt = -1
+                        autoRetryCount = 0
+                        manualRetryCount += 1
+                    }
+                    if (fallbackContent != null) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().clickable { triggerManualRetry() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            fallbackContent(triggerManualRetry)
+                        }
+                    } else {
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(RoomifyColors.Skeleton)
+                                .clickable { triggerManualRetry() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val isCompactBox = maxWidth < 96.dp || maxHeight < 84.dp
+                            if (isCompactBox) {
+                                Icon(
+                                    Icons.Default.Refresh,
+                                    contentDescription = "Reload image",
+                                    tint = RoomifyColors.Primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            } else {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(8.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color.White.copy(alpha = 0.9f),
+                                        shadowElevation = 2.dp
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Refresh,
+                                            contentDescription = "Reload image",
+                                            tint = RoomifyColors.Primary,
+                                            modifier = Modifier.padding(8.dp).size(20.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = "Tap to reload",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = RoomifyColors.TextSecondary,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+    }
 }
 
 /* ============================================================

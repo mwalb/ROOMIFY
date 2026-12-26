@@ -1156,8 +1156,8 @@ private fun SellerQuickListingRow(
             ) {
                 val url = item.firstImageUrl
                 if (!url.isNullOrBlank()) {
-                    KamelImage(
-                        resource = asyncPainterResource(url),
+                    org.com.ui.components.RoomifyImage(
+                        url = url,
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -1636,8 +1636,8 @@ private fun ShopEditorForm(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(Color(0xFFF1F5F9))
                         ) {
-                            KamelImage(
-                                resource = asyncPainterResource(imgUrl),
+                            org.com.ui.components.RoomifyImage(
+                                url = imgUrl,
                                 contentDescription = initialShop.name,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -1950,8 +1950,8 @@ private fun SellerInventoryCard(
                 ) {
                     val img = item.firstImageUrl
                     if (!img.isNullOrBlank()) {
-                        KamelImage(
-                            resource = asyncPainterResource(img),
+                        org.com.ui.components.RoomifyImage(
+                            url = img,
                             contentDescription = item.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()

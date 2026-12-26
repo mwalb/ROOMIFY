@@ -18,6 +18,60 @@
     window.roomifyMarkerClusterer = null;
 
     /*
+     * Automatic image retry helper for map popups & thumbnails.
+     * Self-heals transient net::ERR_NETWORK_CHANGED or cold-start glitches up to 3 times
+     * with cache-busting query params, and retries automatically on browser 'online' events.
+     */
+    window.roomifyRetryImg = function (imgEl, hideParentOnFinalFail) {
+        if (!imgEl) return;
+        var baseUrl = imgEl.getAttribute("data-base-src") || imgEl.getAttribute("src") || "";
+        if (!baseUrl) return;
+        if (!imgEl.getAttribute("data-base-src")) {
+            imgEl.setAttribute("data-base-src", baseUrl);
+        }
+        var attempt = parseInt(imgEl.getAttribute("data-retry-count") || "0", 10);
+        if (attempt < 3) {
+            attempt += 1;
+            imgEl.setAttribute("data-retry-count", String(attempt));
+            var delayMs = attempt === 1 ? 1200 : (attempt === 2 ? 2500 : 4500);
+            setTimeout(function () {
+                if (!imgEl.isConnected) return;
+                var sep = baseUrl.indexOf("?") >= 0 ? "&" : "?";
+                imgEl.src = baseUrl + sep + "_imgRetry=" + attempt + "_" + Date.now();
+            }, delayMs);
+        } else {
+            imgEl.setAttribute("data-failed-final", "1");
+            if (hideParentOnFinalFail && imgEl.parentElement) {
+                imgEl.parentElement.style.display = "none";
+            } else {
+                imgEl.style.display = "none";
+                if (imgEl.nextElementSibling) {
+                    imgEl.nextElementSibling.style.display = "flex";
+                }
+            }
+        }
+    };
+
+    window.addEventListener("online", function () {
+        var failedImgs = document.querySelectorAll("img[data-failed-final='1']");
+        failedImgs.forEach(function (imgEl) {
+            var baseUrl = imgEl.getAttribute("data-base-src");
+            if (!baseUrl) return;
+            imgEl.removeAttribute("data-failed-final");
+            imgEl.setAttribute("data-retry-count", "0");
+            imgEl.style.display = "";
+            if (imgEl.parentElement && imgEl.parentElement.style.display === "none") {
+                imgEl.parentElement.style.display = "";
+            }
+            if (imgEl.nextElementSibling && imgEl.nextElementSibling.style.display === "flex") {
+                imgEl.nextElementSibling.style.display = "none";
+            }
+            var sep = baseUrl.indexOf("?") >= 0 ? "&" : "?";
+            imgEl.src = baseUrl + sep + "_imgRetry=online_" + Date.now();
+        });
+    });
+
+    /*
      * Keep the complete room dataset.
      *
      * Search works against this list and then rebuilds the
@@ -5029,8 +5083,8 @@
             }
 
             var thumbHtml = thumbUrl
-                ? '<img src="' + escapeHtml(thumbUrl) + '" class="roomify-bulk-room-thumb" onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';" />' +
-                  '<div class="roomify-bulk-room-thumb-fallback" style="display:none;">🏠</div>'
+                ? '<img src="' + escapeHtml(thumbUrl) + '" class="roomify-bulk-room-thumb" onerror="window.roomifyRetryImg(this, false);" />' +
+                  '<div class="roomify-bulk-room-thumb-fallback" style="display:none; cursor:pointer;" title="Reload photo" onclick="event.stopPropagation(); var im=this.previousElementSibling; if(im){im.removeAttribute(\'data-failed-final\'); im.setAttribute(\'data-retry-count\',\'0\'); im.style.display=\'\'; this.style.display=\'none\'; var b=im.getAttribute(\'data-base-src\')||im.src; im.src=b+(b.indexOf(\'?\')>=0?\'&\':\'?\')+\'_imgRetry=click_\'+Date.now();}">↻</div>'
                 : '<div class="roomify-bulk-room-thumb-fallback">🏠</div>';
 
             var unitPrice = Number(unit.price) > 0 ? (formatCompactPrice(unit.price) + "/mo") : "On request";
@@ -5910,8 +5964,8 @@
             imageHtml =
                 '<div class="roomify-popup-image-container" style="position:relative; height:150px; border-radius:12px; overflow:hidden; margin:10px 0; background:#F1F5F9;">' +
                 photoBadge +
-                '<img src="' + escapeHtml(resolvedImg) + '" class="roomify-popup-image" style="width:100%; height:150px; object-fit:cover; border-radius:12px;" onerror="this.onerror=null; this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';" />' +
-                '<div style="display:none; align-items:center; justify-content:center; width:100%; height:100%; color:#94A3B8; font-size:32px;">📷</div>' +
+                '<img src="' + escapeHtml(resolvedImg) + '" class="roomify-popup-image" style="width:100%; height:150px; object-fit:cover; border-radius:12px;" onerror="window.roomifyRetryImg(this, false);" />' +
+                '<div style="display:none; flex-direction:column; gap:6px; align-items:center; justify-content:center; width:100%; height:100%; color:#1A237E; font-size:12px; font-weight:700; cursor:pointer;" onclick="event.stopPropagation(); var im=this.previousElementSibling; if(im){im.removeAttribute(\'data-failed-final\'); im.setAttribute(\'data-retry-count\',\'0\'); im.style.display=\'\'; this.style.display=\'none\'; var b=im.getAttribute(\'data-base-src\')||im.src; im.src=b+(b.indexOf(\'?\')>=0?\'&\':\'?\')+\'_imgRetry=click_\'+Date.now();}">↻ Tap to reload photo</div>' +
                 '</div>';
         } else {
             imageHtml =

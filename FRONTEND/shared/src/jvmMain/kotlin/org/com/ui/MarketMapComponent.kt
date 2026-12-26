@@ -128,8 +128,8 @@ private fun DesktopMarketMarkerCard(
             ) {
                 val imgUrl = marker.fullImageUrl
                 if (!imgUrl.isNullOrBlank()) {
-                    KamelImage(
-                        resource = { asyncPainterResource(imgUrl) },
+                    org.com.ui.components.RoomifyImage(
+                        url = imgUrl,
                         contentDescription = marker.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()

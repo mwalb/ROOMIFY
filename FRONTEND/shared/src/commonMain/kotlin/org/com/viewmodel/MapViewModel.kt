@@ -6,9 +6,11 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.com.model.Room
 import org.com.network.RoomApi
+import org.com.ui.components.RoomifyImageReloadBus
 
 class MapViewModel(
     private val roomApi: RoomApi,
@@ -178,10 +180,18 @@ class MapViewModel(
             try {
                 println("MapViewModel: requesting /rooms [req #$requestId]")
 
-                val result = roomApi.getAllRooms()
+                val result = try {
+                    roomApi.getAllRooms()
+                } catch (firstErr: Throwable) {
+                    if (firstErr is CancellationException) throw firstErr
+                    println("MapViewModel: transient fetch failure [req #$requestId]: ${firstErr.message} -> retrying once in 1.5s")
+                    delay(1500)
+                    roomApi.getAllRooms()
+                }
 
                 if (requestId == currentRequestId) {
                     rooms = result
+                    RoomifyImageReloadBus.triggerReloadAll()
                     println("MapViewModel: received ${result.size} rooms [req #$requestId]")
 
                     if (result.isEmpty()) {
@@ -191,7 +201,7 @@ class MapViewModel(
                     println("MapViewModel: ignoring response for stale req #$requestId (current: $currentRequestId)")
                 }
 
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 if (e is CancellationException) {
                     val msg = e.message ?: ""
                     if (msg.contains("timeout", ignoreCase = true)) {
