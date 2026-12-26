@@ -1498,14 +1498,18 @@
             .roomify-popup {
                 font-family: system-ui, -apple-system, sans-serif;
                 padding: 14px;
-                width: 332px;
-                max-width: 360px;
+                width: min(392px, calc(100vw - 24px));
+                max-width: 400px;
+                max-height: min(78vh, 620px);
+                display: flex;
+                flex-direction: column;
                 background: #FFFFFF;
                 border-radius: 18px;
                 box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
                 border: 1px solid #E2E8F0;
                 color: #0F172A;
                 animation: roomifyPopupPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+                box-sizing: border-box;
             }
 
             .roomify-popup-header {
@@ -1903,11 +1907,42 @@
                 border-radius: 999px;
             }
 
+            .roomify-bulk-filter-row {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                margin-bottom: 7px;
+                overflow-x: auto;
+                padding-bottom: 2px;
+                scrollbar-width: none;
+            }
+
+            .roomify-bulk-filter-chip {
+                flex: 0 0 auto;
+                padding: 4px 9px;
+                border-radius: 999px;
+                border: 1px solid #CBD5E1;
+                background: #F8FAFC;
+                color: #475569;
+                font-size: 10.5px;
+                font-weight: 700;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            }
+
+            .roomify-bulk-filter-chip.is-active {
+                background: #142170;
+                border-color: #142170;
+                color: #FFFFFF;
+            }
+
             .roomify-bulk-rooms-scroll {
                 display: flex;
                 flex-direction: column;
-                gap: 7px;
-                max-height: 215px;
+                gap: 8px;
+                max-height: 270px;
+                flex: 1 1 auto;
+                min-height: 110px;
                 overflow-y: auto;
                 overscroll-behavior: contain;
                 padding: 2px 4px 4px 0;
@@ -1966,6 +2001,7 @@
                 transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
                 animation: roomifyRoomBadgeSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
                 box-sizing: border-box;
+                flex-shrink: 0;
             }
 
             .roomify-bulk-room-badge::after {
@@ -1983,7 +2019,7 @@
             }
 
             .roomify-bulk-room-badge:hover {
-                transform: translateY(-1px) translateX(3px);
+                transform: translateY(-1px) translateX(2px);
                 border-color: #15803D;
                 border-left-color: #15803D;
                 background: linear-gradient(135deg, #DCFCE7 0%, #BBF7D0 100%);
@@ -2017,8 +2053,8 @@
             }
 
             .roomify-bulk-room-thumb {
-                width: 42px;
-                height: 42px;
+                width: 46px;
+                height: 46px;
                 border-radius: 10px;
                 object-fit: cover;
                 flex-shrink: 0;
@@ -2028,8 +2064,8 @@
             }
 
             .roomify-bulk-room-thumb-fallback {
-                width: 42px;
-                height: 42px;
+                width: 46px;
+                height: 46px;
                 border-radius: 10px;
                 flex-shrink: 0;
                 background: linear-gradient(135deg, #1E3A8A, #2563EB);
@@ -2037,32 +2073,44 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 17px;
+                font-size: 18px;
                 box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
             }
 
             .roomify-bulk-room-info {
                 flex: 1;
                 min-width: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .roomify-bulk-room-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                min-width: 0;
             }
 
             .roomify-bulk-room-top {
                 display: flex;
                 align-items: center;
-                gap: 5px;
+                gap: 6px;
+                flex: 1;
                 min-width: 0;
             }
 
             .roomify-bulk-unit-chip {
                 display: inline-flex;
                 align-items: center;
-                padding: 1px 6px;
+                padding: 2px 6px;
                 border-radius: 6px;
                 background: #1E3A8A;
                 color: #FFFFFF;
-                font-size: 9px;
+                font-size: 9.5px;
                 font-weight: 900;
-                letter-spacing: 0.4px;
+                letter-spacing: 0.3px;
                 flex-shrink: 0;
                 animation: roomifyUnitPillGlow 2.4s infinite ease-in-out;
             }
@@ -2079,31 +2127,27 @@
             .roomify-bulk-room-meta {
                 font-size: 10.5px;
                 font-weight: 600;
-                color: #64748B;
-                margin-top: 3px;
+                color: #475569;
+                flex: 1;
+                min-width: 0;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
             }
 
-            .roomify-bulk-room-right {
-                display: flex;
-                flex-direction: column;
-                align-items: flex-end;
-                gap: 4px;
-                flex-shrink: 0;
-            }
-
             .roomify-bulk-room-price {
-                font-size: 12px;
+                font-size: 11.5px;
                 font-weight: 900;
                 color: #142170;
+                flex-shrink: 0;
+                white-space: nowrap;
             }
 
             .roomify-bulk-room-actions {
                 display: flex;
                 align-items: center;
                 gap: 5px;
+                flex-shrink: 0;
             }
 
             .roomify-bulk-room-open {
@@ -4446,6 +4490,10 @@
             window.roomifyStatusControlInstalled =
                 true;
         }
+
+        if (typeof window.roomifyInstallLayersControl === "function") {
+            window.roomifyInstallLayersControl();
+        }
     }
 
 
@@ -5012,6 +5060,35 @@
         }
     };
 
+    function extractNumericUnitJs(unit) {
+        var candidate = (unit && unit.unitNumber && String(unit.unitNumber).trim().length > 0)
+            ? String(unit.unitNumber).trim()
+            : (unit && unit.title ? String(unit.title).split(" - ").pop().trim() : "");
+        var match = candidate.match(/\d+/);
+        return match ? parseInt(match[0], 10) : 999999;
+    }
+
+    window.roomifyFilterBuildingPopupUnits = function(statusKey, btnEl) {
+        if (!btnEl) return;
+        var popup = btnEl.closest(".roomify-popup");
+        if (!popup) return;
+        var chips = popup.querySelectorAll(".roomify-bulk-filter-chip");
+        chips.forEach(function(c) { c.classList.remove("is-active"); });
+        btnEl.classList.add("is-active");
+        var rows = popup.querySelectorAll(".roomify-bulk-room-badge");
+        var visibleCount = 0;
+        rows.forEach(function(row) {
+            var st = row.getAttribute("data-unit-status") || "AVAILABLE";
+            var match = statusKey === "ALL" || st === statusKey;
+            row.style.display = match ? "flex" : "none";
+            if (match) visibleCount++;
+        });
+        var emptyEl = popup.querySelector(".roomify-bulk-empty-filter");
+        if (emptyEl) {
+            emptyEl.style.display = visibleCount === 0 ? "block" : "none";
+        }
+    };
+
     function buildBuildingPopupContent(building) {
         var title = escapeHtml(building.title || "Multi-Unit Building");
         var address = escapeHtml(formatLocationDisplayJs(building.address, building.rooms ? building.rooms[0] : null));
@@ -5026,15 +5103,21 @@
             var ra = rank(a);
             var rb = rank(b);
             if (ra !== rb) return ra - rb;
-            var aFloor = Number(a.floorNumber || 0);
-            var bFloor = Number(b.floorNumber || 0);
+            var aFloor = (a.floorNumber !== undefined && a.floorNumber !== null) ? Number(a.floorNumber) : 999999;
+            var bFloor = (b.floorNumber !== undefined && b.floorNumber !== null) ? Number(b.floorNumber) : 999999;
             if (aFloor !== bFloor) return aFloor - bFloor;
-            return String(a.unitNumber || a.id || "").localeCompare(String(b.unitNumber || b.id || ""));
+            var na = extractNumericUnitJs(a);
+            var nb = extractNumericUnitJs(b);
+            if (na !== nb) return na - nb;
+            var sa = String(a.unitNumber || a.title || a.id || "");
+            var sb = String(b.unitNumber || b.title || b.id || "");
+            return sa.localeCompare(sb);
         });
 
         var total = building.totalRooms || roomsList.length;
         var available = roomsList.filter(function(r) { return (normalizePropertyStatus(r.status || "AVAILABLE") || "AVAILABLE") === "AVAILABLE"; }).length;
         var inProcess = roomsList.filter(function(r) { return normalizePropertyStatus(r.status || "AVAILABLE") === "PENDING"; }).length;
+        var rented = Math.max(0, total - available - inProcess);
 
         var priceRangeText = "";
         if (building.minPrice > 0) {
@@ -5047,11 +5130,26 @@
             priceRangeText = "Price on request";
         }
 
+        var filterRowHtml = roomsList.length > 2
+            ? '<div class="roomify-bulk-filter-row" onclick="event.stopPropagation();">' +
+                '<button type="button" class="roomify-bulk-filter-chip is-active" onclick="window.roomifyFilterBuildingPopupUnits(\'ALL\', this)">All (' + total + ')</button>' +
+                '<button type="button" class="roomify-bulk-filter-chip" onclick="window.roomifyFilterBuildingPopupUnits(\'AVAILABLE\', this)">Available (' + available + ')</button>' +
+                (inProcess > 0 ? '<button type="button" class="roomify-bulk-filter-chip" onclick="window.roomifyFilterBuildingPopupUnits(\'PENDING\', this)">In Process (' + inProcess + ')</button>' : '') +
+                (rented > 0 ? '<button type="button" class="roomify-bulk-filter-chip" onclick="window.roomifyFilterBuildingPopupUnits(\'RENTED\', this)">Rented (' + rented + ')</button>' : '') +
+              '</div>'
+            : '';
+
         var roomsBadgeHtml = '<div class="roomify-bulk-rooms-scroll">';
         roomsList.forEach(function(unit, idx) {
-            var unitLabel = unit.unitNumber && String(unit.unitNumber).trim().length > 0
-                ? ("Unit " + String(unit.unitNumber).trim())
-                : (unit.title && String(unit.title).trim().length > 0 ? String(unit.title).trim() : ("Room #" + unit.id));
+            var unitNumStr = unit.unitNumber && String(unit.unitNumber).trim().length > 0 ? String(unit.unitNumber).trim() : "";
+            var rawUnitTitle = unit.title && String(unit.title).trim().length > 0 ? String(unit.title).trim() : "";
+            var suffixTitle = rawUnitTitle.indexOf(" - ") >= 0 ? rawUnitTitle.split(" - ").pop().trim() : rawUnitTitle;
+            var unitLabel = unitNumStr
+                ? (suffixTitle && suffixTitle.toLowerCase() !== ("unit " + unitNumStr.toLowerCase()) && suffixTitle.toLowerCase() !== unitNumStr.toLowerCase()
+                    ? ("Unit " + unitNumStr + " • " + suffixTitle)
+                    : ("Unit " + unitNumStr))
+                : (suffixTitle || ("Room #" + (unit.id || (idx + 1))));
+
             var statusUpper = normalizePropertyStatus(unit.status || "AVAILABLE") || "AVAILABLE";
             var isAvail = statusUpper === "AVAILABLE";
             var isPending = statusUpper === "PENDING";
@@ -5062,6 +5160,8 @@
             var metaParts = [];
             if (unit.floorNumber !== undefined && unit.floorNumber !== null && Number(unit.floorNumber) > 0) {
                 metaParts.push("Floor " + unit.floorNumber);
+            } else if (unit.floorNumber === 0) {
+                metaParts.push("Ground Flr");
             }
             if (Number(unit.roomsCount) > 0) {
                 metaParts.push(Number(unit.roomsCount) + (Number(unit.roomsCount) === 1 ? " Bed" : " Beds"));
@@ -5070,7 +5170,7 @@
                 metaParts.push(Number(unit.bathroomsCount) + " Bath");
             }
             if (metaParts.length === 0) {
-                metaParts.push(unit.propertyType ? String(unit.propertyType) : "Single Unit");
+                metaParts.push(unit.category || unit.propertyType ? String(unit.category || unit.propertyType) : "Single Unit");
             }
 
             var thumbUrl = "";
@@ -5090,35 +5190,36 @@
             var unitPrice = Number(unit.price) > 0 ? (formatCompactPrice(unit.price) + "/mo") : "On request";
             var animDelay = Math.min(idx * 45, 360);
             var bKeySafe = escapeHtml(getBuildingPopupKey(building));
-            var shortChip = unit.unitNumber && String(unit.unitNumber).trim().length > 0
-                ? ("U-" + String(unit.unitNumber).trim())
-                : ("#" + (idx + 1));
+            var shortChip = unitNumStr ? ("U-" + unitNumStr) : ("#" + (idx + 1));
 
             roomsBadgeHtml +=
-                '<button type="button" class="roomify-bulk-room-badge' + badgeModifier + '" style="animation-delay:' + animDelay + 'ms;" onclick="event.stopPropagation(); window.roomifySelectBuildingUnit(\'' + bKeySafe + '\', \'' + escapeHtml(unit.id) + '\', event);">' +
+                '<button type="button" data-unit-status="' + escapeHtml(statusUpper) + '" class="roomify-bulk-room-badge' + badgeModifier + '" style="animation-delay:' + animDelay + 'ms;" onclick="event.stopPropagation(); window.roomifySelectBuildingUnit(\'' + bKeySafe + '\', \'' + escapeHtml(unit.id) + '\', event);">' +
                     thumbHtml +
                     '<div class="roomify-bulk-room-info">' +
-                        '<div class="roomify-bulk-room-top">' +
-                            '<span class="roomify-bulk-unit-chip">' + escapeHtml(shortChip) + '</span>' +
-                            '<div class="roomify-bulk-room-title">' + escapeHtml(unitLabel) + '</div>' +
+                        '<div class="roomify-bulk-room-row">' +
+                            '<div class="roomify-bulk-room-top">' +
+                                '<span class="roomify-bulk-unit-chip">' + escapeHtml(shortChip) + '</span>' +
+                                '<div class="roomify-bulk-room-title" title="' + escapeHtml(unitLabel) + '">' + escapeHtml(unitLabel) + '</div>' +
+                            '</div>' +
+                            '<div class="roomify-bulk-room-price">' + escapeHtml(unitPrice) + '</div>' +
                         '</div>' +
-                        '<div class="roomify-bulk-room-meta">' + escapeHtml(metaParts.join(" • ")) + '</div>' +
-                    '</div>' +
-                    '<div class="roomify-bulk-room-right">' +
-                        '<div class="roomify-bulk-room-price">' + escapeHtml(unitPrice) + '</div>' +
-                        '<div class="roomify-bulk-room-actions">' +
-                            '<span class="roomify-bulk-room-status ' + statusClass + '">' +
-                                '<span class="roomify-bulk-room-dot"></span>' +
-                                escapeHtml(statusLabel) +
-                            '</span>' +
-                            '<span class="roomify-bulk-room-open">→</span>' +
+                        '<div class="roomify-bulk-room-row">' +
+                            '<div class="roomify-bulk-room-meta" title="' + escapeHtml(metaParts.join(" • ")) + '">' + escapeHtml(metaParts.join(" • ")) + '</div>' +
+                            '<div class="roomify-bulk-room-actions">' +
+                                '<span class="roomify-bulk-room-status ' + statusClass + '">' +
+                                    '<span class="roomify-bulk-room-dot"></span>' +
+                                    escapeHtml(statusLabel) +
+                                '</span>' +
+                                '<span class="roomify-bulk-room-open">→</span>' +
+                            '</div>' +
                         '</div>' +
                     '</div>' +
                 '</button>';
         });
+        roomsBadgeHtml += '<div class="roomify-bulk-empty-filter" style="display:none;padding:14px;text-align:center;font-size:11.5px;font-weight:700;color:#64748B;">No rooms match this status filter.</div>';
         roomsBadgeHtml += '</div>';
 
-        var primaryRoom = roomsList.find(function(r) { return String(r.status || "").toUpperCase() === "AVAILABLE"; }) || roomsList[0];
+        var primaryRoom = roomsList.find(function(r) { return (normalizePropertyStatus(r.status || "AVAILABLE") || "AVAILABLE") === "AVAILABLE"; }) || roomsList[0];
         var primaryRoomId = escapeHtml(primaryRoom ? primaryRoom.id : "");
 
         var bldPillClass = available > 0 ? 'is-available' : (inProcess > 0 ? 'is-pending' : 'is-full');
@@ -5177,11 +5278,17 @@
             '<div class="roomify-popup-price-label" style="margin:0;">ALL ROOMS (' + total + ')</div>' +
             (total > 3 ? '<span class="roomify-bulk-scroll-hint">Scroll ↕</span>' : '') +
             '</div>' +
+            filterRowHtml +
             roomsBadgeHtml +
 
-            '<button class="roomify-popup-button" style="cursor:pointer;margin-top:10px;" onclick="window.roomifyOnViewDetailsClick(\'' + primaryRoomId + '\', event);">' +
+            '<div style="display:flex;gap:8px;margin-top:10px;">' +
+            '<button class="roomify-popup-button" style="flex:1;cursor:pointer;margin-top:0;" onclick="window.roomifyOnViewDetailsClick(\'' + primaryRoomId + '\', event);">' +
             'View Building & All Units' +
             '</button>' +
+            '<button type="button" style="flex:0 0 auto;height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #1A73E8;background:#EFF6FF;color:#1A73E8;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="event.stopPropagation(); window.roomifyStartRouteForRoomId(\'' + primaryRoomId + '\', \'inapp\');">' +
+            '🧭 Directions' +
+            '</button>' +
+            '</div>' +
 
             '</div>' +
             '</div>'
@@ -5316,6 +5423,14 @@
                     "9999";
 
 
+                var savedMapType = "roadmap";
+                try {
+                    if (window.localStorage && window.localStorage.getItem("roomify_map_type") === "hybrid") {
+                        savedMapType = "hybrid";
+                    }
+                } catch (e) {}
+                window.roomifyCurrentMapType = savedMapType;
+
                 window.roomifyMap =
                     new google.maps.Map(
                         container,
@@ -5329,7 +5444,7 @@
                             zoom: 11,
 
                             mapTypeId:
-                                "roadmap",
+                                savedMapType,
 
                             draggable:
                                 true,
@@ -5365,7 +5480,7 @@
                                 0,
 
                             styles:
-                                MAP_STYLE_DETAILED
+                                savedMapType === "hybrid" ? null : MAP_STYLE_DETAILED
                         }
                     );
 
@@ -5731,7 +5846,7 @@
             : '';
 
         var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 56 62">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="-3 -4 62 68">' +
             '<defs>' +
                 '<linearGradient id="g_' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
                     '<stop offset="0%" stop-color="' + primaryColor + '"/>' +
@@ -6103,11 +6218,20 @@
             featuresHtml +
             ownerBadgeHtml +
 
+            '<div style="display:flex;gap:8px;margin-top:6px;">' +
             '<button class="roomify-popup-button" ' + buttonStyle +
+            ' style="flex:1;margin-top:0;cursor:pointer;"' +
             ' onclick="window.roomifyOnViewDetailsClick(\'' + safeRoomId + '\', event);"' +
             ' data-roomify-view-details="' + safeRoomId + '">' +
             buttonText +
             '</button>' +
+            '<button type="button" ' +
+            ' style="flex:0 0 auto;height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #1A73E8;background:#EFF6FF;color:#1A73E8;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"' +
+            ' onclick="event.stopPropagation(); window.roomifyStartRouteForRoomId(\'' + safeRoomId + '\', \'inapp\');"' +
+            ' title="Show directions inside map">' +
+            '🧭 Directions' +
+            '</button>' +
+            '</div>' +
 
             '</div>' +
 
@@ -7188,15 +7312,97 @@
 
     /*
      * ============================================================
-     * ROUTE DRAWING & TRACKING
+     * SATELLITE / LAYERS TOGGLE & GOOGLE MAPS-STYLE IN-APP DIRECTIONS
      * ============================================================
      */
 
     window.roomifyDirectionsRenderer = null;
+    window.roomifyRoutePolylines = [];
     window.roomifyRoutePolyline = null;
     window.roomifyRouteOutlinePolyline = null;
     window.roomifyOriginMarker = null;
+    window.roomifyDestMarker = null;
+    window.roomifyRouteEtaOverlay = null;
     window.roomifyActiveRouteState = null;
+    window.roomifyCurrentMapType = window.roomifyCurrentMapType || "roadmap";
+
+    function updateLayersControlLayout() {
+        var btn = document.getElementById("roomify-layers-control");
+        if (!btn) return;
+        var hasRoutePanel = !!document.getElementById("roomify-native-route-card");
+        var isSmall = window.innerWidth < 768;
+        if (isSmall) {
+            btn.style.left = "12px";
+            btn.style.bottom = hasRoutePanel ? "auto" : "76px";
+            btn.style.top = hasRoutePanel ? "72px" : "auto";
+        } else {
+            btn.style.top = "auto";
+            btn.style.bottom = "24px";
+            btn.style.left = hasRoutePanel ? "404px" : "18px";
+        }
+    }
+
+    function renderLayersControlButton(btn) {
+        var isSat = window.roomifyCurrentMapType === "hybrid";
+        var thumbBg = isSat
+            ? "linear-gradient(135deg,#B8D8BA 0%,#6B9E78 40%,#3B6E52 100%)"
+            : "radial-gradient(circle at 30% 35%,#1E3A5F 0%,#1B4332 55%,#0F172A 100%)";
+        var gridOverlay = isSat
+            ? '<path d="M0 16 L60 10 M12 0 L28 60 M0 38 L60 32" stroke="#FFFFFF" stroke-width="3" opacity="0.85"/>'
+            : '<circle cx="18" cy="20" r="8" fill="#4ADE80" opacity="0.35"/><circle cx="42" cy="36" r="12" fill="#38BDF8" opacity="0.3"/><path d="M6 42 Q28 24 54 14" stroke="#FBBF24" stroke-width="1.8" fill="none" opacity="0.7"/>';
+        var label = isSat ? "Map" : "Satellite";
+        btn.title = isSat ? "Switch to Default Map View" : "Switch to Satellite View";
+        btn.innerHTML =
+            '<div style="position:relative;width:62px;height:62px;border-radius:12px;overflow:hidden;border:2.5px solid #FFFFFF;box-shadow:0 4px 16px rgba(15,23,42,0.32);background:' + thumbBg + ';cursor:pointer;">' +
+                '<svg viewBox="0 0 60 60" style="width:100%;height:100%;display:block;">' + gridOverlay + '</svg>' +
+                '<div style="position:absolute;inset:auto 0 0 0;background:linear-gradient(180deg,transparent,rgba(15,23,42,0.86));padding:6px 4px 4px 4px;display:flex;align-items:center;justify-content:center;gap:3px;color:#FFFFFF;font-family:Inter,Arial,sans-serif;font-size:10px;font-weight:800;">' +
+                    '<span>' + (isSat ? "🗺" : "🛰") + '</span><span>' + label + '</span>' +
+                '</div>' +
+            '</div>';
+    }
+
+    window.roomifyToggleSatellite = function(forceMode) {
+        var next = forceMode ? String(forceMode) : (window.roomifyCurrentMapType === "hybrid" ? "roadmap" : "hybrid");
+        window.roomifyCurrentMapType = next;
+        try {
+            if (window.localStorage) {
+                window.localStorage.setItem("roomify_map_type", next);
+            }
+        } catch (e) {}
+
+        if (window.roomifyMap && window.google && window.google.maps) {
+            window.roomifyMap.setMapTypeId(next);
+            window.roomifyMap.setOptions({
+                styles: next === "hybrid" ? null : MAP_STYLE_DETAILED
+            });
+        }
+        var btn = document.getElementById("roomify-layers-control");
+        if (btn) renderLayersControlButton(btn);
+    };
+
+    window.roomifyInstallLayersControl = function() {
+        var container = document.getElementById("google-map-container");
+        if (!container) return;
+        var existing = document.getElementById("roomify-layers-control");
+        if (existing) {
+            renderLayersControlButton(existing);
+            updateLayersControlLayout();
+            return;
+        }
+        var btn = document.createElement("button");
+        btn.id = "roomify-layers-control";
+        btn.type = "button";
+        btn.style.cssText = "position:absolute;bottom:24px;left:18px;z-index:10001;padding:0;border:none;background:transparent;cursor:pointer;outline:none;transition:left 0.2s ease, transform 0.15s ease;";
+        btn.onmouseenter = function() { btn.style.transform = "scale(1.04)"; };
+        btn.onmouseleave = function() { btn.style.transform = "scale(1)"; };
+        btn.onclick = function(e) {
+            if (e) e.stopPropagation();
+            window.roomifyToggleSatellite();
+        };
+        renderLayersControlButton(btn);
+        container.appendChild(btn);
+        updateLayersControlLayout();
+    };
 
     function haversineKm(lat1, lng1, lat2, lng2) {
         var R = 6371.0;
@@ -7217,8 +7423,17 @@
         return rem > 0 ? (h + " hr " + rem + " min") : (h + " hr");
     }
 
+    function formatCompactEtaTab(mins) {
+        var m = Math.max(1, Math.round(mins));
+        if (m < 60) return m + " min";
+        var h = Math.floor(m / 60);
+        var rem = m % 60;
+        return rem >= 15 ? (h + " hr " + rem + "m") : (h + " hr");
+    }
+
     window.roomifyOpenGoogleMapsRoute = function(originLat, originLng, destLat, destLng, travelMode) {
-        var mode = (String(travelMode || "DRIVING").toUpperCase() === "WALKING") ? "walking" : "driving";
+        var upper = String(travelMode || "DRIVING").toUpperCase();
+        var mode = upper === "WALKING" ? "walking" : (upper === "TRANSIT" ? "transit" : "driving");
         var url = "https://www.google.com/maps/dir/?api=1";
         if (isFinite(Number(originLat)) && isFinite(Number(originLng)) && Number(originLat) !== 0 && Number(originLng) !== 0) {
             url += "&origin=" + encodeURIComponent(Number(originLat) + "," + Number(originLng));
@@ -7253,7 +7468,7 @@
                 window.roomifyOpenGoogleMapsRoute(oLat, oLng, destLat, destLng, "DRIVING");
             } else {
                 var cleanAddr = formatLocationDisplayJs(targetRoom.address, targetRoom);
-                window.showRoute(oLat, oLng, destLat, destLng, targetRoom.title || "Selected Property", cleanAddr, "DRIVING");
+                window.showRoute(oLat, oLng, destLat, destLng, targetRoom.title || "Selected Property", cleanAddr, "BEST");
             }
         };
 
@@ -7268,361 +7483,56 @@
         }
     };
 
-    function renderNativeRouteBanner(state) {
-        var existing = document.getElementById("roomify-native-route-card");
-        if (existing) existing.remove();
-
-        var mapContainer = document.getElementById("google-map-container") || document.body;
-        var originLat = Number(state.originLat);
-        var originLng = Number(state.originLng);
-        var destLat = Number(state.destLat);
-        var destLng = Number(state.destLng);
-        var travelMode = state.travelMode || "DRIVING";
-
-        var straightKm = haversineKm(originLat, originLng, destLat, destLng);
-        var roadKm = state.distanceKm || (straightKm * 1.28);
-        var distLabel = state.distanceText || (roadKm < 1 ? Math.round(roadKm * 1000) + " m" : roadKm.toFixed(1) + " km");
-        var driveMins = state.driveMins || Math.max(1, Math.round((roadKm / 28.0) * 60));
-        var walkMins = state.walkMins || Math.max(1, Math.round((roadKm / 4.8) * 60));
-        var driveLabel = state.driveText || ("~" + formatDurationMinutes(driveMins));
-        var walkLabel = state.walkText || ("~" + formatDurationMinutes(walkMins));
-
-        var cleanSubtitle = state.destAddress || "";
-        if (!cleanSubtitle || /^Coordinates:/i.test(cleanSubtitle.trim()) || /^-?\d+(\.\d+)?,[\s]*-?\d+(\.\d+)?$/.test(cleanSubtitle.trim())) {
-            cleanSubtitle = "Dar es Salaam, Tanzania • " + destLat.toFixed(4) + ", " + destLng.toFixed(4);
+    function createRouteEtaOverlayClass() {
+        if (window.RoomifyRouteEtaOverlay) return window.RoomifyRouteEtaOverlay;
+        class RouteEtaOverlay extends google.maps.OverlayView {
+            constructor(position, html) {
+                super();
+                this.position = position;
+                this.html = html;
+                this.div = null;
+            }
+            onAdd() {
+                this.div = document.createElement("div");
+                this.div.style.cssText = "position:absolute;z-index:10010;pointer-events:auto;transform:translate(-50%,-115%);";
+                this.div.innerHTML = this.html;
+                var panes = this.getPanes();
+                if (panes && panes.floatPane) {
+                    panes.floatPane.appendChild(this.div);
+                }
+            }
+            draw() {
+                if (!this.div || !this.position) return;
+                var proj = this.getProjection();
+                if (!proj) return;
+                var pt = proj.fromLatLngToDivPixel(this.position);
+                if (pt) {
+                    this.div.style.left = pt.x + "px";
+                    this.div.style.top = pt.y + "px";
+                }
+            }
+            onRemove() {
+                if (this.div && this.div.parentNode) {
+                    this.div.parentNode.removeChild(this.div);
+                }
+                this.div = null;
+            }
         }
-
-        var isDriving = travelMode === "DRIVING";
-        var routeSourceBadge = state.routeSource === "ROAD" ? "ROAD ROUTE" : "LIVE ROUTE";
-
-        var card = document.createElement("div");
-        card.id = "roomify-native-route-card";
-        card.style.cssText = "position:fixed;bottom:24px;right:24px;width:min(380px,calc(100vw - 32px));background:#FFFFFF;border-radius:20px;box-shadow:0 16px 38px rgba(20,33,112,0.26);border:1px solid #D5E0F0;z-index:10002;font-family:'Inter',Arial,sans-serif;overflow:hidden;";
-
-        var header = document.createElement("div");
-        header.style.cssText = "background:linear-gradient(90deg,#142170,#283593);padding:12px 16px;color:#FFFFFF;display:flex;align-items:center;justify-content:space-between;";
-        header.innerHTML =
-            '<div style="display:flex;align-items:center;gap:8px;">' +
-                '<span style="width:8px;height:8px;border-radius:50%;background:#4ADE80;box-shadow:0 0 8px #4ADE80;display:inline-block;"></span>' +
-                '<span style="font-size:11px;font-weight:800;letter-spacing:0.8px;">' + routeSourceBadge + ' • IN-MAP NAVIGATION</span>' +
-            '</div>' +
-            '<span style="font-size:12px;font-weight:800;background:rgba(255,255,255,0.18);padding:3px 10px;border-radius:12px;">' + distLabel + '</span>';
-
-        var body = document.createElement("div");
-        body.style.cssText = "padding:14px 16px;";
-
-        var titleInfo = document.createElement("div");
-        titleInfo.innerHTML =
-            '<div style="font-size:15px;font-weight:800;color:#0F172A;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(state.destTitle || "Selected Property") + '</div>' +
-            '<div style="font-size:12px;color:#64748B;margin-bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📍 ' + escapeHtml(cleanSubtitle) + '</div>';
-        body.appendChild(titleInfo);
-
-        // Interactive Travel Mode Switcher (Drive vs Walk inside map)
-        var modeRow = document.createElement("div");
-        modeRow.style.cssText = "display:flex;gap:8px;margin-bottom:10px;";
-
-        var driveTab = document.createElement("button");
-        driveTab.type = "button";
-        driveTab.innerHTML = '🚗 Drive ' + driveLabel;
-        driveTab.style.cssText = "flex:1;padding:9px 10px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;border:" +
-            (isDriving ? "1.5px solid #1D4ED8;background:#DBEAFE;color:#1E40AF;" : "1px solid #E2E8F0;background:#F8FAFC;color:#475569;");
-        driveTab.onclick = function() {
-            if (travelMode !== "DRIVING") {
-                window.showRoute(originLat, originLng, destLat, destLng, state.destTitle, state.destAddress, "DRIVING");
-            }
-        };
-
-        var walkTab = document.createElement("button");
-        walkTab.type = "button";
-        walkTab.innerHTML = '🚶 Walk ' + walkLabel;
-        walkTab.style.cssText = "flex:1;padding:9px 10px;border-radius:10px;font-size:12px;font-weight:800;cursor:pointer;border:" +
-            (!isDriving ? "1.5px solid #047857;background:#D1FAE5;color:#065F46;" : "1px solid #E2E8F0;background:#F8FAFC;color:#475569;");
-        walkTab.onclick = function() {
-            if (travelMode !== "WALKING") {
-                window.showRoute(originLat, originLng, destLat, destLng, state.destTitle, state.destAddress, "WALKING");
-            }
-        };
-
-        modeRow.appendChild(driveTab);
-        modeRow.appendChild(walkTab);
-        body.appendChild(modeRow);
-
-        // Turn-by-turn steps preview if available
-        if (Array.isArray(state.steps) && state.steps.length > 0) {
-            var stepsBox = document.createElement("div");
-            stepsBox.style.cssText = "max-height:88px;overflow-y:auto;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:11px;color:#334155;";
-            state.steps.slice(0, 4).forEach(function(st, idx) {
-                var row = document.createElement("div");
-                row.style.cssText = "display:flex;justify-content:space-between;gap:8px;padding:3px 0;" + (idx > 0 ? "border-top:1px dashed #E2E8F0;" : "");
-                row.innerHTML = '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">' + (idx + 1) + '. ' + escapeHtml(st.instruction) + '</span><span style="color:#64748B;flex-shrink:0;font-weight:700;">' + escapeHtml(st.distance || "") + '</span>';
-                stepsBox.appendChild(row);
-            });
-            body.appendChild(stepsBox);
-        }
-
-        // Primary External Option: Open in Google Maps App / Web
-        var gmapsBtn = document.createElement("button");
-        gmapsBtn.type = "button";
-        gmapsBtn.innerHTML = '↗ Navigate in Google Maps App';
-        gmapsBtn.style.cssText = "width:100%;height:38px;border-radius:10px;border:1.5px solid #142170;background:#EEF2FF;color:#142170;font-weight:800;font-size:12px;cursor:pointer;margin-bottom:8px;display:flex;align-items:center;justify-content:center;gap:6px;";
-        gmapsBtn.onclick = function() {
-            window.roomifyOpenGoogleMapsRoute(originLat, originLng, destLat, destLng, travelMode);
-        };
-        body.appendChild(gmapsBtn);
-
-        var actions = document.createElement("div");
-        actions.style.cssText = "display:flex;gap:8px;";
-
-        var recenterBtn = document.createElement("button");
-        recenterBtn.type = "button";
-        recenterBtn.textContent = "Recenter";
-        recenterBtn.style.cssText = "flex:1;height:38px;border-radius:10px;border:none;background:#142170;color:#FFFFFF;font-weight:700;font-size:12px;cursor:pointer;";
-        recenterBtn.onclick = function() {
-            if (window.roomifyMap && window.google && window.google.maps) {
-                var b = new google.maps.LatLngBounds();
-                b.extend(new google.maps.LatLng(originLat, originLng));
-                b.extend(new google.maps.LatLng(destLat, destLng));
-                window.roomifyMap.fitBounds(b, { top: 80, right: 80, bottom: 260, left: 80 });
-            }
-        };
-
-        var endBtn = document.createElement("button");
-        endBtn.type = "button";
-        endBtn.textContent = "End Route";
-        endBtn.style.cssText = "flex:1;height:38px;border-radius:10px;border:none;background:#FEE2E2;color:#DC2626;font-weight:700;font-size:12px;cursor:pointer;";
-        endBtn.onclick = function() {
-            window.clearRoute();
-            document.dispatchEvent(new CustomEvent("roomifyRouteCleared"));
-        };
-
-        actions.appendChild(recenterBtn);
-        actions.appendChild(endBtn);
-        body.appendChild(actions);
-        card.appendChild(header);
-        card.appendChild(body);
-        mapContainer.appendChild(card);
+        window.RoomifyRouteEtaOverlay = RouteEtaOverlay;
+        return RouteEtaOverlay;
     }
 
-    function drawRoadCoordinatesOnMap(latLngArray, origin, dest, travelMode) {
-        if (!window.roomifyMap || !window.google || !window.google.maps) return;
-        var isWalking = travelMode === "WALKING";
-
-        // Outer casing line for high contrast on map roads
-        window.roomifyRouteOutlinePolyline = new google.maps.Polyline({
-            path: latLngArray,
-            geodesic: true,
-            strokeColor: "#FFFFFF",
-            strokeOpacity: 0.95,
-            strokeWeight: 9,
-            zIndex: 9990,
-            map: window.roomifyMap
-        });
-
-        // Inner active road route line
-        window.roomifyRoutePolyline = new google.maps.Polyline({
-            path: latLngArray,
-            geodesic: true,
-            strokeColor: isWalking ? "#059669" : "#2563EB",
-            strokeOpacity: 0.95,
-            strokeWeight: 5,
-            zIndex: 9991,
-            map: window.roomifyMap
-        });
-
-        var bounds = new google.maps.LatLngBounds();
-        latLngArray.forEach(function(pt) { bounds.extend(pt); });
-        bounds.extend(origin);
-        bounds.extend(dest);
-        window.roomifyMap.fitBounds(bounds, { top: 80, right: 80, bottom: 260, left: 80 });
-    }
-
-    function fetchOsrmRoadRoute(originLat, originLng, destLat, destLng, travelMode, onSuccess, onFailure) {
-        var profile = (travelMode === "WALKING") ? "foot" : "driving";
-        var url = "https://router.project-osrm.org/route/v1/" + profile + "/" +
-            Number(originLng) + "," + Number(originLat) + ";" +
-            Number(destLng) + "," + Number(destLat) +
-            "?overview=full&geometries=geojson&steps=true";
-
-        fetch(url)
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data && data.code === "Ok" && Array.isArray(data.routes) && data.routes.length > 0) {
-                    var route = data.routes[0];
-                    var coords = (route.geometry && Array.isArray(route.geometry.coordinates)) ? route.geometry.coordinates : [];
-                    if (coords.length >= 2) {
-                        var path = coords.map(function(c) {
-                            return new google.maps.LatLng(Number(c[1]), Number(c[0]));
-                        });
-                        var distKm = (Number(route.distance) || 0) / 1000.0;
-                        var durMins = Math.max(1, Math.round((Number(route.duration) || 0) / 60.0));
-                        var steps = [];
-                        if (Array.isArray(route.legs) && route.legs[0] && Array.isArray(route.legs[0].steps)) {
-                            route.legs[0].steps.forEach(function(s) {
-                                var name = s.name || "road";
-                                var type = (s.maneuver && s.maneuver.type) ? s.maneuver.type : "Continue";
-                                var mod = (s.maneuver && s.maneuver.modifier) ? (" " + s.maneuver.modifier) : "";
-                                var stepDist = s.distance ? (s.distance < 1000 ? Math.round(s.distance) + " m" : (s.distance / 1000).toFixed(1) + " km") : "";
-                                if (type !== "arrive") {
-                                    steps.push({
-                                        instruction: (type.charAt(0).toUpperCase() + type.slice(1) + mod + (name ? " onto " + name : "")),
-                                        distance: stepDist
-                                    });
-                                }
-                            });
-                        }
-                        onSuccess({
-                            path: path,
-                            distanceKm: distKm,
-                            durationMins: durMins,
-                            steps: steps
-                        });
-                        return;
-                    }
-                }
-                onFailure();
-            })
-            .catch(function() {
-                onFailure();
-            });
-    }
-
-    window.showRoute = function(originLat, originLng, destLat, destLng, destTitle, destAddress, requestedMode) {
-        if (!window.roomifyMap || !window.google || !window.google.maps) return;
-
-        var travelMode = (String(requestedMode || "DRIVING").toUpperCase() === "WALKING") ? "WALKING" : "DRIVING";
-        window.clearRoute();
-
-        var origin = new google.maps.LatLng(Number(originLat), Number(originLng));
-        var dest = new google.maps.LatLng(Number(destLat), Number(destLng));
-
-        var routeState = {
-            originLat: Number(originLat),
-            originLng: Number(originLng),
-            destLat: Number(destLat),
-            destLng: Number(destLng),
-            destTitle: destTitle || "Selected Property",
-            destAddress: destAddress || "",
-            travelMode: travelMode,
-            routeSource: "LIVE",
-            steps: []
-        };
-        window.roomifyActiveRouteState = routeState;
-        renderNativeRouteBanner(routeState);
-
-        var originSvg =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">' +
-            '<circle cx="18" cy="18" r="14" fill="#2563EB" stroke="#FFFFFF" stroke-width="3"/>' +
-            '<circle cx="18" cy="18" r="6" fill="#FFFFFF"/>' +
-            '</svg>';
-
-        window.roomifyOriginMarker = new google.maps.Marker({
-            position: origin,
-            map: window.roomifyMap,
-            title: "Your Current Location",
-            icon: {
-                url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(originSvg),
-                scaledSize: new google.maps.Size(36, 36),
-                anchor: new google.maps.Point(18, 18)
-            },
-            zIndex: 99999
-        });
-
-        var useOsrmFallback = function() {
-            fetchOsrmRoadRoute(
-                originLat,
-                originLng,
-                destLat,
-                destLng,
-                travelMode,
-                function(osrmResult) {
-                    drawRoadCoordinatesOnMap(osrmResult.path, origin, dest, travelMode);
-                    routeState.routeSource = "ROAD";
-                    routeState.distanceKm = osrmResult.distanceKm;
-                    routeState.distanceText = osrmResult.distanceKm < 1
-                        ? Math.round(osrmResult.distanceKm * 1000) + " m"
-                        : osrmResult.distanceKm.toFixed(1) + " km";
-                    if (travelMode === "WALKING") {
-                        routeState.walkMins = osrmResult.durationMins;
-                        routeState.driveMins = Math.max(1, Math.round((osrmResult.distanceKm / 28.0) * 60));
-                    } else {
-                        routeState.driveMins = osrmResult.durationMins;
-                        routeState.walkMins = Math.max(1, Math.round((osrmResult.distanceKm / 4.8) * 60));
-                    }
-                    routeState.steps = osrmResult.steps;
-                    renderNativeRouteBanner(routeState);
-                },
-                function() {
-                    drawRoadCoordinatesOnMap([origin, dest], origin, dest, travelMode);
-                }
-            );
-        };
-
-        if (typeof google.maps.DirectionsService === "function") {
-            var directionsService = new google.maps.DirectionsService();
-            var gMode = (travelMode === "WALKING")
-                ? google.maps.TravelMode.WALKING
-                : google.maps.TravelMode.DRIVING;
-
-            directionsService.route({
-                origin: origin,
-                destination: dest,
-                travelMode: gMode
-            }, function(response, status) {
-                if (status === "OK" && response && Array.isArray(response.routes) && response.routes.length > 0) {
-                    window.roomifyDirectionsRenderer = new google.maps.DirectionsRenderer({
-                        map: window.roomifyMap,
-                        suppressMarkers: true,
-                        polylineOptions: {
-                            strokeColor: (travelMode === "WALKING") ? "#059669" : "#2563EB",
-                            strokeWeight: 6,
-                            strokeOpacity: 0.95
-                        }
-                    });
-                    window.roomifyDirectionsRenderer.setDirections(response);
-
-                    var leg = (response.routes[0].legs && response.routes[0].legs[0]) ? response.routes[0].legs[0] : null;
-                    if (leg) {
-                        routeState.routeSource = "ROAD";
-                        if (leg.distance && leg.distance.text) {
-                            routeState.distanceText = leg.distance.text;
-                            routeState.distanceKm = (Number(leg.distance.value) || 0) / 1000.0;
-                        }
-                        if (leg.duration && leg.duration.text) {
-                            if (travelMode === "WALKING") {
-                                routeState.walkText = leg.duration.text;
-                            } else {
-                                routeState.driveText = leg.duration.text;
-                            }
-                        }
-                        if (Array.isArray(leg.steps)) {
-                            routeState.steps = leg.steps.map(function(s) {
-                                var cleanInst = String(s.instructions || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-                                return {
-                                    instruction: cleanInst,
-                                    distance: (s.distance && s.distance.text) ? s.distance.text : ""
-                                };
-                            }).filter(function(s) { return s.instruction.length > 0; });
-                        }
-                        renderNativeRouteBanner(routeState);
-                    }
-                } else {
-                    console.warn("Roomify: Google DirectionsService status=" + status + ", switching to OSRM real road route");
-                    useOsrmFallback();
-                }
-            });
-        } else {
-            useOsrmFallback();
-        }
-    };
-
-    window.clearRoute = function() {
-        var existingCard = document.getElementById("roomify-native-route-card");
-        if (existingCard) existingCard.remove();
-
+    function clearRouteMapGraphics() {
         if (window.roomifyDirectionsRenderer) {
             window.roomifyDirectionsRenderer.setMap(null);
             window.roomifyDirectionsRenderer = null;
         }
+        if (Array.isArray(window.roomifyRoutePolylines)) {
+            window.roomifyRoutePolylines.forEach(function(p) {
+                if (p) p.setMap(null);
+            });
+        }
+        window.roomifyRoutePolylines = [];
         if (window.roomifyRoutePolyline) {
             window.roomifyRoutePolyline.setMap(null);
             window.roomifyRoutePolyline = null;
@@ -7635,7 +7545,694 @@
             window.roomifyOriginMarker.setMap(null);
             window.roomifyOriginMarker = null;
         }
+        if (window.roomifyDestMarker) {
+            window.roomifyDestMarker.setMap(null);
+            window.roomifyDestMarker = null;
+        }
+        if (window.roomifyRouteEtaOverlay) {
+            window.roomifyRouteEtaOverlay.setMap(null);
+            window.roomifyRouteEtaOverlay = null;
+        }
+    }
+
+    function fitMapToRouteRoutes(routesList, origin, dest) {
+        if (!window.roomifyMap || !window.google || !window.google.maps) return;
+        var bounds = new google.maps.LatLngBounds();
+        bounds.extend(origin);
+        bounds.extend(dest);
+        (routesList || []).forEach(function(r) {
+            if (Array.isArray(r.path)) {
+                r.path.forEach(function(pt) { bounds.extend(pt); });
+            }
+        });
+        var isSmall = window.innerWidth < 768;
+        var padding = isSmall
+            ? { top: 75, right: 32, bottom: 320, left: 32 }
+            : { top: 70, right: 60, bottom: 60, left: 420 };
+        window.roomifyMap.fitBounds(bounds, padding);
+    }
+
+    function renderActiveRouteGraphics(state) {
+        if (!window.roomifyMap || !window.google || !window.google.maps || !state) return;
+        clearRouteMapGraphics();
+
+        var origin = new google.maps.LatLng(Number(state.originLat), Number(state.originLng));
+        var dest = new google.maps.LatLng(Number(state.destLat), Number(state.destLng));
+        var activeMode = state.travelMode || "BEST";
+        var isWalking = activeMode === "WALKING";
+        var isTransit = activeMode === "TRANSIT";
+        var activeColor = isWalking ? "#059669" : (isTransit ? "#0D9488" : "#1A73E8");
+
+        var originSvg =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">' +
+            '<circle cx="14" cy="14" r="12" fill="rgba(26,115,232,0.22)"/>' +
+            '<circle cx="14" cy="14" r="7.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="2"/>' +
+            '<circle cx="14" cy="14" r="4.5" fill="#1A73E8"/>' +
+            '</svg>';
+        window.roomifyOriginMarker = new google.maps.Marker({
+            position: origin,
+            map: window.roomifyMap,
+            title: state.originLabel || "Your location",
+            icon: {
+                url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(originSvg),
+                scaledSize: new google.maps.Size(26, 26),
+                anchor: new google.maps.Point(13, 13)
+            },
+            zIndex: 99998
+        });
+
+        var destSvg =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="44" viewBox="0 0 34 44">' +
+            '<path d="M17 2C8.7 2 2 8.7 2 17c0 10.7 15 25 15 25s15-14.3 15-25C32 8.7 25.3 2 17 2z" fill="#EA4335" stroke="#FFFFFF" stroke-width="2.5"/>' +
+            '<circle cx="17" cy="17" r="5.5" fill="#FFFFFF"/>' +
+            '</svg>';
+        window.roomifyDestMarker = new google.maps.Marker({
+            position: dest,
+            map: window.roomifyMap,
+            title: state.destTitle || "Destination",
+            icon: {
+                url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(destSvg),
+                scaledSize: new google.maps.Size(32, 42),
+                anchor: new google.maps.Point(16, 42)
+            },
+            zIndex: 99999
+        });
+
+        var routes = Array.isArray(state.routes) ? state.routes : [];
+        var selectedIdx = Math.max(0, Math.min(state.selectedRouteIndex || 0, Math.max(0, routes.length - 1)));
+
+        // Draw inactive alternative routes first
+        routes.forEach(function(route, idx) {
+            if (idx === selectedIdx || !Array.isArray(route.path) || route.path.length < 2) return;
+            var altOutline = new google.maps.Polyline({
+                path: route.path,
+                geodesic: true,
+                strokeColor: "#CBD5E1",
+                strokeOpacity: 0.9,
+                strokeWeight: 8,
+                zIndex: 9984,
+                clickable: true,
+                map: window.roomifyMap
+            });
+            var altLine = new google.maps.Polyline({
+                path: route.path,
+                geodesic: true,
+                strokeColor: "#94A3B8",
+                strokeOpacity: 0.85,
+                strokeWeight: 5,
+                zIndex: 9985,
+                clickable: true,
+                map: window.roomifyMap
+            });
+            var selectAlt = function() {
+                if (!window.roomifyActiveRouteState) return;
+                window.roomifyActiveRouteState.selectedRouteIndex = idx;
+                renderActiveRouteGraphics(window.roomifyActiveRouteState);
+                renderNativeRouteBanner(window.roomifyActiveRouteState);
+            };
+            altOutline.addListener("click", selectAlt);
+            altLine.addListener("click", selectAlt);
+            window.roomifyRoutePolylines.push(altOutline, altLine);
+        });
+
+        // Draw active route on top
+        var activeRoute = routes[selectedIdx];
+        if (activeRoute && Array.isArray(activeRoute.path) && activeRoute.path.length >= 2) {
+            window.roomifyRouteOutlinePolyline = new google.maps.Polyline({
+                path: activeRoute.path,
+                geodesic: true,
+                strokeColor: "#FFFFFF",
+                strokeOpacity: 0.96,
+                strokeWeight: 10,
+                zIndex: 9994,
+                map: window.roomifyMap
+            });
+            window.roomifyRoutePolyline = new google.maps.Polyline({
+                path: activeRoute.path,
+                geodesic: true,
+                strokeColor: activeColor,
+                strokeOpacity: 0.98,
+                strokeWeight: 6,
+                zIndex: 9995,
+                map: window.roomifyMap
+            });
+            window.roomifyRoutePolylines.push(window.roomifyRouteOutlinePolyline, window.roomifyRoutePolyline);
+
+            // Floating on-map ETA pill at midpoint of active route
+            var midIdx = Math.floor(activeRoute.path.length * 0.5);
+            var midPos = activeRoute.path[midIdx] || origin;
+            var modeGlyph = isWalking ? "🚶" : (isTransit ? "🚌" : "🚗");
+            var EtaCls = createRouteEtaOverlayClass();
+            var pillHtml =
+                '<div style="background:' + activeColor + ';color:#FFFFFF;padding:5px 10px;border-radius:10px;box-shadow:0 4px 14px rgba(15,23,42,0.34);border:1.5px solid #FFFFFF;font-family:Inter,Arial,sans-serif;white-space:nowrap;cursor:pointer;">' +
+                    '<div style="display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:900;line-height:1.2;">' +
+                        '<span>' + modeGlyph + '</span>' +
+                        '<span>' + escapeHtml(activeRoute.durationText) + '</span>' +
+                    '</div>' +
+                    '<div style="font-size:10.5px;font-weight:700;opacity:0.92;margin-top:1px;">' + escapeHtml(activeRoute.distanceText) + '</div>' +
+                '</div>';
+            window.roomifyRouteEtaOverlay = new EtaCls(midPos, pillHtml);
+            window.roomifyRouteEtaOverlay.setMap(window.roomifyMap);
+        }
+    }
+
+    function renderNativeRouteBanner(state) {
+        var existing = document.getElementById("roomify-native-route-card");
+        if (existing) existing.remove();
+
+        var mapContainer = document.getElementById("google-map-container") || document.body;
+        var originLat = Number(state.originLat);
+        var originLng = Number(state.originLng);
+        var destLat = Number(state.destLat);
+        var destLng = Number(state.destLng);
+        var activeMode = state.travelMode || "BEST";
+        var routes = Array.isArray(state.routes) ? state.routes : [];
+        var selectedIdx = Math.max(0, Math.min(state.selectedRouteIndex || 0, Math.max(0, routes.length - 1)));
+        var isSmall = window.innerWidth < 768;
+
+        var cleanSubtitle = state.destAddress || "";
+        if (!cleanSubtitle || /^Coordinates:/i.test(cleanSubtitle.trim()) || /^-?\d+(\.\d+)?,[\s]*-?\d+(\.\d+)?$/.test(cleanSubtitle.trim())) {
+            cleanSubtitle = "Dar es Salaam, Tanzania";
+        }
+
+        var card = document.createElement("div");
+        card.id = "roomify-native-route-card";
+        card.style.cssText = isSmall
+            ? "position:absolute;bottom:10px;left:10px;right:10px;max-height:58%;background:#FFFFFF;border-radius:20px;box-shadow:0 14px 36px rgba(15,23,42,0.28);border:1px solid #CBD5E1;z-index:10020;font-family:'Inter',system-ui,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden;"
+            : "position:absolute;top:14px;left:14px;width:374px;max-height:calc(100% - 28px);background:#FFFFFF;border-radius:20px;box-shadow:0 16px 40px rgba(15,23,42,0.26);border:1px solid #CBD5E1;z-index:10020;font-family:'Inter',system-ui,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden;";
+
+        // Prevent map clicks/scrolls passing through card
+        ["click", "mousedown", "mouseup", "dblclick", "wheel", "touchstart"].forEach(function(evtName) {
+            card.addEventListener(evtName, function(e) { e.stopPropagation(); });
+        });
+
+        // 1. TOP TRAVEL MODE BAR (Best | Drive | Transit | Walk | Close)
+        var modeBar = document.createElement("div");
+        modeBar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:4px;padding:10px 12px 8px 12px;border-bottom:1px solid #E2E8F0;background:#FFFFFF;flex-shrink:0;";
+
+        var modeDefs = [
+            { id: "BEST", icon: "↱", label: "Best", eta: "" },
+            { id: "DRIVING", icon: "🚗", label: "Drive", eta: state.driveEtaLabel || "" },
+            { id: "TRANSIT", icon: "🚌", label: "Transit", eta: state.transitEtaLabel || "—" },
+            { id: "WALKING", icon: "🚶", label: "Walk", eta: state.walkEtaLabel || "" }
+        ];
+
+        var tabsWrap = document.createElement("div");
+        tabsWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex:1;min-width:0;";
+
+        modeDefs.forEach(function(m) {
+            var isAct = activeMode === m.id;
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px 4px;border:none;background:transparent;cursor:pointer;";
+            var pillBg = isAct ? "#D2E3FC" : "transparent";
+            var iconColor = isAct ? "#1A73E8" : "#475569";
+            var textColor = isAct ? "#1A73E8" : "#64748B";
+            btn.innerHTML =
+                '<div style="width:38px;height:30px;border-radius:999px;background:' + pillBg + ';color:' + iconColor + ';display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;">' + m.icon + '</div>' +
+                '<div style="font-size:10.5px;font-weight:' + (isAct ? "800" : "600") + ';color:' + textColor + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">' +
+                    escapeHtml(m.eta ? m.eta : m.label) +
+                '</div>';
+            btn.onclick = function() {
+                if (state.travelMode !== m.id) {
+                    window.showRoute(originLat, originLng, destLat, destLng, state.destTitle, state.destAddress, m.id, state.originLabel);
+                }
+            };
+            tabsWrap.appendChild(btn);
+        });
+
+        var closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.innerHTML = "✕";
+        closeBtn.title = "Close directions";
+        closeBtn.style.cssText = "width:32px;height:32px;border-radius:50%;border:none;background:#F1F5F9;color:#334155;font-size:15px;font-weight:800;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;";
+        closeBtn.onclick = function() {
+            window.clearRoute();
+            document.dispatchEvent(new CustomEvent("roomifyRouteCleared"));
+        };
+
+        modeBar.appendChild(tabsWrap);
+        modeBar.appendChild(closeBtn);
+        card.appendChild(modeBar);
+
+        // 2. ORIGIN & DESTINATION INPUTS + SWAP
+        var inputsWrap = document.createElement("div");
+        inputsWrap.style.cssText = "padding:10px 14px 10px 14px;border-bottom:1px solid #E2E8F0;background:#FFFFFF;flex-shrink:0;";
+        inputsWrap.innerHTML =
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+                '<div style="display:flex;flex-direction:column;align-items:center;gap:3px;width:16px;flex-shrink:0;">' +
+                    '<span style="width:10px;height:10px;border-radius:50%;border:2px solid #475569;display:block;"></span>' +
+                    '<span style="width:2px;height:12px;border-left:2px dotted #94A3B8;display:block;"></span>' +
+                    '<span style="font-size:14px;line-height:1;color:#EA4335;">📍</span>' +
+                '</div>' +
+                '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;">' +
+                    '<div style="display:flex;align-items:center;gap:4px;border:1px solid #CBD5E1;border-radius:8px;padding:0 8px;height:36px;background:#F8FAFC;">' +
+                        '<input id="roomify-route-origin-input" type="text" value="' + escapeHtml(state.originLabel || "Your location") + '" placeholder="Choose starting point..." style="flex:1;min-width:0;border:none;background:transparent;outline:none;font-size:12.5px;font-weight:600;color:#0F172A;" />' +
+                        '<button id="roomify-route-gps-btn" type="button" title="Use current GPS location" style="border:none;background:transparent;color:#1A73E8;cursor:pointer;font-size:13px;padding:2px 4px;font-weight:800;">◎</button>' +
+                    '</div>' +
+                    '<div style="display:flex;align-items:center;gap:6px;border:1px solid #CBD5E1;border-radius:8px;padding:0 10px;height:36px;background:#FFFFFF;">' +
+                        '<span style="flex:1;min-width:0;font-size:12.5px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + escapeHtml((state.destTitle || "Property") + " • " + cleanSubtitle) + '">' +
+                            escapeHtml((state.destTitle || "Selected Property") + (cleanSubtitle ? (", " + cleanSubtitle) : "")) +
+                        '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<button id="roomify-route-swap-btn" type="button" title="Swap origin and destination" style="width:32px;height:32px;border-radius:50%;border:1px solid #E2E8F0;background:#F8FAFC;color:#334155;font-size:14px;font-weight:800;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;">⇅</button>' +
+            '</div>';
+        card.appendChild(inputsWrap);
+
+        // 3. SCROLLABLE ROUTES LIST + EXPANDABLE STEPS
+        var scrollArea = document.createElement("div");
+        scrollArea.style.cssText = "flex:1 1 auto;overflow-y:auto;padding:8px 0;background:#FFFFFF;";
+
+        if (state.isLoading) {
+            var loadingRow = document.createElement("div");
+            loadingRow.style.cssText = "padding:18px 16px;text-align:center;color:#475569;font-size:12.5px;font-weight:700;";
+            loadingRow.textContent = "Finding best road routes...";
+            scrollArea.appendChild(loadingRow);
+        } else if (routes.length === 0) {
+            var emptyRow = document.createElement("div");
+            emptyRow.style.cssText = "padding:16px;text-align:center;color:#64748B;font-size:12px;font-weight:600;";
+            emptyRow.textContent = activeMode === "TRANSIT"
+                ? "Public transit timetable unavailable here. Try Drive or Walk above, or open Google Maps."
+                : "No route geometry returned. Showing direct line.";
+            scrollArea.appendChild(emptyRow);
+        } else {
+            routes.forEach(function(route, idx) {
+                var isSelected = idx === selectedIdx;
+                var row = document.createElement("div");
+                row.style.cssText = "border-left:4px solid " + (isSelected ? "#1A73E8" : "transparent") +
+                    ";background:" + (isSelected ? "#F8FAFF" : "#FFFFFF") +
+                    ";padding:11px 14px;border-bottom:1px solid #F1F5F9;cursor:pointer;transition:background 0.15s ease;";
+                row.onclick = function() {
+                    if (!window.roomifyActiveRouteState) return;
+                    window.roomifyActiveRouteState.selectedRouteIndex = idx;
+                    renderActiveRouteGraphics(window.roomifyActiveRouteState);
+                    renderNativeRouteBanner(window.roomifyActiveRouteState);
+                };
+
+                var modeEmoji = activeMode === "WALKING" ? "🚶" : (activeMode === "TRANSIT" ? "🚌" : "🚗");
+                var durColor = activeMode === "WALKING" ? "#047857" : "#B45309";
+                var subtitleText = route.isFastest
+                    ? "Fastest route, usual traffic"
+                    : (route.subtitle || "Alternative route");
+
+                var topHtml =
+                    '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">' +
+                        '<div style="display:flex;align-items:flex-start;gap:9px;flex:1;min-width:0;">' +
+                            '<span style="font-size:16px;line-height:1.2;flex-shrink:0;">' + modeEmoji + '</span>' +
+                            '<div style="flex:1;min-width:0;">' +
+                                '<div style="font-size:13.5px;font-weight:800;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(route.summary || ("Route " + (idx + 1))) + '</div>' +
+                                '<div style="font-size:11.5px;font-weight:600;color:#64748B;margin-top:2px;">' + escapeHtml(subtitleText) + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div style="text-align:right;flex-shrink:0;">' +
+                            '<div style="font-size:13.5px;font-weight:900;color:' + durColor + ';">' + escapeHtml(route.durationText) + '</div>' +
+                            '<div style="font-size:11.5px;font-weight:700;color:#64748B;">' + escapeHtml(route.distanceText) + '</div>' +
+                        '</div>' +
+                    '</div>';
+
+                row.innerHTML = topHtml;
+
+                // Details + Preview buttons on selected route
+                var btnRow = document.createElement("div");
+                btnRow.style.cssText = "display:flex;align-items:center;gap:14px;margin-top:8px;padding-left:25px;";
+
+                var detailsBtn = document.createElement("button");
+                detailsBtn.type = "button";
+                var isExpanded = !!(state.expandedRouteDetails && state.expandedRouteDetails[idx]);
+                detailsBtn.textContent = isExpanded ? "Hide Details" : "Details";
+                detailsBtn.style.cssText = "border:none;background:transparent;padding:0;font-size:12px;font-weight:800;color:#0F766E;cursor:pointer;";
+                detailsBtn.onclick = function(e) {
+                    e.stopPropagation();
+                    if (!window.roomifyActiveRouteState) return;
+                    window.roomifyActiveRouteState.selectedRouteIndex = idx;
+                    window.roomifyActiveRouteState.expandedRouteDetails = window.roomifyActiveRouteState.expandedRouteDetails || {};
+                    window.roomifyActiveRouteState.expandedRouteDetails[idx] = !isExpanded;
+                    renderActiveRouteGraphics(window.roomifyActiveRouteState);
+                    renderNativeRouteBanner(window.roomifyActiveRouteState);
+                };
+
+                var previewBtn = document.createElement("button");
+                previewBtn.type = "button";
+                previewBtn.textContent = "Preview";
+                previewBtn.style.cssText = "border:none;background:transparent;padding:0;font-size:12px;font-weight:800;color:#1A73E8;cursor:pointer;";
+                previewBtn.onclick = function(e) {
+                    e.stopPropagation();
+                    if (window.roomifyActiveRouteState) {
+                        window.roomifyActiveRouteState.selectedRouteIndex = idx;
+                        renderActiveRouteGraphics(window.roomifyActiveRouteState);
+                        fitMapToRouteRoutes([route], new google.maps.LatLng(originLat, originLng), new google.maps.LatLng(destLat, destLng));
+                        renderNativeRouteBanner(window.roomifyActiveRouteState);
+                    }
+                };
+
+                btnRow.appendChild(detailsBtn);
+                btnRow.appendChild(previewBtn);
+                row.appendChild(btnRow);
+
+                if (isExpanded && Array.isArray(route.steps) && route.steps.length > 0) {
+                    var stepsList = document.createElement("div");
+                    stepsList.style.cssText = "margin-top:8px;margin-left:25px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:6px 10px;max-height:165px;overflow-y:auto;";
+                    route.steps.forEach(function(st, sIdx) {
+                        var sRow = document.createElement("div");
+                        sRow.style.cssText = "display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:11px;color:#334155;" + (sIdx > 0 ? "border-top:1px dashed #E2E8F0;" : "");
+                        sRow.innerHTML =
+                            '<span style="font-weight:600;line-height:1.35;">' + (sIdx + 1) + '. ' + escapeHtml(st.instruction) + '</span>' +
+                            '<span style="color:#64748B;font-weight:700;flex-shrink:0;">' + escapeHtml(st.distance || "") + '</span>';
+                        stepsList.appendChild(sRow);
+                    });
+                    row.appendChild(stepsList);
+                }
+
+                scrollArea.appendChild(row);
+            });
+        }
+        card.appendChild(scrollArea);
+
+        // 4. BOTTOM ACTION BAR
+        var footer = document.createElement("div");
+        footer.style.cssText = "display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid #E2E8F0;background:#F8FAFC;flex-shrink:0;";
+
+        var recenterBtn = document.createElement("button");
+        recenterBtn.type = "button";
+        recenterBtn.textContent = "Recenter";
+        recenterBtn.style.cssText = "flex:1;height:36px;border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;color:#142170;font-size:12px;font-weight:800;cursor:pointer;";
+        recenterBtn.onclick = function() {
+            fitMapToRouteRoutes(routes, new google.maps.LatLng(originLat, originLng), new google.maps.LatLng(destLat, destLng));
+        };
+
+        var gmapsBtn = document.createElement("button");
+        gmapsBtn.type = "button";
+        gmapsBtn.textContent = "↗ Google Maps";
+        gmapsBtn.style.cssText = "flex:1.2;height:36px;border-radius:10px;border:none;background:#142170;color:#FFFFFF;font-size:12px;font-weight:800;cursor:pointer;";
+        gmapsBtn.onclick = function() {
+            window.roomifyOpenGoogleMapsRoute(originLat, originLng, destLat, destLng, activeMode);
+        };
+
+        footer.appendChild(recenterBtn);
+        footer.appendChild(gmapsBtn);
+        card.appendChild(footer);
+
+        mapContainer.appendChild(card);
+        updateLayersControlLayout();
+
+        // Bind origin input, GPS refresh, and swap button
+        var originInput = document.getElementById("roomify-route-origin-input");
+        if (originInput) {
+            originInput.onkeydown = function(ev) {
+                if (ev.key === "Enter") {
+                    ev.preventDefault();
+                    var q = String(originInput.value || "").trim();
+                    if (!q) return;
+                    if (q.toLowerCase() === "your location") {
+                        if (navigator.geolocation) {
+                            navigator.geolocation.getCurrentPosition(
+                                function(pos) { window.showRoute(pos.coords.latitude, pos.coords.longitude, destLat, destLng, state.destTitle, state.destAddress, activeMode, "Your location"); },
+                                function() { window.roomifyShowToast("Could not get GPS location."); }
+                            );
+                        }
+                        return;
+                    }
+                    fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" + encodeURIComponent(q + ", Tanzania"))
+                        .then(function(r) { return r.json(); })
+                        .then(function(list) {
+                            if (Array.isArray(list) && list.length > 0) {
+                                var pLat = Number(list[0].lat);
+                                var pLng = Number(list[0].lon);
+                                if (isFinite(pLat) && isFinite(pLng)) {
+                                    window.showRoute(pLat, pLng, destLat, destLng, state.destTitle, state.destAddress, activeMode, q);
+                                    return;
+                                }
+                            }
+                            window.roomifyShowToast("Place not found: " + q);
+                        })
+                        .catch(function() { window.roomifyShowToast("Could not resolve location."); });
+                }
+            };
+        }
+
+        var gpsBtn = document.getElementById("roomify-route-gps-btn");
+        if (gpsBtn) {
+            gpsBtn.onclick = function() {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        function(pos) { window.showRoute(pos.coords.latitude, pos.coords.longitude, destLat, destLng, state.destTitle, state.destAddress, activeMode, "Your location"); },
+                        function() { window.roomifyShowToast("GPS unavailable; keeping current origin."); }
+                    );
+                }
+            };
+        }
+
+        var swapBtn = document.getElementById("roomify-route-swap-btn");
+        if (swapBtn) {
+            swapBtn.onclick = function() {
+                window.showRoute(
+                    destLat,
+                    destLng,
+                    originLat,
+                    originLng,
+                    state.originLabel || "Starting Point",
+                    "",
+                    activeMode,
+                    state.destTitle || "Selected Property"
+                );
+            };
+        }
+    }
+
+    function parseOsrmRoutes(data) {
+        if (!data || data.code !== "Ok" || !Array.isArray(data.routes) || data.routes.length === 0) {
+            return [];
+        }
+        return data.routes.map(function(route, idx) {
+            var coords = (route.geometry && Array.isArray(route.geometry.coordinates)) ? route.geometry.coordinates : [];
+            var path = coords.map(function(c) {
+                return new google.maps.LatLng(Number(c[1]), Number(c[0]));
+            });
+            var distKm = (Number(route.distance) || 0) / 1000.0;
+            var durMins = Math.max(1, Math.round((Number(route.duration) || 0) / 60.0));
+            var steps = [];
+            var roadNames = [];
+            if (Array.isArray(route.legs) && route.legs[0] && Array.isArray(route.legs[0].steps)) {
+                route.legs[0].steps.forEach(function(s) {
+                    var name = s.name ? String(s.name).trim() : "";
+                    if (name && roadNames.indexOf(name) === -1 && name.toLowerCase() !== "unnamed road") {
+                        roadNames.push(name);
+                    }
+                    var type = (s.maneuver && s.maneuver.type) ? s.maneuver.type : "Continue";
+                    var mod = (s.maneuver && s.maneuver.modifier) ? (" " + s.maneuver.modifier) : "";
+                    var stepDist = s.distance ? (s.distance < 1000 ? Math.round(s.distance) + " m" : (s.distance / 1000).toFixed(1) + " km") : "";
+                    if (type !== "arrive") {
+                        steps.push({
+                            instruction: (type.charAt(0).toUpperCase() + type.slice(1) + mod + (name ? " onto " + name : "")),
+                            distance: stepDist
+                        });
+                    }
+                });
+            }
+            var summaryName = roadNames.length > 0 ? ("via " + roadNames[0]) : ("Route " + (idx + 1));
+            return {
+                summary: summaryName,
+                subtitle: idx === 0 ? "Fastest route, usual traffic" : "Alternative route",
+                isFastest: idx === 0,
+                distanceKm: distKm,
+                distanceText: distKm < 1 ? (Math.round(distKm * 1000) + " m") : (distKm.toFixed(1) + " km"),
+                durationMins: durMins,
+                durationText: formatDurationMinutes(durMins),
+                path: path,
+                steps: steps
+            };
+        }).filter(function(r) { return r.path.length >= 2; });
+    }
+
+    function fetchOsrmRoadRoutes(originLat, originLng, destLat, destLng, travelMode, onSuccess, onFailure) {
+        var profile = (travelMode === "WALKING") ? "foot" : "driving";
+        var url = "https://router.project-osrm.org/route/v1/" + profile + "/" +
+            Number(originLng) + "," + Number(originLat) + ";" +
+            Number(destLng) + "," + Number(destLat) +
+            "?alternatives=true&overview=full&geometries=geojson&steps=true";
+
+        fetch(url)
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                var parsed = parseOsrmRoutes(data);
+                if (parsed.length > 0) {
+                    onSuccess(parsed);
+                } else {
+                    onFailure();
+                }
+            })
+            .catch(function() {
+                onFailure();
+            });
+    }
+
+    function prefetchSecondaryModeEta(routeState, modeToFetch, labelField) {
+        fetchOsrmRoadRoutes(
+            routeState.originLat,
+            routeState.originLng,
+            routeState.destLat,
+            routeState.destLng,
+            modeToFetch,
+            function(routes) {
+                if (!window.roomifyActiveRouteState || window.roomifyActiveRouteState !== routeState) return;
+                if (routes && routes[0]) {
+                    routeState[labelField] = formatCompactEtaTab(routes[0].durationMins);
+                    renderNativeRouteBanner(routeState);
+                }
+            },
+            function() {}
+        );
+    }
+
+    window.showRoute = function(originLat, originLng, destLat, destLng, destTitle, destAddress, requestedMode, customOriginLabel) {
+        if (!window.roomifyMap || !window.google || !window.google.maps) return;
+
+        var modeUpper = String(requestedMode || "BEST").toUpperCase();
+        var travelMode = (modeUpper === "WALKING" || modeUpper === "TRANSIT" || modeUpper === "DRIVING") ? modeUpper : "BEST";
+        var engineMode = travelMode === "BEST" ? "DRIVING" : travelMode;
+
+        clearRouteMapGraphics();
+
+        var origin = new google.maps.LatLng(Number(originLat), Number(originLng));
+        var dest = new google.maps.LatLng(Number(destLat), Number(destLng));
+        var straightKm = haversineKm(Number(originLat), Number(originLng), Number(destLat), Number(destLng));
+        var approxRoadKm = straightKm * 1.28;
+
+        var routeState = {
+            originLat: Number(originLat),
+            originLng: Number(originLng),
+            originLabel: customOriginLabel || "Your location",
+            destLat: Number(destLat),
+            destLng: Number(destLng),
+            destTitle: destTitle || "Selected Property",
+            destAddress: destAddress || "",
+            travelMode: travelMode,
+            isLoading: true,
+            selectedRouteIndex: 0,
+            expandedRouteDetails: {},
+            driveEtaLabel: (window.roomifyActiveRouteState && window.roomifyActiveRouteState.driveEtaLabel) || formatCompactEtaTab((approxRoadKm / 28.0) * 60),
+            walkEtaLabel: (window.roomifyActiveRouteState && window.roomifyActiveRouteState.walkEtaLabel) || formatCompactEtaTab((approxRoadKm / 4.8) * 60),
+            transitEtaLabel: (window.roomifyActiveRouteState && window.roomifyActiveRouteState.transitEtaLabel) || "—",
+            routes: []
+        };
+        window.roomifyActiveRouteState = routeState;
+        renderNativeRouteBanner(routeState);
+
+        var applyParsedRoutes = function(parsedRoutes, isFallbackStraight) {
+            if (window.roomifyActiveRouteState !== routeState) return;
+            routeState.isLoading = false;
+            routeState.routes = parsedRoutes;
+            routeState.selectedRouteIndex = 0;
+
+            if (parsedRoutes.length > 0 && !isFallbackStraight) {
+                var fastest = parsedRoutes[0];
+                if (engineMode === "DRIVING") {
+                    routeState.driveEtaLabel = formatCompactEtaTab(fastest.durationMins);
+                } else if (engineMode === "WALKING") {
+                    routeState.walkEtaLabel = formatCompactEtaTab(fastest.durationMins);
+                } else if (engineMode === "TRANSIT") {
+                    routeState.transitEtaLabel = formatCompactEtaTab(fastest.durationMins);
+                }
+            }
+            renderActiveRouteGraphics(routeState);
+            fitMapToRouteRoutes(parsedRoutes, origin, dest);
+            renderNativeRouteBanner(routeState);
+        };
+
+        var useOsrmOrFallback = function() {
+            if (travelMode === "TRANSIT") {
+                applyParsedRoutes([], true);
+                return;
+            }
+            fetchOsrmRoadRoutes(
+                originLat,
+                originLng,
+                destLat,
+                destLng,
+                engineMode,
+                function(parsed) {
+                    applyParsedRoutes(parsed, false);
+                },
+                function() {
+                    var estMins = Math.max(1, Math.round((approxRoadKm / (engineMode === "WALKING" ? 4.8 : 28.0)) * 60));
+                    applyParsedRoutes([{
+                        summary: "Direct route",
+                        subtitle: "Estimated route",
+                        isFastest: true,
+                        distanceKm: approxRoadKm,
+                        distanceText: approxRoadKm < 1 ? (Math.round(approxRoadKm * 1000) + " m") : (approxRoadKm.toFixed(1) + " km"),
+                        durationMins: estMins,
+                        durationText: formatDurationMinutes(estMins),
+                        path: [origin, dest],
+                        steps: []
+                    }], true);
+                }
+            );
+        };
+
+        // Prefetch opposite mode ETA for top mode tab labels
+        if (engineMode === "DRIVING") {
+            prefetchSecondaryModeEta(routeState, "WALKING", "walkEtaLabel");
+        } else {
+            prefetchSecondaryModeEta(routeState, "DRIVING", "driveEtaLabel");
+        }
+
+        if (typeof google.maps.DirectionsService === "function") {
+            var directionsService = new google.maps.DirectionsService();
+            var gMode = engineMode === "WALKING"
+                ? google.maps.TravelMode.WALKING
+                : (engineMode === "TRANSIT" ? google.maps.TravelMode.TRANSIT : google.maps.TravelMode.DRIVING);
+
+            directionsService.route({
+                origin: origin,
+                destination: dest,
+                travelMode: gMode,
+                provideRouteAlternatives: true
+            }, function(response, status) {
+                if (status === "OK" && response && Array.isArray(response.routes) && response.routes.length > 0) {
+                    var parsedGoogle = response.routes.map(function(gRoute, idx) {
+                        var leg = (gRoute.legs && gRoute.legs[0]) ? gRoute.legs[0] : {};
+                        var path = Array.isArray(gRoute.overview_path) && gRoute.overview_path.length >= 2
+                            ? gRoute.overview_path
+                            : [origin, dest];
+                        var distKm = leg.distance && leg.distance.value ? (Number(leg.distance.value) / 1000.0) : approxRoadKm;
+                        var durMins = leg.duration && leg.duration.value ? Math.max(1, Math.round(Number(leg.duration.value) / 60.0)) : 5;
+                        var steps = Array.isArray(leg.steps) ? leg.steps.map(function(s) {
+                            return {
+                                instruction: String(s.instructions || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
+                                distance: (s.distance && s.distance.text) ? s.distance.text : ""
+                            };
+                        }).filter(function(s) { return s.instruction.length > 0; }) : [];
+                        var summaryName = gRoute.summary ? ("via " + gRoute.summary) : ("Route " + (idx + 1));
+                        return {
+                            summary: summaryName,
+                            subtitle: idx === 0 ? "Fastest route, usual traffic" : "Alternative route",
+                            isFastest: idx === 0,
+                            distanceKm: distKm,
+                            distanceText: (leg.distance && leg.distance.text) ? leg.distance.text : (distKm.toFixed(1) + " km"),
+                            durationMins: durMins,
+                            durationText: (leg.duration && leg.duration.text) ? leg.duration.text : formatDurationMinutes(durMins),
+                            path: path,
+                            steps: steps
+                        };
+                    });
+                    applyParsedRoutes(parsedGoogle, false);
+                } else {
+                    useOsrmOrFallback();
+                }
+            });
+        } else {
+            useOsrmOrFallback();
+        }
+    };
+
+    window.clearRoute = function() {
+        var existingCard = document.getElementById("roomify-native-route-card");
+        if (existingCard) existingCard.remove();
+        clearRouteMapGraphics();
         window.roomifyActiveRouteState = null;
+        updateLayersControlLayout();
     };
 
     window.roomifyShowToast = function(message) {

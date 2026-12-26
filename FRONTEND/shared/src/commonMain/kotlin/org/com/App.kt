@@ -1250,6 +1250,18 @@ fun App() {
                                         ratingCount = shop.ratingCount
                                     )
                                 }
+                            },
+                            onShowRoute = { shop ->
+                                routingDestination = Room(
+                                    id = -(shop.id ?: 1L),
+                                    title = shop.name,
+                                    address = shop.address ?: "Dar es Salaam, Tanzania",
+                                    latitude = shop.latitude,
+                                    longitude = shop.longitude,
+                                    propertyType = shop.sellerCategory ?: "SHOP"
+                                )
+                                previousRoute = "shop_detail"
+                                currentRoute = "map"
                             }
                         )
                         } else if (isRestoringShopDetail) {

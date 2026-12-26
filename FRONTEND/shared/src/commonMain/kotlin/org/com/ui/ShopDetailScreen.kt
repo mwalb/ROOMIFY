@@ -49,7 +49,8 @@ fun ShopDetailScreen(
     onBack: () -> Unit,
     onViewFurniture: (Furniture) -> Unit,
     onChatWithOwner: ((Shop) -> Unit)? = null,
-    onRequestService: ((Shop) -> Unit)? = null
+    onRequestService: ((Shop) -> Unit)? = null,
+    onShowRoute: ((Shop) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -265,7 +266,8 @@ fun ShopDetailScreen(
                                     uriHandler = uriHandler,
                                     onTrackAction = { trackAction(it) },
                                     onChatWithOwner = onChatWithOwner,
-                                    onRequestService = onRequestService
+                                    onRequestService = onRequestService,
+                                    onShowRoute = onShowRoute
                                 )
                             }
                         }
@@ -278,7 +280,8 @@ fun ShopDetailScreen(
                                 uriHandler = uriHandler,
                                 onTrackAction = { trackAction(it) },
                                 onChatWithOwner = onChatWithOwner,
-                                onRequestService = onRequestService
+                                onRequestService = onRequestService,
+                                onShowRoute = onShowRoute
                             )
 
                             ShopCatalogSection(
@@ -475,7 +478,8 @@ private fun ShopInfoCard(
     uriHandler: androidx.compose.ui.platform.UriHandler,
     onTrackAction: (String) -> Unit,
     onChatWithOwner: ((Shop) -> Unit)? = null,
-    onRequestService: ((Shop) -> Unit)? = null
+    onRequestService: ((Shop) -> Unit)? = null,
+    onShowRoute: ((Shop) -> Unit)? = null
 ) {
     Surface(
         color = Color.White,
@@ -619,12 +623,16 @@ private fun ShopInfoCard(
                 }
             }
 
-            // 1. Google Maps Directions
+            // 1. In-App Map Directions (fallback to external Google Maps if no callback wired)
             if (shop.latitude != 0.0 && shop.longitude != 0.0) {
                 Button(
                     onClick = {
                         onTrackAction("directions")
-                        uriHandler.openUri("https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}")
+                        if (onShowRoute != null) {
+                            onShowRoute(shop)
+                        } else {
+                            uriHandler.openUri("https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}")
+                        }
                     },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),

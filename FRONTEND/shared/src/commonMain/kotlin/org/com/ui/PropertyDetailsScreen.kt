@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -220,11 +221,10 @@ fun PropertyDetailsScreen(
             }
             else -> emptyList()
         }
-        (otherUnitsInComplex + localSiblings + listOf(room))
-            .distinctBy { it.id ?: "${it.floorNumber}_${it.unitNumber}_${it.title}" }
-            .sortedWith(
-                compareBy<Room>({ it.floorNumber ?: Int.MAX_VALUE }, { it.unitNumber?.toIntOrNull() ?: Int.MAX_VALUE }, { it.unitNumber ?: "" }, { it.id ?: 0L })
-            )
+        sortBulkyBuildingRooms(
+            (otherUnitsInComplex + localSiblings + listOf(room))
+                .distinctBy { it.id ?: "${it.floorNumber}_${it.unitNumber}_${it.title}" }
+        )
     }
     val isBulkyBuilding = allBuildingUnits.size > 1 || room.propertyId != null
 
@@ -246,15 +246,12 @@ fun PropertyDetailsScreen(
         }
     }
 
-    val triggerExternalRoute: () -> Unit = {
-        scope.launch {
-            routeErrorMessage = null
-            navigateToExternalGoogleMaps(
-                latitude = room.latitude,
-                longitude = room.longitude,
-                uriHandler = uriHandler,
-                onError = { err -> routeErrorMessage = err }
-            )
+    val triggerInAppRoute: () -> Unit = {
+        routeErrorMessage = null
+        if (room.latitude != 0.0 && room.longitude != 0.0 && !room.latitude.isNaN() && !room.longitude.isNaN()) {
+            onShowRoute(room)
+        } else {
+            routeErrorMessage = "Property location coordinates are unavailable for directions."
         }
     }
 
@@ -472,7 +469,7 @@ fun PropertyDetailsScreen(
                             LocationAndAccessibilitySection(
                                 room = room,
                                 routeErrorMessage = routeErrorMessage,
-                                onShowRoute = triggerExternalRoute
+                                onShowRoute = triggerInAppRoute
                             )
 
                             // Reviews & Ratings
@@ -653,7 +650,7 @@ fun PropertyDetailsScreen(
                             LocationAndAccessibilitySection(
                                 room = room,
                                 routeErrorMessage = routeErrorMessage,
-                                onShowRoute = triggerExternalRoute
+                                onShowRoute = triggerInAppRoute
                             )
 
                             if (isBulkyBuilding) {
@@ -1912,7 +1909,9 @@ private fun BuildingInventoryList(
 
             if (units.size > 2) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf("ALL" to "All", "AVAILABLE" to "Available", "PENDING" to "In Process", "RENTED" to "Rented").forEach { (key, label) ->
@@ -1920,7 +1919,7 @@ private fun BuildingInventoryList(
                         FilterChip(
                             selected = isSelected,
                             onClick = { selectedStatusFilter = key },
-                            label = { Text(label, fontSize = 11.sp) },
+                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = PrimaryColor,
                                 selectedLabelColor = Color.White
@@ -1947,7 +1946,7 @@ private fun BuildingInventoryList(
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    filteredUnits.forEach { unit ->
+                    filteredUnits.forEachIndexed { unitIdx, unit ->
                         val isSelected = unit.id == currentRoomId
                         val unitBooked = isRoomBooked(unit)
                         val unitInProcess = isRoomInProcess(unit)
@@ -1980,11 +1979,26 @@ private fun BuildingInventoryList(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Surface(
+                                                color = Color(0xFF1E3A8A),
+                                                shape = RoundedCornerShape(5.dp)
+                                            ) {
+                                                Text(
+                                                    text = formatBulkyUnitChip(unit, unitIdx),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = Color.White
+                                                )
+                                            }
                                             Text(
-                                                text = unit.title ?: "Unit ${unit.unitNumber}",
+                                                text = formatBulkyUnitTitle(unit, unitIdx),
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 14.sp,
-                                                color = Color(0xFF0F172A)
+                                                color = Color(0xFF0F172A),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             )
                                             Surface(
                                                 color = PrimaryColor.copy(alpha = 0.08f),
@@ -1995,7 +2009,8 @@ private fun BuildingInventoryList(
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = PrimaryColor
+                                                    color = PrimaryColor,
+                                                    maxLines = 1
                                                 )
                                             }
                                         }

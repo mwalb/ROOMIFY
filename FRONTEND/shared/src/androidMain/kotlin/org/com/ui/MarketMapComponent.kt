@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.rounded.Chair
 import androidx.compose.material.icons.rounded.Handyman
@@ -190,6 +191,7 @@ actual fun MarketMapComponent(
         position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(defaultPos, 12f)
     }
     var previewMarker by remember(marketMarkers) { mutableStateOf(selectedMarketMarker) }
+    var isSatelliteMode by remember { mutableStateOf(false) }
 
     LaunchedEffect(marketMarkers, userLocationLat, userLocationLng) {
         if (marketMarkers.isNotEmpty()) {
@@ -224,6 +226,9 @@ actual fun MarketMapComponent(
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
+            properties = MapProperties(
+                mapType = if (isSatelliteMode) MapType.HYBRID else MapType.NORMAL
+            ),
             uiSettings = MapUiSettings(
                 zoomControlsEnabled = false,
                 myLocationButtonEnabled = false
@@ -257,6 +262,37 @@ actual fun MarketMapComponent(
                         }
                     )
                 }
+            }
+        }
+
+        // Satellite / Map Layers Toggle Button
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 14.dp, bottom = if (previewMarker != null) 250.dp else 58.dp)
+                .clickable { isSatelliteMode = !isSatelliteMode },
+            shape = RoundedCornerShape(14.dp),
+            color = if (isSatelliteMode) Color(0xFF0F172A) else Color.White,
+            border = BorderStroke(1.5.dp, if (isSatelliteMode) Color(0xFF38BDF8) else RoomifyColors.CardBorder),
+            shadowElevation = 6.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Layers,
+                    contentDescription = "Toggle Satellite View",
+                    tint = if (isSatelliteMode) Color(0xFF38BDF8) else MarketNavy,
+                    modifier = Modifier.size(17.dp)
+                )
+                Text(
+                    text = if (isSatelliteMode) "Map View" else "Satellite",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isSatelliteMode) Color.White else Color(0xFF0F172A)
+                )
             }
         }
 

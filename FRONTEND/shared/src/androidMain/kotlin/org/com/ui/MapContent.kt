@@ -23,11 +23,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -55,8 +57,11 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bathtub
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -72,6 +77,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,6 +89,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import org.com.network.DirectionTravelMode
+import org.com.network.RoadDirectionsService
+import org.com.network.RoadRouteOption
 import org.com.network.RoomifyApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,6 +123,7 @@ import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapType
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
@@ -421,6 +431,58 @@ private fun drawCompactTeardropPin(
     return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
 
+private fun createRouteEtaMarkerIcon(
+    durationText: String,
+    distanceText: String,
+    pillColorInt: Int
+): BitmapDescriptor {
+    val durPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = 32f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.LEFT
+    }
+    val distPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFE2E8F0.toInt()
+        textSize = 24f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.LEFT
+    }
+    val padX = 24f
+    val padY = 16f
+    val textWidth = maxOf(durPaint.measureText(durationText), distPaint.measureText(distanceText))
+    val width = (textWidth + padX * 2f).toInt().coerceAtLeast(150)
+    val height = 98
+
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    val rect = RectF(4f, 4f, width - 4f, height - 12f)
+    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x440F172A
+        style = Paint.Style.FILL
+    }
+    canvas.drawRoundRect(RectF(6f, 8f, width - 2f, height - 8f), 22f, 22f, shadowPaint)
+
+    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = pillColorInt
+        style = Paint.Style.FILL
+    }
+    canvas.drawRoundRect(rect, 22f, 22f, bgPaint)
+
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 3.5f
+    }
+    canvas.drawRoundRect(rect, 22f, 22f, borderPaint)
+
+    canvas.drawText(durationText, padX, padY + 26f, durPaint)
+    canvas.drawText(distanceText, padX, padY + 56f, distPaint)
+
+    return BitmapDescriptorFactory.fromBitmap(bitmap)
+}
+
 private fun createPriceMarker(
     room: Room,
     selected: Boolean,
@@ -687,70 +749,130 @@ actual fun MapContent(
         }
     }
 
-    val routePoints = remember { mutableStateListOf<LatLng>() }
     val context = LocalContext.current
+    var isSatelliteMode by remember { mutableStateOf(false) }
+    var localRouteOverride by remember(routingDestination?.id) { mutableStateOf<Room?>(null) }
+    val activeRoutingDest = localRouteOverride ?: routingDestination
 
-    LaunchedEffect(routingDestination?.id) {
-        if (routingDestination == null) {
-            routePoints.clear()
+    var routeOriginLatLng by remember(activeRoutingDest?.id) { mutableStateOf<LatLng?>(null) }
+    var routeDestLatLng by remember(activeRoutingDest?.id) { mutableStateOf<LatLng?>(null) }
+    var routeOriginLabel by remember(activeRoutingDest?.id) { mutableStateOf("Your location") }
+    var routeDestTitle by remember(activeRoutingDest?.id) { mutableStateOf("Selected Property") }
+    var routeDestAddress by remember(activeRoutingDest?.id) { mutableStateOf("") }
+    var activeTravelMode by remember(activeRoutingDest?.id) { mutableStateOf(DirectionTravelMode.BEST) }
+    var routeOptions by remember(activeRoutingDest?.id) { mutableStateOf<List<RoadRouteOption>>(emptyList()) }
+    var selectedRouteIndex by remember(activeRoutingDest?.id) { mutableStateOf(0) }
+    var isLoadingRoutes by remember(activeRoutingDest?.id) { mutableStateOf(false) }
+    var driveEtaLabel by remember(activeRoutingDest?.id) { mutableStateOf<String?>(null) }
+    var walkEtaLabel by remember(activeRoutingDest?.id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(activeRoutingDest?.id) {
+        if (activeRoutingDest == null) {
+            routeOriginLatLng = null
+            routeDestLatLng = null
+            routeOptions = emptyList()
+            selectedRouteIndex = 0
             return@LaunchedEffect
         }
+        if (activeRoutingDest.latitude != 0.0 && activeRoutingDest.longitude != 0.0) {
+            routeDestTitle = activeRoutingDest.title ?: "Selected Property"
+            routeDestAddress = activeRoutingDest.locationSummary
+            routeOriginLabel = "Your location"
+            routeDestLatLng = LatLng(activeRoutingDest.latitude, activeRoutingDest.longitude)
+            activeTravelMode = DirectionTravelMode.BEST
+            selectedRouteIndex = 0
 
-        val dest = routingDestination
-        if (dest.latitude != 0.0 && dest.longitude != 0.0) {
-            try {
+            val fallbackOrigin = if (userLocationLat != null && userLocationLng != null) {
+                LatLng(userLocationLat, userLocationLng)
+            } else {
+                LatLng(-6.7924, 39.2083)
+            }
+            val resolvedOrigin = try {
                 val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
                 @Suppress("MissingPermission")
-                val location = suspendCancellableCoroutine<Location?> { continuation ->
-                    fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
-                        continuation.resume(loc)
+                val loc = suspendCancellableCoroutine<Location?> { continuation ->
+                    fusedLocationClient.lastLocation.addOnSuccessListener { l ->
+                        continuation.resume(l)
                     }.addOnFailureListener {
                         continuation.resume(null)
                     }
                 }
-                
-                if (location != null) {
-                    routePoints.clear()
-                    routePoints.add(LatLng(location.latitude, location.longitude))
-                    routePoints.add(LatLng(dest.latitude, dest.longitude))
-                    
-                    val bounds = LatLngBounds.builder()
-                        .include(LatLng(location.latitude, location.longitude))
-                        .include(LatLng(dest.latitude, dest.longitude))
-                        .build()
-                    cameraPositionState.animate(
-                        CameraUpdateFactory.newLatLngBounds(bounds, 100),
-                        1000
-                    )
-                }
-            } catch (e: Exception) {
-                println("Routing error: ${e.message}")
+                if (loc != null) LatLng(loc.latitude, loc.longitude) else fallbackOrigin
+            } catch (_: Exception) {
+                fallbackOrigin
+            }
+            routeOriginLatLng = resolvedOrigin
+        }
+    }
+
+    LaunchedEffect(routeOriginLatLng, routeDestLatLng, activeTravelMode) {
+        val orig = routeOriginLatLng ?: return@LaunchedEffect
+        val dest = routeDestLatLng ?: return@LaunchedEffect
+
+        isLoadingRoutes = true
+        selectedRouteIndex = 0
+
+        val engineMode = if (activeTravelMode == DirectionTravelMode.BEST) DirectionTravelMode.DRIVING else activeTravelMode
+        val fetched = RoadDirectionsService.fetchRoutes(
+            originLat = orig.latitude,
+            originLng = orig.longitude,
+            destLat = dest.latitude,
+            destLng = dest.longitude,
+            mode = engineMode
+        )
+
+        val resolvedRoutes = if (fetched.isNotEmpty()) {
+            fetched
+        } else if (activeTravelMode == DirectionTravelMode.TRANSIT) {
+            emptyList()
+        } else {
+            listOf(
+                RoadDirectionsService.buildFallbackDirectRoute(
+                    originLat = orig.latitude,
+                    originLng = orig.longitude,
+                    destLat = dest.latitude,
+                    destLng = dest.longitude,
+                    mode = engineMode
+                )
+            )
+        }
+        routeOptions = resolvedRoutes
+        isLoadingRoutes = false
+
+        if (resolvedRoutes.isNotEmpty() && activeTravelMode != DirectionTravelMode.TRANSIT) {
+            val fastest = resolvedRoutes.first()
+            if (engineMode == DirectionTravelMode.DRIVING) {
+                driveEtaLabel = RoadDirectionsService.formatCompactTabDuration(fastest.durationMinutes)
+            } else if (engineMode == DirectionTravelMode.WALKING) {
+                walkEtaLabel = RoadDirectionsService.formatCompactTabDuration(fastest.durationMinutes)
             }
         }
+
+        // Prefetch opposite mode ETA for mode tabs
+        val secondaryMode = if (engineMode == DirectionTravelMode.WALKING) DirectionTravelMode.DRIVING else DirectionTravelMode.WALKING
+        launch {
+            val sec = RoadDirectionsService.fetchRoutes(orig.latitude, orig.longitude, dest.latitude, dest.longitude, secondaryMode)
+            sec.firstOrNull()?.let { firstSec ->
+                val lbl = RoadDirectionsService.formatCompactTabDuration(firstSec.durationMinutes)
+                if (secondaryMode == DirectionTravelMode.WALKING) walkEtaLabel = lbl else driveEtaLabel = lbl
+            }
+        }
+
+        val boundsBuilder = LatLngBounds.builder()
+            .include(orig)
+            .include(dest)
+        resolvedRoutes.forEach { r ->
+            r.points.forEach { pt -> boundsBuilder.include(LatLng(pt.latitude, pt.longitude)) }
+        }
+        try {
+            cameraPositionState.animate(
+                CameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), 140),
+                900
+            )
+        } catch (_: Exception) {}
     }
 
     var searchQuery by remember { mutableStateOf("") }
-
-    val controller = createMapController(
-        onLocationSelected = {},
-        onError = {}
-    )
-
-    LaunchedEffect(routingDestination?.id) {
-        routingDestination?.let { room ->
-            if (room.latitude != 0.0 && room.longitude != 0.0) {
-                val origin = controller.getCurrentLocation()
-                controller.showRoute(
-                    origin = org.com.ui.LatLng(origin.latitude, origin.longitude),
-                    destination = org.com.ui.LatLng(room.latitude, room.longitude)
-                )
-            } else {
-                controller.clearRoute()
-            }
-        } ?: run {
-            controller.clearRoute()
-        }
-    }
 
     val searchFocusRequester = remember { FocusRequester() }
 
@@ -770,11 +892,12 @@ actual fun MapContent(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
             properties = MapProperties(
+                mapType = if (isSatelliteMode) MapType.HYBRID else MapType.NORMAL,
                 isBuildingEnabled = true,
                 isIndoorEnabled = true,
                 isTrafficEnabled = false,
                 isMyLocationEnabled = false,
-                mapStyleOptions = null 
+                mapStyleOptions = null
             ),
             uiSettings = MapUiSettings(
                 scrollGesturesEnabled = true,
@@ -787,8 +910,9 @@ actual fun MapContent(
                 mapToolbarEnabled = false
             ),
             onMapClick = {
-                onClearRoute()
-                onRoomCleared()
+                if (activeRoutingDest == null) {
+                    onRoomCleared()
+                }
             }
         ) {
             // User Current Location Pulse Marker
@@ -800,12 +924,83 @@ actual fun MapContent(
                 )
             }
 
-            if (routePoints.isNotEmpty()) {
-                Polyline(
-                    points = routePoints,
-                    color = Color(0xFF1A237E),
-                    width = 8f
+            // Google Maps-style Route Polylines (alternatives + active + midpoint ETA pill)
+            val currentOrig = routeOriginLatLng
+            val currentDest = routeDestLatLng
+            if (activeRoutingDest != null && currentOrig != null && currentDest != null) {
+                Marker(
+                    state = MarkerState(position = currentOrig),
+                    icon = createUserLocationMarkerIcon(),
+                    title = routeOriginLabel
                 )
+                Marker(
+                    state = MarkerState(position = currentDest),
+                    title = routeDestTitle
+                )
+
+                val safeIdx = selectedRouteIndex.coerceIn(0, (routeOptions.size - 1).coerceAtLeast(0))
+                val activeRouteColor = when (activeTravelMode) {
+                    DirectionTravelMode.WALKING -> Color(0xFF059669)
+                    DirectionTravelMode.TRANSIT -> Color(0xFF0D9488)
+                    else -> Color(0xFF1A73E8)
+                }
+                val activePillInt = when (activeTravelMode) {
+                    DirectionTravelMode.WALKING -> 0xFF059669.toInt()
+                    DirectionTravelMode.TRANSIT -> 0xFF0D9488.toInt()
+                    else -> 0xFF1A73E8.toInt()
+                }
+
+                // Draw alternative routes first
+                routeOptions.forEachIndexed { idx, route ->
+                    if (idx != safeIdx && route.points.size >= 2) {
+                        val pts = route.points.map { LatLng(it.latitude, it.longitude) }
+                        Polyline(
+                            points = pts,
+                            color = Color(0xFFCBD5E1),
+                            width = 16f,
+                            zIndex = 2f,
+                            clickable = true,
+                            onClick = { selectedRouteIndex = idx }
+                        )
+                        Polyline(
+                            points = pts,
+                            color = Color(0xFF94A3B8),
+                            width = 10f,
+                            zIndex = 3f,
+                            clickable = true,
+                            onClick = { selectedRouteIndex = idx }
+                        )
+                    }
+                }
+
+                // Draw active route on top + floating ETA pill
+                val selectedOption = routeOptions.getOrNull(safeIdx)
+                if (selectedOption != null && selectedOption.points.size >= 2) {
+                    val activePts = selectedOption.points.map { LatLng(it.latitude, it.longitude) }
+                    Polyline(
+                        points = activePts,
+                        color = Color.White,
+                        width = 18f,
+                        zIndex = 4f
+                    )
+                    Polyline(
+                        points = activePts,
+                        color = activeRouteColor,
+                        width = 11f,
+                        zIndex = 5f
+                    )
+                    val midPoint = activePts[activePts.size / 2]
+                    Marker(
+                        state = MarkerState(position = midPoint),
+                        icon = createRouteEtaMarkerIcon(
+                            durationText = selectedOption.durationText,
+                            distanceText = selectedOption.distanceText,
+                            pillColorInt = activePillInt
+                        ),
+                        zIndex = 10f,
+                        title = "${selectedOption.durationText} • ${selectedOption.distanceText}"
+                    )
+                }
             }
 
             if (mode == "market") {
@@ -875,6 +1070,44 @@ actual fun MapContent(
             }
         }
 
+        // Satellite / Map Layers Toggle Button (Bottom-Start)
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(
+                    bottom = when {
+                        activeRoutingDest != null -> 405.dp
+                        selectedRoom != null -> 285.dp
+                        else -> 90.dp
+                    },
+                    start = 16.dp
+                )
+                .clickable { isSatelliteMode = !isSatelliteMode },
+            shape = RoundedCornerShape(14.dp),
+            color = if (isSatelliteMode) Color(0xFF0F172A) else Color.White,
+            border = BorderStroke(1.5.dp, if (isSatelliteMode) Color(0xFF38BDF8) else Color(0xFFCBD5E1)),
+            shadowElevation = 6.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Layers,
+                    contentDescription = "Toggle Satellite View",
+                    tint = if (isSatelliteMode) Color(0xFF38BDF8) else Color(0xFF142170),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (isSatelliteMode) "Map View" else "Satellite",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isSatelliteMode) Color.White else Color(0xFF0F172A)
+                )
+            }
+        }
+
         // My Location Button
         val myLocationScope = rememberCoroutineScope()
         FloatingActionButton(
@@ -902,7 +1135,14 @@ actual fun MapContent(
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = if (selectedRoom != null) 280.dp else 90.dp, end = 16.dp),
+                .padding(
+                    bottom = when {
+                        activeRoutingDest != null -> 405.dp
+                        selectedRoom != null -> 285.dp
+                        else -> 90.dp
+                    },
+                    end = 16.dp
+                ),
             containerColor = Color.White,
             contentColor = RoomifyGradientStart,
             shape = CircleShape,
@@ -915,111 +1155,183 @@ actual fun MapContent(
             )
         }
 
-        MapHeader(
-            searchQuery = searchQuery,
-            currentStatusFilter = currentStatusFilter,
-            onStatusFilterChange = onStatusFilterChange,
-            onFiltersChange = onFiltersChange,
-            onMenuClick = onMenuClick,
-            onSearchChange = { searchQuery = it },
-            onSearchClick = { searchFocusRequester.requestFocus() },
-            onZoomToLocationName = { locationName ->
-                if (locationName.isNotBlank()) {
-                    mapScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                        try {
-                            val geocoder = android.location.Geocoder(context, java.util.Locale.getDefault())
-                            @Suppress("DEPRECATION")
-                            val results = geocoder.getFromLocationName("$locationName, Tanzania", 1)
-                                ?.takeIf { it.isNotEmpty() }
-                                ?: geocoder.getFromLocationName(locationName, 1)
-                            if (!results.isNullOrEmpty()) {
-                                val target = LatLng(results[0].latitude, results[0].longitude)
-                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                    cameraPositionState.animate(
-                                        update = CameraUpdateFactory.newLatLngZoom(target, 15.5f),
-                                        durationMs = 900
-                                    )
+        if (activeRoutingDest == null) {
+            MapHeader(
+                searchQuery = searchQuery,
+                currentStatusFilter = currentStatusFilter,
+                onStatusFilterChange = onStatusFilterChange,
+                onFiltersChange = onFiltersChange,
+                onMenuClick = onMenuClick,
+                onSearchChange = { searchQuery = it },
+                onSearchClick = { searchFocusRequester.requestFocus() },
+                onZoomToLocationName = { locationName ->
+                    if (locationName.isNotBlank()) {
+                        mapScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            try {
+                                val geocoder = android.location.Geocoder(context, java.util.Locale.getDefault())
+                                @Suppress("DEPRECATION")
+                                val results = geocoder.getFromLocationName("$locationName, Tanzania", 1)
+                                    ?.takeIf { it.isNotEmpty() }
+                                    ?: geocoder.getFromLocationName(locationName, 1)
+                                if (!results.isNullOrEmpty()) {
+                                    val target = LatLng(results[0].latitude, results[0].longitude)
+                                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                        cameraPositionState.animate(
+                                            update = CameraUpdateFactory.newLatLngZoom(target, 15.5f),
+                                            durationMs = 900
+                                        )
+                                    }
                                 }
+                            } catch (_: Exception) {
                             }
-                        } catch (_: Exception) {
                         }
                     }
-                }
-            },
-            onZoomToCoordinates = { targetLat, targetLng ->
-                mapScope.launch {
-                    cameraPositionState.animate(
-                        update = CameraUpdateFactory.newLatLngZoom(LatLng(targetLat, targetLng), 15.5f),
-                        durationMs = 850
-                    )
-                }
-            },
-            searchFocusRequester = searchFocusRequester
-        )
-
-        selectedRoom?.let { room ->
-            val sourceRooms = if (allRooms.isNotEmpty()) allRooms else rooms
-            val buildingUnits = remember(room.id, sourceRooms) {
-                val propId = room.propertyId
-                val matching = if (propId != null && propId > 0L) {
-                    sourceRooms.filter { it.propertyId == propId }
-                } else {
-                    sourceRooms.filter {
-                        kotlin.math.abs(it.latitude - room.latitude) < 0.0001 &&
-                            kotlin.math.abs(it.longitude - room.longitude) < 0.0001
+                },
+                onZoomToCoordinates = { targetLat, targetLng ->
+                    mapScope.launch {
+                        cameraPositionState.animate(
+                            update = CameraUpdateFactory.newLatLngZoom(LatLng(targetLat, targetLng), 15.5f),
+                            durationMs = 850
+                        )
                     }
-                }
-                if (matching.size > 1) matching else listOf(room)
-            }
-            RoomPropertyPopup(
-                room = room,
-                buildingRooms = buildingUnits,
-                onClose = { onRoomCleared() },
-                onSelectRoom = { unit -> onRoomSelected(unit) },
-                onViewProperty = { target -> onViewProperty(target) }
+                },
+                searchFocusRequester = searchFocusRequester
             )
         }
 
-        if (routingDestination != null) {
-            val dest = routingDestination
-            val originLat = routePoints.firstOrNull()?.latitude ?: -6.7924
-            val originLng = routePoints.firstOrNull()?.longitude ?: 39.2083
+        if (activeRoutingDest == null) {
+            selectedRoom?.let { room ->
+                val sourceRooms = if (allRooms.isNotEmpty()) allRooms else rooms
+                val buildingUnits = remember(room.id, sourceRooms) {
+                    val propId = room.propertyId
+                    val matching = if (propId != null && propId > 0L) {
+                        sourceRooms.filter { it.propertyId == propId }
+                    } else {
+                        sourceRooms.filter {
+                            kotlin.math.abs(it.latitude - room.latitude) < 0.0001 &&
+                                kotlin.math.abs(it.longitude - room.longitude) < 0.0001
+                        }
+                    }
+                    if (matching.size > 1) matching else listOf(room)
+                }
+                RoomPropertyPopup(
+                    room = room,
+                    buildingRooms = buildingUnits,
+                    onClose = { onRoomCleared() },
+                    onSelectRoom = { unit -> onRoomSelected(unit) },
+                    onViewProperty = { target -> onViewProperty(target) },
+                    onDirections = { target ->
+                        onRoomCleared()
+                        localRouteOverride = target
+                    }
+                )
+            }
+        }
+
+        if (activeRoutingDest != null) {
+            val origLat = routeOriginLatLng?.latitude ?: -6.7924
+            val origLng = routeOriginLatLng?.longitude ?: 39.2083
+            val destLat = routeDestLatLng?.latitude ?: activeRoutingDest.latitude
+            val destLng = routeDestLatLng?.longitude ?: activeRoutingDest.longitude
 
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isExpanded = maxWidth >= 840.dp
                 val cardModifier = if (isExpanded) {
                     Modifier
                         .align(Alignment.TopStart)
-                        .padding(top = 90.dp, start = 16.dp)
-                        .width(380.dp)
+                        .statusBarsPadding()
+                        .padding(top = 14.dp, start = 16.dp)
+                        .width(388.dp)
                 } else {
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 20.dp, start = 16.dp, end = 16.dp)
+                        .padding(bottom = 14.dp, start = 12.dp, end = 12.dp)
                         .fillMaxWidth()
                 }
 
                 org.com.ui.components.LiveRouteSummaryCard(
-                    originLabel = "Your Current Location",
-                    destinationRoom = dest,
-                    originLat = originLat,
-                    originLng = originLng,
-                    destLat = dest.latitude,
-                    destLng = dest.longitude,
-                    onRecenter = {
-                        val bounds = com.google.android.gms.maps.model.LatLngBounds.builder()
-                            .include(com.google.android.gms.maps.model.LatLng(originLat, originLng))
-                            .include(com.google.android.gms.maps.model.LatLng(dest.latitude, dest.longitude))
-                            .build()
+                    originLabel = routeOriginLabel,
+                    destinationRoom = activeRoutingDest,
+                    originLat = origLat,
+                    originLng = origLng,
+                    destLat = destLat,
+                    destLng = destLng,
+                    destinationTitle = routeDestTitle,
+                    destinationAddress = routeDestAddress,
+                    activeMode = activeTravelMode,
+                    routes = routeOptions,
+                    selectedRouteIndex = selectedRouteIndex,
+                    isLoadingRoutes = isLoadingRoutes,
+                    driveEtaLabel = driveEtaLabel,
+                    walkEtaLabel = walkEtaLabel,
+                    onModeSelected = { newMode ->
+                        activeTravelMode = newMode
+                    },
+                    onSelectRoute = { idx ->
+                        selectedRouteIndex = idx
+                    },
+                    onOriginSubmit = { query ->
                         mapScope.launch {
-                            cameraPositionState.animate(
-                                com.google.android.gms.maps.CameraUpdateFactory.newLatLngBounds(bounds, 100),
-                                800
-                            )
+                            val geocoded = RoadDirectionsService.geocodePlaceTanzania(query)
+                            if (geocoded != null) {
+                                routeOriginLabel = query
+                                routeOriginLatLng = LatLng(geocoded.first, geocoded.second)
+                            }
+                        }
+                    },
+                    onUseGpsOrigin = {
+                        mapScope.launch {
+                            try {
+                                val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+                                @Suppress("MissingPermission")
+                                val loc = suspendCancellableCoroutine<Location?> { cont ->
+                                    fusedLocationClient.lastLocation.addOnSuccessListener { l -> cont.resume(l) }
+                                        .addOnFailureListener { cont.resume(null) }
+                                }
+                                if (loc != null) {
+                                    routeOriginLabel = "Your location"
+                                    routeOriginLatLng = LatLng(loc.latitude, loc.longitude)
+                                }
+                            } catch (_: Exception) {}
+                        }
+                    },
+                    onSwapEndpoints = {
+                        val oldOrig = routeOriginLatLng
+                        val oldDest = routeDestLatLng
+                        val oldOrigLabel = routeOriginLabel
+                        val oldDestTitle = routeDestTitle
+                        if (oldOrig != null && oldDest != null) {
+                            routeOriginLatLng = oldDest
+                            routeDestLatLng = oldOrig
+                            routeOriginLabel = oldDestTitle
+                            routeDestTitle = oldOrigLabel
+                            routeDestAddress = ""
+                        }
+                    },
+                    onPreviewRoute = { idx ->
+                        val chosen = routeOptions.getOrNull(idx)
+                        val b = LatLngBounds.builder().include(LatLng(origLat, origLng)).include(LatLng(destLat, destLng))
+                        chosen?.points?.forEach { p -> b.include(LatLng(p.latitude, p.longitude)) }
+                        mapScope.launch {
+                            try {
+                                cameraPositionState.animate(CameraUpdateFactory.newLatLngBounds(b.build(), 120), 700)
+                            } catch (_: Exception) {}
+                        }
+                    },
+                    onRecenter = {
+                        val b = LatLngBounds.builder().include(LatLng(origLat, origLng)).include(LatLng(destLat, destLng))
+                        routeOptions.forEach { r -> r.points.forEach { p -> b.include(LatLng(p.latitude, p.longitude)) } }
+                        mapScope.launch {
+                            try {
+                                cameraPositionState.animate(CameraUpdateFactory.newLatLngBounds(b.build(), 120), 800)
+                            } catch (_: Exception) {}
                         }
                     },
                     onEndRoute = {
-                        routePoints.clear()
+                        localRouteOverride = null
+                        routeOriginLatLng = null
+                        routeDestLatLng = null
+                        routeOptions = emptyList()
                         onClearRoute()
                     },
                     modifier = cardModifier
@@ -1364,7 +1676,8 @@ private fun RoomPropertyPopup(
     buildingRooms: List<Room> = listOf(room),
     onClose: () -> Unit,
     onSelectRoom: (Room) -> Unit = {},
-    onViewProperty: (Room) -> Unit
+    onViewProperty: (Room) -> Unit,
+    onDirections: (Room) -> Unit = {}
 ) {
     val isBulkHouse = buildingRooms.size > 1
     val buildingKey = remember(room.propertyId, room.latitude, room.longitude) {
@@ -1381,17 +1694,16 @@ private fun RoomPropertyPopup(
         buildingRooms.count { normalizeRoomMapStatus(it.status) == "PENDING" }
     }
     val sortedUnits = remember(buildingRooms) {
-        buildingRooms.sortedWith(
-            compareBy<Room> {
-                when (normalizeRoomMapStatus(it.status)) {
-                    "AVAILABLE" -> 0
-                    "PENDING" -> 1
-                    else -> 2
-                }
-            }
-                .thenBy { it.floorNumber ?: 0 }
-                .thenBy { it.unitNumber ?: it.id?.toString() ?: "" }
-        )
+        sortBulkyBuildingRooms(buildingRooms)
+    }
+    var bulkStatusFilter by remember(buildingKey) { mutableStateOf("ALL") }
+    val filteredUnits = remember(sortedUnits, bulkStatusFilter) {
+        when (bulkStatusFilter) {
+            "AVAILABLE" -> sortedUnits.filter { normalizeRoomMapStatus(it.status) == "AVAILABLE" }
+            "PENDING" -> sortedUnits.filter { normalizeRoomMapStatus(it.status) == "PENDING" }
+            "RENTED" -> sortedUnits.filter { normalizeRoomMapStatus(it.status) == "RENTED" }
+            else -> sortedUnits
+        }
     }
 
     val pulseTransition = rememberInfiniteTransition(label = "bulk_badge_pulse")
@@ -1408,13 +1720,13 @@ private fun RoomPropertyPopup(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 20.dp),
+            .padding(horizontal = 12.dp, vertical = 16.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         Card(
             modifier = Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth(0.92f),
+                .widthIn(max = 400.dp)
+                .fillMaxWidth(0.95f),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
@@ -1672,14 +1984,61 @@ private fun RoomPropertyPopup(
                         )
                     }
 
+                    if (sortedUnits.size > 2) {
+                        val rentedCount = (sortedUnits.size - availableCount - inProcessCount).coerceAtLeast(0)
+                        val chips = buildList {
+                            add("ALL" to "All (${sortedUnits.size})")
+                            add("AVAILABLE" to "Available ($availableCount)")
+                            if (inProcessCount > 0) add("PENDING" to "In Process ($inProcessCount)")
+                            if (rentedCount > 0) add("RENTED" to "Rented ($rentedCount)")
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            chips.forEach { (key, label) ->
+                                val isFilterSel = bulkStatusFilter == key
+                                Surface(
+                                    modifier = Modifier.clickable { bulkStatusFilter = key },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (isFilterSel) Color(0xFF142170) else Color(0xFFF8FAFC),
+                                    border = BorderStroke(1.dp, if (isFilterSel) Color(0xFF142170) else Color(0xFFCBD5E1))
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isFilterSel) Color.White else Color(0xFF475569),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 215.dp)
+                            .heightIn(max = 260.dp)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        sortedUnits.forEachIndexed { idx, unit ->
+                        if (filteredUnits.isEmpty()) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No rooms match this status filter.",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+                        }
+                        filteredUnits.forEachIndexed { idx, unit ->
                             val normStatus = normalizeRoomMapStatus(unit.status)
                             val isAvail = normStatus == "AVAILABLE"
                             val isPend = normStatus == "PENDING"
@@ -1699,10 +2058,8 @@ private fun RoomPropertyPopup(
                                 else -> Color(0xFFEF4444)
                             }
                             val pillTextColor = if (isPend) Color(0xFF422006) else Color.White
-                            val unitChipLabel = unit.unitNumber?.takeIf { it.isNotBlank() }?.let { "U-${it.trim()}" } ?: "#${idx + 1}"
-                            val unitTitle = unit.unitNumber?.takeIf { it.isNotBlank() }?.let { "Unit $it" }
-                                ?: unit.title?.takeIf { it.isNotBlank() }
-                                ?: "Room #${unit.id}"
+                            val unitChipLabel = formatBulkyUnitChip(unit, idx)
+                            val unitTitle = formatBulkyUnitTitle(unit, idx)
                             var revealed by remember(buildingKey, unit.id, idx) { mutableStateOf(false) }
                             LaunchedEffect(buildingKey, unit.id, idx) {
                                 kotlinx.coroutines.delay((idx.coerceAtMost(8) * 45L))
@@ -1751,14 +2108,14 @@ private fun RoomPropertyPopup(
                                     Row(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            .padding(horizontal = 10.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(RoundedCornerShape(9.dp))
+                                                .size(44.dp)
+                                                .clip(RoundedCornerShape(10.dp))
                                                 .background(Color(0xFF1E3A8A)),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1778,89 +2135,109 @@ private fun RoomPropertyPopup(
                                                 )
                                             }
                                         }
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
                                             Row(
+                                                modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = Color(0xFF1E3A8A)
+                                                Row(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                                 ) {
-                                                    Text(
-                                                        text = unitChipLabel,
-                                                        fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Black,
-                                                        color = Color.White,
-                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                                Text(
-                                                    text = unitTitle,
-                                                    fontSize = 12.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFF0F172A),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = buildString {
-                                                    if ((unit.floorNumber ?: 0) > 0) append("Floor ${unit.floorNumber} • ")
-                                                    append(if (unit.roomsCount > 0) "${unit.roomsCount} Bed" else (unit.propertyType ?: "Room"))
-                                                },
-                                                fontSize = 10.5.sp,
-                                                color = Color(0xFF334155)
-                                            )
-                                        }
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(
-                                                text = "${formatCompactPrice(unit.price)}/mo",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = Color(0xFF142170)
-                                            )
-                                            Spacer(modifier = Modifier.height(3.dp))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(999.dp),
-                                                    color = accentColor,
-                                                    border = BorderStroke(1.dp, cardBorderColor)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = Color(0xFF1E3A8A)
                                                     ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(6.dp)
-                                                                .clip(CircleShape)
-                                                                .background(pillTextColor.copy(alpha = if (isAvail || isPend) dotAlpha else 1f))
-                                                        )
                                                         Text(
-                                                            text = statusText(unit.status),
-                                                            fontSize = 9.5.sp,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            color = pillTextColor
+                                                            text = unitChipLabel,
+                                                            fontSize = 9.sp,
+                                                            fontWeight = FontWeight.Black,
+                                                            color = Color.White,
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                                         )
                                                     }
-                                                }
-                                                Surface(
-                                                    shape = RoundedCornerShape(999.dp),
-                                                    color = Color(0xFFDBEAFE)
-                                                ) {
                                                     Text(
-                                                        text = "→",
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.Black,
-                                                        color = Color(0xFF1D4ED8),
-                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                        text = unitTitle,
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color(0xFF0F172A),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
+                                                }
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    text = "${formatCompactPrice(unit.price)}/mo",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = Color(0xFF142170),
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = buildString {
+                                                        if ((unit.floorNumber ?: 0) > 0) append("Floor ${unit.floorNumber} • ")
+                                                        else if (unit.floorNumber == 0) append("Ground Flr • ")
+                                                        append(if (unit.roomsCount > 0) "${unit.roomsCount} Bed" else (unit.effectiveCategory))
+                                                        if (unit.bathroomsCount > 0) append(" • ${unit.bathroomsCount} Bath")
+                                                    },
+                                                    fontSize = 10.5.sp,
+                                                    color = Color(0xFF334155),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = accentColor,
+                                                        border = BorderStroke(1.dp, cardBorderColor)
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(6.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(pillTextColor.copy(alpha = if (isAvail || isPend) dotAlpha else 1f))
+                                                            )
+                                                            Text(
+                                                                text = statusText(unit.status),
+                                                                fontSize = 9.5.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = pillTextColor
+                                                            )
+                                                        }
+                                                    }
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = Color(0xFFDBEAFE)
+                                                    ) {
+                                                        Text(
+                                                            text = "→",
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Black,
+                                                            color = Color(0xFF1D4ED8),
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -1948,22 +2325,50 @@ private fun RoomPropertyPopup(
                     }
                 }
 
-                Button(
-                    onClick = { onViewProperty(activeRoom) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF142170),
-                        contentColor = Color.White
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = if (showBuildingList) "View Building & All Units" else "View Property Details",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Button(
+                        onClick = { onViewProperty(activeRoom) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF142170),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text(
+                            text = if (showBuildingList) "View Building & All Units" else "View Details",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { onDirections(activeRoom) },
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFF1A73E8)),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Directions,
+                            contentDescription = "Directions",
+                            tint = Color(0xFF1A73E8),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Directions",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1A73E8)
+                        )
+                    }
                 }
             }
         }

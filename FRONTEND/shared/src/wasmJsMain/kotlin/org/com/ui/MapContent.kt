@@ -644,6 +644,10 @@ actual fun MapContent(
 
         val dest = routingDestination
         if (dest.latitude != 0.0 && dest.longitude != 0.0) {
+            repeat(30) {
+                if (roomifyMapReady()) return@repeat
+                delay(120)
+            }
             fetchBrowserLocation { lat, lng ->
                 showRoute(
                     lat,

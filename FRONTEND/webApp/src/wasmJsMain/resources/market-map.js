@@ -309,23 +309,78 @@
             return;
         }
 
+        var savedMarketMapType = "roadmap";
+        try {
+            if (window.localStorage && window.localStorage.getItem("roomify_map_type") === "hybrid") {
+                savedMarketMapType = "hybrid";
+            }
+        } catch (e) {}
+        window.marketCurrentMapType = savedMarketMapType;
+
+        var defaultMarketStyles = [
+            {
+                featureType: "poi",
+                elementType: "labels",
+                stylers: [{ visibility: "simplified" }]
+            }
+        ];
+
         var defaultPos = { lat: -6.7924, lng: 39.2083 }; // Dar es Salaam
         window.marketMap = new google.maps.Map(parts.canvas, {
             center: defaultPos,
             zoom: 12,
+            mapTypeId: savedMarketMapType,
             disableDefaultUI: false,
             zoomControl: true,
             mapTypeControl: false,
             streetViewControl: false,
             fullscreenControl: false,
-            styles: [
-                {
-                    featureType: "poi",
-                    elementType: "labels",
-                    stylers: [{ visibility: "simplified" }]
-                }
-            ]
+            styles: savedMarketMapType === "hybrid" ? null : defaultMarketStyles
         });
+
+        window.marketToggleSatellite = function () {
+            var next = window.marketCurrentMapType === "hybrid" ? "roadmap" : "hybrid";
+            window.marketCurrentMapType = next;
+            try {
+                if (window.localStorage) window.localStorage.setItem("roomify_map_type", next);
+            } catch (e) {}
+            if (window.marketMap) {
+                window.marketMap.setMapTypeId(next);
+                window.marketMap.setOptions({
+                    styles: next === "hybrid" ? null : defaultMarketStyles
+                });
+            }
+            var btn = document.getElementById("market-layers-control");
+            if (btn) renderMarketLayersBtn(btn);
+        };
+
+        function renderMarketLayersBtn(btn) {
+            var isSat = window.marketCurrentMapType === "hybrid";
+            var thumbBg = isSat
+                ? "linear-gradient(135deg,#B8D8BA 0%,#6B9E78 40%,#3B6E52 100%)"
+                : "radial-gradient(circle at 30% 35%,#1E3A5F 0%,#1B4332 55%,#0F172A 100%)";
+            var label = isSat ? "Map" : "Satellite";
+            btn.title = isSat ? "Switch to Default Map View" : "Switch to Satellite View";
+            btn.innerHTML =
+                '<div style="position:relative;width:58px;height:58px;border-radius:12px;overflow:hidden;border:2.5px solid #FFFFFF;box-shadow:0 4px 14px rgba(15,23,42,0.28);background:' + thumbBg + ';cursor:pointer;">' +
+                    '<div style="position:absolute;inset:auto 0 0 0;background:linear-gradient(180deg,transparent,rgba(15,23,42,0.86));padding:6px 4px 4px 4px;display:flex;align-items:center;justify-content:center;gap:3px;color:#FFFFFF;font-family:Inter,Arial,sans-serif;font-size:9.5px;font-weight:800;">' +
+                        '<span>' + (isSat ? "🗺" : "🛰") + '</span><span>' + label + '</span>' +
+                    '</div>' +
+                '</div>';
+        }
+
+        if (!document.getElementById("market-layers-control")) {
+            var lBtn = document.createElement("button");
+            lBtn.id = "market-layers-control";
+            lBtn.type = "button";
+            lBtn.style.cssText = "position:absolute;bottom:54px;left:14px;z-index:30;padding:0;border:none;background:transparent;cursor:pointer;outline:none;";
+            lBtn.onclick = function (e) {
+                if (e) e.stopPropagation();
+                window.marketToggleSatellite();
+            };
+            renderMarketLayersBtn(lBtn);
+            parts.container.appendChild(lBtn);
+        }
 
         window.marketInfoOverlay = new MarketInfoOverlay();
         window.marketInfoOverlay.setMap(window.marketMap);
