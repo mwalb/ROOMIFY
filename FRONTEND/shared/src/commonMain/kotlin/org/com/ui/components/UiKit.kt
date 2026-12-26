@@ -315,7 +315,8 @@ fun RoomifyImage(
             contentScale = contentScale,
             animationSpec = RoomifyMotion.fadeSpec(fadeDuration),
             onLoading = { Box(Modifier.fillMaxSize().shimmer()) },
-            onFailure = {
+            onFailure = { exception ->
+                println("RoomifyImage failed ($effectiveUrl): ${exception.message}")
                 if (autoRetryCount < maxAutoRetries) {
                     // Self-heal transient failures (e.g. net::ERR_NETWORK_CHANGED, slow network, cold start)
                     LaunchedEffect(effectiveUrl) {

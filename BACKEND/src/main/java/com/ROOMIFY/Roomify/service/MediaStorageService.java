@@ -65,6 +65,12 @@ public class MediaStorageService {
     @Value("${media.storage.s3.secret-key:}")
     private String s3SecretKey;
 
+    @Value("${media.storage.db-fallback.enabled:true}")
+    private boolean dbFallbackEnabled;
+
+    @Value("${media.storage.db-fallback.max-bytes:20971520}")
+    private long dbFallbackMaxBytes;
+
     private final OkHttpClient httpClient = new OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
@@ -80,8 +86,9 @@ public class MediaStorageService {
     }
 
     /**
-     * Persists media bytes to either S3-compatible object storage (when enabled) or
-     * the persistent volume directory, and saves metadata only in the database.
+     * Persists media bytes to S3-compatible object storage (when enabled),
+     * or to PostgreSQL (DB fallback, surviving ephemeral Fly.io restarts and multi-machine routing)
+     * plus local disk cache.
      */
     @Transactional
     public String storeMedia(String urlPath, String contentType, byte[] bytes) {
@@ -92,20 +99,23 @@ public class MediaStorageService {
         String resolvedContentType = resolveContentType(normalizedPath, contentType);
         String storageKey = toRelativeKey(normalizedPath);
 
-        String provider = isS3Configured() ? "S3" : "VOLUME";
-        if ("S3".equals(provider)) {
+        if (isS3Configured()) {
             putObjectToS3(storageKey, resolvedContentType, bytes);
+            saveMetadata(normalizedPath, resolvedContentType, bytes.length, "S3", storageKey, null);
+        } else if (shouldStoreInDatabase(bytes.length)) {
+            writeToVolumeBestEffort(storageKey, bytes);
+            saveMetadata(normalizedPath, resolvedContentType, bytes.length, "DATABASE", storageKey, bytes);
         } else {
             writeToVolume(storageKey, bytes);
+            saveMetadata(normalizedPath, resolvedContentType, bytes.length, "VOLUME", storageKey, null);
         }
 
-        saveMetadata(normalizedPath, resolvedContentType, bytes.length, provider, storageKey);
         return normalizedPath;
     }
 
     /**
-     * Streams an uploaded file directly to persistent volume storage (or uploads to S3)
-     * and stores only metadata in the database.
+     * Streams an uploaded file to S3 (when enabled) or local disk, and persists bytes in PostgreSQL
+     * when DB fallback is enabled and the file size is within the configured limit.
      */
     @Transactional
     public String storeMediaStream(String urlPath, String contentType, InputStream inputStream) {
@@ -123,7 +133,7 @@ public class MediaStorageService {
                     Files.copy(inputStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
                     byte[] bytes = Files.readAllBytes(tempFile);
                     putObjectToS3(storageKey, resolvedContentType, bytes);
-                    saveMetadata(normalizedPath, resolvedContentType, bytes.length, "S3", storageKey);
+                    saveMetadata(normalizedPath, resolvedContentType, bytes.length, "S3", storageKey, null);
                 } finally {
                     Files.deleteIfExists(tempFile);
                 }
@@ -133,7 +143,12 @@ public class MediaStorageService {
                     Files.createDirectories(diskPath.getParent());
                 }
                 long written = Files.copy(inputStream, diskPath, StandardCopyOption.REPLACE_EXISTING);
-                saveMetadata(normalizedPath, resolvedContentType, written, "VOLUME", storageKey);
+                if (shouldStoreInDatabase(written)) {
+                    byte[] bytes = Files.readAllBytes(diskPath);
+                    saveMetadata(normalizedPath, resolvedContentType, written, "DATABASE", storageKey, bytes);
+                } else {
+                    saveMetadata(normalizedPath, resolvedContentType, written, "VOLUME", storageKey, null);
+                }
             }
         } catch (IOException e) {
             log.error("Failed to store media stream for path={}: {}", normalizedPath, e.getMessage(), e);
@@ -154,36 +169,47 @@ public class MediaStorageService {
         }
         String storageKey = toRelativeKey(normalizedPath);
 
+        // 1. Fast path: local disk cache (avoids DB/S3 round-trip when already present on this machine)
+        try {
+            Path diskPath = resolveSafeDiskPath(storageKey);
+            if (Files.exists(diskPath) && Files.isRegularFile(diskPath)) {
+                byte[] bytes = Files.readAllBytes(diskPath);
+                if (bytes.length > 0) {
+                    String detectedType = resolveContentType(normalizedPath, Files.probeContentType(diskPath));
+                    MediaAsset meta = new MediaAsset(normalizedPath, detectedType, (long) bytes.length, "VOLUME", storageKey);
+                    return Optional.of(new StoredMedia(meta, bytes, detectedType));
+                }
+            }
+        } catch (IOException e) {
+            log.warn("Failed reading media from local cache for path={}: {}", normalizedPath, e.getMessage());
+        }
+
+        // 2. Durable path: PostgreSQL metadata + S3 or PostgreSQL BYTEA fallback
         Optional<MediaAsset> dbMeta = repository.findByPath(normalizedPath);
         if (dbMeta.isPresent()) {
             MediaAsset meta = dbMeta.get();
             if ("S3".equalsIgnoreCase(meta.getStorageProvider()) && isS3Configured()) {
                 Optional<byte[]> s3Bytes = getObjectFromS3(meta.getStorageKey());
                 if (s3Bytes.isPresent()) {
+                    writeToVolumeBestEffort(storageKey, s3Bytes.get());
                     return Optional.of(new StoredMedia(meta, s3Bytes.get(),
                             resolveContentType(normalizedPath, meta.getContentType())));
                 }
             }
-        }
-
-        try {
-            Path diskPath = resolveSafeDiskPath(storageKey);
-            if (Files.exists(diskPath) && Files.isRegularFile(diskPath)) {
-                byte[] bytes = Files.readAllBytes(diskPath);
-                String detectedType = resolveContentType(normalizedPath, Files.probeContentType(diskPath));
-                MediaAsset meta = dbMeta.orElseGet(() ->
-                        new MediaAsset(normalizedPath, detectedType, (long) bytes.length, "VOLUME", storageKey));
-                return Optional.of(new StoredMedia(meta, bytes,
+            byte[] dbBytes = meta.getData();
+            if (dbBytes != null && dbBytes.length > 0) {
+                writeToVolumeBestEffort(storageKey, dbBytes);
+                return Optional.of(new StoredMedia(meta, dbBytes,
                         resolveContentType(normalizedPath, meta.getContentType())));
             }
-        } catch (IOException e) {
-            log.warn("Failed reading media from volume for path={}: {}", normalizedPath, e.getMessage());
         }
 
+        // 3. Direct S3 fallback if metadata row is absent
         if (isS3Configured() && dbMeta.isEmpty()) {
             Optional<byte[]> s3Bytes = getObjectFromS3(storageKey);
             if (s3Bytes.isPresent()) {
                 byte[] bytes = s3Bytes.get();
+                writeToVolumeBestEffort(storageKey, bytes);
                 String detectedType = resolveContentType(normalizedPath, null);
                 MediaAsset meta = new MediaAsset(normalizedPath, detectedType, (long) bytes.length, "S3", storageKey);
                 return Optional.of(new StoredMedia(meta, bytes, detectedType));
@@ -193,14 +219,27 @@ public class MediaStorageService {
         return Optional.empty();
     }
 
-    private void saveMetadata(String normalizedPath, String contentType, long sizeBytes, String provider, String storageKey) {
+    private boolean shouldStoreInDatabase(long sizeBytes) {
+        return dbFallbackEnabled && sizeBytes > 0 && sizeBytes <= dbFallbackMaxBytes;
+    }
+
+    private void saveMetadata(String normalizedPath, String contentType, long sizeBytes, String provider, String storageKey, byte[] data) {
         MediaAsset asset = repository.findByPath(normalizedPath).orElseGet(MediaAsset::new);
         asset.setPath(normalizedPath);
         asset.setContentType(contentType);
         asset.setFileSize(sizeBytes);
         asset.setStorageProvider(provider);
         asset.setStorageKey(storageKey);
+        asset.setData(data);
         repository.save(asset);
+    }
+
+    private void writeToVolumeBestEffort(String storageKey, byte[] bytes) {
+        try {
+            writeToVolume(storageKey, bytes);
+        } catch (Exception e) {
+            log.warn("Local disk cache write skipped for key={}: {}", storageKey, e.getMessage());
+        }
     }
 
     private void writeToVolume(String storageKey, byte[] bytes) {

@@ -1,6 +1,9 @@
 package com.ROOMIFY.Roomify.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -27,6 +30,10 @@ public class MediaAsset {
 
     @Column(name = "storage_key", nullable = false, length = 512)
     private String storageKey;
+
+    @JdbcTypeCode(SqlTypes.VARBINARY)
+    @Column(name = "data", columnDefinition = "BYTEA")
+    private byte[] data;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -88,6 +95,14 @@ public class MediaAsset {
 
     public void setStorageKey(String storageKey) {
         this.storageKey = storageKey;
+    }
+
+    public byte[] getData() {
+        return data;
+    }
+
+    public void setData(byte[] data) {
+        this.data = data;
     }
 
     public LocalDateTime getCreatedAt() {

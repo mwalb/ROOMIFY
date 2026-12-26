@@ -63,7 +63,7 @@ public class MediaController {
             return new ResponseEntity<>(data, headers, HttpStatus.OK);
         }
 
-        // If an older image is missing from ephemeral disk, return a valid JPEG placeholder
+        // If an older image is missing from storage, return a valid JPEG placeholder
         // instead of a 404 JSON error so Kamel / browser decoders never fail with "Failed to decode 153 bytes to a bitmap".
         String lower = requestUri.toLowerCase();
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp")) {
@@ -71,7 +71,8 @@ public class MediaController {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.IMAGE_JPEG);
             headers.setContentLength(fallbackJpg.length);
-            headers.setCacheControl(CacheControl.noCache());
+            headers.setCacheControl(CacheControl.noStore().mustRevalidate());
+            headers.set("X-Roomify-Media-Fallback", "placeholder");
             return new ResponseEntity<>(fallbackJpg, headers, HttpStatus.OK);
         }
 
