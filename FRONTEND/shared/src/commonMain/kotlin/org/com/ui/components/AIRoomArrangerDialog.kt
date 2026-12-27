@@ -35,6 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.mohamedrejeb.calf.core.LocalPlatformContext
+import com.mohamedrejeb.calf.io.KmpFile
+import com.mohamedrejeb.calf.io.getName
+import com.mohamedrejeb.calf.io.readByteArray
 import com.mohamedrejeb.calf.picker.FilePickerFileType
 import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
 import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
@@ -488,6 +492,7 @@ private fun Step1PhotoSelection(
     onRemoveUploaded: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val platformContext = LocalPlatformContext.current
     var isUploading by remember { mutableStateOf(false) }
 
     val roomPhotoPicker = rememberFilePickerLauncher(
@@ -498,8 +503,9 @@ private fun Step1PhotoSelection(
                 isUploading = true
                 scope.launch {
                     try {
-                        val bytes = file.readBytes()
-                        val res = ServiceRequestApi.uploadPhoto(bytes, file.name)
+                        val bytes = file.readByteArray(platformContext)
+                        val fileName = file.getName(platformContext) ?: "room_photo.jpg"
+                        val res = ServiceRequestApi().uploadPhoto(bytes, fileName)
                         val url = if (res.success && !res.data.isNullOrBlank()) res.data!! else "data:image/jpeg;base64,${bytes.encodeBase64()}"
                         onPhotoUploaded(url, bytes)
                     } catch (_: Exception) {
@@ -657,6 +663,7 @@ private fun Step2FurnitureSelection(
     onRemoveItemPhoto: (Int) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val platformContext = LocalPlatformContext.current
     var isUploadingItems by remember { mutableStateOf(false) }
 
     val itemPhotoPicker = rememberFilePickerLauncher(
@@ -668,11 +675,12 @@ private fun Step2FurnitureSelection(
                 scope.launch {
                     try {
                         val newItems = files.take(5 - uploadedItemPhotos.size).map { file ->
-                            val bytes = file.readBytes()
-                            val res = ServiceRequestApi.uploadPhoto(bytes, file.name)
+                            val bytes = file.readByteArray(platformContext)
+                            val fileName = file.getName(platformContext) ?: "item_photo.jpg"
+                            val res = ServiceRequestApi().uploadPhoto(bytes, fileName)
                             val url = if (res.success && !res.data.isNullOrBlank()) res.data!! else "data:image/jpeg;base64,${bytes.encodeBase64()}"
                             UploadedItemPhoto(
-                                id = file.name + "_" + bytes.size,
+                                id = fileName + "_" + bytes.size,
                                 previewUrl = url,
                                 remoteUrl = url,
                                 label = "Item"

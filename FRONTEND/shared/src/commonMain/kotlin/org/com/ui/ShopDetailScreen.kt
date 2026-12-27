@@ -636,7 +636,7 @@ private fun ShopInfoCard(
                     colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Navigation, null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Navigation, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(navLabel, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 }
