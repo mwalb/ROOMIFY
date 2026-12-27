@@ -45,6 +45,11 @@ public class Shop {
 
     private boolean deliveryAvailable = true;
     private boolean storePickup = true;
+    private String mtaa;
+    private boolean freeDelivery = false;
+    private boolean assemblyIncluded = false;
+    private boolean payOnDelivery = false;
+    private boolean installmentsAccepted = false;
     private double rating = 0.0;
     private int ratingCount = 0;
 
@@ -58,6 +63,11 @@ public class Shop {
     @CollectionTable(name = "shop_images", joinColumns = @JoinColumn(name = "shop_id"))
     @Column(name = "image")
     private List<String> images = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "shop_portfolio_images", joinColumns = @JoinColumn(name = "shop_id"))
+    @Column(name = "image")
+    private List<String> portfolioImages = new ArrayList<>();
     
     private String logoUrl;
     private String videoUrl;

@@ -3,6 +3,7 @@ package org.com.ui
 import androidx.compose.runtime.*
 import kotlinx.browser.document
 import kotlinx.coroutines.delay
+import org.com.i18n.LocalLocalizationManager
 import org.com.model.MarketMapMarker
 import kotlin.js.ExperimentalWasmJsInterop
 import org.w3c.dom.events.Event
@@ -38,6 +39,10 @@ private external fun marketUpdateOverlayState(
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(lang) => { if (typeof window.marketSetLanguage === 'function') { window.marketSetLanguage(lang); } }")
+private external fun marketSetLanguage(lang: String)
+
+@OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("(markersJson) => { if (typeof window.marketUpdateMarkers === 'function') { window.marketUpdateMarkers(markersJson); } }")
 private external fun marketUpdateMarkers(markersJson: String)
 
@@ -63,7 +68,11 @@ private fun String.escapeJson(): String =
 private fun List<MarketMapMarker>.toMarketJsonString(): String {
     val items = joinToString(",") { m ->
         val img = m.imageUrl?.let { "\"${it.escapeJson()}\"" } ?: "null"
-        "{\"id\":\"${m.id.escapeJson()}\",\"type\":\"${m.type.escapeJson()}\",\"name\":\"${m.name.escapeJson()}\",\"category\":\"${m.category.escapeJson()}\",\"area\":\"${m.area.escapeJson()}\",\"latitude\":${m.latitude},\"longitude\":${m.longitude},\"price\":${m.price},\"verified\":${m.verified},\"boosted\":${m.boosted},\"imageUrl\":$img,\"shopId\":${m.shopId ?: "null"},\"sellerUserId\":${m.sellerUserId ?: "null"}}"
+        val supply = m.supplyType?.let { "\"${it.escapeJson()}\"" } ?: "null"
+        val mtaa = m.mtaa?.let { "\"${it.escapeJson()}\"" } ?: "null"
+        val phone = m.contactPhone?.let { "\"${it.escapeJson()}\"" } ?: "null"
+        val wa = m.whatsappPhone?.let { "\"${it.escapeJson()}\"" } ?: "null"
+        "{\"id\":\"${m.id.escapeJson()}\",\"type\":\"${m.type.escapeJson()}\",\"name\":\"${m.name.escapeJson()}\",\"category\":\"${m.category.escapeJson()}\",\"area\":\"${m.area.escapeJson()}\",\"mtaa\":$mtaa,\"latitude\":${m.latitude},\"longitude\":${m.longitude},\"price\":${m.price},\"priceMode\":\"${m.priceMode.escapeJson()}\",\"supplyType\":$supply,\"verified\":${m.verified},\"physicalLocationVerified\":${m.physicalLocationVerified},\"boosted\":${m.boosted},\"imageUrl\":$img,\"shopId\":${m.shopId ?: "null"},\"sellerUserId\":${m.sellerUserId ?: "null"},\"contactPhone\":$phone,\"whatsappPhone\":$wa}"
     }
     return "[$items]"
 }
@@ -94,6 +103,11 @@ actual fun MarketMapComponent(
     val currentOnClearFilters by rememberUpdatedState(onClearFilters)
     val currentOnClearNearby by rememberUpdatedState(onClearNearby)
     val currentOnMarkerSelected by rememberUpdatedState(onMarketMarkerSelected)
+    val langCode = LocalLocalizationManager.current.currentLanguage.code
+
+    LaunchedEffect(langCode) {
+        marketSetLanguage(langCode)
+    }
 
     DisposableEffect(Unit) {
         marketShowMap()

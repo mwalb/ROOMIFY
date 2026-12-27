@@ -555,6 +555,259 @@ interface RoomifyStrings {
     val furnishingOptionsList: List<String>
     fun buildingUnitsSummary(count: Int): String
     fun statusUploadingUnitPhotos(unitLabel: String): String
+
+    // Roomify Market Sidebar & Unified Navigation
+    val marketTitle: String
+    val marketSidebarSubtitle: String
+    val marketNavOverview: String
+    val marketNavProducts: String
+    val marketNavShopsMafundi: String
+    val marketNavMap: String
+    val marketNavAiVisualizer: String
+    val marketNavMyListings: String
+    val marketNavSellerWorkspace: String
+    val marketNavFundiWorkspace: String
+    val marketRoomsHubLabel: String
+    val backToRoomsTitle: String
+    val backToRoomsSubtitle: String
+    val sellOrRegisterFundiCta: String
+    val customerPanel: String
+    val dalaliDashboard: String
+    val marketLocationPlaceholder: String
+    val marketTrustAndDelivery: String
+    val marketChipReadyMade: String
+    val marketChipCustomFundi: String
+    val marketChipUsedMovingOut: String
+    val marketChipShops: String
+    val marketChipMafundi: String
+    val marketChipVerifiedShop: String
+    val marketChipFreeDelivery: String
+    val marketChipPayOnDelivery: String
+    val marketChipInstallments: String
+    val marketNearbySubtitle: String
+    val marketBudgetShortPlaceholder: String
+    val marketResultsSuffix: String
+    val marketAvailableSuffix: String
+    val marketConnectionIssue: String
+
+    // Market Overview
+    val marketHeroBadge: String
+    val marketHeroTitle: String
+    val marketHeroSubtitle: String
+    val marketHeroSearchPlaceholder: String
+    val marketSellerSummaryTitle: String
+    val marketFeaturedTitle: String
+    val marketSponsoredBadge: String
+    val marketRecentProductsTitle: String
+    val marketMetricYourItems: String
+    val marketMetricViews: String
+    val marketMetricWhatsApp: String
+    val marketMetricCalls: String
+    val marketMetricInquiries: String
+    val marketStarterPacksTitle: String
+    val marketStarterPacksSubtitle: String
+    val marketPackSingleRoom: String
+    val marketPackSingleRoomDesc: String
+    val marketPackSelfContained: String
+    val marketPackSelfContainedDesc: String
+    val marketPackLivingRoom: String
+    val marketPackLivingRoomDesc: String
+    val marketPackEstimatedTotal: String
+    val marketPackBrowseItems: String
+
+    // Products & Filters
+    val marketSearchProductsPlaceholder: String
+    val marketAllAreas: String
+    val marketAreaLabel: String
+    val marketMinPricePlaceholder: String
+    val marketMaxPricePlaceholder: String
+    val marketSupplyFilterLabel: String
+    val marketNoProductsTitle: String
+    val marketNoProductsSubtitle: String
+    val marketClearAllFilters: String
+    val marketInStockLabel: String
+    val marketOutOfStockLabel: String
+    fun marketItemsAvailableCount(count: Int): String
+
+    // Supply Types, Pricing Modes, Transport & Trust Badges
+    val supplyTypeReadyMade: String
+    val supplyTypeCustomFundi: String
+    val supplyTypeUsedMovingOut: String
+    val priceModeFixed: String
+    val priceModeNegotiable: String
+    val priceModeStartingFrom: String
+    fun formatStartingFrom(formattedAmount: String): String
+    val leadTimeLabel: String
+    val materialTypeLabel: String
+    val transportAndDeliveryTitle: String
+    val deliveryFreeBadge: String
+    val deliveryBuyerCoversBadge: String
+    val assemblyIncludedBadge: String
+    val recommendedTransportLabel: String
+    val transportBajaji: String
+    val transportGuta: String
+    val transportKirikuu: String
+    val physicalShopVerifiedBadge: String
+    val workshopVerifiedShort: String
+    val payOnDeliveryBadge: String
+    val installmentsAcceptedBadge: String
+    val approxDistanceSuffix: String
+    val neighborhoodsLabel: String
+    val totalPriceLabel: String
+    val quantityLabel: String
+    val viewDetailsShort: String
+    val markSoldLabel: String
+    val markAvailableLabel: String
+    val chatLabel: String
+    val whatsappLabel: String
+    val callNowLabel: String
+    val openShopLabel: String
+    val soldByLabel: String
+    val productDescriptionTitle: String
+    val tryInRoomAiTitle: String
+    fun tryInRoomAiSubtitle(title: String): String
+    val catalogTitle: String
+    val catalogEmptyTitle: String
+    val catalogEmptySubtitle: String
+    val viewShopCatalogBtn: String
+    val directionsAndMapBtn: String
+    val mapUnavailableLabel: String
+    val chatWithFundiInApp: String
+    val chatWithOwnerInApp: String
+    val fundiBadgeTitle: String
+    val shopBadgeTitle: String
+    val contactInformationTitle: String
+    val deliveryAvailableShort: String
+    val storePickupShort: String
+
+    // Shops & Craftsmen
+    val shopsHeadingTitle: String
+    val mafundiHeadingTitle: String
+    val noShopsFoundTitle: String
+    val noShopsFoundSubtitle: String
+    val noFundisFoundMarketTitle: String
+    val noFundisFoundMarketSubtitle: String
+    val completedWorkPortfolioTitle: String
+    val completedWorkPortfolioSubtitle: String
+    val tradeFilterAll: String
+    val tradeFilterCarpenter: String
+    val tradeFilterElectrician: String
+    val tradeFilterPlumber: String
+    val tradeFilterPainter: String
+    val tradeFilterDecor: String
+
+    // AI Room Visualizer
+    val aiVisualizerTitle: String
+    val aiVisualizerSubtitle: String
+    val uploadRoomPhotoCta: String
+    val aiTemplatesTitle: String
+    val aiTemplatesSubtitle: String
+    val aiBeforeLabel: String
+    val aiAfterLabel: String
+    val aiUseTemplateBtn: String
+    val aiTemplateSingleRoom: String
+    val aiTemplateSelfContained: String
+    val aiTemplateLivingRoom: String
+    val aiTemplateSingleRoomItems: String
+    val aiTemplateSelfContainedItems: String
+    val aiTemplateLivingRoomItems: String
+
+    // Market Map Labels
+    val marketMapLegendShopsItems: String
+    val marketMapLegendSponsored: String
+    val marketMapLegendVerified: String
+    val marketMapSatelliteLabel: String
+    val marketMapViewLabel: String
+    val marketMapOpenBtn: String
+    val marketMapInquireLabel: String
+    val marketMapSearchPlaceholder: String
+    val marketMapKindShop: String
+    val marketMapKindItem: String
+    val marketMapKindFundi: String
+
+    // Supply Onboarding Modal & Listings Management
+    val onboardingModalTitle: String
+    val onboardingModalSubtitle: String
+    val onboardingMovingOutTitle: String
+    val onboardingMovingOutSubtitle: String
+    val onboardingShopTitle: String
+    val onboardingShopSubtitle: String
+    val onboardingFundiTitle: String
+    val onboardingFundiSubtitle: String
+    val myListingsEmptyTitle: String
+    val postFirstListingBtn: String
+    val myListingsHeading: String
+    val boostListingTitle: String
+    val boostListingSubtitle: String
+    val boostConfirmBtn: String
+    val boostPaymentRefLabel: String
+    val editListingTitle: String
+    val deleteListingTitle: String
+    fun deleteListingConfirm(title: String): String
+    val saveLabel: String
+    val sellerOnboardingTitle: String
+    val sellerOnboardingNameLabel: String
+    val sellerOnboardingPhoneLabel: String
+    val sellerOnboardingWhatsappLabel: String
+    val sellerOnboardingAreaLabel: String
+    val saveAndContinueLabel: String
+    val closeLabel: String
+
+    // Cross-linking & Local Transport
+    val unfurnishedCalloutTitle: String
+    fun unfurnishedCalloutSubtitle(mtaa: String): String
+    val recommendedTransportTitle: String
+    val transportHintBajaji: String
+    val transportHintGuta: String
+    val transportHintKirikuu: String
+
+    // Post Furniture / Post Shop / Furniture Choice
+    val postFurnitureTitle: String
+    val postFurnitureSubtitle: String
+    val postFurnitureMovingOutTitle: String
+    val postFurnitureSubmitBtn: String
+    val postFurnitureSubmittingBtn: String
+    val postFurnitureMtaaLabel: String
+    val postFurnitureLeadTimeHint: String
+    val postFurnitureMaterialHint: String
+    val postFurnitureWhatsappLabel: String
+    val postFurnitureSupplySectionTitle: String
+    val postFurniturePricingSectionTitle: String
+    val postFurnitureDeliverySectionTitle: String
+    val postFurniturePaymentSectionTitle: String
+    val postShopTitle: String
+    val postShopSubmitBtn: String
+    val postShopSubmittingBtn: String
+    val postShopPortfolioLabel: String
+    val postShopAddPortfolioBtn: String
+    val furnitureChoiceTopTitle: String
+    val furnitureChoiceHeading: String
+    val furnitureChoiceSubheading: String
+    val furnitureChoiceBrowseTitle: String
+    val furnitureChoiceBrowseSubtitle: String
+    val furnitureChoicePostTitle: String
+    val furnitureChoicePostSubtitle: String
+
+    // Rooms-to-Furniture Cross-Link
+    val furnishRoomCalloutTitle: String
+    fun furnishRoomCalloutSubtitle(mtaa: String): String
+    val furnishRoomCalloutCta: String
+
+    // WhatsApp pre-filled message builders
+    fun formatWhatsAppProductInquiry(
+        ownerName: String,
+        title: String,
+        price: String,
+        area: String,
+        reference: String
+    ): String
+
+    fun formatWhatsAppShopInquiry(
+        name: String,
+        area: String,
+        isFundi: Boolean,
+        reference: String
+    ): String
 }
 
 object EnStrings : RoomifyStrings {
@@ -1113,6 +1366,262 @@ object EnStrings : RoomifyStrings {
     override val furnishingOptionsList = listOf("Unfurnished", "Semi-Furnished", "Fully Furnished")
     override fun buildingUnitsSummary(count: Int) = "Building / Complex ($count Units)"
     override fun statusUploadingUnitPhotos(unitLabel: String) = "Uploading extra photos for unit $unitLabel..."
+
+    // Roomify Market Sidebar & Unified Navigation
+    override val marketTitle = "Roomify Market"
+    override val marketSidebarSubtitle = "Furnish Your Space"
+    override val marketNavOverview = "Overview"
+    override val marketNavProducts = "Products"
+    override val marketNavShopsMafundi = "Shops & Craftsmen"
+    override val marketNavMap = "Shops Map"
+    override val marketNavAiVisualizer = "AI Room Visualizer"
+    override val marketNavMyListings = "My Listings"
+    override val marketNavSellerWorkspace = "Seller Dashboard"
+    override val marketNavFundiWorkspace = "Fundi Workspace"
+    override val marketRoomsHubLabel = "ROOMS HUB"
+    override val backToRoomsTitle = "Back to Rooms"
+    override val backToRoomsSubtitle = "Find Your Living Space"
+    override val sellOrRegisterFundiCta = "Sell Item / Register as Fundi"
+    override val customerPanel = "Customer Panel"
+    override val dalaliDashboard = "Dalali Dashboard"
+    override val marketLocationPlaceholder = "Mwenge, Sinza, Kariakoo, UDSM..."
+    override val marketTrustAndDelivery = "Trust & Delivery"
+    override val marketChipReadyMade = "Ready-Made"
+    override val marketChipCustomFundi = "Custom by Fundi"
+    override val marketChipUsedMovingOut = "Used / Moving-Out"
+    override val marketChipShops = "Shops"
+    override val marketChipMafundi = "Craftsmen"
+    override val marketChipVerifiedShop = "Verified Shop"
+    override val marketChipFreeDelivery = "Free Delivery"
+    override val marketChipPayOnDelivery = "Pay on Delivery"
+    override val marketChipInstallments = "Installments"
+    override val marketNearbySubtitle = "Discover nearby shops & furniture"
+    override val marketBudgetShortPlaceholder = "Max TZS (e.g. 300k)"
+    override val marketResultsSuffix = "results"
+    override val marketAvailableSuffix = "Available"
+    override val marketConnectionIssue = "Connection Issue"
+
+    // Market Overview
+    override val marketHeroBadge = "ROOMIFY MARKETPLACE"
+    override val marketHeroTitle = "Furnish Your Space"
+    override val marketHeroSubtitle = "Find furniture, decor, shops, and trusted craftsmen near your area."
+    override val marketHeroSearchPlaceholder = "Search beds, sofas, shops, or fundi..."
+    override val marketSellerSummaryTitle = "Seller Summary"
+    override val marketFeaturedTitle = "Featured & Sponsored"
+    override val marketSponsoredBadge = "Sponsored"
+    override val marketRecentProductsTitle = "Recent Products"
+    override val marketMetricYourItems = "Your Items"
+    override val marketMetricViews = "Views"
+    override val marketMetricWhatsApp = "WhatsApp"
+    override val marketMetricCalls = "Calls"
+    override val marketMetricInquiries = "Inquiries"
+    override val marketStarterPacksTitle = "Move-In Starter Packs"
+    override val marketStarterPacksSubtitle = "Curated room bundles with estimated total cost in TZS"
+    override val marketPackSingleRoom = "Single Room Starter Pack"
+    override val marketPackSingleRoomDesc = "4x6 bed, mattress, curtains & small table"
+    override val marketPackSelfContained = "Self-Contained Setup"
+    override val marketPackSelfContainedDesc = "5x6 bed, wardrobe, study desk & gas cooker"
+    override val marketPackLivingRoom = "Living Room Setup"
+    override val marketPackLivingRoomDesc = "Sofa set, coffee table, carpet & TV stand"
+    override val marketPackEstimatedTotal = "Est. total"
+    override val marketPackBrowseItems = "Browse Pack Items"
+
+    // Products & Filters
+    override val marketSearchProductsPlaceholder = "Search furniture, decor, items..."
+    override val marketAllAreas = "All Areas"
+    override val marketAreaLabel = "Area"
+    override val marketMinPricePlaceholder = "Min TZS"
+    override val marketMaxPricePlaceholder = "Max TZS"
+    override val marketSupplyFilterLabel = "Supply Type"
+    override val marketNoProductsTitle = "No Products Found"
+    override val marketNoProductsSubtitle = "Try adjusting your filters or searching with different keywords."
+    override val marketClearAllFilters = "Clear All Filters"
+    override val marketInStockLabel = "In Stock"
+    override val marketOutOfStockLabel = "Sold Out"
+    override fun marketItemsAvailableCount(count: Int) = "$count available"
+
+    // Supply Types, Pricing Modes, Transport & Trust Badges
+    override val supplyTypeReadyMade = "Ready-Made / New"
+    override val supplyTypeCustomFundi = "Custom-Made by Fundi"
+    override val supplyTypeUsedMovingOut = "Used / Moving-Out Sale"
+    override val priceModeFixed = "Fixed"
+    override val priceModeNegotiable = "Negotiable"
+    override val priceModeStartingFrom = "Starting From"
+    override fun formatStartingFrom(formattedAmount: String) = "From $formattedAmount"
+    override val leadTimeLabel = "Lead Time"
+    override val materialTypeLabel = "Material / Wood"
+    override val transportAndDeliveryTitle = "Transport & Delivery"
+    override val deliveryFreeBadge = "Free Delivery"
+    override val deliveryBuyerCoversBadge = "Buyer Covers Transport"
+    override val assemblyIncludedBadge = "Assembly Included"
+    override val recommendedTransportLabel = "Recommended Transport"
+    override val transportBajaji = "Bajaji"
+    override val transportGuta = "Guta"
+    override val transportKirikuu = "Kirikuu / Pickup"
+    override val physicalShopVerifiedBadge = "Physical Shop/Workshop Verified"
+    override val workshopVerifiedShort = "Workshop Verified"
+    override val payOnDeliveryBadge = "Pay on Delivery"
+    override val installmentsAcceptedBadge = "Installments Accepted"
+    override val approxDistanceSuffix = "km away"
+    override val neighborhoodsLabel = "Neighborhood"
+    override val totalPriceLabel = "Price"
+    override val quantityLabel = "Quantity"
+    override val viewDetailsShort = "View"
+    override val markSoldLabel = "Mark Sold"
+    override val markAvailableLabel = "Mark Available"
+    override val chatLabel = "Chat"
+    override val whatsappLabel = "WhatsApp"
+    override val callNowLabel = "Call Now"
+    override val openShopLabel = "Open Shop"
+    override val soldByLabel = "Sold by"
+    override val productDescriptionTitle = "Product Description"
+    override val tryInRoomAiTitle = "Preview in Your Room"
+    override fun tryInRoomAiSubtitle(title: String) = "Visualize how '$title' fits before you buy"
+    override val catalogTitle = "Product Catalog"
+    override val catalogEmptyTitle = "No Items in Catalog"
+    override val catalogEmptySubtitle = "This seller has not added any catalog items yet."
+    override val viewShopCatalogBtn = "View Shop & Catalog"
+    override val directionsAndMapBtn = "Map & Directions"
+    override val mapUnavailableLabel = "Map Coordinates Unavailable"
+    override val chatWithFundiInApp = "In-App Chat with Craftsman"
+    override val chatWithOwnerInApp = "In-App Chat with Shop Owner"
+    override val fundiBadgeTitle = "ROOMIFY CRAFTSMAN & SERVICE"
+    override val shopBadgeTitle = "ROOMIFY MARKET SHOP"
+    override val contactInformationTitle = "Contact & Details"
+    override val deliveryAvailableShort = "Delivery"
+    override val storePickupShort = "Store Pickup"
+
+    // Shops & Craftsmen
+    override val shopsHeadingTitle = "Furniture & Home Shops"
+    override val mafundiHeadingTitle = "Craftsmen & Service Providers"
+    override val noShopsFoundTitle = "No Shops Found"
+    override val noShopsFoundSubtitle = "No registered shops match your current search yet."
+    override val noFundisFoundMarketTitle = "No Craftsmen Found"
+    override val noFundisFoundMarketSubtitle = "No registered craftsmen or services match these filters yet."
+    override val completedWorkPortfolioTitle = "Completed Work Portfolio"
+    override val completedWorkPortfolioSubtitle = "Recent finished projects from this workshop"
+    override val tradeFilterAll = "All"
+    override val tradeFilterCarpenter = "Carpenter"
+    override val tradeFilterElectrician = "Electrician"
+    override val tradeFilterPlumber = "Plumber"
+    override val tradeFilterPainter = "Painter"
+    override val tradeFilterDecor = "Decor"
+
+    // AI Room Visualizer
+    override val aiVisualizerTitle = "AI Room Visualizer"
+    override val aiVisualizerSubtitle = "Preview furniture layouts in your room before you buy or custom-order."
+    override val uploadRoomPhotoCta = "Upload Room Photo"
+    override val aiTemplatesTitle = "Sample Before & After Templates"
+    override val aiTemplatesSubtitle = "Tap any room setup to compare Before/After or customize it as a template"
+    override val aiBeforeLabel = "Before"
+    override val aiAfterLabel = "After"
+    override val aiUseTemplateBtn = "Use as Template"
+    override val aiTemplateSingleRoom = "Single Room"
+    override val aiTemplateSelfContained = "Self-Contained"
+    override val aiTemplateLivingRoom = "Living Room"
+    override val aiTemplateSingleRoomItems = "4x6 Bed • Study Desk • Curtains"
+    override val aiTemplateSelfContainedItems = "5x6 Bed • Wardrobe • Compact Table • Gas Rack"
+    override val aiTemplateLivingRoomItems = "3-Seater Sofa • Coffee Table • Carpet • TV Stand"
+
+    // Market Map Labels
+    override val marketMapLegendShopsItems = "Shops & Products"
+    override val marketMapLegendSponsored = "Sponsored"
+    override val marketMapLegendVerified = "Verified"
+    override val marketMapSatelliteLabel = "Satellite"
+    override val marketMapViewLabel = "Map View"
+    override val marketMapOpenBtn = "Open"
+    override val marketMapInquireLabel = "Inquire"
+    override val marketMapSearchPlaceholder = "Search shops, furniture, craftsmen or area..."
+    override val marketMapKindShop = "Shop"
+    override val marketMapKindItem = "Product"
+    override val marketMapKindFundi = "Craftsman"
+
+    // Supply Onboarding Modal & Listings Management
+    override val onboardingModalTitle = "Sell or Join Roomify Market"
+    override val onboardingModalSubtitle = "Choose how you want to list items or offer services"
+    override val onboardingMovingOutTitle = "Sell Used / Moving-Out Item"
+    override val onboardingMovingOutSubtitle = "Post tenant resale furniture directly without a shop account"
+    override val onboardingShopTitle = "Register a Furniture Shop"
+    override val onboardingShopSubtitle = "Create a verified shop page, catalog, and map pin"
+    override val onboardingFundiTitle = "Register as a Craftsman"
+    override val onboardingFundiSubtitle = "Showcase your portfolio, take custom orders, and appear on the map"
+    override val myListingsEmptyTitle = "You have not posted any listings yet."
+    override val postFirstListingBtn = "+ Post Your First Listing"
+    override val myListingsHeading = "My Published Listings"
+    override val boostListingTitle = "Boost Listing"
+    override val boostListingSubtitle = "Place your listing at the top of Market Overview and the Shops Map."
+    override val boostConfirmBtn = "Activate Boost"
+    override val boostPaymentRefLabel = "Mobile Money Payment Reference"
+    override val editListingTitle = "Edit Listing"
+    override val deleteListingTitle = "Delete Listing?"
+    override fun deleteListingConfirm(title: String) = "Are you sure you want to delete '$title'?"
+    override val saveLabel = "Save"
+    override val sellerOnboardingTitle = "Set Up Seller Profile"
+    override val sellerOnboardingNameLabel = "Shop / Workshop Name"
+    override val sellerOnboardingPhoneLabel = "Phone Number"
+    override val sellerOnboardingWhatsappLabel = "WhatsApp Number"
+    override val sellerOnboardingAreaLabel = "Business Area"
+    override val saveAndContinueLabel = "Save & Continue"
+    override val closeLabel = "Close"
+
+    // Cross-linking & Local Transport
+    override val unfurnishedCalloutTitle = "Furnish Your Space"
+    override fun unfurnishedCalloutSubtitle(mtaa: String) = "Browse ready-made furniture, custom fundis & moving-out deals near $mtaa"
+    override val recommendedTransportTitle = "Recommended Local Transport"
+    override val transportHintBajaji = "Best suited for transport via Bajaji (Three-wheeler)"
+    override val transportHintGuta = "Best suited for transport via Guta (Cargo tricycle)"
+    override val transportHintKirikuu = "Best suited for transport via Kirikuu / Pickup Truck"
+
+    // Post Furniture / Post Shop / Furniture Choice
+    override val postFurnitureTitle = "Post Furniture or Item"
+    override val postFurnitureSubtitle = "Reach buyers searching Rooms & Furniture nearby"
+    override val postFurnitureMovingOutTitle = "Post Moving-Out Sale Item"
+    override val postFurnitureSubmitBtn = "PUBLISH LISTING"
+    override val postFurnitureSubmittingBtn = "PUBLISHING..."
+    override val postFurnitureMtaaLabel = "Neighborhood / Mtaa"
+    override val postFurnitureLeadTimeHint = "Lead Time (e.g. 5–7 days)"
+    override val postFurnitureMaterialHint = "Material / Wood Type"
+    override val postFurnitureWhatsappLabel = "WhatsApp Number"
+    override val postFurnitureSupplySectionTitle = "Supply Type"
+    override val postFurniturePricingSectionTitle = "Pricing Mode"
+    override val postFurnitureDeliverySectionTitle = "Transport & Delivery"
+    override val postFurniturePaymentSectionTitle = "Payment Safety Options"
+    override val postShopTitle = "Register Shop / Workshop"
+    override val postShopSubmitBtn = "REGISTER SHOP"
+    override val postShopSubmittingBtn = "REGISTERING..."
+    override val postShopPortfolioLabel = "Completed Work Portfolio Photos"
+    override val postShopAddPortfolioBtn = "Add Work Photos"
+    override val furnitureChoiceTopTitle = "Furniture & Home Market"
+    override val furnitureChoiceHeading = "Looking for Furniture or Decor?"
+    override val furnitureChoiceSubheading = "What would you like to do today?"
+    override val furnitureChoiceBrowseTitle = "Browse furniture & home items"
+    override val furnitureChoiceBrowseSubtitle = "Explore ready-made items, custom craftsmen, and moving-out sales"
+    override val furnitureChoicePostTitle = "Sell items or manage my shop"
+    override val furnitureChoicePostSubtitle = "Publish furniture, custom orders, or your shop catalog"
+
+    // Rooms-to-Furniture Cross-Link
+    override val furnishRoomCalloutTitle = "Furnish This Room"
+    override fun furnishRoomCalloutSubtitle(mtaa: String) = "Explore beds, desks & essentials near $mtaa"
+    override val furnishRoomCalloutCta = "Explore Market"
+
+    override fun formatWhatsAppProductInquiry(
+        ownerName: String,
+        title: String,
+        price: String,
+        area: String,
+        reference: String
+    ): String = "Hello $ownerName, I saw '$title' on Roomify Market ($price, $area). Ref: $reference. Is it still available?"
+
+    override fun formatWhatsAppShopInquiry(
+        name: String,
+        area: String,
+        isFundi: Boolean,
+        reference: String
+    ): String = if (isFundi) {
+        "Hello $name, I found your craftsmanship profile in $area on Roomify Market. Ref: $reference. I would like to discuss a job."
+    } else {
+        "Hello $name, I found your shop in $area on Roomify Market. Ref: $reference. Please share available items."
+    }
 }
 
 object SwStrings : RoomifyStrings {
@@ -1670,4 +2179,260 @@ object SwStrings : RoomifyStrings {
     override val furnishingOptionsList = listOf("Bila Samani", "Kiasi", "Kamilifu")
     override fun buildingUnitsSummary(count: Int) = "Jengo / Complex (Vyumba $count)"
     override fun statusUploadingUnitPhotos(unitLabel: String) = "Inapakia picha za ziada za chumba $unitLabel..."
+
+    // Roomify Market Sidebar & Unified Navigation
+    override val marketTitle = "Roomify Market"
+    override val marketSidebarSubtitle = "Pamba Nyumba Yako"
+    override val marketNavOverview = "Muhtasari"
+    override val marketNavProducts = "Bidhaa"
+    override val marketNavShopsMafundi = "Maduka & Mafundi"
+    override val marketNavMap = "Ramani ya Maduka"
+    override val marketNavAiVisualizer = "AI Panga Chumba"
+    override val marketNavMyListings = "Bidhaa Zangu"
+    override val marketNavSellerWorkspace = "Dashibodi ya Muuzaji"
+    override val marketNavFundiWorkspace = "Eneo la Fundi"
+    override val marketRoomsHubLabel = "VYUMBA & NYUMBA"
+    override val backToRoomsTitle = "Rudi kwenye Vyumba"
+    override val backToRoomsSubtitle = "Tafuta Chumba au Nyumba"
+    override val sellOrRegisterFundiCta = "Uza Bidhaa / Jisajili kama Fundi"
+    override val customerPanel = "Paneli ya Mteja"
+    override val dalaliDashboard = "Dashibodi ya Dalali"
+    override val marketLocationPlaceholder = "Mwenge, Sinza, Kariakoo, UDSM..."
+    override val marketTrustAndDelivery = "Uaminifu & Usafiri"
+    override val marketChipReadyMade = "Tayari Dukani"
+    override val marketChipCustomFundi = "Kwa Oda / Kuchongesha"
+    override val marketChipUsedMovingOut = "Vitu vya Kuhama"
+    override val marketChipShops = "Maduka"
+    override val marketChipMafundi = "Mafundi"
+    override val marketChipVerifiedShop = "Duka/Karani Imethibitishwa"
+    override val marketChipFreeDelivery = "Usafiri Bure"
+    override val marketChipPayOnDelivery = "Lipa Mzigo Ukifika"
+    override val marketChipInstallments = "Lipa Kidogo Kidogo"
+    override val marketNearbySubtitle = "Gundua maduka na samani za karibu"
+    override val marketBudgetShortPlaceholder = "Bajeti TZS (mf. 300k)"
+    override val marketResultsSuffix = "matokeo"
+    override val marketAvailableSuffix = "Zinapatikana"
+    override val marketConnectionIssue = "Tatizo la Mtandao"
+
+    // Market Overview
+    override val marketHeroBadge = "SOKO LA ROOMIFY"
+    override val marketHeroTitle = "Pamba Nyumba Yako"
+    override val marketHeroSubtitle = "Pata samani, mapambo, maduka na mafundi wa kuaminika karibu nawe."
+    override val marketHeroSearchPlaceholder = "Tafuta vitanda, sofa, maduka au mafundi..."
+    override val marketSellerSummaryTitle = "Muhtasari wa Muuzaji"
+    override val marketFeaturedTitle = "Bidhaa Zilizoangaziwa"
+    override val marketSponsoredBadge = "Imedhaminiwa"
+    override val marketRecentProductsTitle = "Bidhaa Mpya"
+    override val marketMetricYourItems = "Bidhaa Zako"
+    override val marketMetricViews = "Mitazamo"
+    override val marketMetricWhatsApp = "WhatsApp"
+    override val marketMetricCalls = "Simu"
+    override val marketMetricInquiries = "Maulizo"
+    override val marketStarterPacksTitle = "Vifurushi vya Kuanzia Maisha"
+    override val marketStarterPacksSubtitle = "Vifurushi vilivyopangwa kwa aina ya chumba na makadirio ya TZS"
+    override val marketPackSingleRoom = "Kifurushi cha Chumba Kimoja"
+    override val marketPackSingleRoomDesc = "Kitanda 4x6, godoro, pazia na meza ndogo"
+    override val marketPackSelfContained = "Kifurushi cha Self-Contained"
+    override val marketPackSelfContainedDesc = "Kitanda 5x6, kabati, dawati na jiko la gesi"
+    override val marketPackLivingRoom = "Kifurushi cha Sebule"
+    override val marketPackLivingRoomDesc = "Sofa, meza ya kati, zulia na stendi ya TV"
+    override val marketPackEstimatedTotal = "Makadirio"
+    override val marketPackBrowseItems = "Angalia Bidhaa za Kifurushi"
+
+    // Products & Filters
+    override val marketSearchProductsPlaceholder = "Tafuta samani, mapambo, bidhaa..."
+    override val marketAllAreas = "Maeneo Yote"
+    override val marketAreaLabel = "Eneo"
+    override val marketMinPricePlaceholder = "Kuanzia TZS"
+    override val marketMaxPricePlaceholder = "Hadi TZS"
+    override val marketSupplyFilterLabel = "Aina ya Bidhaa"
+    override val marketNoProductsTitle = "Hakuna Bidhaa Zilizopatikana"
+    override val marketNoProductsSubtitle = "Jaribu kubadilisha vichujio au tafuta kwa jina tofauti la bidhaa."
+    override val marketClearAllFilters = "Futa Vichujio Vyote"
+    override val marketInStockLabel = "Ipo Dukani"
+    override val marketOutOfStockLabel = "Imeisha"
+    override fun marketItemsAvailableCount(count: Int) = "$count zinapatikana"
+
+    // Supply Types, Pricing Modes, Transport & Trust Badges
+    override val supplyTypeReadyMade = "Tayari Dukani"
+    override val supplyTypeCustomFundi = "Kwa Oda / Kuchongesha"
+    override val supplyTypeUsedMovingOut = "Vitu vya Kuhama"
+    override val priceModeFixed = "Bei Kamili"
+    override val priceModeNegotiable = "Bei ya Maelewano"
+    override val priceModeStartingFrom = "Kuanzia"
+    override fun formatStartingFrom(formattedAmount: String) = "Kuanzia $formattedAmount"
+    override val leadTimeLabel = "Muda wa Kutengeneza"
+    override val materialTypeLabel = "Aina ya Mbao / Malighafi"
+    override val transportAndDeliveryTitle = "Usafiri & Uwasilishaji"
+    override val deliveryFreeBadge = "Usafiri Bure"
+    override val deliveryBuyerCoversBadge = "Usafiri kwa Mnunuzi"
+    override val assemblyIncludedBadge = "Fundi Anafunga"
+    override val recommendedTransportLabel = "Usafiri Unaopendekezwa"
+    override val transportBajaji = "Bajaji"
+    override val transportGuta = "Guta"
+    override val transportKirikuu = "Kirikuu / Pickup"
+    override val physicalShopVerifiedBadge = "Duka/Karani Imethibitishwa"
+    override val workshopVerifiedShort = "Imethibitishwa"
+    override val payOnDeliveryBadge = "Lipa Mzigo Ukifika"
+    override val installmentsAcceptedBadge = "Lipa Kidogo Kidogo"
+    override val approxDistanceSuffix = "km kutoka ulipo"
+    override val neighborhoodsLabel = "Mtaa"
+    override val totalPriceLabel = "Bei"
+    override val quantityLabel = "Idadi"
+    override val viewDetailsShort = "Tazama"
+    override val markSoldLabel = "Weka Imeuzwa"
+    override val markAvailableLabel = "Weka Inapatikana"
+    override val chatLabel = "Soga"
+    override val whatsappLabel = "WhatsApp"
+    override val callNowLabel = "Piga Simu"
+    override val openShopLabel = "Fungua Duka"
+    override val soldByLabel = "Inauzwa na"
+    override val productDescriptionTitle = "Maelezo ya Bidhaa"
+    override val tryInRoomAiTitle = "Jaribu Chumbani Kwako"
+    override fun tryInRoomAiSubtitle(title: String) = "Tazama '$title' inavyoonekana chumbani kabla ya kununua"
+    override val catalogTitle = "Katalogi ya Bidhaa"
+    override val catalogEmptyTitle = "Hakuna Bidhaa Katika Katalogi"
+    override val catalogEmptySubtitle = "Duka hili halijaweka bidhaa zozote kwa sasa."
+    override val viewShopCatalogBtn = "Angalia Duka & Katalogi"
+    override val directionsAndMapBtn = "Ramani & Maelekezo"
+    override val mapUnavailableLabel = "Ramani Haipatikani"
+    override val chatWithFundiInApp = "Ongea na Fundi Ndani ya App"
+    override val chatWithOwnerInApp = "Ongea na Mmiliki Ndani ya App"
+    override val fundiBadgeTitle = "FUNDI & HUDUMA ZA ROOMIFY"
+    override val shopBadgeTitle = "DUKA LA ROOMIFY MARKET"
+    override val contactInformationTitle = "Mawasiliano & Taarifa"
+    override val deliveryAvailableShort = "Usafiri Upo"
+    override val storePickupShort = "Chukua Dukani"
+
+    // Shops & Craftsmen
+    override val shopsHeadingTitle = "Maduka ya Samani & Vitu vya Ndani"
+    override val mafundiHeadingTitle = "Mafundi & Watoa Huduma"
+    override val noShopsFoundTitle = "Hakuna Maduka Yaliyopatikana"
+    override val noShopsFoundSubtitle = "Bado hakuna maduka yaliyosajiliwa yanayolingana na utafutaji wako."
+    override val noFundisFoundMarketTitle = "Hakuna Mafundi Waliopatikana"
+    override val noFundisFoundMarketSubtitle = "Bado hakuna mafundi waliosajiliwa chini ya vigezo hivi."
+    override val completedWorkPortfolioTitle = "Kazi Alizofanya"
+    override val completedWorkPortfolioSubtitle = "Picha za kazi zilizokamilishwa na fundi huyu"
+    override val tradeFilterAll = "Zote"
+    override val tradeFilterCarpenter = "Fundi Mbao"
+    override val tradeFilterElectrician = "Fundi Umeme"
+    override val tradeFilterPlumber = "Fundi Bomba"
+    override val tradeFilterPainter = "Paka Rangi"
+    override val tradeFilterDecor = "Mapambo"
+
+    // AI Room Visualizer
+    override val aiVisualizerTitle = "AI Panga Chumba"
+    override val aiVisualizerSubtitle = "Tazama mpangilio wa samani kwenye chumba chako kabla ya kununua au kutoa oda."
+    override val uploadRoomPhotoCta = "Pakia Picha ya Chumba"
+    override val aiTemplatesTitle = "Mifano ya Kabla & Baada"
+    override val aiTemplatesSubtitle = "Bonyeza mfano wowote kulinganisha au kuutumia kama kiolezo"
+    override val aiBeforeLabel = "Kabla"
+    override val aiAfterLabel = "Baada"
+    override val aiUseTemplateBtn = "Tumia Kama Kiolezo"
+    override val aiTemplateSingleRoom = "Chumba Kimoja"
+    override val aiTemplateSelfContained = "Self-Contained"
+    override val aiTemplateLivingRoom = "Sebule"
+    override val aiTemplateSingleRoomItems = "Kitanda 4x6 • Dawati • Pazia"
+    override val aiTemplateSelfContainedItems = "Kitanda 5x6 • Kabati • Meza Ndogo • Stendi ya Gesi"
+    override val aiTemplateLivingRoomItems = "Sofa • Meza ya Kati • Zulia • Stendi ya TV"
+
+    // Market Map Labels
+    override val marketMapLegendShopsItems = "Maduka & Bidhaa"
+    override val marketMapLegendSponsored = "Imedhaminiwa"
+    override val marketMapLegendVerified = "Imethibitishwa"
+    override val marketMapSatelliteLabel = "Setilaiti"
+    override val marketMapViewLabel = "Ramani"
+    override val marketMapOpenBtn = "Fungua"
+    override val marketMapInquireLabel = "Uliza Bei"
+    override val marketMapSearchPlaceholder = "Tafuta maduka, bidhaa, mafundi au eneo..."
+    override val marketMapKindShop = "Duka"
+    override val marketMapKindItem = "Bidhaa"
+    override val marketMapKindFundi = "Fundi"
+
+    // Supply Onboarding Modal & Listings Management
+    override val onboardingModalTitle = "Uza au Jiunge na Roomify Market"
+    override val onboardingModalSubtitle = "Chagua namna unavyotaka kutangaza bidhaa au huduma zako"
+    override val onboardingMovingOutTitle = "Uza Vitu vya Kuhama"
+    override val onboardingMovingOutSubtitle = "Uza samani zilizotumika moja kwa moja bila kuwa na duka"
+    override val onboardingShopTitle = "Fungua Duka la Samani"
+    override val onboardingShopSubtitle = "Tengeneza ukurasa wa duka, katalogi na alama kwenye ramani"
+    override val onboardingFundiTitle = "Jisajili kama Fundi"
+    override val onboardingFundiSubtitle = "Onyesha kazi zako, pokea oda maalum na onekana kwenye ramani"
+    override val myListingsEmptyTitle = "Hujaweka bidhaa yoyote bado."
+    override val postFirstListingBtn = "+ Weka Bidhaa Yako ya Kwanza"
+    override val myListingsHeading = "Bidhaa Zangu Zilizochapishwa"
+    override val boostListingTitle = "Pandisha Tangazo"
+    override val boostListingSubtitle = "Weka tangazo lako juu kwenye Muhtasari na Ramani ya Maduka."
+    override val boostConfirmBtn = "Washa Tangazo"
+    override val boostPaymentRefLabel = "Kumbukumbu ya Malipo ya Simu"
+    override val editListingTitle = "Hariri Bidhaa"
+    override val deleteListingTitle = "Futa Bidhaa?"
+    override fun deleteListingConfirm(title: String) = "Una uhakika unataka kufuta '$title'?"
+    override val saveLabel = "Hifadhi"
+    override val sellerOnboardingTitle = "Kamilisha Wasifu wa Muuzaji"
+    override val sellerOnboardingNameLabel = "Jina la Duka / Karakana"
+    override val sellerOnboardingPhoneLabel = "Namba ya Simu"
+    override val sellerOnboardingWhatsappLabel = "Namba ya WhatsApp"
+    override val sellerOnboardingAreaLabel = "Eneo la Biashara"
+    override val saveAndContinueLabel = "Hifadhi & Endelea"
+    override val closeLabel = "Funga"
+
+    // Cross-linking & Local Transport
+    override val unfurnishedCalloutTitle = "Pamba Nyumba Yako"
+    override fun unfurnishedCalloutSubtitle(mtaa: String) = "Tafuta samani, mafundi wa kuchongesha na vitu vya kuhama karibu na $mtaa"
+    override val recommendedTransportTitle = "Usafiri Unaojipendekeza"
+    override val transportHintBajaji = "Inafaa kusafirishwa kwa Bajaji ya mizigo midogo"
+    override val transportHintGuta = "Inafaa kusafirishwa kwa Guta la mizigo"
+    override val transportHintKirikuu = "Inafaa kusafirishwa kwa Kirikuu / Pickup ya mizigo"
+
+    // Post Furniture / Post Shop / Furniture Choice
+    override val postFurnitureTitle = "Weka Samani au Bidhaa"
+    override val postFurnitureSubtitle = "Wafikie wanunuzi wanaotafuta vyumba na samani karibu nawe"
+    override val postFurnitureMovingOutTitle = "Weka Kitu cha Kuhama"
+    override val postFurnitureSubmitBtn = "CHAPISHA BIDHAA"
+    override val postFurnitureSubmittingBtn = "INACHAPISHA..."
+    override val postFurnitureMtaaLabel = "Mtaa / Eneo"
+    override val postFurnitureLeadTimeHint = "Muda wa Kutengeneza (mf. Siku 5–7)"
+    override val postFurnitureMaterialHint = "Aina ya Mbao / Malighafi"
+    override val postFurnitureWhatsappLabel = "Namba ya WhatsApp"
+    override val postFurnitureSupplySectionTitle = "Aina ya Upatikanaji"
+    override val postFurniturePricingSectionTitle = "Aina ya Bei"
+    override val postFurnitureDeliverySectionTitle = "Usafiri & Uwasilishaji"
+    override val postFurniturePaymentSectionTitle = "Usalama wa Malipo"
+    override val postShopTitle = "Sajili Duka / Karakana"
+    override val postShopSubmitBtn = "SAJILI DUKA"
+    override val postShopSubmittingBtn = "INASAJILI..."
+    override val postShopPortfolioLabel = "Picha za Kazi Zilizokamilika"
+    override val postShopAddPortfolioBtn = "Ongeza Picha za Kazi"
+    override val furnitureChoiceTopTitle = "Soko la Samani & Mapambo"
+    override val furnitureChoiceHeading = "Unatafuta Samani au Mapambo?"
+    override val furnitureChoiceSubheading = "Unataka kufanya nini leo?"
+    override val furnitureChoiceBrowseTitle = "Angalia samani na vitu vya ndani"
+    override val furnitureChoiceBrowseSubtitle = "Gundua bidhaa tayari dukani, mafundi na vitu vya kuhama"
+    override val furnitureChoicePostTitle = "Uza bidhaa au simamia duka langu"
+    override val furnitureChoicePostSubtitle = "Weka samani, oda maalum au katalogi ya duka lako"
+
+    // Rooms-to-Furniture Cross-Link
+    override val furnishRoomCalloutTitle = "Pamba Chumba Hiki"
+    override fun furnishRoomCalloutSubtitle(mtaa: String) = "Angalia vitanda, madawati na mahitaji karibu na $mtaa"
+    override val furnishRoomCalloutCta = "Fungua Soko"
+
+    override fun formatWhatsAppProductInquiry(
+        ownerName: String,
+        title: String,
+        price: String,
+        area: String,
+        reference: String
+    ): String = "Habari $ownerName, nimeona '$title' kwenye Roomify Market ($price, $area). Kumb: $reference. Je, bado ipo?"
+
+    override fun formatWhatsAppShopInquiry(
+        name: String,
+        area: String,
+        isFundi: Boolean,
+        reference: String
+    ): String = if (isFundi) {
+        "Habari $name, nimeona wasifu wako wa kazi hapa $area kupitia Roomify Market. Kumb: $reference. Naomba kuzungumzia kazi."
+    } else {
+        "Habari $name, nimeona duka lako hapa $area kupitia Roomify Market. Kumb: $reference. Naomba orodha ya bidhaa zilizopo."
+    }
 }

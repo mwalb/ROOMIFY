@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.launch
+import org.com.i18n.LocalRoomifyStrings
 import org.com.model.Furniture
 import org.com.model.ProductVariant
 import org.com.network.RoomifyApi
@@ -53,6 +54,7 @@ fun FurnitureDetailScreen(
     onChatWithSeller: ((Furniture) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
+    val strings = LocalRoomifyStrings.current
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     var showAIArranger by remember { mutableStateOf(false) }
@@ -390,11 +392,99 @@ fun FurnitureDetailScreen(
                         )
 
                         Text(
-                            text = CurrencyUtils.formatTzs(activePrice),
+                            text = furniture.formatLocalizedPrice(strings, amountOverride = activePrice),
                             fontSize = if (isWideScreen) 24.sp else 20.sp,
                             fontWeight = FontWeight.Black,
                             color = BrandNavy
                         )
+                    }
+
+                    // Custom Fundi Material / Wood Type & Lead Time Details
+                    if (furniture.effectiveSupplyType == "CUSTOM_FUNDI" &&
+                        (!furniture.materialType.isNullOrBlank() || !furniture.leadTime.isNullOrBlank())
+                    ) {
+                        Surface(
+                            color = Color(0xFFFFFBEB),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFFCD34D))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(strings.supplyTypeCustomFundi, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF92400E))
+                                if (!furniture.materialType.isNullOrBlank()) {
+                                    Text("• Nyenzo / Mbao: ${furniture.materialType}", fontSize = 12.sp, color = Color(0xFF78350F))
+                                }
+                                if (!furniture.leadTime.isNullOrBlank()) {
+                                    Text("• Muda wa Kutengeneza (Lead Time): ${furniture.leadTime}", fontSize = 12.sp, color = Color(0xFF78350F))
+                                }
+                            }
+                        }
+                    }
+
+                    // Delivery, Assembly & Trust Badges
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (furniture.isPhysicalVerified) {
+                            Surface(color = Color(0xFFDCFCE7), shape = RoundedCornerShape(8.dp)) {
+                                Text(strings.physicalShopVerifiedBadge, color = BrandGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                        Surface(
+                            color = if (furniture.isFreeDelivery) Color(0xFFDCFCE7) else Color(0xFFF1F5F9),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                if (furniture.isFreeDelivery) strings.deliveryFreeBadge else strings.deliveryBuyerCoversBadge,
+                                color = if (furniture.isFreeDelivery) BrandGreen else Color(0xFF475569),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        if (furniture.assemblyIncluded) {
+                            Surface(color = Color(0xFFE0F2FE), shape = RoundedCornerShape(8.dp)) {
+                                Text(strings.assemblyIncludedBadge, color = Color(0xFF0369A1), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                        if (furniture.payOnDelivery) {
+                            Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(8.dp)) {
+                                Text(strings.payOnDeliveryBadge, color = Color(0xFF92400E), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                        if (furniture.installmentsAccepted) {
+                            Surface(color = Color(0xFFF3E8FF), shape = RoundedCornerShape(8.dp)) {
+                                Text(strings.installmentsAcceptedBadge, color = Color(0xFF6B21A8), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
+
+                    // Recommended Local Transport Hint Box
+                    val transportHintText = when (furniture.effectiveRecommendedTransport) {
+                        "KIRIKUU" -> strings.transportHintKirikuu
+                        "GUTA" -> strings.transportHintGuta
+                        else -> strings.transportHintBajaji
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, BorderColor)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Default.LocalShipping, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(20.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(strings.recommendedTransportTitle, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = BrandNavy)
+                                Text(transportHintText, fontSize = 11.5.sp, color = Color(0xFF475569))
+                            }
+                        }
                     }
 
                     // Selectable Product Variants / Bundles (if available)

@@ -2,7 +2,9 @@ package org.com.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.com.i18n.RoomifyStrings
 import org.com.network.ApiClient
+import org.com.ui.PlaceSuggestionEngine
 
 @Serializable
 data class Shop(
@@ -43,6 +45,18 @@ data class Shop(
     val deliveryAvailable: Boolean = true,
     @SerialName("storePickup")
     val storePickup: Boolean = true,
+    @SerialName("mtaa")
+    val mtaa: String? = null,
+    @SerialName("freeDelivery")
+    val freeDelivery: Boolean = false,
+    @SerialName("assemblyIncluded")
+    val assemblyIncluded: Boolean = false,
+    @SerialName("payOnDelivery")
+    val payOnDelivery: Boolean = false,
+    @SerialName("installmentsAccepted")
+    val installmentsAccepted: Boolean = false,
+    @SerialName("portfolioImages")
+    val portfolioImages: List<String> = emptyList(),
     @SerialName("rating")
     val rating: Double = 0.0,
     @SerialName("ratingCount")
@@ -74,8 +88,35 @@ data class Shop(
     val fullImageUrls: List<String>
         get() = images.map { getFullUrl(it) }
 
+    val fullPortfolioUrls: List<String>
+        get() = (portfolioImages + images).filter { it.isNotBlank() }.distinct().map { getFullUrl(it) }
+
+    val isPhysicalVerified: Boolean
+        get() = verified && latitude != 0.0 && longitude != 0.0
+
+    val resolvedMtaa: String
+        get() = mtaa?.trim()?.takeIf { it.isNotEmpty() }
+            ?: PlaceSuggestionEngine.resolveLocationDetails(address, address, latitude, longitude).area
+                .takeIf { it.isNotBlank() && !it.equals("Dar es Salaam, Tanzania", true) }
+            ?: displayLocation
+
     fun getFullUrl(path: String): String = ApiClient.resolveUrl(path)
 
     val displayLocation: String
-        get() = org.com.ui.PlaceSuggestionEngine.resolvePlaceName(address, latitude, longitude)
+        get() = PlaceSuggestionEngine.resolvePlaceName(address, latitude, longitude)
+
+    fun buildWhatsAppUrl(strings: RoomifyStrings, isFundi: Boolean): String? {
+        val rawPhone = whatsappPhone?.ifBlank { contactPhone } ?: contactPhone
+        if (rawPhone.isNullOrBlank()) return null
+        val cleanPhone = cleanPhoneForWhatsApp(rawPhone)
+        if (cleanPhone.isBlank()) return null
+        val ref = "RMF-S${id ?: "0"}"
+        val msg = strings.formatWhatsAppShopInquiry(
+            name = name.ifBlank { if (isFundi) strings.craftsmenAndServices else strings.shops },
+            area = resolvedMtaa,
+            isFundi = isFundi,
+            reference = ref
+        )
+        return "https://wa.me/$cleanPhone?text=${encodeQueryValue(msg)}"
+    }
 }

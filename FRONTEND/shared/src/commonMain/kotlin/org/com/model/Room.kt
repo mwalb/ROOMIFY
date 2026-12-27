@@ -138,4 +138,28 @@ data class Room(
 
     val locationSummary: String
         get() = displayLocation
+
+    fun isUnfurnished(): Boolean {
+        val status = constraints["furnishingStatus"]?.toString()?.trim('"')?.trim()?.lowercase().orEmpty()
+        if (status == "fully furnished" || status == "furnished" || status == "kamilifu" || status == "samani kamilifu") {
+            return false
+        }
+        val hasFurnishedAmenity = amenities.any { am ->
+            val low = am.trim().lowercase()
+            low == "furnished" || low == "fully furnished" || low == "samani kamilifu"
+        }
+        return !hasFurnishedAmenity
+    }
+
+    fun resolvedMtaa(): String {
+        val explicit = mtaa?.trim()
+        if (!explicit.isNullOrBlank()) return explicit
+        val resolved = org.com.ui.PlaceSuggestionEngine.resolveLocationDetails(address, address, latitude, longitude).area
+        if (resolved.isNotBlank() && !resolved.equals("Dar es Salaam, Tanzania", ignoreCase = true)) {
+            return resolved
+        }
+        val dist = district?.trim()
+        if (!dist.isNullOrBlank()) return dist
+        return "Dar es Salaam"
+    }
 }

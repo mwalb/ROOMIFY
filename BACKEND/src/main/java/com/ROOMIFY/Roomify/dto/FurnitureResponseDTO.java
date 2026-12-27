@@ -23,6 +23,18 @@ public class FurnitureResponseDTO {
     private String category;
     private String conditionStatus;
 
+    private String supplyType;
+    private String leadTime;
+    private String materialType;
+    private String priceMode = "FIXED";
+    private String mtaa;
+    private String deliveryMode = "BUYER_COVERS";
+    private boolean assemblyIncluded;
+    private String recommendedTransport;
+    private boolean payOnDelivery;
+    private boolean installmentsAccepted;
+    private boolean physicalLocationVerified;
+
     private Long postedBy;
     private String ownerName;
     private String contactPhone;
@@ -66,6 +78,33 @@ public class FurnitureResponseDTO {
         dto.setPrice(f.getPrice());
         dto.setCategory(f.getCategory());
         dto.setConditionStatus(f.getConditionStatus());
+
+        String resolvedSupplyType = f.getSupplyType();
+        if (resolvedSupplyType == null || resolvedSupplyType.isBlank()) {
+            String cond = f.getConditionStatus() != null ? f.getConditionStatus().trim().toUpperCase() : "";
+            if (cond.contains("USED") || cond.contains("ZILIZOTUMIKA") || cond.contains("KUHAMA")) {
+                resolvedSupplyType = "USED_MOVING_OUT";
+            } else if (cond.contains("CUSTOM") || cond.contains("SERVICE") || cond.contains("ODA")) {
+                resolvedSupplyType = "CUSTOM_FUNDI";
+            } else {
+                resolvedSupplyType = "READY_MADE";
+            }
+        }
+        dto.setSupplyType(resolvedSupplyType);
+        dto.setLeadTime(f.getLeadTime());
+        dto.setMaterialType(f.getMaterialType());
+        dto.setPriceMode(f.getPriceMode() != null && !f.getPriceMode().isBlank() ? f.getPriceMode() : "FIXED");
+        String resolvedDeliveryMode = f.getDeliveryMode();
+        if (resolvedDeliveryMode == null || resolvedDeliveryMode.isBlank()) {
+            resolvedDeliveryMode = (shop != null && shop.isFreeDelivery()) ? "FREE_DELIVERY" : "BUYER_COVERS";
+        }
+        dto.setDeliveryMode(resolvedDeliveryMode);
+        dto.setAssemblyIncluded(f.isAssemblyIncluded() || (shop != null && shop.isAssemblyIncluded()));
+        dto.setRecommendedTransport(f.getRecommendedTransport());
+        dto.setPayOnDelivery(f.isPayOnDelivery() || (shop != null && shop.isPayOnDelivery()));
+        dto.setInstallmentsAccepted(f.isInstallmentsAccepted() || (shop != null && shop.isInstallmentsAccepted()));
+        dto.setMtaa(f.getMtaa() != null && !f.getMtaa().isBlank() ? f.getMtaa() : (shop != null ? shop.getMtaa() : null));
+        dto.setPhysicalLocationVerified(shop != null && shop.isVerified() && shop.getLatitude() != 0.0 && shop.getLongitude() != 0.0);
         dto.setPostedBy(f.getPostedBy());
         dto.setShopId(f.getShopId());
         dto.setVideoUrl(f.getVideoUrl());

@@ -107,7 +107,8 @@ fun PropertyDetailsScreen(
     onEditProperty: (Room) -> Unit = {},
     onDeleteProperty: (Room) -> Unit = {},
     onViewProperty: (Room) -> Unit = {},
-    onLoginRequired: () -> Unit = {}
+    onLoginRequired: () -> Unit = {},
+    onNavigateToFurnitureHub: ((String) -> Unit)? = null
 ) {
     val strings = LocalRoomifyStrings.current
     val uriHandler = LocalUriHandler.current
@@ -469,6 +470,15 @@ fun PropertyDetailsScreen(
                             // 4. Key Features & Amenities
                             PropertySpecsCard(room = room, strings = strings)
 
+                            // Contextual Furniture Hub Callout Card for Unfurnished Rooms
+                            if (room.isUnfurnished() && onNavigateToFurnitureHub != null) {
+                                UnfurnishedFurnitureCalloutCard(
+                                    mtaa = room.resolvedMtaa(),
+                                    strings = strings,
+                                    onOpenFurnitureHub = { onNavigateToFurnitureHub.invoke(room.resolvedMtaa()) }
+                                )
+                            }
+
                             // 5. Description
                             PropertyDescriptionCard(description = room.description, strings = strings)
 
@@ -633,6 +643,15 @@ fun PropertyDetailsScreen(
 
                             // 4. Specs & Amenities
                             PropertySpecsCard(room = room, strings = strings)
+
+                            // Contextual Furniture Hub Callout Card for Unfurnished Rooms
+                            if (room.isUnfurnished() && onNavigateToFurnitureHub != null) {
+                                UnfurnishedFurnitureCalloutCard(
+                                    mtaa = room.resolvedMtaa(),
+                                    strings = strings,
+                                    onOpenFurnitureHub = { onNavigateToFurnitureHub.invoke(room.resolvedMtaa()) }
+                                )
+                            }
 
                             // 5. Description
                             PropertyDescriptionCard(description = room.description, strings = strings)
@@ -2296,6 +2315,63 @@ private fun FlowRow(
             }
         }
     }
+}
+
+@Composable
+private fun UnfurnishedFurnitureCalloutCard(
+    mtaa: String,
+    strings: org.com.i18n.RoomifyStrings,
+    onOpenFurnitureHub: () -> Unit
+) {
+    Surface(
+        onClick = onOpenFurnitureHub,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFFEEF2FF),
+        border = BorderStroke(1.5.dp, Color(0xFF142170).copy(alpha = 0.25f))
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF142170)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Chair,
+                    contentDescription = strings.furnitureHub,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = strings.unfurnishedCalloutTitle,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = Color(0xFF142170)
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = strings.unfurnishedCalloutSubtitle(mtaa),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    color = Color(0xFF283593)
+                )
+            }
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = Color(0xFF142170)
+            )
+        }
+    }
+}
 }
 
 private fun jsEncodeUri(str: String): String {

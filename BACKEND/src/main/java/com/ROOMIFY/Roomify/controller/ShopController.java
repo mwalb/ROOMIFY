@@ -164,18 +164,36 @@ public class ShopController {
      * Dedicated Market Map Viewport & Filter Marker Endpoint.
      * Strictly isolated from Rooms Map queries.
      */
+    private static String resolveSupplyType(Furniture f) {
+        if (f.getSupplyType() != null && !f.getSupplyType().isBlank()) {
+            return f.getSupplyType().trim().toUpperCase();
+        }
+        String cond = f.getConditionStatus() != null ? f.getConditionStatus().trim().toUpperCase() : "";
+        if (cond.contains("USED") || cond.contains("ZILIZOTUMIKA") || cond.contains("KUHAMA")) {
+            return "USED_MOVING_OUT";
+        }
+        if (cond.contains("CUSTOM") || cond.contains("SERVICE") || cond.contains("ODA")) {
+            return "CUSTOM_FUNDI";
+        }
+        return "READY_MADE";
+    }
+
     @GetMapping("/map-markers")
     public ResponseEntity<ApiResponse<List<MarketMapMarkerDTO>>> getMarketMapMarkers(
             @RequestParam(required = false) Double minLat,
             @RequestParam(required = false) Double maxLat,
             @RequestParam(required = false) Double minLng,
             @RequestParam(required = false) Double maxLng,
-            @RequestParam(required = false) String listingType, // ALL, SHOPS, FUNDI, ITEMS
+            @RequestParam(required = false) String listingType, // ALL, SHOPS, FUNDI, ITEMS, READY_MADE, CUSTOM_FUNDI, USED_MOVING_OUT
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) String supplyType,
             @RequestParam(required = false) Double minBudget,
             @RequestParam(required = false) Double maxBudget,
             @RequestParam(required = false, defaultValue = "false") Boolean verifiedOnly,
             @RequestParam(required = false, defaultValue = "false") Boolean boostedOnly,
+            @RequestParam(required = false, defaultValue = "false") Boolean freeDelivery,
+            @RequestParam(required = false, defaultValue = "false") Boolean payOnDelivery,
+            @RequestParam(required = false, defaultValue = "false") Boolean installments,
             @RequestParam(required = false) String area,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
@@ -183,22 +201,29 @@ public class ShopController {
     ) {
         List<MarketMapMarkerDTO> markers = new ArrayList<>();
 
-        boolean includeShops = listingType == null || listingType.isBlank() ||
-                "ALL".equalsIgnoreCase(listingType) ||
-                "SHOPS".equalsIgnoreCase(listingType) ||
-                "SHOP".equalsIgnoreCase(listingType) ||
-                "MARKET".equalsIgnoreCase(listingType);
-        boolean includeFundi = listingType == null || listingType.isBlank() ||
-                "ALL".equalsIgnoreCase(listingType) ||
-                "FUNDI".equalsIgnoreCase(listingType) ||
-                "MARKET".equalsIgnoreCase(listingType);
-        boolean includeItems = listingType == null || listingType.isBlank() ||
-                "ALL".equalsIgnoreCase(listingType) ||
-                "ITEMS".equalsIgnoreCase(listingType) ||
-                "BIDHAA".equalsIgnoreCase(listingType) ||
-                "FURNITURE".equalsIgnoreCase(listingType) ||
-                "SAMANI".equalsIgnoreCase(listingType) ||
-                "MARKET".equalsIgnoreCase(listingType);
+        String ltUpper = listingType != null ? listingType.trim().toUpperCase() : "ALL";
+        boolean ltIsSupplyType = "READY_MADE".equals(ltUpper) || "CUSTOM_FUNDI".equals(ltUpper) || "USED_MOVING_OUT".equals(ltUpper);
+        String effectiveSupplyFilter = (supplyType != null && !supplyType.isBlank() && !"ALL".equalsIgnoreCase(supplyType))
+                ? supplyType.trim().toUpperCase()
+                : (ltIsSupplyType ? ltUpper : null);
+
+        boolean includeShops = !ltIsSupplyType && (effectiveSupplyFilter == null) && (ltUpper.isBlank() ||
+                "ALL".equals(ltUpper) ||
+                "SHOPS".equals(ltUpper) ||
+                "SHOP".equals(ltUpper) ||
+                "MARKET".equals(ltUpper));
+        boolean includeFundi = !ltIsSupplyType && (effectiveSupplyFilter == null) && (ltUpper.isBlank() ||
+                "ALL".equals(ltUpper) ||
+                "FUNDI".equals(ltUpper) ||
+                "MAFUNDI".equals(ltUpper) ||
+                "MARKET".equals(ltUpper));
+        boolean includeItems = ltIsSupplyType || effectiveSupplyFilter != null || ltUpper.isBlank() ||
+                "ALL".equals(ltUpper) ||
+                "ITEMS".equals(ltUpper) ||
+                "BIDHAA".equals(ltUpper) ||
+                "FURNITURE".equals(ltUpper) ||
+                "SAMANI".equals(ltUpper) ||
+                "MARKET".equals(ltUpper);
 
         List<Shop> allShops = repository.findAll();
         Map<Long, Shop> shopById = new HashMap<>();
@@ -218,9 +243,10 @@ public class ShopController {
                 if (isFundi && !includeFundi) continue;
                 if (!isFundi && !includeShops) continue;
 
+                boolean hasRealGps = s.getLatitude() != 0.0 && s.getLongitude() != 0.0;
                 double lat = s.getLatitude();
                 double lng = s.getLongitude();
-                if (lat == 0.0 || lng == 0.0) {
+                if (!hasRealGps) {
                     long idSeed = s.getId() != null ? s.getId() : 1L;
                     lat = -6.7924 + ((idSeed % 100) * 0.001);
                     lng = 39.2083 + ((idSeed % 100) * 0.001);
@@ -238,13 +264,17 @@ public class ShopController {
                 }
 
                 // Filters
-                if (verifiedOnly && !s.isVerified()) continue;
-                if (boostedOnly && !"PRO_SHOP".equalsIgnoreCase(s.getSellerPlan())) continue;
+                if (Boolean.TRUE.equals(verifiedOnly) && !s.isVerified()) continue;
+                if (Boolean.TRUE.equals(boostedOnly) && !"PRO_SHOP".equalsIgnoreCase(s.getSellerPlan())) continue;
+                if (Boolean.TRUE.equals(freeDelivery) && !s.isFreeDelivery()) continue;
+                if (Boolean.TRUE.equals(payOnDelivery) && !s.isPayOnDelivery()) continue;
+                if (Boolean.TRUE.equals(installments) && !s.isInstallmentsAccepted()) continue;
                 if (area != null && !area.isBlank() && !"All Areas".equalsIgnoreCase(area)) {
                     String addr = s.getAddress() != null ? s.getAddress().toLowerCase() : "";
+                    String mtaaStr = s.getMtaa() != null ? s.getMtaa().toLowerCase() : "";
                     String name = s.getName() != null ? s.getName().toLowerCase() : "";
                     String aLow = area.trim().toLowerCase();
-                    if (!addr.contains(aLow) && !name.contains(aLow)) continue;
+                    if (!addr.contains(aLow) && !mtaaStr.contains(aLow) && !name.contains(aLow)) continue;
                 }
 
                 if (!matchesMarketCategory(s.getSellerCategory(), category, s.getName(), s.getDescription(), true)) {
@@ -256,10 +286,17 @@ public class ShopController {
                 m.setType(typeStr);
                 m.setName(s.getName() != null ? s.getName() : "Shop");
                 m.setCategory(s.getSellerCategory() != null ? s.getSellerCategory() : (isFundi ? "Fundi & Huduma" : "Maduka"));
-                m.setArea(s.getAddress() != null && !s.getAddress().isBlank() ? s.getAddress() : "Dar es Salaam");
+                String displayArea = s.getMtaa() != null && !s.getMtaa().isBlank() ? s.getMtaa()
+                        : (s.getAddress() != null && !s.getAddress().isBlank() ? s.getAddress() : "Dar es Salaam");
+                m.setArea(displayArea);
+                m.setMtaa(s.getMtaa());
                 m.setLatitude(lat);
                 m.setLongitude(lng);
                 m.setVerified(s.isVerified());
+                m.setPhysicalLocationVerified(s.isVerified() && hasRealGps);
+                m.setFreeDelivery(s.isFreeDelivery());
+                m.setPayOnDelivery(s.isPayOnDelivery());
+                m.setInstallmentsAccepted(s.isInstallmentsAccepted());
                 m.setBoosted("PRO_SHOP".equalsIgnoreCase(s.getSellerPlan()));
                 m.setImageUrl(!s.getImages().isEmpty() ? s.getImages().get(0) : s.getLogoUrl());
                 m.setShopId(s.getId());
@@ -278,8 +315,15 @@ public class ShopController {
             for (Furniture f : items) {
                 if (f.getStatus() != null && !"AVAILABLE".equalsIgnoreCase(f.getStatus())) continue;
 
+                String itemSupplyType = resolveSupplyType(f);
+                if (effectiveSupplyFilter != null && !effectiveSupplyFilter.equalsIgnoreCase(itemSupplyType)) {
+                    continue;
+                }
+
                 Shop linkedShop = f.getShopId() != null ? shopById.get(f.getShopId()) : null;
 
+                boolean hasRealGps = (f.getLatitude() != 0.0 && f.getLongitude() != 0.0)
+                        || (linkedShop != null && linkedShop.getLatitude() != 0.0 && linkedShop.getLongitude() != 0.0);
                 double lat = f.getLatitude();
                 double lng = f.getLongitude();
                 if ((lat == 0.0 || lng == 0.0) && linkedShop != null) {
@@ -305,23 +349,38 @@ public class ShopController {
                 if (maxBudget != null && maxBudget > 0 && f.getPrice() > maxBudget) continue;
 
                 boolean itemVerified = linkedShop != null && linkedShop.isVerified();
-                if (verifiedOnly && !itemVerified) continue;
+                boolean itemPhysicalVerified = itemVerified && hasRealGps;
+                boolean itemFreeDelivery = "FREE_DELIVERY".equalsIgnoreCase(f.getDeliveryMode())
+                        || (linkedShop != null && linkedShop.isFreeDelivery());
+                boolean itemPayOnDelivery = f.isPayOnDelivery() || (linkedShop != null && linkedShop.isPayOnDelivery());
+                boolean itemInstallments = f.isInstallmentsAccepted() || (linkedShop != null && linkedShop.isInstallmentsAccepted());
 
-                String itemArea = (f.getAddress() != null && !f.getAddress().isBlank())
-                        ? f.getAddress()
-                        : (linkedShop != null && linkedShop.getAddress() != null && !linkedShop.getAddress().isBlank() ? linkedShop.getAddress() : "Dar es Salaam");
+                if (Boolean.TRUE.equals(verifiedOnly) && !itemVerified) continue;
+                if (Boolean.TRUE.equals(freeDelivery) && !itemFreeDelivery) continue;
+                if (Boolean.TRUE.equals(payOnDelivery) && !itemPayOnDelivery) continue;
+                if (Boolean.TRUE.equals(installments) && !itemInstallments) continue;
+
+                String itemMtaa = (f.getMtaa() != null && !f.getMtaa().isBlank())
+                        ? f.getMtaa()
+                        : (linkedShop != null ? linkedShop.getMtaa() : null);
+                String itemArea = (itemMtaa != null && !itemMtaa.isBlank())
+                        ? itemMtaa
+                        : ((f.getAddress() != null && !f.getAddress().isBlank())
+                            ? f.getAddress()
+                            : (linkedShop != null && linkedShop.getAddress() != null && !linkedShop.getAddress().isBlank() ? linkedShop.getAddress() : "Dar es Salaam"));
 
                 if (area != null && !area.isBlank() && !"All Areas".equalsIgnoreCase(area)) {
                     String aLow = area.trim().toLowerCase();
                     String titleLow = f.getTitle() != null ? f.getTitle().toLowerCase() : "";
-                    if (!itemArea.toLowerCase().contains(aLow) && !titleLow.contains(aLow)) continue;
+                    String addrLow = f.getAddress() != null ? f.getAddress().toLowerCase() : "";
+                    if (!itemArea.toLowerCase().contains(aLow) && !addrLow.contains(aLow) && !titleLow.contains(aLow)) continue;
                 }
 
                 if (!matchesMarketCategory(f.getCategory(), category, f.getTitle(), f.getDescription(), false)) {
                     continue;
                 }
 
-                if (boostedOnly && !f.isBoosted()) continue;
+                if (Boolean.TRUE.equals(boostedOnly) && !f.isBoosted()) continue;
 
                 MarketMapMarkerDTO m = new MarketMapMarkerDTO();
                 m.setId("item_" + f.getId());
@@ -329,17 +388,26 @@ public class ShopController {
                 m.setName(f.getTitle() != null ? f.getTitle() : "Bidhaa");
                 m.setCategory(f.getCategory() != null ? f.getCategory() : "Samani");
                 m.setArea(itemArea);
+                m.setMtaa(itemMtaa);
                 m.setLatitude(lat);
                 m.setLongitude(lng);
                 m.setPrice(f.getPrice());
+                m.setPriceMode(f.getPriceMode() != null && !f.getPriceMode().isBlank() ? f.getPriceMode() : "FIXED");
+                m.setSupplyType(itemSupplyType);
                 m.setVerified(itemVerified);
+                m.setPhysicalLocationVerified(itemPhysicalVerified);
+                m.setFreeDelivery(itemFreeDelivery);
+                m.setPayOnDelivery(itemPayOnDelivery);
+                m.setInstallmentsAccepted(itemInstallments);
                 m.setBoosted(f.isBoosted());
                 m.setImageUrl(!f.getImages().isEmpty() ? f.getImages().get(0) : null);
                 m.setShopId(f.getShopId());
                 m.setSellerUserId(f.getPostedBy() != null ? f.getPostedBy() : (linkedShop != null ? linkedShop.getOwnerId() : null));
                 m.setSellerName(f.getOwnerName() != null ? f.getOwnerName() : (linkedShop != null ? linkedShop.getName() : null));
                 m.setContactPhone(f.getContactPhone() != null ? f.getContactPhone() : (linkedShop != null ? linkedShop.getContactPhone() : null));
-                m.setWhatsappPhone(linkedShop != null && linkedShop.getWhatsappPhone() != null ? linkedShop.getWhatsappPhone() : m.getContactPhone());
+                m.setWhatsappPhone(f.getWhatsappPhone() != null && !f.getWhatsappPhone().isBlank()
+                        ? f.getWhatsappPhone()
+                        : (linkedShop != null && linkedShop.getWhatsappPhone() != null ? linkedShop.getWhatsappPhone() : m.getContactPhone()));
 
                 markers.add(m);
             }
@@ -444,8 +512,14 @@ public class ShopController {
         if (updated.getLongitude() != 0.0) existing.setLongitude(updated.getLongitude());
         if (updated.getLogoUrl() != null) existing.setLogoUrl(updated.getLogoUrl());
         if (updated.getImages() != null) existing.setImages(new ArrayList<>(updated.getImages()));
+        if (updated.getMtaa() != null) existing.setMtaa(updated.getMtaa());
+        if (updated.getPortfolioImages() != null) existing.setPortfolioImages(new ArrayList<>(updated.getPortfolioImages()));
         existing.setDeliveryAvailable(updated.isDeliveryAvailable());
         existing.setStorePickup(updated.isStorePickup());
+        existing.setFreeDelivery(updated.isFreeDelivery());
+        existing.setAssemblyIncluded(updated.isAssemblyIncluded());
+        existing.setPayOnDelivery(updated.isPayOnDelivery());
+        existing.setInstallmentsAccepted(updated.isInstallmentsAccepted());
         existing.setUpdatedAt(LocalDateTime.now());
 
         Shop saved = repository.save(existing);
@@ -560,6 +634,49 @@ public class ShopController {
             return ResponseEntity.ok(new ApiResponse<>(true, imageUrls, "Images uploaded"));
         } catch (Exception e) {
             log.error("Failed uploading images for shopId={}: {}", id, e.getMessage(), e);
+            return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/portfolio")
+    public ResponseEntity<ApiResponse<List<String>>> uploadPortfolioImages(
+            @PathVariable Long id,
+            @RequestParam("images") MultipartFile[] files) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, null, "Authentication required"));
+        }
+
+        Optional<Shop> shopOpt = repository.findById(id);
+        if (shopOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ApiResponse<>(false, null, "Shop not found"));
+        }
+
+        Shop shop = shopOpt.get();
+        if (!currentUserService.canManageShop(currentUser, shop)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse<>(false, null, "You do not have permission to upload portfolio images for this profile"));
+        }
+
+        try {
+            List<String> imageUrls = new ArrayList<>();
+            for (MultipartFile file : files) {
+                if (file.isEmpty()) continue;
+                String fileName = UUID.randomUUID() + ".jpg";
+                String fileUrl = "/uploads/shops/" + id + "/portfolio/" + fileName;
+                mediaStorageService.storeMedia(fileUrl, file.getContentType(), file.getBytes());
+                imageUrls.add(fileUrl);
+            }
+
+            shop.getPortfolioImages().addAll(imageUrls);
+            shop.setUpdatedAt(LocalDateTime.now());
+            repository.save(shop);
+
+            return ResponseEntity.ok(new ApiResponse<>(true, imageUrls, "Portfolio images uploaded"));
+        } catch (Exception e) {
+            log.error("Failed uploading portfolio images for shopId={}: {}", id, e.getMessage(), e);
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, null, e.getMessage()));
         }
     }

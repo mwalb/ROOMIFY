@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
+import org.com.i18n.LocalRoomifyStrings
 import org.com.model.MarketMapMarker
 import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.theme.RoomifyColors
@@ -92,10 +93,11 @@ private fun DesktopMarketMarkerCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
     val kindLabel = when (marker.type.uppercase()) {
-        "ITEM" -> "Bidhaa / Product"
-        "FUNDI" -> "Fundi / Service"
-        else -> "Duka / Shop"
+        "ITEM" -> strings.marketMapKindItem
+        "FUNDI" -> strings.marketMapKindFundi
+        else -> strings.marketMapKindShop
     }
     val kindIcon = when (marker.type.uppercase()) {
         "ITEM" -> Icons.Rounded.Chair
@@ -164,7 +166,7 @@ private fun DesktopMarketMarkerCard(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Icon(Icons.Rounded.Star, null, tint = Color(0xFFB45309), modifier = Modifier.size(11.dp))
-                                Text("Sponsored", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                                Text(strings.marketSponsoredBadge, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
                             }
                         }
                     }
@@ -183,7 +185,12 @@ private fun DesktopMarketMarkerCard(
                         modifier = Modifier.weight(1f)
                     )
                     if (marker.verified) {
-                        Icon(Icons.Rounded.Verified, contentDescription = "Verified", tint = Color(0xFF16A34A), modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Rounded.Verified,
+                            contentDescription = if (marker.physicalLocationVerified) strings.physicalShopVerifiedBadge else strings.workshopVerifiedShort,
+                            tint = Color(0xFF16A34A),
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
 
@@ -214,7 +221,10 @@ private fun DesktopMarketMarkerCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    if (marker.price > 0) marker.formattedPrice else "Wasiliana / Inquire",
+                    if (marker.price > 0) {
+                        if (marker.priceMode.equals("STARTING_FROM", true)) strings.formatStartingFrom(marker.formattedPrice)
+                        else marker.formattedPrice
+                    } else strings.marketMapInquireLabel,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
                     color = if (marker.price > 0) DesktopMarketNavy else RoomifyColors.TextSecondary
@@ -225,7 +235,7 @@ private fun DesktopMarketMarkerCard(
                     colors = ButtonDefaults.buttonColors(containerColor = DesktopMarketNavy),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text("Fungua", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(strings.marketMapOpenBtn, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

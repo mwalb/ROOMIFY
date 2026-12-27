@@ -181,6 +181,22 @@ public class FurnitureController {
         return ResponseEntity.ok(new ApiResponse<>(true, toDTO(saved), "Boost activated for " + boundedDays + " days"));
     }
 
+    private static boolean isMovingOutPeerItem(Furniture f) {
+        return f != null
+                && "USED_MOVING_OUT".equalsIgnoreCase(f.getSupplyType())
+                && f.getShopId() == null;
+    }
+
+    private boolean canManageItemOrOwnMovingOut(User user, Furniture item, Shop linkedShop) {
+        if (currentUserService.canManageFurniture(user, item, linkedShop)) {
+            return true;
+        }
+        return user != null
+                && isMovingOutPeerItem(item)
+                && item.getPostedBy() != null
+                && item.getPostedBy().equals(user.getId());
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<FurnitureResponseDTO>> create(@RequestBody Furniture furniture) {
         User currentUser = currentUserService.getCurrentUser();
@@ -188,7 +204,9 @@ public class FurnitureController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new ApiResponse<>(false, null, "Authentication required"));
         }
-        if (!currentUserService.canPostMarketplace(currentUser)) {
+        boolean canManageCommercial = currentUserService.canPostMarketplace(currentUser);
+        boolean peerMovingOut = isMovingOutPeerItem(furniture);
+        if (!canManageCommercial && !peerMovingOut) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ApiResponse<>(false, null, "Only registered Furniture Sellers or Fundis can post marketplace listings"));
         }
@@ -199,6 +217,28 @@ public class FurnitureController {
         furniture.setBoostExpiresAt(null);
         furniture.setCreatedAt(LocalDateTime.now());
         furniture.setUpdatedAt(LocalDateTime.now());
+        if (!canManageCommercial && peerMovingOut) {
+            furniture.setSupplyType("USED_MOVING_OUT");
+            furniture.setConditionStatus("USED");
+            furniture.setShopId(null);
+        } else {
+            if (furniture.getSupplyType() == null || furniture.getSupplyType().isBlank()) {
+                String cond = furniture.getConditionStatus() != null ? furniture.getConditionStatus().trim().toUpperCase() : "";
+                if (cond.contains("USED") || cond.contains("ZILIZOTUMIKA") || cond.contains("KUHAMA")) {
+                    furniture.setSupplyType("USED_MOVING_OUT");
+                } else if (cond.contains("CUSTOM") || cond.contains("SERVICE") || cond.contains("ODA")) {
+                    furniture.setSupplyType("CUSTOM_FUNDI");
+                } else {
+                    furniture.setSupplyType("READY_MADE");
+                }
+            }
+        }
+        if (furniture.getPriceMode() == null || furniture.getPriceMode().isBlank()) {
+            furniture.setPriceMode("FIXED");
+        }
+        if (furniture.getDeliveryMode() == null || furniture.getDeliveryMode().isBlank()) {
+            furniture.setDeliveryMode("BUYER_COVERS");
+        }
         if (furniture.getStockQuantity() < 0) {
             furniture.setStockQuantity(0);
         }
@@ -222,6 +262,9 @@ public class FurnitureController {
             furniture.setWhatsappPhone(shop.getWhatsappPhone() != null ? shop.getWhatsappPhone() : shop.getContactPhone());
             furniture.setContactEmail(shop.getContactEmail());
             furniture.setAddress(shop.getAddress());
+            if (furniture.getMtaa() == null || furniture.getMtaa().isBlank()) {
+                furniture.setMtaa(shop.getMtaa());
+            }
             furniture.setLatitude(shop.getLatitude());
             furniture.setLongitude(shop.getLongitude());
         } else {
@@ -260,12 +303,17 @@ public class FurnitureController {
 
         Furniture existing = existingOpt.get();
         Shop currentLinkedShop = existing.getShopId() != null ? shopRepository.findById(existing.getShopId()).orElse(null) : null;
-        if (!currentUserService.canManageFurniture(currentUser, existing, currentLinkedShop)) {
+        if (!canManageItemOrOwnMovingOut(currentUser, existing, currentLinkedShop)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ApiResponse<>(false, null, "You do not have permission to edit this listing"));
         }
 
+        boolean canManageCommercial = currentUserService.canPostMarketplace(currentUser);
         if (updated.getShopId() != null && !updated.getShopId().equals(existing.getShopId())) {
+            if (!canManageCommercial) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(new ApiResponse<>(false, null, "Only registered sellers can link items to a shop"));
+            }
             Optional<Shop> targetShopOpt = shopRepository.findById(updated.getShopId());
             if (targetShopOpt.isEmpty()) {
                 return ResponseEntity.badRequest()
@@ -282,7 +330,23 @@ public class FurnitureController {
         if (updated.getDescription() != null) existing.setDescription(updated.getDescription());
         if (updated.getPrice() >= 0) existing.setPrice(updated.getPrice());
         if (updated.getCategory() != null) existing.setCategory(updated.getCategory());
-        if (updated.getConditionStatus() != null) existing.setConditionStatus(updated.getConditionStatus());
+        if (updated.getConditionStatus() != null && canManageCommercial) {
+            existing.setConditionStatus(updated.getConditionStatus());
+        }
+        if (updated.getSupplyType() != null && !updated.getSupplyType().isBlank()) {
+            if (canManageCommercial || "USED_MOVING_OUT".equalsIgnoreCase(updated.getSupplyType())) {
+                existing.setSupplyType(updated.getSupplyType());
+            }
+        }
+        if (updated.getLeadTime() != null) existing.setLeadTime(updated.getLeadTime());
+        if (updated.getMaterialType() != null) existing.setMaterialType(updated.getMaterialType());
+        if (updated.getPriceMode() != null && !updated.getPriceMode().isBlank()) existing.setPriceMode(updated.getPriceMode());
+        if (updated.getMtaa() != null) existing.setMtaa(updated.getMtaa());
+        if (updated.getDeliveryMode() != null && !updated.getDeliveryMode().isBlank()) existing.setDeliveryMode(updated.getDeliveryMode());
+        existing.setAssemblyIncluded(updated.isAssemblyIncluded());
+        if (updated.getRecommendedTransport() != null) existing.setRecommendedTransport(updated.getRecommendedTransport());
+        existing.setPayOnDelivery(updated.isPayOnDelivery());
+        existing.setInstallmentsAccepted(updated.isInstallmentsAccepted());
         if (updated.getOwnerName() != null) existing.setOwnerName(updated.getOwnerName());
         if (updated.getContactPhone() != null) existing.setContactPhone(updated.getContactPhone());
         if (updated.getWhatsappPhone() != null) existing.setWhatsappPhone(updated.getWhatsappPhone());
@@ -332,7 +396,7 @@ public class FurnitureController {
 
         Furniture existing = existingOpt.get();
         Shop linkedShop = existing.getShopId() != null ? shopRepository.findById(existing.getShopId()).orElse(null) : null;
-        if (!currentUserService.canManageFurniture(currentUser, existing, linkedShop)) {
+        if (!canManageItemOrOwnMovingOut(currentUser, existing, linkedShop)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ApiResponse<>(false, null, "You do not have permission to delete this listing"));
         }
@@ -369,7 +433,7 @@ public class FurnitureController {
 
         Furniture furniture = opt.get();
         Shop linkedShop = furniture.getShopId() != null ? shopRepository.findById(furniture.getShopId()).orElse(null) : null;
-        if (!currentUserService.canManageFurniture(currentUser, furniture, linkedShop)) {
+        if (!canManageItemOrOwnMovingOut(currentUser, furniture, linkedShop)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ApiResponse<>(false, null, "You do not have permission to upload images for this listing"));
         }
@@ -413,7 +477,7 @@ public class FurnitureController {
 
         Furniture furniture = opt.get();
         Shop linkedShop = furniture.getShopId() != null ? shopRepository.findById(furniture.getShopId()).orElse(null) : null;
-        if (!currentUserService.canManageFurniture(currentUser, furniture, linkedShop)) {
+        if (!canManageItemOrOwnMovingOut(currentUser, furniture, linkedShop)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ApiResponse<>(false, null, "You do not have permission to upload video for this listing"));
         }

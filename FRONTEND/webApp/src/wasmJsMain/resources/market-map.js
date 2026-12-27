@@ -16,6 +16,53 @@
     window.marketUserLocationMarker = null;
     window.marketUserRadiusCircle = null;
     window.marketIsMapPage = false;
+    window.marketLang = "en";
+    window.marketLastOverlayArgs = null;
+
+    function mt(key) {
+        var sw = window.marketLang === "sw";
+        var dict = {
+            legendShopsItems: sw ? "Maduka & Bidhaa" : "Shops & Products",
+            legendSponsored: sw ? "Imedhaminiwa" : "Sponsored",
+            legendVerified: sw ? "Imethibitishwa" : "Verified",
+            physicalVerified: sw ? "Duka/Karani Imethibitishwa" : "Physical Shop/Workshop Verified",
+            nearby: sw ? "Karibu nami" : "Nearby",
+            results: sw ? "matokeo" : "results",
+            connectionIssue: sw ? "Tatizo la Mtandao" : "Connection Issue",
+            noResults: sw ? "Hakuna Maduka au Bidhaa Zilizopatikana" : "No Shops or Products Found",
+            tryFilters: sw ? "Jaribu kubadilisha eneo, kategoria au bajeti." : "Try changing your area, category, or budget filters.",
+            clearFilter: sw ? "Futa Kichujio" : "Clear Filter",
+            mapLabel: sw ? "Ramani" : "Map",
+            satelliteLabel: sw ? "Setilaiti" : "Satellite",
+            kindItem: sw ? "Bidhaa" : "Product",
+            kindFundi: sw ? "Fundi" : "Craftsman",
+            kindShop: sw ? "Duka" : "Shop",
+            priceLabel: sw ? "BEI" : "PRICE",
+            fromPrefix: sw ? "Kuanzia " : "From ",
+            negotiable: sw ? "Bei ya Maelewano" : "Negotiable",
+            readyMade: sw ? "Tayari Dukani" : "Ready-Made",
+            customFundi: sw ? "Kwa Oda / Kuchongesha" : "Custom by Fundi",
+            usedMovingOut: sw ? "Vitu vya Kuhama" : "Used / Moving-Out",
+            viewDetails: sw ? "Tazama Maelezo" : "View Details",
+            whatsapp: "WhatsApp",
+            callNow: sw ? "Piga Simu" : "Call Now",
+            sellerDefault: sw ? "Muuzaji wa Roomify" : "Roomify Seller",
+            generalCategory: sw ? "Jumla" : "General"
+        };
+        return dict[key] || key;
+    }
+
+    window.marketSetLanguage = function (lang) {
+        window.marketLang = (String(lang || "en").toLowerCase().indexOf("sw") === 0) ? "sw" : "en";
+        var lBtn = document.getElementById("market-layers-control");
+        if (lBtn && typeof window.marketRenderLayersBtn === "function") {
+            window.marketRenderLayersBtn(lBtn);
+        }
+        if (window.marketLastOverlayArgs) {
+            var a = window.marketLastOverlayArgs;
+            window.marketUpdateOverlayState(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]);
+        }
+    };
     window.marketViewport = {
         left: 310,
         top: 64,
@@ -363,15 +410,16 @@
             var thumbBg = isSat
                 ? "linear-gradient(135deg,#B8D8BA 0%,#6B9E78 40%,#3B6E52 100%)"
                 : "radial-gradient(circle at 30% 35%,#1E3A5F 0%,#1B4332 55%,#0F172A 100%)";
-            var label = isSat ? "Map" : "Satellite";
-            btn.title = isSat ? "Switch to Default Map View" : "Switch to Satellite View";
+            var label = isSat ? mt("mapLabel") : mt("satelliteLabel");
+            btn.title = label;
             btn.innerHTML =
                 '<div style="position:relative;width:58px;height:58px;border-radius:12px;overflow:hidden;border:2.5px solid #FFFFFF;box-shadow:0 4px 14px rgba(15,23,42,0.28);background:' + thumbBg + ';cursor:pointer;">' +
                     '<div style="position:absolute;inset:auto 0 0 0;background:linear-gradient(180deg,transparent,rgba(15,23,42,0.86));padding:6px 4px 4px 4px;display:flex;align-items:center;justify-content:center;gap:3px;color:#FFFFFF;font-family:Inter,Arial,sans-serif;font-size:9.5px;font-weight:800;">' +
-                        '<span>' + (isSat ? "🗺" : "🛰") + '</span><span>' + label + '</span>' +
+                        '<span>' + (isSat ? "🗺" : "🛰") + '</span><span>' + escapeHtml(label) + '</span>' +
                     '</div>' +
                 '</div>';
         }
+        window.marketRenderLayersBtn = renderMarketLayersBtn;
 
         if (!document.getElementById("market-layers-control")) {
             var lBtn = document.createElement("button");
@@ -437,6 +485,53 @@
 
     window.marketHideMap = function () {
         window.marketIsMapPage = false;
+    window.marketLang = "en";
+    window.marketLastOverlayArgs = null;
+
+    function mt(key) {
+        var sw = window.marketLang === "sw";
+        var dict = {
+            legendShopsItems: sw ? "Maduka & Bidhaa" : "Shops & Products",
+            legendSponsored: sw ? "Imedhaminiwa" : "Sponsored",
+            legendVerified: sw ? "Imethibitishwa" : "Verified",
+            physicalVerified: sw ? "Duka/Karani Imethibitishwa" : "Physical Shop/Workshop Verified",
+            nearby: sw ? "Karibu nami" : "Nearby",
+            results: sw ? "matokeo" : "results",
+            connectionIssue: sw ? "Tatizo la Mtandao" : "Connection Issue",
+            noResults: sw ? "Hakuna Maduka au Bidhaa Zilizopatikana" : "No Shops or Products Found",
+            tryFilters: sw ? "Jaribu kubadilisha eneo, kategoria au bajeti." : "Try changing your area, category, or budget filters.",
+            clearFilter: sw ? "Futa Kichujio" : "Clear Filter",
+            mapLabel: sw ? "Ramani" : "Map",
+            satelliteLabel: sw ? "Setilaiti" : "Satellite",
+            kindItem: sw ? "Bidhaa" : "Product",
+            kindFundi: sw ? "Fundi" : "Craftsman",
+            kindShop: sw ? "Duka" : "Shop",
+            priceLabel: sw ? "BEI" : "PRICE",
+            fromPrefix: sw ? "Kuanzia " : "From ",
+            negotiable: sw ? "Bei ya Maelewano" : "Negotiable",
+            readyMade: sw ? "Tayari Dukani" : "Ready-Made",
+            customFundi: sw ? "Kwa Oda / Kuchongesha" : "Custom by Fundi",
+            usedMovingOut: sw ? "Vitu vya Kuhama" : "Used / Moving-Out",
+            viewDetails: sw ? "Tazama Maelezo" : "View Details",
+            whatsapp: "WhatsApp",
+            callNow: sw ? "Piga Simu" : "Call Now",
+            sellerDefault: sw ? "Muuzaji wa Roomify" : "Roomify Seller",
+            generalCategory: sw ? "Jumla" : "General"
+        };
+        return dict[key] || key;
+    }
+
+    window.marketSetLanguage = function (lang) {
+        window.marketLang = (String(lang || "en").toLowerCase().indexOf("sw") === 0) ? "sw" : "en";
+        var lBtn = document.getElementById("market-layers-control");
+        if (lBtn && typeof window.marketRenderLayersBtn === "function") {
+            window.marketRenderLayersBtn(lBtn);
+        }
+        if (window.marketLastOverlayArgs) {
+            var a = window.marketLastOverlayArgs;
+            window.marketUpdateOverlayState(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]);
+        }
+    };
         applyContainerLayout();
         if (window.marketInfoOverlay) {
             window.marketInfoOverlay.hide();
@@ -454,6 +549,7 @@
         clearLabel,
         errorMessage
     ) {
+        window.marketLastOverlayArgs = [isLoading, isEmpty, isNearbyActive, radiusKm, count, emptyTitle, emptySubtitle, clearLabel, errorMessage];
         var parts = ensureMarketContainerAndCanvas();
         var overlay = parts.overlay;
         if (!overlay) return;
@@ -469,28 +565,28 @@
 
         if (isNearbyActive) {
             html +=
-                '<div style="position:absolute;top:14px;left:50%;transform:translateX(-50%);pointer-events:auto;">' +
+                '<div style="position:absolute;top:14px;left:14px;pointer-events:auto;">' +
                 '<div style="display:flex;align-items:center;gap:8px;background:#142170;color:#FFFFFF;padding:8px 14px;border-radius:999px;box-shadow:0 6px 18px rgba(20,33,112,0.28);font-size:12.5px;font-weight:700;white-space:nowrap;">' +
                 '<span style="color:#FBBF24;">◎</span>' +
-                "<span>Nearby • " + Math.round(Number(radiusKm) || 5) + " km • " + (Number(count) || 0) + " results</span>" +
+                "<span>" + escapeHtml(mt("nearby")) + " • " + Math.round(Number(radiusKm) || 5) + " km • " + (Number(count) || 0) + " " + escapeHtml(mt("results")) + "</span>" +
                 '<button id="market-clear-nearby-btn" style="background:rgba(255,255,255,0.15);border:none;color:#FFFFFF;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;">✕</button>' +
                 "</div></div>";
         }
 
         if (!isEmpty && !isLoading) {
             html +=
-                '<div style="position:absolute;bottom:14px;left:14px;pointer-events:none;">' +
+                '<div style="position:absolute;top:14px;right:14px;pointer-events:none;">' +
                 '<div style="display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;border-radius:999px;padding:6px 12px;box-shadow:0 6px 18px rgba(15,23,42,0.12);font-size:11px;font-weight:700;color:#0F172A;">' +
-                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>Maduka & Bidhaa</span>' +
-                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#D97706;display:inline-block;"></span>Sponsored</span>' +
-                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#16A34A;display:inline-block;"></span>Verified</span>' +
+                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>' + escapeHtml(mt("legendShopsItems")) + '</span>' +
+                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#D97706;display:inline-block;"></span>' + escapeHtml(mt("legendSponsored")) + '</span>' +
+                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#16A34A;display:inline-block;"></span>' + escapeHtml(mt("legendVerified")) + '</span>' +
                 "</div></div>";
         }
 
         if (!isLoading && (isEmpty || (errorMessage && String(errorMessage).length > 0))) {
-            var titleText = errorMessage && String(errorMessage).length > 0 ? "Connection Issue" : (emptyTitle || "No Shops or Products Found");
-            var subText = errorMessage && String(errorMessage).length > 0 ? errorMessage : (emptySubtitle || "Try changing your area, category, or budget filters.");
-            var btnText = clearLabel || "Clear Filter";
+            var titleText = errorMessage && String(errorMessage).length > 0 ? mt("connectionIssue") : (emptyTitle || mt("noResults"));
+            var subText = errorMessage && String(errorMessage).length > 0 ? errorMessage : (emptySubtitle || mt("tryFilters"));
+            var btnText = clearLabel || mt("clearFilter");
             html +=
                 '<div style="position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:min(380px, calc(100% - 32px));pointer-events:auto;">' +
                 '<div style="background:rgba(255,255,255,0.96);backdrop-filter:blur(8px);border:1px solid #D5E0F0;border-radius:18px;padding:18px;box-shadow:0 14px 30px rgba(15,23,42,0.18);display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;">' +
@@ -591,21 +687,31 @@
     }
 
     function buildMarketPopupContent(markerData) {
-        var name = escapeHtml(markerData.name || "Market Seller");
-        var category = escapeHtml(markerData.category || "General");
-        var area = escapeHtml(markerData.area || "Dar es Salaam");
-        var priceStr = markerData.price > 0 ? escapeHtml(formatFullPrice(markerData.price)) : "";
+        var name = escapeHtml(markerData.name || mt("sellerDefault"));
+        var category = escapeHtml(markerData.category || mt("generalCategory"));
+        var area = escapeHtml(markerData.mtaa || markerData.area || "Dar es Salaam");
+        var rawPrice = markerData.price > 0 ? formatFullPrice(markerData.price) : "";
+        if (rawPrice && String(markerData.priceMode || "").toUpperCase() === "STARTING_FROM") {
+            rawPrice = mt("fromPrefix") + rawPrice;
+        }
+        var priceStr = escapeHtml(rawPrice);
         var imgUrl = markerData.imageUrl ? resolveMediaUrl(markerData.imageUrl) : "";
 
-        var kindLabel = markerData.type === "ITEM" ? "Bidhaa / Product" : (markerData.type === "FUNDI" ? "Fundi / Service" : "Duka / Shop");
+        var kindLabel = markerData.type === "ITEM" ? mt("kindItem") : (markerData.type === "FUNDI" ? mt("kindFundi") : mt("kindShop"));
         var kindGlyph = markerData.type === "ITEM" ? "🛋️" : (markerData.type === "FUNDI" ? "🛠️" : "🏪");
 
         var badges = '<span class="market-popup-badge is-kind">' + escapeHtml(kindLabel) + "</span>";
+        if (markerData.supplyType) {
+            var st = String(markerData.supplyType).toUpperCase();
+            var stLabel = st === "CUSTOM_FUNDI" ? mt("customFundi") : (st === "USED_MOVING_OUT" ? mt("usedMovingOut") : mt("readyMade"));
+            badges += '<span class="market-popup-badge is-kind">' + escapeHtml(stLabel) + "</span>";
+        }
         if (markerData.verified) {
-            badges += '<span class="market-popup-badge is-verified">✔ Verified</span>';
+            var vLabel = markerData.physicalLocationVerified ? mt("physicalVerified") : mt("legendVerified");
+            badges += '<span class="market-popup-badge is-verified">✔ ' + escapeHtml(vLabel) + "</span>";
         }
         if (markerData.boosted) {
-            badges += '<span class="market-popup-badge is-boosted">★ Imedhaminiwa</span>';
+            badges += '<span class="market-popup-badge is-boosted">★ ' + escapeHtml(mt("legendSponsored")) + "</span>";
         }
 
         var imageHtml = imgUrl
@@ -616,10 +722,27 @@
 
         var priceHtml = priceStr
             ? '<div class="market-popup-price-row">' +
-              '<div><div class="market-popup-price-label">BEI / PRICE</div><div class="market-popup-price">' + priceStr + "</div></div>" +
-              '<span class="market-popup-badge is-kind">' + escapeHtml(category) + "</span>" +
+              '<div><div class="market-popup-price-label">' + escapeHtml(mt("priceLabel")) + '</div><div class="market-popup-price">' + priceStr + "</div></div>" +
+              (String(markerData.priceMode || "").toUpperCase() === "NEGOTIABLE"
+                  ? '<span class="market-popup-badge is-kind">' + escapeHtml(mt("negotiable")) + "</span>"
+                  : '<span class="market-popup-badge is-kind">' + escapeHtml(category) + "</span>") +
               "</div>"
             : "";
+
+        var rawWa = markerData.whatsappPhone || markerData.contactPhone || "";
+        var cleanWa = String(rawWa).replace(/[^0-9]/g, "");
+        if (cleanWa.indexOf("0") === 0 && cleanWa.length >= 10) cleanWa = "255" + cleanWa.slice(1);
+        var contactHtml = "";
+        if (cleanWa || markerData.contactPhone) {
+            contactHtml = '<div style="display:flex;gap:6px;margin-top:6px;">';
+            if (cleanWa) {
+                contactHtml += '<a href="https://wa.me/' + escapeHtml(cleanWa) + '" target="_blank" rel="noopener" style="flex:1;text-align:center;text-decoration:none;background:#25D366;color:#FFFFFF;border-radius:10px;padding:7px 8px;font-size:11.5px;font-weight:800;">' + escapeHtml(mt("whatsapp")) + '</a>';
+            }
+            if (markerData.contactPhone) {
+                contactHtml += '<a href="tel:' + escapeHtml(markerData.contactPhone) + '" style="flex:1;text-align:center;text-decoration:none;border:1px solid #142170;color:#142170;border-radius:10px;padding:7px 8px;font-size:11.5px;font-weight:800;">' + escapeHtml(mt("callNow")) + '</a>';
+            }
+            contactHtml += '</div>';
+        }
 
         return (
             '<div class="market-popup-wrapper" onclick="event.stopPropagation();">' +
@@ -636,14 +759,15 @@
             '<div class="market-popup-location">📍 <span>' + area + "</span></div>" +
             '<div class="market-popup-badges">' + badges + "</div>" +
             priceHtml +
-            '<button class="market-popup-button" onclick="window.marketOnMarkerClick(\'' +
+            contactHtml +
+            '<button class="market-popup-button" style="margin-top:8px;" onclick="window.marketOnMarkerClick(\'' +
             escapeHtml(markerData.id) +
             "', '" +
             escapeHtml(markerData.type) +
             "', '" +
             (markerData.shopId || "") +
             "', event);\">" +
-            "Onyesha Maelezo / View Details" +
+            escapeHtml(mt("viewDetails")) +
             "</button>" +
             "</div>" +
             "</div>"

@@ -69,9 +69,10 @@ public class SecurityConfig {
 
                         // Marketplace administration & seller/fundi mutations
                         .requestMatchers(HttpMethod.PUT, "/api/shops/*/verify").hasAnyRole("ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/furniture/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
+                        // Commercial furniture requires seller/fundi/admin inside FurnitureController; peer-to-peer USED_MOVING_OUT allows any authenticated user on own items
+                        .requestMatchers(HttpMethod.POST, "/api/furniture/**").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/furniture/**").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/furniture/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/shops/**").hasAnyRole("FURNITURE_SELLER", "FUNDI", "ADMIN", "SUPER_ADMIN")

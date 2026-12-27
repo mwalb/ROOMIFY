@@ -304,6 +304,10 @@ object RoomifyApi {
         maxBudget: Double? = null,
         verifiedOnly: Boolean = false,
         boostedOnly: Boolean = false,
+        supplyType: String? = null,
+        freeDelivery: Boolean = false,
+        payOnDelivery: Boolean = false,
+        installments: Boolean = false,
         area: String? = null,
         latitude: Double? = null,
         longitude: Double? = null,
@@ -316,11 +320,15 @@ object RoomifyApi {
             if (minLng != null) params.add("minLng=$minLng")
             if (maxLng != null) params.add("maxLng=$maxLng")
             if (!listingType.isNullOrBlank()) params.add("listingType=${listingType.encodeURLParameter()}")
+            if (!supplyType.isNullOrBlank() && !"ALL".equals(supplyType, ignoreCase = true)) params.add("supplyType=${supplyType.encodeURLParameter()}")
             if (!category.isNullOrBlank()) params.add("category=${category.encodeURLParameter()}")
             if (minBudget != null && minBudget > 0) params.add("minBudget=$minBudget")
             if (maxBudget != null && maxBudget > 0) params.add("maxBudget=$maxBudget")
             if (verifiedOnly) params.add("verifiedOnly=true")
             if (boostedOnly) params.add("boostedOnly=true")
+            if (freeDelivery) params.add("freeDelivery=true")
+            if (payOnDelivery) params.add("payOnDelivery=true")
+            if (installments) params.add("installments=true")
             if (!area.isNullOrBlank()) params.add("area=${area.encodeURLParameter()}")
             if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
                 params.add("latitude=$latitude")
@@ -426,6 +434,32 @@ object RoomifyApi {
             response.body()
         } catch (c: CancellationException) { throw c } catch (e: Throwable) {
             ApiResponse(success = false, message = e.message ?: "Upload failed")
+        }
+    }
+
+    suspend fun uploadShopPortfolioImages(shopId: Long, imageBytes: List<ByteArray>): ApiResponse<List<String>> {
+        return try {
+            val token = ApiClient.getToken()
+            val response = ApiClient.client.post("shops/$shopId/portfolio") {
+                if (!token.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+                setBody(
+                    MultiPartFormDataContent(
+                        formData {
+                            imageBytes.forEachIndexed { index, bytes ->
+                                append("images", bytes, Headers.build {
+                                    append(HttpHeaders.ContentType, "image/jpeg")
+                                    append(HttpHeaders.ContentDisposition, "filename=\"portfolio_$index.jpg\"")
+                                })
+                            }
+                        }
+                    )
+                )
+            }
+            response.body()
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
+            ApiResponse(success = false, message = e.message ?: "Portfolio upload failed")
         }
     }
 

@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.ui.platform.LocalUriHandler
+import org.com.i18n.LocalRoomifyStrings
 import androidx.compose.material.icons.rounded.Chair
 import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Star
@@ -266,10 +270,11 @@ actual fun MarketMapComponent(
         }
 
         // Satellite / Map Layers Toggle Button
+        val strings = LocalRoomifyStrings.current
         Surface(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 14.dp, bottom = if (previewMarker != null) 250.dp else 58.dp)
+                .padding(start = 14.dp, bottom = if (previewMarker != null) 250.dp else 44.dp)
                 .clickable { isSatelliteMode = !isSatelliteMode },
             shape = RoundedCornerShape(14.dp),
             color = if (isSatelliteMode) Color(0xFF0F172A) else Color.White,
@@ -283,12 +288,12 @@ actual fun MarketMapComponent(
             ) {
                 Icon(
                     imageVector = Icons.Default.Layers,
-                    contentDescription = "Toggle Satellite View",
+                    contentDescription = strings.marketMapSatelliteLabel,
                     tint = if (isSatelliteMode) Color(0xFF38BDF8) else MarketNavy,
                     modifier = Modifier.size(17.dp)
                 )
                 Text(
-                    text = if (isSatelliteMode) "Map View" else "Satellite",
+                    text = if (isSatelliteMode) strings.marketMapViewLabel else strings.marketMapSatelliteLabel,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (isSatelliteMode) Color.White else Color(0xFF0F172A)
@@ -296,12 +301,12 @@ actual fun MarketMapComponent(
             }
         }
 
-        // Compact Roomify Map Legend Pill (bottom-start when no popup, top-start otherwise)
-        if (marketMarkers.isNotEmpty() && previewMarker == null) {
+        // Map Legend Pill positioned at Top-Right to never collide with map provider logo (Bottom-Left)
+        if (marketMarkers.isNotEmpty()) {
             Surface(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(14.dp),
+                    .align(Alignment.TopEnd)
+                    .padding(top = 14.dp, end = 14.dp),
                 shape = RoundedCornerShape(999.dp),
                 color = Color.White.copy(alpha = 0.95f),
                 border = BorderStroke(1.dp, RoomifyColors.CardBorder),
@@ -312,9 +317,9 @@ actual fun MarketMapComponent(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    LegendDot("Maduka & Bidhaa", Color(0xFFF59E0B))
-                    LegendDot("Sponsored", Color(0xFFD97706))
-                    LegendDot("Verified", Color(0xFF16A34A))
+                    LegendDot(strings.marketMapLegendShopsItems, Color(0xFFF59E0B))
+                    LegendDot(strings.marketMapLegendSponsored, Color(0xFFD97706))
+                    LegendDot(strings.marketMapLegendVerified, Color(0xFF16A34A))
                 }
             }
         }
@@ -362,10 +367,12 @@ private fun MarketMarkerPreviewCard(
     onRequestService: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalRoomifyStrings.current
+    val uriHandler = LocalUriHandler.current
     val kindLabel = when (marker.type.uppercase()) {
-        "ITEM" -> "Bidhaa / Product"
-        "FUNDI" -> "Fundi / Service"
-        else -> "Duka / Shop"
+        "ITEM" -> strings.marketMapKindItem
+        "FUNDI" -> strings.marketMapKindFundi
+        else -> strings.marketMapKindShop
     }
     val kindIcon = when (marker.type.uppercase()) {
         "ITEM" -> Icons.Rounded.Chair
@@ -488,7 +495,14 @@ private fun MarketMarkerPreviewCard(
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(Icons.Rounded.Verified, null, tint = Color(0xFF15803D), modifier = Modifier.size(12.dp))
-                            Text("Verified", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
+                            Text(
+                                if (marker.physicalLocationVerified) strings.physicalShopVerifiedBadge else strings.workshopVerifiedShort,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF15803D),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -503,7 +517,7 @@ private fun MarketMarkerPreviewCard(
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(Icons.Rounded.Star, null, tint = Color(0xFFB45309), modifier = Modifier.size(12.dp))
-                            Text("Sponsored", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
+                            Text(strings.marketSponsoredBadge, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
                         }
                     }
                 }
@@ -521,8 +535,47 @@ private fun MarketMarkerPreviewCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("BEI / PRICE", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = RoomifyColors.TextMuted)
-                        Text(marker.formattedPrice, fontSize = 16.sp, fontWeight = FontWeight.Black, color = MarketNavy)
+                        Text(strings.totalPriceLabel.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = RoomifyColors.TextMuted)
+                        Text(
+                            if (marker.priceMode.equals("STARTING_FROM", true)) strings.formatStartingFrom(marker.formattedPrice) else marker.formattedPrice,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = MarketNavy
+                        )
+                    }
+                }
+            }
+
+            val rawWa = marker.whatsappPhone?.ifBlank { marker.contactPhone } ?: marker.contactPhone
+            if (!rawWa.isNullOrBlank() || !marker.contactPhone.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!rawWa.isNullOrBlank()) {
+                        val digits = rawWa.filter { it.isDigit() }.let { if (it.startsWith("0") && it.length >= 10) "255" + it.drop(1) else it }
+                        Button(
+                            onClick = { uriHandler.openUri("https://wa.me/$digits") },
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
+                        ) {
+                            Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(strings.whatsappLabel, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    }
+                    if (!marker.contactPhone.isNullOrBlank()) {
+                        OutlinedButton(
+                            onClick = { uriHandler.openUri("tel:${marker.contactPhone}") },
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, MarketNavy)
+                        ) {
+                            Icon(Icons.Default.Call, null, tint = MarketNavy, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(strings.callNowLabel, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MarketNavy)
+                        }
                     }
                 }
             }
@@ -532,7 +585,6 @@ private fun MarketMarkerPreviewCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (onRequestService != null) {
-                    val strings = org.com.i18n.LocalRoomifyStrings.current
                     Button(
                         onClick = onRequestService,
                         modifier = Modifier.weight(1f).height(42.dp),
@@ -553,7 +605,7 @@ private fun MarketMarkerPreviewCard(
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MarketNavy)
                 ) {
-                    Text("View Details", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text(strings.marketMapOpenBtn, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -490,6 +490,40 @@ object PlaceSuggestionEngine {
         )
     }
 
+    fun findCoordinatesForPlace(areaQuery: String?): Pair<Double, Double>? {
+        val q = areaQuery?.trim()?.lowercase().orEmpty()
+        if (q.isBlank() || q == "all areas" || q == "all") return null
+        val exact = places.firstOrNull { it.name.lowercase() == q }
+        if (exact != null) return exact.lat to exact.lng
+        val partial = places.firstOrNull {
+            it.name.lowercase().contains(q) || q.contains(it.name.lowercase()) ||
+                it.tags.any { tag -> tag.contains(q) || q.contains(tag) }
+        }
+        return partial?.let { it.lat to it.lng }
+    }
+
+    fun estimateDistanceKm(
+        userLat: Double?,
+        userLng: Double?,
+        selectedArea: String?,
+        targetAddress: String?,
+        targetLat: Double,
+        targetLng: Double
+    ): Double? {
+        val origin = when {
+            userLat != null && userLng != null && (userLat != 0.0 || userLng != 0.0) -> userLat to userLng
+            else -> findCoordinatesForPlace(selectedArea)
+        } ?: return null
+
+        val dest = when {
+            targetLat != 0.0 || targetLng != 0.0 -> targetLat to targetLng
+            else -> findCoordinatesForPlace(targetAddress)
+        } ?: return null
+
+        val rawKm = haversineKm(origin.first, origin.second, dest.first, dest.second)
+        return (rawKm * 10.0).roundToInt() / 10.0
+    }
+
     private fun haversineKm(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
         val r = 6371.0
         val dLat = (lat2 - lat1) * PI / 180.0

@@ -25,6 +25,17 @@ public class Furniture {
     private double price;
     private String category;
     private String conditionStatus; // NEW, USED
+
+    private String supplyType; // READY_MADE, CUSTOM_FUNDI, USED_MOVING_OUT
+    private String leadTime;
+    private String materialType;
+    private String priceMode = "FIXED"; // FIXED, NEGOTIABLE, STARTING_FROM
+    private String mtaa;
+    private String deliveryMode = "BUYER_COVERS"; // FREE_DELIVERY, BUYER_COVERS
+    private boolean assemblyIncluded = false;
+    private String recommendedTransport; // BAJAJI, GUTA, KIRIKUU
+    private boolean payOnDelivery = false;
+    private boolean installmentsAccepted = false;
     
     private Long postedBy;
     private String ownerName;

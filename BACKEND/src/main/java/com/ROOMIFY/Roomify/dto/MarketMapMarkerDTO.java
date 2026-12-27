@@ -23,6 +23,13 @@ public class MarketMapMarkerDTO {
     private String sellerName;
     private String contactPhone;
     private String whatsappPhone;
+    private String supplyType;
+    private String priceMode = "FIXED";
+    private String mtaa;
+    private boolean freeDelivery;
+    private boolean payOnDelivery;
+    private boolean installmentsAccepted;
+    private boolean physicalLocationVerified;
 
     public MarketMapMarkerDTO() {}
 }

@@ -1,7 +1,5 @@
 package org.com.ui
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,8 +10,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -23,52 +23,93 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.kamel.image.KamelImage
-import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.launch
-import org.com.model.Furniture
-import org.com.model.PromoCampaign
-import org.com.model.Shop
-import org.com.model.User
-import org.com.model.canManageMarketplace
-import org.com.model.isFundi
+import org.com.getCurrentLocation
+import org.com.i18n.LocalRoomifyStrings
+import org.com.i18n.RoomifyStrings
+import org.com.model.*
 import org.com.network.RoomifyApi
 import org.com.ui.components.AIRoomArrangerDialog
-import org.com.ui.components.SeasonalPromoBanner
+import org.com.ui.components.MarketFilterState
+import org.com.ui.components.RoomifyImage
+import org.com.ui.components.RoomifyMarketSidebar
+import org.com.ui.components.localizedLabel
+import org.com.ui.components.marketCategoryLabel
 import org.com.ui.components.rememberActiveSeasonalCampaign
 import org.com.ui.components.roomifyAmbientBackground
+import org.com.util.CurrencyUtils
 
 private val BrandNavy = Color(0xFF142170)
 private val BrandIndigo = Color(0xFF283593)
 private val BrandAmber = Color(0xFFD97706)
+private val BrandGreen = Color(0xFF15803D)
+private val WhatsAppGreen = Color(0xFF25D366)
 private val BorderColor = Color(0xFFE2E8F0)
 private val SurfaceLight = Color(0xFFF8FAFC)
 
 enum class MarketSection(val displayName: String, val searchPlaceholder: String) {
-    OVERVIEW("Market Overview", "Tafuta kwenye Market..."),
-    PRODUCTS("Bidhaa", "Tafuta samani, maua, mapambo..."),
-    SHOPS("Maduka & Mafundi", "Tafuta maduka, mafundi, au watoa huduma..."),
-    MARKET_MAP("Ramani ya Maduka", "Tafuta kwenye ramani ya maduka..."),
-    AI_ARRANGER("AI Panga Chumba", "Tafuta vyumba na mipango..."),
-    MY_LISTINGS("Bidhaa Zangu", "Tafuta bidhaa zako...")
+    OVERVIEW("Overview", "Search..."),
+    PRODUCTS("Products", "Search products..."),
+    SHOPS("Shops & Craftsmen", "Search shops or craftsmen..."),
+    MARKET_MAP("Shops Map", "Search map..."),
+    AI_ARRANGER("AI Room Visualizer", "Search templates..."),
+    MY_LISTINGS("My Listings", "Search listings...")
 }
 
-private data class CategoryChipItem(val name: String, val icon: ImageVector)
+enum class MarketShopsMode {
+    MADUKA,
+    MAFUNDI
+}
+
+private data class CategoryChipItem(val key: String, val icon: ImageVector)
+
+private data class StarterPackSpec(
+    val id: String,
+    val title: String,
+    val description: String,
+    val targetCategoryKey: String,
+    val fallbackEstimateTzs: Double,
+    val maxBudgetFilter: String,
+    val keywords: List<String>,
+    val icon: ImageVector,
+    val accent: Color
+)
+
+private data class AiSampleTemplate(
+    val id: String,
+    val title: String,
+    val itemsSummary: String,
+    val roomDimensions: Pair<String, String>,
+    val estimatedBudgetTzs: Double,
+    val style: String,
+    val furnitureSet: Set<String>,
+    val beforeImageUrl: String,
+    val afterImageUrl: String,
+    val icon: ImageVector,
+    val accent: Color
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FurnitureDashboard(
     furnitures: List<Furniture>,
     shops: List<Shop> = emptyList(),
-    rooms: List<org.com.model.Room> = emptyList(),
+    rooms: List<Room> = emptyList(),
     currentUser: User? = null,
+    initialSection: MarketSection = MarketSection.OVERVIEW,
+    initialAreaFilter: String? = null,
     onBack: () -> Unit,
     onViewDetail: (Furniture) -> Unit,
     onViewShop: (Shop) -> Unit = {},
@@ -76,23 +117,47 @@ fun FurnitureDashboard(
     onDeleteFurniture: ((Furniture) -> Unit)? = null,
     onToggleStatus: ((Furniture) -> Unit)? = null,
     onChatWithFundi: ((Shop) -> Unit)? = null,
+    onLogout: () -> Unit = {},
+    onOpenSupplyOnboarding: (String?) -> Unit = {},
     onNavigate: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var activeSection by remember { mutableStateOf(MarketSection.OVERVIEW) }
-    var selectedCategory by remember { mutableStateOf("Zote") }
+    val strings = LocalRoomifyStrings.current
+
+    var activeSection by remember(initialSection) { mutableStateOf(initialSection) }
+    var shopsMode by remember { mutableStateOf(MarketShopsMode.MADUKA) }
     var searchQuery by remember { mutableStateOf("") }
-    var selectedArea by remember { mutableStateOf("All Areas") }
+    var filterState by remember(initialAreaFilter) {
+        mutableStateOf(
+            MarketFilterState(
+                locationQuery = initialAreaFilter?.trim().orEmpty()
+            )
+        )
+    }
+
+    var userLocationLat by remember { mutableStateOf<Double?>(null) }
+    var userLocationLng by remember { mutableStateOf<Double?>(null) }
+
+    var isDesktopSidebarOpen by remember { mutableStateOf(true) }
     var isMobileDrawerOpen by remember { mutableStateOf(false) }
 
     var itemToEdit by remember { mutableStateOf<Furniture?>(null) }
     var itemToDelete by remember { mutableStateOf<Furniture?>(null) }
     var itemToBoost by remember { mutableStateOf<Furniture?>(null) }
 
+    var showSupplyOnboardingModal by remember { mutableStateOf(false) }
     var showSellerOnboardingDialog by remember { mutableStateOf(false) }
+    var selectedAiTemplate by remember { mutableStateOf<AiSampleTemplate?>(null) }
+    var showBlankAiVisualizer by remember { mutableStateOf(false) }
     var sellerProfile by remember { mutableStateOf<Shop?>(null) }
 
-    // Fetch seller profile for current user
+    LaunchedEffect(initialAreaFilter) {
+        if (!initialAreaFilter.isNullOrBlank()) {
+            filterState = filterState.copy(locationQuery = initialAreaFilter.trim())
+            activeSection = MarketSection.PRODUCTS
+        }
+    }
+
     LaunchedEffect(currentUser?.id) {
         if (currentUser != null && currentUser.id > 0) {
             try {
@@ -104,31 +169,20 @@ fun FurnitureDashboard(
         }
     }
 
-    val categories = listOf(
-        CategoryChipItem("Zote", Icons.Rounded.AutoAwesome),
-        CategoryChipItem("Samani", Icons.Rounded.Chair),
-        CategoryChipItem("Mapambo", Icons.Rounded.CropOriginal),
-        CategoryChipItem("Maua na Mimea", Icons.Rounded.LocalFlorist),
-        CategoryChipItem("Taa na Mwanga", Icons.Rounded.Lightbulb),
-        CategoryChipItem("Vifaa vya Nyumbani", Icons.Rounded.Countertops),
-        CategoryChipItem("Vitanda na Magodoro", Icons.Rounded.Bed),
-        CategoryChipItem("Makabati, Meza na Dawati", Icons.Rounded.TableRestaurant),
-        CategoryChipItem("Pazia na Mazulia", Icons.Rounded.Curtains),
-        CategoryChipItem("Vifaa vya Jikoni", Icons.Rounded.Flatware),
-        CategoryChipItem("Vifaa vya Bafuni na Usafi", Icons.Rounded.Bathtub),
-        CategoryChipItem("Vifaa vya Umeme vya Ndani", Icons.Rounded.Tv),
-        CategoryChipItem("Vifaa vya Ofisi na Fremu", Icons.Rounded.BusinessCenter)
-    )
-
-    val availableAreas = remember {
-        listOf("All Areas", "Mikocheni", "Sinza", "Kariakoo", "Masaki", "Kinondoni", "Mbezi Beach", "Kijitonyama", "Tabata", "Upanga", "Msasani", "Dodoma", "Arusha", "Mwanza")
-    }
-
-    fun handlePostProductClick() {
-        when {
-            currentUser?.isFundi() == true -> onNavigate("fundi_dashboard")
-            currentUser?.canManageMarketplace() == true -> onNavigate("seller_dashboard")
-        }
+    val categories = remember {
+        listOf(
+            CategoryChipItem("ALL", Icons.Rounded.AutoAwesome),
+            CategoryChipItem("BEDS", Icons.Rounded.Bed),
+            CategoryChipItem("SOFAS", Icons.Rounded.Chair),
+            CategoryChipItem("TABLES", Icons.Rounded.TableRestaurant),
+            CategoryChipItem("WARDROBES", Icons.Rounded.DoorSliding),
+            CategoryChipItem("CURTAINS", Icons.Rounded.Curtains),
+            CategoryChipItem("KITCHENWARE", Icons.Rounded.Flatware),
+            CategoryChipItem("DECOR", Icons.Rounded.CropOriginal),
+            CategoryChipItem("LIGHTING", Icons.Rounded.Lightbulb),
+            CategoryChipItem("APPLIANCES", Icons.Rounded.Tv),
+            CategoryChipItem("OFFICE", Icons.Rounded.BusinessCenter)
+        )
     }
 
     val isOfficialFundi = currentUser?.isFundi() == true
@@ -140,28 +194,99 @@ fun FurnitureDashboard(
         }
     }
 
+    fun handleSellOrRegisterFundi() {
+        when {
+            isOfficialFundi -> onNavigate("fundi_dashboard")
+            isOfficialSeller -> onNavigate("post_furniture")
+            else -> showSupplyOnboardingModal = true
+        }
+    }
+
+    fun handleApplySidebarFilters(newState: MarketFilterState) {
+        filterState = newState
+        when (newState.lookingFor.uppercase()) {
+            "SHOPS" -> {
+                shopsMode = MarketShopsMode.MADUKA
+                activeSection = MarketSection.SHOPS
+            }
+            "MAFUNDI" -> {
+                shopsMode = MarketShopsMode.MAFUNDI
+                activeSection = MarketSection.SHOPS
+            }
+            else -> {
+                if (activeSection == MarketSection.OVERVIEW || activeSection == MarketSection.AI_ARRANGER) {
+                    activeSection = MarketSection.PRODUCTS
+                }
+            }
+        }
+        isMobileDrawerOpen = false
+    }
+
+    fun handleClearFilters() {
+        filterState = MarketFilterState()
+        searchQuery = ""
+        userLocationLat = null
+        userLocationLng = null
+    }
+
+    fun handleNearbyToggle() {
+        if (filterState.isNearbyActive) {
+            filterState = filterState.copy(isNearbyActive = false)
+            userLocationLat = null
+            userLocationLng = null
+            return
+        }
+        scope.launch {
+            val pos = try {
+                getCurrentLocation()
+            } catch (_: Exception) {
+                null
+            }
+            if (pos != null) {
+                userLocationLat = pos.latitude
+                userLocationLng = pos.longitude
+                filterState = filterState.copy(isNearbyActive = true)
+                if (activeSection == MarketSection.OVERVIEW) {
+                    activeSection = MarketSection.PRODUCTS
+                }
+            } else {
+                // Fallback to Dar es Salaam center if GPS unavailable
+                val fallback = PlaceSuggestionEngine.findCoordinatesForPlace(
+                    filterState.locationQuery.ifBlank { "Sinza" }
+                ) ?: (-6.7834 to 39.2665)
+                userLocationLat = fallback.first
+                userLocationLng = fallback.second
+                filterState = filterState.copy(isNearbyActive = true)
+                if (activeSection == MarketSection.OVERVIEW) {
+                    activeSection = MarketSection.PRODUCTS
+                }
+            }
+        }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF1F5F9))
     ) {
         val width = maxWidth
-        val isMobile = width < 600.dp
-        val isExpanded = width >= 840.dp
+        val isMobile = width < 720.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
-            // Sidebar Navigation (Desktop / Tablet)
-            if (!isMobile) {
+            // Unified Collapsible Sidebar (Desktop / Tablet)
+            if (!isMobile && isDesktopSidebarOpen) {
                 Surface(
                     modifier = Modifier
-                        .width(if (isExpanded) 260.dp else 220.dp)
+                        .width(315.dp)
                         .fillMaxHeight(),
-                    color = BrandNavy,
-                    shadowElevation = 4.dp
+                    color = Color.White,
+                    shadowElevation = 4.dp,
+                    border = BorderStroke(1.dp, BorderColor)
                 ) {
-                    MarketSidebarContent(
+                    RoomifyMarketSidebar(
                         activeSection = activeSection,
-                        currentUser = currentUser,
+                        filterState = filterState,
+                        user = currentUser,
                         myListingsCount = sellerListingCount,
                         onSelectSection = { section ->
                             when (section) {
@@ -174,8 +299,14 @@ fun FurnitureDashboard(
                                 else -> activeSection = section
                             }
                         },
-                        onPostProductClick = { handlePostProductClick() },
-                        onCustomerDashboardClick = onBack
+                        onApplyFilters = ::handleApplySidebarFilters,
+                        onClearFilters = ::handleClearFilters,
+                        onNearbyClick = ::handleNearbyToggle,
+                        onBackToRooms = onBack,
+                        onSellOrRegisterFundi = ::handleSellOrRegisterFundi,
+                        onNavigate = onNavigate,
+                        onLogout = onLogout,
+                        onClose = { isDesktopSidebarOpen = false }
                     )
                 }
             }
@@ -187,7 +318,7 @@ fun FurnitureDashboard(
                     .fillMaxHeight()
                     .roomifyAmbientBackground()
             ) {
-                // Top Global Market Toolbar / Header
+                // Top Global Market Toolbar
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color.White,
@@ -196,60 +327,122 @@ fun FurnitureDashboard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (isMobile) {
-                                IconButton(
-                                    onClick = { isMobileDrawerOpen = true },
-                                    modifier = Modifier.size(36.dp).background(BrandNavy.copy(alpha = 0.08f), CircleShape)
-                                ) {
-                                    Icon(Icons.Default.Menu, "Toggle Menu", tint = BrandNavy, modifier = Modifier.size(20.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (isMobile || !isDesktopSidebarOpen) {
+                                Box {
+                                    IconButton(
+                                        onClick = {
+                                            if (isMobile) isMobileDrawerOpen = true
+                                            else isDesktopSidebarOpen = true
+                                        },
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .background(BrandNavy.copy(alpha = 0.08f), CircleShape)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Menu,
+                                            contentDescription = strings.filters,
+                                            tint = BrandNavy,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    if (filterState.hasActiveFilters) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(BrandAmber)
+                                        )
+                                    }
                                 }
                                 Spacer(Modifier.width(10.dp))
                             }
                             Column {
                                 Text(
-                                    "Roomify Market",
+                                    strings.marketTitle,
                                     fontWeight = FontWeight.Black,
                                     fontSize = if (isMobile) 16.sp else 18.sp,
-                                    color = BrandNavy
+                                    color = BrandNavy,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    activeSection.displayName,
+                                    activeSection.localizedLabel(strings),
                                     fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = BrandAmber
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = BrandAmber,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
 
-                        // Official Workspace Trigger Button (Fundi Workspace or Seller Dashboard)
-                        if (isOfficialSeller) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (filterState.locationQuery.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color(0xFFEEF2FF),
+                                    border = BorderStroke(1.dp, BrandNavy.copy(alpha = 0.25f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.LocationOn, null, tint = BrandNavy, modifier = Modifier.size(13.dp))
+                                        Text(
+                                            filterState.locationQuery,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = BrandNavy,
+                                            maxLines = 1
+                                        )
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = strings.clearFilter,
+                                            tint = BrandNavy,
+                                            modifier = Modifier.size(13.dp).clickable {
+                                                filterState = filterState.copy(locationQuery = "")
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
                             Button(
-                                onClick = { handlePostProductClick() },
+                                onClick = ::handleSellOrRegisterFundi,
                                 colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
                                 shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Icon(
-                                    if (isOfficialFundi) Icons.Rounded.Handyman else Icons.Rounded.Storefront,
+                                    if (isOfficialFundi) Icons.Rounded.Handyman
+                                    else if (isOfficialSeller) Icons.Rounded.Storefront
+                                    else Icons.Rounded.AddBusiness,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = when {
-                                        isOfficialFundi && isMobile -> "Fundi Hub"
-                                        isOfficialFundi -> "Fundi Workspace"
-                                        isMobile -> "Seller Hub"
-                                        else -> "Seller Dashboard"
-                                    },
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                if (!isMobile) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = when {
+                                            isOfficialFundi -> strings.marketNavFundiWorkspace
+                                            isOfficialSeller -> strings.marketNavSellerWorkspace
+                                            else -> strings.sellOrRegisterFundiCta
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -257,69 +450,74 @@ fun FurnitureDashboard(
 
                 HorizontalDivider(color = BorderColor)
 
-                // Workspace Content View
+                // Active Workspace View
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(horizontal = if (isMobile) 12.dp else 18.dp, vertical = 14.dp)
                 ) {
                     when (activeSection) {
                         MarketSection.OVERVIEW -> {
                             MarketOverviewView(
                                 furnitures = furnitures,
-                                shops = shops,
                                 currentUser = currentUser,
                                 sellerProfile = sellerProfile,
+                                searchQuery = searchQuery,
+                                onSearchQueryChange = { searchQuery = it },
+                                onSubmitSearch = { activeSection = MarketSection.PRODUCTS },
+                                userLat = userLocationLat,
+                                userLng = userLocationLng,
+                                selectedArea = filterState.locationQuery,
                                 onViewDetail = onViewDetail,
-                                onViewShop = onViewShop,
                                 onNavigateSection = { activeSection = it },
-                                onPostProductClick = { handlePostProductClick() },
-                                onPromoClick = { promo ->
-                                    if (!promo.targetCategory.isNullOrBlank()) {
-                                        selectedCategory = promo.targetCategory
-                                        activeSection = MarketSection.PRODUCTS
-                                    } else if (promo.targetRoute.equals("map", ignoreCase = true)) {
-                                        onNavigate("map")
-                                    } else {
-                                        activeSection = MarketSection.PRODUCTS
-                                    }
-                                }
+                                onSelectStarterPack = { pack ->
+                                    filterState = filterState.copy(
+                                        selectedCategory = pack.targetCategoryKey,
+                                        maxBudgetInput = pack.maxBudgetFilter
+                                    )
+                                    activeSection = MarketSection.PRODUCTS
+                                },
+                                onPostProductClick = ::handleSellOrRegisterFundi
                             )
                         }
                         MarketSection.PRODUCTS -> {
                             MarketProductsView(
                                 products = furnitures,
                                 categories = categories,
-                                selectedCategory = selectedCategory,
-                                onSelectCategory = { selectedCategory = it },
+                                filterState = filterState,
                                 searchQuery = searchQuery,
-                                selectedArea = selectedArea,
-                                onClearFilters = {
-                                    selectedCategory = "Zote"
-                                    searchQuery = ""
-                                    selectedArea = "All Areas"
-                                },
+                                userLat = userLocationLat,
+                                userLng = userLocationLng,
+                                onSearchQueryChange = { searchQuery = it },
+                                onUpdateFilterState = { filterState = it },
+                                onClearFilters = ::handleClearFilters,
                                 onViewDetail = onViewDetail
                             )
                         }
                         MarketSection.SHOPS -> {
                             MarketShopsView(
                                 shops = shops,
+                                furnitures = furnitures,
+                                initialMode = shopsMode,
+                                onModeChange = { shopsMode = it },
+                                searchQuery = searchQuery,
+                                selectedArea = filterState.locationQuery,
+                                verifiedOnly = filterState.verifiedOnly,
+                                userLat = userLocationLat,
+                                userLng = userLocationLng,
                                 onViewShop = onViewShop,
                                 onChatWithFundi = onChatWithFundi,
                                 onOpenMarketMap = { onNavigate("market_map") }
                             )
                         }
                         MarketSection.MARKET_MAP -> {
-                            onNavigate("market_map")
+                            LaunchedEffect(Unit) { onNavigate("market_map") }
                         }
                         MarketSection.AI_ARRANGER -> {
                             MarketAIArrangerView(
-                                furnitures = furnitures,
-                                availableRooms = rooms,
-                                onViewDetail = onViewDetail,
-                                onOpenAiArranger = { onNavigate("ai_arranger") }
+                                onUploadRoomPhoto = { showBlankAiVisualizer = true },
+                                onSelectTemplate = { template -> selectedAiTemplate = template }
                             )
                         }
                         MarketSection.MY_LISTINGS -> {
@@ -328,9 +526,7 @@ fun FurnitureDashboard(
                                     myListings = furnitures.filter {
                                         currentUser != null && (it.postedBy == currentUser.id || (sellerProfile?.id != null && it.shopId == sellerProfile?.id))
                                     },
-                                    currentUser = currentUser,
-                                    sellerProfile = sellerProfile,
-                                    onPostNewProduct = { handlePostProductClick() },
+                                    onPostNewProduct = ::handleSellOrRegisterFundi,
                                     onViewDetail = onViewDetail,
                                     onEdit = { itemToEdit = it },
                                     onDelete = { itemToDelete = it },
@@ -340,54 +536,33 @@ fun FurnitureDashboard(
                             } else {
                                 MarketOverviewView(
                                     furnitures = furnitures,
-                                    shops = shops,
                                     currentUser = currentUser,
                                     sellerProfile = sellerProfile,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    onSubmitSearch = { activeSection = MarketSection.PRODUCTS },
+                                    userLat = userLocationLat,
+                                    userLng = userLocationLng,
+                                    selectedArea = filterState.locationQuery,
                                     onViewDetail = onViewDetail,
-                                    onViewShop = onViewShop,
                                     onNavigateSection = { activeSection = it },
-                                    onPostProductClick = { handlePostProductClick() },
-                                    onPromoClick = { promo ->
-                                        if (!promo.targetCategory.isNullOrBlank()) {
-                                            selectedCategory = promo.targetCategory
-                                            activeSection = MarketSection.PRODUCTS
-                                        } else if (promo.targetRoute.equals("map", ignoreCase = true)) {
-                                            onNavigate("map")
-                                        } else {
-                                            activeSection = MarketSection.PRODUCTS
-                                        }
-                                    }
+                                    onSelectStarterPack = { pack ->
+                                        filterState = filterState.copy(
+                                            selectedCategory = pack.targetCategoryKey,
+                                            maxBudgetInput = pack.maxBudgetFilter
+                                        )
+                                        activeSection = MarketSection.PRODUCTS
+                                    },
+                                    onPostProductClick = ::handleSellOrRegisterFundi
                                 )
                             }
-                        }
-                        else -> {
-                            MarketOverviewView(
-                                furnitures = furnitures,
-                                shops = shops,
-                                currentUser = currentUser,
-                                sellerProfile = sellerProfile,
-                                onViewDetail = onViewDetail,
-                                onViewShop = onViewShop,
-                                onNavigateSection = { activeSection = it },
-                                onPostProductClick = { handlePostProductClick() },
-                                onPromoClick = { promo ->
-                                    if (!promo.targetCategory.isNullOrBlank()) {
-                                        selectedCategory = promo.targetCategory
-                                        activeSection = MarketSection.PRODUCTS
-                                    } else if (promo.targetRoute.equals("map", ignoreCase = true)) {
-                                        onNavigate("map")
-                                    } else {
-                                        activeSection = MarketSection.PRODUCTS
-                                    }
-                                }
-                            )
                         }
                     }
                 }
             }
         }
 
-        // Mobile Drawer Overlay
+        // Mobile Drawer Overlay (same RoomifyMarketSidebar)
         if (isMobile && isMobileDrawerOpen) {
             Box(
                 modifier = Modifier
@@ -397,14 +572,17 @@ fun FurnitureDashboard(
             ) {
                 Surface(
                     modifier = Modifier
-                        .width(280.dp)
+                        .width(minOf(315.dp, width * 0.88f))
                         .fillMaxHeight()
-                        .align(Alignment.CenterStart),
-                    color = BrandNavy
+                        .align(Alignment.CenterStart)
+                        .clickable(enabled = false) {},
+                    color = Color.White,
+                    shadowElevation = 12.dp
                 ) {
-                    MarketSidebarContent(
+                    RoomifyMarketSidebar(
                         activeSection = activeSection,
-                        currentUser = currentUser,
+                        filterState = filterState,
+                        user = currentUser,
                         myListingsCount = sellerListingCount,
                         onSelectSection = { section ->
                             isMobileDrawerOpen = false
@@ -418,18 +596,112 @@ fun FurnitureDashboard(
                                 else -> activeSection = section
                             }
                         },
-                        onPostProductClick = {
+                        onApplyFilters = ::handleApplySidebarFilters,
+                        onClearFilters = {
+                            handleClearFilters()
                             isMobileDrawerOpen = false
-                            handlePostProductClick()
                         },
-                        onCustomerDashboardClick = {
+                        onNearbyClick = {
+                            handleNearbyToggle()
+                            isMobileDrawerOpen = false
+                        },
+                        onBackToRooms = {
                             isMobileDrawerOpen = false
                             onBack()
-                        }
+                        },
+                        onSellOrRegisterFundi = {
+                            isMobileDrawerOpen = false
+                            handleSellOrRegisterFundi()
+                        },
+                        onNavigate = { route ->
+                            isMobileDrawerOpen = false
+                            onNavigate(route)
+                        },
+                        onLogout = {
+                            isMobileDrawerOpen = false
+                            onLogout()
+                        },
+                        onClose = { isMobileDrawerOpen = false }
                     )
                 }
             }
         }
+    }
+
+    // Supply Onboarding Choice Modal (for guest / tenant / owner / dalali)
+    if (showSupplyOnboardingModal) {
+        AlertDialog(
+            onDismissRequest = { showSupplyOnboardingModal = false },
+            title = {
+                Column {
+                    Text(strings.onboardingModalTitle, fontWeight = FontWeight.Black, color = BrandNavy, fontSize = 18.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(strings.onboardingModalSubtitle, fontSize = 12.5.sp, color = Color(0xFF64748B))
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OnboardingOptionCard(
+                        icon = Icons.Rounded.LocalShipping,
+                        title = strings.onboardingMovingOutTitle,
+                        subtitle = strings.onboardingMovingOutSubtitle,
+                        accent = BrandAmber,
+                        onClick = {
+                            showSupplyOnboardingModal = false
+                            onOpenSupplyOnboarding("post_furniture_moving_out")
+                            onNavigate("post_furniture_moving_out")
+                        }
+                    )
+                    OnboardingOptionCard(
+                        icon = Icons.Rounded.Storefront,
+                        title = strings.onboardingShopTitle,
+                        subtitle = strings.onboardingShopSubtitle,
+                        accent = BrandNavy,
+                        onClick = {
+                            showSupplyOnboardingModal = false
+                            onOpenSupplyOnboarding("register:furniture_seller")
+                            onNavigate("register:furniture_seller")
+                        }
+                    )
+                    OnboardingOptionCard(
+                        icon = Icons.Rounded.Handyman,
+                        title = strings.onboardingFundiTitle,
+                        subtitle = strings.onboardingFundiSubtitle,
+                        accent = BrandGreen,
+                        onClick = {
+                            showSupplyOnboardingModal = false
+                            onOpenSupplyOnboarding("register:fundi")
+                            onNavigate("register:fundi")
+                        }
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showSupplyOnboardingModal = false }) {
+                    Text(strings.closeLabel, fontWeight = FontWeight.Bold, color = BrandNavy)
+                }
+            }
+        )
+    }
+
+    // AI Visualizer Dialogs
+    selectedAiTemplate?.let { tpl ->
+        AIRoomArrangerDialog(
+            availableRooms = rooms,
+            initialStyle = tpl.style,
+            initialFurnitureSet = tpl.furnitureSet,
+            initialSampleImageUrl = tpl.beforeImageUrl,
+            initialRoomDimensions = tpl.roomDimensions,
+            onDismiss = { selectedAiTemplate = null }
+        )
+    }
+
+    if (showBlankAiVisualizer) {
+        AIRoomArrangerDialog(
+            availableRooms = rooms,
+            onDismiss = { showBlankAiVisualizer = false }
+        )
     }
 
     // Edit Modal Dialog
@@ -439,12 +711,12 @@ fun FurnitureDashboard(
         var editDesc by remember(item.id) { mutableStateOf(item.description) }
         AlertDialog(
             onDismissRequest = { itemToEdit = null },
-            title = { Text("Hariri Bidhaa", fontWeight = FontWeight.Bold) },
+            title = { Text(strings.editListingTitle, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text("Jina") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = editPrice, onValueChange = { editPrice = it.filter { c -> c.isDigit() } }, label = { Text("Bei (TZS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = editDesc, onValueChange = { editDesc = it }, label = { Text("Maelezo") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text(strings.itemTitle) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editPrice, onValueChange = { editPrice = it.filter { c -> c.isDigit() } }, label = { Text("${strings.price} (TZS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editDesc, onValueChange = { editDesc = it }, label = { Text(strings.description) }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -461,9 +733,9 @@ fun FurnitureDashboard(
                     },
                     enabled = editTitle.isNotBlank() && editPrice.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
-                ) { Text("Hifadhi") }
+                ) { Text(strings.saveLabel) }
             },
-            dismissButton = { OutlinedButton(onClick = { itemToEdit = null }) { Text("Ghairi") } }
+            dismissButton = { OutlinedButton(onClick = { itemToEdit = null }) { Text(strings.cancel) } }
         )
     }
 
@@ -471,8 +743,8 @@ fun FurnitureDashboard(
     itemToDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { itemToDelete = null },
-            title = { Text("Futa Bidhaa?", fontWeight = FontWeight.Bold) },
-            text = { Text("Una uhakika unataka kufuta '${item.title}'?") },
+            title = { Text(strings.deleteListingTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.deleteListingConfirm(item.title)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -480,9 +752,9 @@ fun FurnitureDashboard(
                         itemToDelete = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
-                ) { Text("Futa") }
+                ) { Text(strings.delete) }
             },
-            dismissButton = { OutlinedButton(onClick = { itemToDelete = null }) { Text("Ghairi") } }
+            dismissButton = { OutlinedButton(onClick = { itemToDelete = null }) { Text(strings.cancel) } }
         )
     }
 
@@ -499,9 +771,7 @@ fun FurnitureDashboard(
                             onEditFurniture?.invoke(res.data!!)
                         }
                         itemToBoost = null
-                    } catch (e: Exception) {
-                        println("Boost error: ${e.message}")
-                    }
+                    } catch (_: Exception) {}
                 }
             }
         )
@@ -522,126 +792,39 @@ fun FurnitureDashboard(
 }
 
 @Composable
-private fun MarketSidebarContent(
-    activeSection: MarketSection,
-    currentUser: User?,
-    myListingsCount: Int,
-    onSelectSection: (MarketSection) -> Unit,
-    onPostProductClick: () -> Unit,
-    onCustomerDashboardClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Logo Header
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(38.dp).background(Color.White.copy(alpha = 0.15f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Chair, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text("ROOMIFY", color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp)
-                    Text("Market Dashboard", color = Color.White.copy(alpha = 0.7f), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SidebarNavItem(
-                    title = "Overview",
-                    icon = Icons.Rounded.Dashboard,
-                    isActive = activeSection == MarketSection.OVERVIEW,
-                    onClick = { onSelectSection(MarketSection.OVERVIEW) }
-                )
-                SidebarNavItem(
-                    title = "Bidhaa",
-                    icon = Icons.Rounded.Chair,
-                    isActive = activeSection == MarketSection.PRODUCTS,
-                    onClick = { onSelectSection(MarketSection.PRODUCTS) }
-                )
-                SidebarNavItem(
-                    title = "Maduka & Mafundi",
-                    icon = Icons.Rounded.Handyman,
-                    isActive = activeSection == MarketSection.SHOPS,
-                    onClick = { onSelectSection(MarketSection.SHOPS) }
-                )
-                SidebarNavItem(
-                    title = "Ramani ya Maduka",
-                    icon = Icons.Rounded.Map,
-                    isActive = activeSection == MarketSection.MARKET_MAP,
-                    badgeText = "MAP",
-                    onClick = { onSelectSection(MarketSection.MARKET_MAP) }
-                )
-                SidebarNavItem(
-                    title = "AI Panga Chumba",
-                    icon = Icons.Rounded.AutoAwesome,
-                    isActive = activeSection == MarketSection.AI_ARRANGER,
-                    badgeText = "AI",
-                    onClick = { onSelectSection(MarketSection.AI_ARRANGER) }
-                )
-                if (currentUser?.canManageMarketplace() == true) {
-                    val isFundiUser = currentUser.isFundi()
-                    SidebarNavItem(
-                        title = if (isFundiUser) "Fundi Workspace ($myListingsCount)" else "Seller Dashboard ($myListingsCount)",
-                        icon = if (isFundiUser) Icons.Rounded.Handyman else Icons.Rounded.Storefront,
-                        isActive = activeSection == MarketSection.MY_LISTINGS,
-                        badgeText = if (isFundiUser) "FUNDI" else "PRO",
-                        onClick = { onSelectSection(MarketSection.MY_LISTINGS) }
-                    )
-                }
-            }
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth().clickable { onCustomerDashboardClick() },
-            color = Color.White.copy(alpha = 0.12f),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Customer Panel", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SidebarNavItem(
-    title: String,
+private fun OnboardingOptionCard(
     icon: ImageVector,
-    isActive: Boolean,
-    badgeText: String? = null,
+    title: String,
+    subtitle: String,
+    accent: Color,
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() },
-        color = if (isActive) Color.White.copy(alpha = 0.2f) else Color.Transparent,
-        shape = RoundedCornerShape(10.dp)
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFFF8FAFC),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
-            if (badgeText != null) {
-                Surface(color = BrandAmber, shape = RoundedCornerShape(4.dp)) {
-                    Text(badgeText, color = BrandNavy, fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
-                }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
             }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy)
+                Text(subtitle, fontSize = 11.5.sp, color = Color(0xFF64748B))
+            }
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = accent)
         }
     }
 }
@@ -653,153 +836,361 @@ private fun SidebarNavItem(
 @Composable
 private fun MarketOverviewView(
     furnitures: List<Furniture>,
-    shops: List<Shop>,
     currentUser: User?,
     sellerProfile: Shop?,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onSubmitSearch: () -> Unit,
+    userLat: Double?,
+    userLng: Double?,
+    selectedArea: String,
     onViewDetail: (Furniture) -> Unit,
-    onViewShop: (Shop) -> Unit,
     onNavigateSection: (MarketSection) -> Unit,
-    onPostProductClick: () -> Unit,
-    onPromoClick: (PromoCampaign) -> Unit
+    onSelectStarterPack: (StarterPackSpec) -> Unit,
+    onPostProductClick: () -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
     val activePromo = rememberActiveSeasonalCampaign("FURNITURE_MARKET")
+
+    val sponsoredItems = remember(furnitures) { furnitures.filter { it.isBoosted } }
+    val recentItems = remember(furnitures) { furnitures.sortedByDescending { it.id ?: 0L }.take(8) }
+
+    val starterPacks = remember(strings) {
+        listOf(
+            StarterPackSpec(
+                id = "single_room",
+                title = strings.marketPackSingleRoom,
+                description = strings.marketPackSingleRoomDesc,
+                targetCategoryKey = "BEDS",
+                fallbackEstimateTzs = 420_000.0,
+                maxBudgetFilter = "500000",
+                keywords = listOf("bed", "kitanda", "godoro", "mattress", "pazia", "curtain", "meza", "table"),
+                icon = Icons.Rounded.SingleBed,
+                accent = Color(0xFF1E3A8A)
+            ),
+            StarterPackSpec(
+                id = "self_contained",
+                title = strings.marketPackSelfContained,
+                description = strings.marketPackSelfContainedDesc,
+                targetCategoryKey = "ALL",
+                fallbackEstimateTzs = 890_000.0,
+                maxBudgetFilter = "1000000",
+                keywords = listOf("bed", "kitanda", "kabati", "wardrobe", "desk", "dawati", "jiko", "cooker"),
+                icon = Icons.Rounded.Apartment,
+                accent = Color(0xFF047857)
+            ),
+            StarterPackSpec(
+                id = "living_room",
+                title = strings.marketPackLivingRoom,
+                description = strings.marketPackLivingRoomDesc,
+                targetCategoryKey = "SOFAS",
+                fallbackEstimateTzs = 1_150_000.0,
+                maxBudgetFilter = "1500000",
+                keywords = listOf("sofa", "meza", "table", "carpet", "zulia", "tv"),
+                icon = Icons.Rounded.Weekend,
+                accent = Color(0xFFB45309)
+            )
+        )
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        if (activePromo != null) {
-            SeasonalPromoBanner(
-                campaign = activePromo,
-                compact = false,
-                dismissible = false,
-                onActionClick = onPromoClick
-            )
-        }
-
-        // Banner
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = BrandNavy)
+        // Single Compact Merged Hero Banner (max ~140.dp height) with Inline Search Input
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 140.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(
+                    Brush.horizontalGradient(listOf(BrandNavy, BrandIndigo))
+                )
+                .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(color = BrandAmber, shape = RoundedCornerShape(4.dp)) {
-                        Text("ROOMIFY MARKETPLACE", color = BrandNavy, fontWeight = FontWeight.Black, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Surface(
+                            color = BrandAmber,
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = activePromo?.title?.takeIf { it.isNotBlank() } ?: strings.marketHeroBadge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 9.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = strings.marketHeroTitle,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 18.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = activePromo?.subtitle?.takeIf { it.isNotBlank() } ?: strings.marketHeroSubtitle,
+                            fontSize = 11.5.sp,
+                            color = Color.White.copy(alpha = 0.88f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Text("Karibu Roomify Market", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color.White)
-                    Text("Soko kuu la kisasa la samani, maua, mapambo, na mafundi wa nyumbani Tanzania.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
+                }
+
+                // Inline Search Bar inside the single compact banner
+                Surface(
+                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    strings.marketHeroSearchPlaceholder,
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                singleLine = true,
+                                textStyle = TextStyle(color = BrandNavy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                                cursorBrush = SolidColor(BrandNavy),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() }),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Surface(
+                            onClick = onSubmitSearch,
+                            shape = RoundedCornerShape(8.dp),
+                            color = BrandNavy
+                        ) {
+                            Text(
+                                strings.search,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        // Seller Performance Summary Card (Real Backend Metrics — Sellers/Admins only)
+        // Seller Performance Summary Card (Sellers / Fundis / Admins only)
         if (currentUser?.canManageMarketplace() == true && sellerProfile != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, BorderColor),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                border = BorderStroke(1.dp, BorderColor)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column {
-                            Text("Muhtasari wa Muuzaji (Seller Summary)", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
-                            Text("Duka: ${sellerProfile.name} • Plan: ${sellerProfile.sellerPlan ?: "FREE_TIER"}", fontSize = 11.5.sp, color = Color(0xFF64748B))
+                            Text(strings.marketSellerSummaryTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
+                            Text(sellerProfile.name, fontSize = 11.5.sp, color = Color(0xFF64748B))
                         }
                         if (sellerProfile.verified) {
                             Surface(color = Color(0xFFDCFCE7), shape = RoundedCornerShape(6.dp)) {
-                                Text("✔ Verified Seller", color = Color(0xFF15803D), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                Text(
+                                    text = if (sellerProfile.isPhysicalVerified) strings.physicalShopVerifiedBadge else strings.workshopVerifiedShort,
+                                    color = BrandGreen,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
                             }
                         }
                     }
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SellerMetricBadge("Bidhaa Zako", "${furnitures.count { it.postedBy == currentUser.id }}", Icons.Rounded.Inventory2, Modifier.weight(1f))
-                        SellerMetricBadge("Mitazamo (Views)", "${sellerProfile.viewsCount}", Icons.Rounded.Visibility, Modifier.weight(1f))
-                        SellerMetricBadge("WhatsApp", "${sellerProfile.whatsappClicks}", Icons.Rounded.Chat, Modifier.weight(1f))
-                        SellerMetricBadge("Simu", "${sellerProfile.callClicks}", Icons.Rounded.Call, Modifier.weight(1f))
-                        SellerMetricBadge("Inquiries", "${sellerProfile.inquiriesCount}", Icons.Rounded.MarkEmailUnread, Modifier.weight(1f))
+                        SellerMetricBadge(strings.marketMetricYourItems, "${furnitures.count { it.postedBy == currentUser.id }}", Icons.Rounded.Inventory2, Modifier.weight(1f))
+                        SellerMetricBadge(strings.marketMetricViews, "${sellerProfile.viewsCount}", Icons.Rounded.Visibility, Modifier.weight(1f))
+                        SellerMetricBadge(strings.marketMetricWhatsApp, "${sellerProfile.whatsappClicks}", Icons.Rounded.Chat, Modifier.weight(1f))
+                        SellerMetricBadge(strings.marketMetricCalls, "${sellerProfile.callClicks}", Icons.Rounded.Call, Modifier.weight(1f))
+                        SellerMetricBadge(strings.marketMetricInquiries, "${sellerProfile.inquiriesCount}", Icons.Rounded.MarkEmailUnread, Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        // Featured / Sponsored Listings Section
-        val sponsoredItems = furnitures.filter { it.isBoosted }
-        val displayFeatured = if (sponsoredItems.isNotEmpty()) sponsoredItems else furnitures.take(4)
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Bidhaa Zilizoangaziwa (Featured & Sponsored)", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
-                    Spacer(Modifier.width(8.dp))
-                    Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(6.dp)) {
-                        Text("Sponsored", color = BrandAmber, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+        // Featured & Sponsored Section — STRICTLY HIDDEN when sponsored count is 0
+        if (sponsoredItems.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(strings.marketFeaturedTitle, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = BrandNavy)
+                        Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(6.dp)) {
+                            Text(
+                                strings.marketSponsoredBadge,
+                                color = BrandAmber,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    TextButton(onClick = { onNavigateSection(MarketSection.PRODUCTS) }) {
+                        Text(strings.viewAll, color = BrandIndigo, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
-                TextButton(onClick = { onNavigateSection(MarketSection.PRODUCTS) }) {
-                    Text("Tazama Zote", color = BrandIndigo, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(sponsoredItems) { item ->
+                        FurnitureCard(
+                            furniture = item,
+                            userLat = userLat,
+                            userLng = userLng,
+                            selectedArea = selectedArea,
+                            onClick = { onViewDetail(item) }
+                        )
+                    }
                 }
             }
+        }
 
-            if (displayFeatured.isEmpty()) {
-                Surface(
-                    color = Color.White,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, BorderColor),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(BrandNavy.copy(alpha = 0.08f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(24.dp))
-                        }
-                        Text("Hakuna Bidhaa Zilizoangaziwa", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
-                        if (currentUser?.canManageMarketplace() == true) {
-                            Text("Hakuna bidhaa zilizodhaminiwa kwa sasa. Unataka kukuza bidhaa yako?", fontSize = 12.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
-                            Button(
-                                onClick = onPostProductClick,
-                                colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text("+ Posta Bidhaa Sasa", fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                            Text("Hakuna bidhaa zilizodhaminiwa kwa sasa. Angalia bidhaa mpya hapa chini.", fontSize = 12.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
-                        }
+        // Move-In Starter Packs (Vifurushi vya Kuanzia Maisha)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column {
+                Text(strings.marketStarterPacksTitle, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = BrandNavy)
+                Text(strings.marketStarterPacksSubtitle, fontSize = 12.sp, color = Color(0xFF64748B))
+            }
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(starterPacks) { pack ->
+                    val matchedSum = remember(furnitures, pack.id) {
+                        val matches = furnitures.filter { item ->
+                            val hay = "${item.title} ${item.category} ${item.description}".lowercase()
+                            pack.keywords.any { kw -> hay.contains(kw) }
+                        }.take(3)
+                        if (matches.size >= 2) matches.sumOf { it.price } else pack.fallbackEstimateTzs
                     }
-                }
-            } else {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(displayFeatured) { item ->
-                        FurnitureCard(furniture = item, onClick = { onViewDetail(item) })
+                    Surface(
+                        onClick = { onSelectStarterPack(pack) },
+                        modifier = Modifier.width(250.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, pack.accent.copy(alpha = 0.28f)),
+                        shadowElevation = 2.dp
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(
+                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(pack.accent.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(pack.icon, contentDescription = null, tint = pack.accent, modifier = Modifier.size(22.dp))
+                                }
+                                Text(pack.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(pack.description, fontSize = 11.5.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            HorizontalDivider(color = BorderColor)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(strings.marketPackEstimatedTotal, fontSize = 10.sp, color = Color(0xFF64748B))
+                                    Text(CurrencyUtils.formatTzs(matchedSum), fontWeight = FontWeight.Black, fontSize = 13.5.sp, color = pack.accent)
+                                }
+                                Surface(color = pack.accent.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp)) {
+                                    Text(
+                                        strings.marketPackBrowseItems,
+                                        color = pack.accent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
         // Recent Products Section
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Bidhaa Mpya Zilizochapishwa (Recent Products)", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
-            val recent = furnitures.sortedByDescending { it.id }.take(6)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(recent) { item ->
-                    FurnitureCard(furniture = item, onClick = { onViewDetail(item) })
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(strings.marketRecentProductsTitle, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = BrandNavy)
+                TextButton(onClick = { onNavigateSection(MarketSection.PRODUCTS) }) {
+                    Text(strings.viewAll, color = BrandIndigo, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+            if (recentItems.isEmpty()) {
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BorderColor),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.Inventory2, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(34.dp))
+                        Text(strings.marketNoProductsTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BrandNavy)
+                        Button(onClick = onPostProductClick, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy), shape = RoundedCornerShape(10.dp)) {
+                            Text(strings.sellOrRegisterFundiCta, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(recentItems) { item ->
+                        FurnitureCard(
+                            furniture = item,
+                            userLat = userLat,
+                            userLng = userLng,
+                            selectedArea = selectedArea,
+                            onClick = { onViewDetail(item) }
+                        )
+                    }
                 }
             }
         }
+
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -809,42 +1200,271 @@ private fun SellerMetricBadge(title: String, value: String, icon: ImageVector, m
         Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Icon(icon, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(16.dp))
             Text(value, fontWeight = FontWeight.Black, fontSize = 15.sp, color = BrandNavy)
-            Text(title, fontSize = 9.5.sp, color = Color(0xFF64748B), maxLines = 1, textAlign = TextAlign.Center)
+            Text(title, fontSize = 9.5.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
 }
 
 // ============================================================
-// WORKSPACE VIEW 2: PRODUCTS VIEW
+// WORKSPACE VIEW 2: PRODUCTS VIEW (with inline compact filter bar)
 // ============================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MarketProductsView(
     products: List<Furniture>,
     categories: List<CategoryChipItem>,
-    selectedCategory: String,
-    onSelectCategory: (String) -> Unit,
+    filterState: MarketFilterState,
     searchQuery: String,
-    selectedArea: String,
+    userLat: Double?,
+    userLng: Double?,
+    onSearchQueryChange: (String) -> Unit,
+    onUpdateFilterState: (MarketFilterState) -> Unit,
     onClearFilters: () -> Unit,
     onViewDetail: (Furniture) -> Unit
 ) {
-    val filtered = products.filter { item ->
-        val catMatch = matchesCategory(item.category, selectedCategory)
-        val queryMatch = searchQuery.isBlank() || item.title.contains(searchQuery, ignoreCase = true) || item.description.contains(searchQuery, ignoreCase = true)
-        catMatch && queryMatch
+    val strings = LocalRoomifyStrings.current
+    val areaOptions = remember(filterState.locationQuery) {
+        val defaults = listOf("", "Mwenge", "Sinza", "Kariakoo", "UDSM", "Mikocheni", "Kinondoni", "Tabata", "Mbezi Beach", "Upanga", "Masaki", "Dodoma", "Arusha", "Mwanza")
+        if (filterState.locationQuery.isNotBlank() && defaults.none { it.equals(filterState.locationQuery, true) }) {
+            listOf("", filterState.locationQuery) + defaults.drop(1)
+        } else defaults
+    }
+    var areaMenuExpanded by remember { mutableStateOf(false) }
+
+    val selectedSupplyFilter = when (filterState.lookingFor.uppercase()) {
+        "READY_MADE", "CUSTOM_FUNDI", "USED_MOVING_OUT" -> filterState.lookingFor.uppercase()
+        else -> "ALL"
     }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val minBudget = filterState.parseMinBudget()
+    val maxBudget = filterState.parseMaxBudget()
+
+    val filtered = remember(products, filterState, searchQuery, userLat, userLng) {
+        products.filter { item ->
+            val catMatch = matchesCategoryKey(item.category, item.title, filterState.selectedCategory)
+            val queryMatch = searchQuery.isBlank() ||
+                item.title.contains(searchQuery, ignoreCase = true) ||
+                item.description.contains(searchQuery, ignoreCase = true) ||
+                item.resolvedMtaa.contains(searchQuery, ignoreCase = true)
+            val areaMatch = filterState.locationQuery.isBlank() ||
+                filterState.locationQuery.equals("All Areas", true) ||
+                item.resolvedMtaa.contains(filterState.locationQuery, ignoreCase = true) ||
+                (item.address?.contains(filterState.locationQuery, ignoreCase = true) == true)
+            val supplyMatch = selectedSupplyFilter == "ALL" ||
+                item.effectiveSupplyType.equals(selectedSupplyFilter, ignoreCase = true)
+            val minMatch = minBudget == null || item.price >= minBudget
+            val maxMatch = maxBudget == null || item.price <= maxBudget
+            val verifiedMatch = !filterState.verifiedOnly || item.isPhysicalVerified || item.verifiedSeller
+            val freeDeliveryMatch = !filterState.freeDeliveryOnly || item.isFreeDelivery
+            val podMatch = !filterState.payOnDeliveryOnly || item.payOnDelivery
+            val installmentsMatch = !filterState.installmentsOnly || item.installmentsAccepted
+            val nearbyMatch = if (filterState.isNearbyActive && userLat != null && userLng != null) {
+                val dist = PlaceSuggestionEngine.estimateDistanceKm(userLat, userLng, null, item.address, item.latitude, item.longitude)
+                dist == null || dist <= 12.0
+            } else true
+
+            catMatch && queryMatch && areaMatch && supplyMatch && minMatch && maxMatch &&
+                verifiedMatch && freeDeliveryMatch && podMatch && installmentsMatch && nearbyMatch
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Horizontal Category Pills
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(categories) { cat ->
-                val isSelected = cat.name.equals(selectedCategory, ignoreCase = true)
+                val isSelected = cat.key.equals(filterState.selectedCategory, ignoreCase = true)
                 FilterChip(
                     selected = isSelected,
-                    onClick = { onSelectCategory(cat.name) },
-                    label = { Text(cat.name, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = BrandNavy, selectedLabelColor = Color.White)
+                    onClick = { onUpdateFilterState(filterState.copy(selectedCategory = cat.key)) },
+                    leadingIcon = {
+                        Icon(
+                            cat.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (isSelected) Color.White else BrandNavy
+                        )
+                    },
+                    label = {
+                        Text(
+                            marketCategoryLabel(cat.key, strings),
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 12.sp
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = BrandNavy,
+                        selectedLabelColor = Color.White,
+                        containerColor = Color.White,
+                        labelColor = Color(0xFF334155)
+                    )
                 )
+            }
+        }
+
+        // Compact Inline Filter Bar: Search, Area, Min-Max Budget, Supply Type / Condition
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, BorderColor)
+        ) {
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Search input
+                    Surface(
+                        modifier = Modifier.weight(1.4f).height(40.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = SurfaceLight,
+                        border = BorderStroke(1.dp, BorderColor)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Search, null, tint = BrandNavy, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(strings.marketSearchProductsPlaceholder, color = Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = onSearchQueryChange,
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = BrandNavy, fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                                    cursorBrush = SolidColor(BrandNavy),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (searchQuery.isNotEmpty()) {
+                                Icon(Icons.Default.Close, null, tint = Color.Gray, modifier = Modifier.size(14.dp).clickable { onSearchQueryChange("") })
+                            }
+                        }
+                    }
+
+                    // Area (Eneo) dropdown
+                    Box(modifier = Modifier.weight(0.95f)) {
+                        Surface(
+                            onClick = { areaMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth().height(40.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            color = SurfaceLight,
+                            border = BorderStroke(1.dp, if (filterState.locationQuery.isNotBlank()) BrandNavy else BorderColor)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = filterState.locationQuery.ifBlank { strings.marketAreaLabel },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (filterState.locationQuery.isNotBlank()) BrandNavy else Color(0xFF64748B),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(Icons.Default.ArrowDropDown, null, tint = BrandNavy, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                        DropdownMenu(expanded = areaMenuExpanded, onDismissRequest = { areaMenuExpanded = false }) {
+                            areaOptions.forEach { area ->
+                                DropdownMenuItem(
+                                    text = { Text(area.ifBlank { strings.marketAllAreas }, fontSize = 12.5.sp) },
+                                    onClick = {
+                                        onUpdateFilterState(filterState.copy(locationQuery = area))
+                                        areaMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Second row: Min-Max Budget (TZS) + Supply Type / Condition chips
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CompactNumericField(
+                        value = filterState.minBudgetInput,
+                        onValueChange = { onUpdateFilterState(filterState.copy(minBudgetInput = it.filter { ch -> ch.isDigit() })) },
+                        placeholder = strings.marketMinPricePlaceholder,
+                        modifier = Modifier.width(108.dp)
+                    )
+                    CompactNumericField(
+                        value = filterState.maxBudgetInput,
+                        onValueChange = { onUpdateFilterState(filterState.copy(maxBudgetInput = it.filter { ch -> ch.isDigit() })) },
+                        placeholder = strings.marketMaxPricePlaceholder,
+                        modifier = Modifier.width(108.dp)
+                    )
+
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val supplyOptions = listOf(
+                            "ALL" to strings.all,
+                            "READY_MADE" to strings.marketChipReadyMade,
+                            "CUSTOM_FUNDI" to strings.marketChipCustomFundi,
+                            "USED_MOVING_OUT" to strings.marketChipUsedMovingOut
+                        )
+                        items(supplyOptions) { (key, label) ->
+                            val selected = selectedSupplyFilter.equals(key, true)
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        onUpdateFilterState(filterState.copy(lookingFor = key))
+                                    },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (selected) BrandNavy else SurfaceLight,
+                                border = BorderStroke(1.dp, if (selected) BrandNavy else BorderColor)
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (selected) Color.White else Color(0xFF334155),
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Count & Quick Reset Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                strings.marketItemsAvailableCount(filtered.size),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = BrandNavy
+            )
+            if (filterState.hasActiveFilters || searchQuery.isNotBlank()) {
+                TextButton(
+                    onClick = onClearFilters,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(strings.marketClearAllFilters, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
+                }
             }
         }
 
@@ -861,129 +1481,188 @@ private fun MarketProductsView(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(BrandNavy.copy(alpha = 0.08f)),
+                        modifier = Modifier.size(52.dp).clip(CircleShape).background(BrandNavy.copy(alpha = 0.08f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
                     }
-                    Text("Hakuna Bidhaa Zilizopatikana", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
-                    Text("Jaribu kubadilisha vichungi au kutafuta kwa jina tofauti la bidhaa.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
-                    OutlinedButton(
-                        onClick = onClearFilters,
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Futa Vichungi Vyote", fontWeight = FontWeight.Bold, color = BrandNavy)
+                    Text(strings.marketNoProductsTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
+                    Text(strings.marketNoProductsSubtitle, fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                    OutlinedButton(onClick = onClearFilters, shape = RoundedCornerShape(10.dp)) {
+                        Text(strings.marketClearAllFilters, fontWeight = FontWeight.Bold, color = BrandNavy)
                     }
                 }
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 220.dp),
+                columns = GridCells.Adaptive(minSize = 248.dp),
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(filtered) { item ->
-                    FurnitureCard(furniture = item, onClick = { onViewDetail(item) })
+                    FurnitureCard(
+                        furniture = item,
+                        userLat = userLat,
+                        userLng = userLng,
+                        selectedArea = filterState.locationQuery,
+                        fillWidth = true,
+                        onClick = { onViewDetail(item) }
+                    )
                 }
             }
         }
     }
 }
 
-// ============================================================
-// WORKSPACE VIEW 3: SHOPS & FUNDI VIEW (SEPARATED MADUKA / MAFUNDI)
-// ============================================================
-
-enum class MarketShopsMode {
-    MADUKA,
-    MAFUNDI
+@Composable
+private fun CompactNumericField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.height(36.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = SurfaceLight,
+        border = BorderStroke(1.dp, BorderColor)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (value.isEmpty()) {
+                Text(placeholder, fontSize = 11.sp, color = Color(0xFF94A3B8), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = TextStyle(color = BrandNavy, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                cursorBrush = SolidColor(BrandNavy),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }
 
+// ============================================================
+// WORKSPACE VIEW 3: SHOPS & CRAFTSMEN VIEW
+// ============================================================
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MarketShopsView(
     shops: List<Shop>,
+    furnitures: List<Furniture>,
+    initialMode: MarketShopsMode,
+    onModeChange: (MarketShopsMode) -> Unit,
+    searchQuery: String,
+    selectedArea: String,
+    verifiedOnly: Boolean,
+    userLat: Double?,
+    userLng: Double?,
     onViewShop: (Shop) -> Unit,
     onChatWithFundi: ((Shop) -> Unit)? = null,
     onOpenMarketMap: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var currentMode by remember { mutableStateOf(MarketShopsMode.MADUKA) }
-    var shopSearchQuery by remember { mutableStateOf("") }
-    var selectedTradeFilter by remember { mutableStateOf("Zote") }
+    val strings = LocalRoomifyStrings.current
+    val uriHandler = LocalUriHandler.current
+    var currentMode by remember(initialMode) { mutableStateOf(initialMode) }
+    var selectedTradeKey by remember { mutableStateOf("ALL") }
 
-    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-
-    // Partition shops vs mafundi
     val (mafundiList, realShopsList) = remember(shops) {
         shops.partition {
             "Fundi / Service".equals(it.sellerCategory, ignoreCase = true) ||
-            (it.sellerCategory?.contains("Fundi", ignoreCase = true) == true) ||
-            (it.sellerCategory?.contains("Service", ignoreCase = true) == true)
+                (it.sellerCategory?.contains("Fundi", ignoreCase = true) == true) ||
+                (it.sellerCategory?.contains("Service", ignoreCase = true) == true)
         }
     }
 
-    val filteredShops = remember(realShopsList, shopSearchQuery) {
-        realShopsList.filter {
-            shopSearchQuery.isBlank() ||
-            it.name.contains(shopSearchQuery, ignoreCase = true) ||
-            (it.address?.contains(shopSearchQuery, ignoreCase = true) == true) ||
-            (it.sellerCategory?.contains(shopSearchQuery, ignoreCase = true) == true)
+    val filteredShops = remember(realShopsList, searchQuery, selectedArea, verifiedOnly) {
+        realShopsList.filter { shop ->
+            val qMatch = searchQuery.isBlank() ||
+                shop.name.contains(searchQuery, ignoreCase = true) ||
+                shop.resolvedMtaa.contains(searchQuery, ignoreCase = true) ||
+                (shop.address?.contains(searchQuery, ignoreCase = true) == true) ||
+                (shop.sellerCategory?.contains(searchQuery, ignoreCase = true) == true)
+            val aMatch = selectedArea.isBlank() || selectedArea.equals("All Areas", true) ||
+                shop.resolvedMtaa.contains(selectedArea, true) ||
+                (shop.address?.contains(selectedArea, true) == true)
+            val vMatch = !verifiedOnly || shop.verified
+            qMatch && aMatch && vMatch
         }
     }
 
-    val filteredMafundi = remember(mafundiList, shopSearchQuery, selectedTradeFilter) {
+    val filteredMafundi = remember(mafundiList, searchQuery, selectedArea, selectedTradeKey, verifiedOnly) {
         mafundiList.filter { fundi ->
-            val queryMatch = shopSearchQuery.isBlank() ||
-                fundi.name.contains(shopSearchQuery, ignoreCase = true) ||
-                (fundi.description.contains(shopSearchQuery, ignoreCase = true)) ||
-                (fundi.address?.contains(shopSearchQuery, ignoreCase = true) == true)
-            val tradeMatch = selectedTradeFilter == "Zote" ||
-                (fundi.sellerCategory?.contains(selectedTradeFilter, ignoreCase = true) == true)
-            queryMatch && tradeMatch
+            val qMatch = searchQuery.isBlank() ||
+                fundi.name.contains(searchQuery, ignoreCase = true) ||
+                fundi.description.contains(searchQuery, ignoreCase = true) ||
+                fundi.resolvedMtaa.contains(searchQuery, ignoreCase = true)
+            val aMatch = selectedArea.isBlank() || selectedArea.equals("All Areas", true) ||
+                fundi.resolvedMtaa.contains(selectedArea, true) ||
+                (fundi.address?.contains(selectedArea, true) == true)
+            val catLow = fundi.sellerCategory.orEmpty().lowercase()
+            val tradeMatch = when (selectedTradeKey) {
+                "CARPENTER" -> catLow.contains("mbao") || catLow.contains("carp") || catLow.contains("seremala")
+                "ELECTRICIAN" -> catLow.contains("umeme") || catLow.contains("electr")
+                "PLUMBER" -> catLow.contains("bomba") || catLow.contains("plumb")
+                "PAINTER" -> catLow.contains("rangi") || catLow.contains("paint")
+                "DECOR" -> catLow.contains("mapambo") || catLow.contains("decor")
+                else -> true
+            }
+            val vMatch = !verifiedOnly || fundi.verified
+            qMatch && aMatch && tradeMatch && vMatch
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Header & Mode Selector
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (currentMode == MarketShopsMode.MADUKA) "Maduka ya Samani & Vitu vya Ndani (${filteredShops.size})" else "Mafundi & Watoa Huduma Tanzania (${filteredMafundi.size})",
+                text = if (currentMode == MarketShopsMode.MADUKA) "${strings.shopsHeadingTitle} (${filteredShops.size})"
+                else "${strings.mafundiHeadingTitle} (${filteredMafundi.size})",
                 fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                color = BrandNavy
+                fontSize = 15.5.sp,
+                color = BrandNavy,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
 
             Button(
                 onClick = onOpenMarketMap,
                 colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Icon(Icons.Rounded.Map, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Ramani ya Maduka", fontWeight = FontWeight.Bold)
+                Text(strings.marketNavMap, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
 
-        // Mode Selector Switch Tabs (Maduka vs Mafundi)
+        // Mode Selector Tabs
         Surface(
             color = Color.White,
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, BorderColor)
         ) {
-            Row(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { currentMode = MarketShopsMode.MADUKA },
+                    onClick = {
+                        currentMode = MarketShopsMode.MADUKA
+                        onModeChange(MarketShopsMode.MADUKA)
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(9.dp),
                     color = if (currentMode == MarketShopsMode.MADUKA) BrandNavy else Color.Transparent
                 ) {
                     Row(
@@ -991,27 +1670,23 @@ private fun MarketShopsView(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Rounded.Storefront,
-                            contentDescription = null,
-                            tint = if (currentMode == MarketShopsMode.MADUKA) Color.White else BrandNavy,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Rounded.Storefront, null, tint = if (currentMode == MarketShopsMode.MADUKA) Color.White else BrandNavy, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            "Maduka (${realShopsList.size})",
+                            "${strings.marketChipShops} (${realShopsList.size})",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             color = if (currentMode == MarketShopsMode.MADUKA) Color.White else BrandNavy
                         )
                     }
                 }
-
                 Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { currentMode = MarketShopsMode.MAFUNDI },
+                    onClick = {
+                        currentMode = MarketShopsMode.MAFUNDI
+                        onModeChange(MarketShopsMode.MAFUNDI)
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(9.dp),
                     color = if (currentMode == MarketShopsMode.MAFUNDI) BrandNavy else Color.Transparent
                 ) {
                     Row(
@@ -1019,17 +1694,12 @@ private fun MarketShopsView(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Rounded.Handyman,
-                            contentDescription = null,
-                            tint = if (currentMode == MarketShopsMode.MAFUNDI) Color.White else BrandNavy,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Rounded.Handyman, null, tint = if (currentMode == MarketShopsMode.MAFUNDI) Color.White else BrandNavy, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            "Mafundi (${mafundiList.size})",
+                            "${strings.marketChipMafundi} (${mafundiList.size})",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             color = if (currentMode == MarketShopsMode.MAFUNDI) Color.White else BrandNavy
                         )
                     }
@@ -1037,7 +1707,6 @@ private fun MarketShopsView(
             }
         }
 
-        // Mode 1: MADUKA VIEW
         if (currentMode == MarketShopsMode.MADUKA) {
             if (filteredShops.isEmpty()) {
                 Surface(
@@ -1049,7 +1718,7 @@ private fun MarketShopsView(
                     Column(
                         modifier = Modifier.padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier.size(52.dp).clip(CircleShape).background(BrandNavy.copy(alpha = 0.08f)),
@@ -1057,18 +1726,19 @@ private fun MarketShopsView(
                         ) {
                             Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
                         }
-                        Text("Hakuna Maduka Waliopatikana", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
-                        Text("Bado hakuna maduka yaliyosajiliwa yanayolingana na utafutaji wako.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                        Text(strings.noShopsFoundTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
+                        Text(strings.noShopsFoundSubtitle, fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
                     }
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 280.dp),
+                    columns = GridCells.Adaptive(minSize = 290.dp),
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filteredShops) { shop ->
+                        val distanceKm = PlaceSuggestionEngine.estimateDistanceKm(userLat, userLng, selectedArea, shop.address, shop.latitude, shop.longitude)
                         Card(
                             onClick = { onViewShop(shop) },
                             modifier = Modifier.fillMaxWidth(),
@@ -1083,67 +1753,108 @@ private fun MarketShopsView(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (shop.fullImageUrls.isNotEmpty()) {
-                                            org.com.ui.components.RoomifyImage(
-                                                url = shop.fullImageUrls.first(),
-                                                contentDescription = shop.name,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
+                                            RoomifyImage(url = shop.fullImageUrls.first(), contentDescription = shop.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                         } else {
                                             Icon(Icons.Rounded.Storefront, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(26.dp))
                                         }
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(shop.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(shop.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                             if (shop.verified) {
-                                                Spacer(Modifier.width(4.dp))
-                                                Icon(Icons.Default.Verified, contentDescription = "Verified", tint = Color(0xFF10B981), modifier = Modifier.size(14.dp))
+                                                Icon(Icons.Default.Verified, contentDescription = strings.physicalShopVerifiedBadge, tint = BrandGreen, modifier = Modifier.size(15.dp))
                                             }
                                         }
-                                        Text("📍 ${shop.address ?: "Dar es Salaam"}", fontSize = 11.5.sp, color = Color(0xFF64748B))
+                                        Text(
+                                            text = buildString {
+                                                append(shop.resolvedMtaa)
+                                                if (distanceKm != null) append(" • ~$distanceKm km")
+                                            },
+                                            fontSize = 11.5.sp,
+                                            color = Color(0xFF64748B),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (shop.isPhysicalVerified) {
+                                        SmallMarketPill(strings.physicalShopVerifiedBadge, Color(0xFFDCFCE7), BrandGreen)
+                                    }
+                                    if (shop.freeDelivery) {
+                                        SmallMarketPill(strings.deliveryFreeBadge, Color(0xFFDCFCE7), BrandGreen)
+                                    } else if (shop.deliveryAvailable) {
+                                        SmallMarketPill(strings.deliveryAvailableShort, Color(0xFFF1F5F9), Color(0xFF334155))
+                                    }
+                                    if (shop.assemblyIncluded) {
+                                        SmallMarketPill(strings.assemblyIncludedBadge, Color(0xFFE0F2FE), Color(0xFF0369A1))
+                                    }
+                                    if (shop.payOnDelivery) {
+                                        SmallMarketPill(strings.payOnDeliveryBadge, Color(0xFFFEF3C7), Color(0xFF92400E))
+                                    }
+                                    if (shop.installmentsAccepted) {
+                                        SmallMarketPill(strings.installmentsAcceptedBadge, Color(0xFFF3E8FF), Color(0xFF6B21A8))
                                     }
                                 }
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (shop.deliveryAvailable) {
-                                        Surface(color = Color(0xFFDCFCE7), shape = RoundedCornerShape(6.dp)) {
-                                            Text("Delivery", color = Color(0xFF166534), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                    val waUrl = shop.buildWhatsAppUrl(strings, isFundi = false)
+                                    if (waUrl != null) {
+                                        Button(
+                                            onClick = {
+                                                shop.id?.let { id -> scope.launch { try { RoomifyApi.trackShopEvent(id, "whatsapp") } catch (_: Exception) {} } }
+                                                uriHandler.openUri(waUrl)
+                                            },
+                                            modifier = Modifier.weight(1.1f).height(36.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp)
+                                        ) {
+                                            Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(strings.whatsappLabel, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                                         }
                                     }
-                                    if (shop.storePickup) {
-                                        Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(6.dp)) {
-                                            Text("Pickup", color = Color(0xFF92400E), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                    if (!shop.contactPhone.isNullOrBlank()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                shop.id?.let { id -> scope.launch { try { RoomifyApi.trackShopEvent(id, "call") } catch (_: Exception) {} } }
+                                                uriHandler.openUri("tel:${shop.contactPhone}")
+                                            },
+                                            modifier = Modifier.weight(1f).height(36.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, BrandNavy),
+                                            contentPadding = PaddingValues(horizontal = 8.dp)
+                                        ) {
+                                            Icon(Icons.Default.Call, null, tint = BrandNavy, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(strings.callNowLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandNavy, maxLines = 1)
                                         }
                                     }
-                                }
-
-                                Button(
-                                    onClick = { onViewShop(shop) },
-                                    modifier = Modifier.fillMaxWidth().height(36.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text("Angalia Duka & Katalogi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
                     }
                 }
             }
-        }
-
-        // Mode 2: MAFUNDI VIEW
-        if (currentMode == MarketShopsMode.MAFUNDI) {
-            val trades = listOf("Zote", "Fundi Mbao", "Fundi Umeme", "Fundi Bomba", "Paka Rangi", "Mapambo")
+        } else {
+            val tradeChips = listOf(
+                "ALL" to strings.tradeFilterAll,
+                "CARPENTER" to strings.tradeFilterCarpenter,
+                "ELECTRICIAN" to strings.tradeFilterElectrician,
+                "PLUMBER" to strings.tradeFilterPlumber,
+                "PAINTER" to strings.tradeFilterPainter,
+                "DECOR" to strings.tradeFilterDecor
+            )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(trades) { trade ->
-                    val isSelected = trade.equals(selectedTradeFilter, ignoreCase = true)
+                items(tradeChips) { (key, label) ->
+                    val selected = selectedTradeKey == key
                     FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedTradeFilter = trade },
-                        label = { Text(trade, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = BrandNavy, selectedLabelColor = Color.White)
+                        selected = selected,
+                        onClick = { selectedTradeKey = key },
+                        label = { Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = BrandNavy, selectedLabelColor = Color.White, containerColor = Color.White)
                     )
                 }
             }
@@ -1158,7 +1869,7 @@ private fun MarketShopsView(
                     Column(
                         modifier = Modifier.padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier.size(52.dp).clip(CircleShape).background(BrandNavy.copy(alpha = 0.08f)),
@@ -1166,18 +1877,20 @@ private fun MarketShopsView(
                         ) {
                             Icon(Icons.Rounded.Handyman, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
                         }
-                        Text("Hakuna Mafundi Waliopatikana", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
-                        Text("Bado hakuna mafundi au watoa huduma waliosajiliwa chini ya vigezo hivi.", fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                        Text(strings.noFundisFoundMarketTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
+                        Text(strings.noFundisFoundMarketSubtitle, fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
                     }
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 280.dp),
+                    columns = GridCells.Adaptive(minSize = 290.dp),
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filteredMafundi) { fundi ->
+                        val distanceKm = PlaceSuggestionEngine.estimateDistanceKm(userLat, userLng, selectedArea, fundi.address, fundi.latitude, fundi.longitude)
+                        val portfolioThumbs = (fundi.fullPortfolioUrls + furnitures.filter { it.shopId == fundi.id }.mapNotNull { it.firstImageUrl }).distinct().take(3)
                         Card(
                             onClick = { onViewShop(fundi) },
                             modifier = Modifier.fillMaxWidth(),
@@ -1185,75 +1898,80 @@ private fun MarketShopsView(
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             border = BorderStroke(1.dp, BorderColor)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Box(
                                         modifier = Modifier.size(52.dp).clip(CircleShape).background(BrandAmber.copy(alpha = 0.15f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (fundi.fullImageUrls.isNotEmpty()) {
-                                            org.com.ui.components.RoomifyImage(
-                                                url = fundi.fullImageUrls.first(),
-                                                contentDescription = fundi.name,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
+                                            RoomifyImage(url = fundi.fullImageUrls.first(), contentDescription = fundi.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                         } else {
                                             Icon(Icons.Rounded.Handyman, contentDescription = null, tint = BrandAmber, modifier = Modifier.size(26.dp))
                                         }
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(fundi.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(fundi.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                             if (fundi.verified) {
-                                                Spacer(Modifier.width(4.dp))
-                                                Icon(Icons.Default.Verified, contentDescription = "Verified Service Provider", tint = Color(0xFF10B981), modifier = Modifier.size(14.dp))
+                                                Icon(Icons.Default.Verified, contentDescription = strings.physicalShopVerifiedBadge, tint = BrandGreen, modifier = Modifier.size(15.dp))
                                             }
                                         }
-                                        Text("🔧 ${fundi.sellerCategory ?: "Fundi / Service Provider"}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandAmber, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("📍 ${fundi.address ?: "Dar es Salaam"}", fontSize = 11.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(fundi.sellerCategory ?: strings.marketChipMafundi, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandAmber, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = buildString {
+                                                append(fundi.resolvedMtaa)
+                                                if (distanceKm != null) append(" • ~$distanceKm km")
+                                            },
+                                            fontSize = 11.sp,
+                                            color = Color(0xFF64748B),
+                                            maxLines = 1
+                                        )
                                     }
-                                    Icon(Icons.Default.ChevronRight, contentDescription = "View Fundi Profile", tint = Color(0xFF94A3B8))
+                                }
+
+                                if (fundi.isPhysicalVerified) {
+                                    SmallMarketPill(strings.physicalShopVerifiedBadge, Color(0xFFDCFCE7), BrandGreen)
                                 }
 
                                 if (fundi.description.isNotBlank()) {
                                     Text(fundi.description, fontSize = 12.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (onChatWithFundi != null && fundi.ownerId != null && fundi.ownerId > 0) {
-                                        Button(
-                                            onClick = { onChatWithFundi(fundi) },
-                                            modifier = Modifier.weight(1f).height(36.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp)
-                                        ) {
-                                            Icon(Icons.Rounded.Forum, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Chat", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                // Completed Work Portfolio preview strip
+                                if (portfolioThumbs.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(strings.completedWorkPortfolioTitle, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            portfolioThumbs.forEach { url ->
+                                                Box(
+                                                    modifier = Modifier.size(54.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFF1F5F9))
+                                                ) {
+                                                    RoomifyImage(url = url, contentDescription = fundi.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                                }
+                                            }
                                         }
                                     }
+                                }
 
-                                    val phoneNum = fundi.whatsappPhone?.ifBlank { fundi.contactPhone } ?: fundi.contactPhone
-                                    if (!phoneNum.isNullOrBlank()) {
-                                        val cleanNum = phoneNum.replace("+", "").replace(" ", "").replace("-", "")
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    val waUrl = fundi.buildWhatsAppUrl(strings, isFundi = true)
+                                    if (waUrl != null) {
                                         Button(
                                             onClick = {
                                                 fundi.id?.let { id -> scope.launch { try { RoomifyApi.trackShopEvent(id, "whatsapp") } catch (_: Exception) {} } }
-                                                uriHandler.openUri("https://wa.me/$cleanNum?text=Habari%20${fundi.name}%2C%20naomba%20huduma%20yako%20kutoka%20Roomify.")
+                                                uriHandler.openUri(waUrl)
                                             },
                                             modifier = Modifier.weight(1.1f).height(36.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
+                                            colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
                                             shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 8.dp)
+                                            contentPadding = PaddingValues(horizontal = 6.dp)
                                         ) {
                                             Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("WhatsApp", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                            Text(strings.whatsappLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                                         }
                                     }
-
                                     if (!fundi.contactPhone.isNullOrBlank()) {
                                         OutlinedButton(
                                             onClick = {
@@ -1263,11 +1981,19 @@ private fun MarketShopsView(
                                             modifier = Modifier.weight(1f).height(36.dp),
                                             shape = RoundedCornerShape(8.dp),
                                             border = BorderStroke(1.dp, BrandNavy),
-                                            contentPadding = PaddingValues(horizontal = 8.dp)
+                                            contentPadding = PaddingValues(horizontal = 6.dp)
                                         ) {
                                             Icon(Icons.Default.Call, null, tint = BrandNavy, modifier = Modifier.size(14.dp))
                                             Spacer(Modifier.width(4.dp))
-                                            Text("Piga", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy, maxLines = 1)
+                                            Text(strings.callNowLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BrandNavy, maxLines = 1)
+                                        }
+                                    }
+                                    if (onChatWithFundi != null && fundi.ownerId != null && fundi.ownerId > 0) {
+                                        IconButton(
+                                            onClick = { onChatWithFundi(fundi) },
+                                            modifier = Modifier.size(36.dp).background(BrandNavy.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                                        ) {
+                                            Icon(Icons.Rounded.Forum, contentDescription = strings.chatLabel, tint = BrandNavy, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -1281,27 +2007,262 @@ private fun MarketShopsView(
 }
 
 // ============================================================
-// WORKSPACE VIEW 4: AI ARRANGER VIEW
+// WORKSPACE VIEW 4: AI ROOM VISUALIZER (CTA + 3 Before/After templates)
 // ============================================================
 
 @Composable
 private fun MarketAIArrangerView(
-    furnitures: List<Furniture>,
-    availableRooms: List<org.com.model.Room> = emptyList(),
-    onViewDetail: (Furniture) -> Unit,
-    onOpenAiArranger: () -> Unit
+    onUploadRoomPhoto: () -> Unit,
+    onSelectTemplate: (AiSampleTemplate) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = BrandNavy)) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val strings = LocalRoomifyStrings.current
+    val templates = remember(strings) {
+        listOf(
+            AiSampleTemplate(
+                id = "single_room",
+                title = strings.aiTemplateSingleRoom,
+                itemsSummary = strings.aiTemplateSingleRoomItems,
+                roomDimensions = "3.2" to "3.8",
+                estimatedBudgetTzs = 420_000.0,
+                style = "Student",
+                furnitureSet = setOf("Single Bed", "Study Desk", "Curtains", "Shoe Rack"),
+                beforeImageUrl = "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=800",
+                afterImageUrl = "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800",
+                icon = Icons.Rounded.SingleBed,
+                accent = Color(0xFF1E3A8A)
+            ),
+            AiSampleTemplate(
+                id = "self_contained",
+                title = strings.aiTemplateSelfContained,
+                itemsSummary = strings.aiTemplateSelfContainedItems,
+                roomDimensions = "4.0" to "4.6",
+                estimatedBudgetTzs = 890_000.0,
+                style = "Minimalist",
+                furnitureSet = setOf("Double Bed", "Wardrobe", "Study Desk", "Curtains"),
+                beforeImageUrl = "https://images.unsplash.com/photo-1484154218962-a197022b5858?w=800",
+                afterImageUrl = "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=800",
+                icon = Icons.Rounded.Apartment,
+                accent = Color(0xFF047857)
+            ),
+            AiSampleTemplate(
+                id = "living_room",
+                title = strings.aiTemplateLivingRoom,
+                itemsSummary = strings.aiTemplateLivingRoomItems,
+                roomDimensions = "4.5" to "5.5",
+                estimatedBudgetTzs = 1_150_000.0,
+                style = "Modern",
+                furnitureSet = setOf("Sofa", "Coffee Table", "TV Stand", "Curtains", "Plants"),
+                beforeImageUrl = "https://images.unsplash.com/photo-1493809842364-78817add7ffb?w=800",
+                afterImageUrl = "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=800",
+                icon = Icons.Rounded.Weekend,
+                accent = Color(0xFFB45309)
+            )
+        )
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        // Hero card with prominent high-contrast Upload Room Photo CTA
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = BrandNavy)
+        ) {
+            Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = BrandAmber, modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("AI Panga Chumba (Room Visualizer)", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = BrandAmber, modifier = Modifier.size(26.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(strings.aiVisualizerTitle, fontWeight = FontWeight.Black, fontSize = 19.sp, color = Color.White)
+                        Text(strings.aiVisualizerSubtitle, fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.88f))
+                    }
                 }
-                Text("Tumia akili mnemba kupanga chumba chako na kuona mwonekano wa samani kabla ya kununua.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
-                Button(onClick = onOpenAiArranger, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy, contentColor = Color.White), shape = RoundedCornerShape(10.dp)) {
-                    Text("Anza Kupanga Chumba Sasa", fontWeight = FontWeight.Bold)
+
+                Button(
+                    onClick = onUploadRoomPhoto,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BrandAmber,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.height(48.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp)
+                ) {
+                    Icon(Icons.Rounded.AddAPhoto, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(strings.uploadRoomPhotoCta, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                }
+            }
+        }
+
+        // 3 Visual Before / After Sample Cards
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(strings.aiTemplatesTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
+            Text(strings.aiTemplatesSubtitle, fontSize = 12.sp, color = Color(0xFF64748B))
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 260.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 900.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            items(templates) { tpl ->
+                AiBeforeAfterTemplateCard(
+                    template = tpl,
+                    onUseTemplate = { onSelectTemplate(tpl) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiBeforeAfterTemplateCard(
+    template: AiSampleTemplate,
+    onUseTemplate: () -> Unit
+) {
+    val strings = LocalRoomifyStrings.current
+    var showAfter by remember(template.id) { mutableStateOf(true) }
+
+    Card(
+        onClick = onUseTemplate,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, BorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp)
+                    .background(template.accent.copy(alpha = 0.1f))
+            ) {
+                // Split Before/After preview when showing After, full Before when toggled
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (!showAfter) {
+                        RoomifyImage(
+                            url = template.beforeImageUrl,
+                            contentDescription = "${template.title} - ${strings.aiBeforeLabel}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            fallbackContent = {
+                                Box(Modifier.fillMaxSize().background(Color(0xFFCBD5E1)), contentAlignment = Alignment.Center) {
+                                    Icon(template.icon, null, tint = Color(0xFF475569), modifier = Modifier.size(48.dp))
+                                }
+                            }
+                        )
+                    } else {
+                        Box(modifier = Modifier.weight(0.4f).fillMaxHeight()) {
+                            RoomifyImage(
+                                url = template.beforeImageUrl,
+                                contentDescription = strings.aiBeforeLabel,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                                fallbackContent = {
+                                    Box(Modifier.fillMaxSize().background(Color(0xFFCBD5E1)))
+                                }
+                            )
+                        }
+                        Box(modifier = Modifier.width(2.dp).fillMaxHeight().background(Color.White))
+                        Box(modifier = Modifier.weight(0.6f).fillMaxHeight()) {
+                            RoomifyImage(
+                                url = template.afterImageUrl,
+                                contentDescription = strings.aiAfterLabel,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                                fallbackContent = {
+                                    Box(Modifier.fillMaxSize().background(template.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                                        Icon(template.icon, null, tint = template.accent, modifier = Modifier.size(48.dp))
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Before / After toggle pills
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        onClick = { showAfter = false },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (!showAfter) BrandNavy else Color.Black.copy(alpha = 0.55f)
+                    ) {
+                        Text(
+                            strings.aiBeforeLabel,
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Surface(
+                        onClick = { showAfter = true },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (showAfter) BrandAmber else Color.Black.copy(alpha = 0.55f)
+                    ) {
+                        Text(
+                            strings.aiAfterLabel,
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color.Black.copy(alpha = 0.65f)
+                ) {
+                    Text(
+                        "${template.roomDimensions.first}m x ${template.roomDimensions.second}m",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(template.icon, contentDescription = null, tint = template.accent, modifier = Modifier.size(18.dp))
+                    Text(template.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
+                }
+                Text(template.itemsSummary, fontSize = 11.5.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${strings.marketPackEstimatedTotal}: ${CurrencyUtils.formatTzs(template.estimatedBudgetTzs)}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = template.accent
+                )
+                Spacer(Modifier.height(2.dp))
+                Button(
+                    onClick = onUseTemplate,
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(strings.aiUseTemplateBtn, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1309,14 +2270,12 @@ private fun MarketAIArrangerView(
 }
 
 // ============================================================
-// WORKSPACE VIEW 5: MY LISTINGS VIEW (WITH PER-ITEM METRICS & BOOST)
+// WORKSPACE VIEW 5: MY LISTINGS VIEW
 // ============================================================
 
 @Composable
 private fun MarketMyListingsView(
     myListings: List<Furniture>,
-    currentUser: User?,
-    sellerProfile: Shop?,
     onPostNewProduct: () -> Unit,
     onViewDetail: (Furniture) -> Unit,
     onEdit: (Furniture) -> Unit,
@@ -1324,18 +2283,17 @@ private fun MarketMyListingsView(
     onBoost: (Furniture) -> Unit,
     onToggleStatus: (Furniture) -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Bidhaa Zangu Zilizochapishwa (${myListings.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
-        }
+        Text("${strings.myListingsHeading} (${myListings.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
 
         if (myListings.isEmpty()) {
             Surface(color = Color.White, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, BorderColor), modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)) {
                 Column(modifier = Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Rounded.Inventory2, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(48.dp))
-                    Text("Hujaweka bidhaa yoyote bado.", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
+                    Text(strings.myListingsEmptyTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
                     Button(onClick = onPostNewProduct, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy), shape = RoundedCornerShape(10.dp)) {
-                        Text("+ Posta Bidhaa Yako ya Kwanza", fontWeight = FontWeight.Bold)
+                        Text(strings.postFirstListingBtn, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1365,6 +2323,7 @@ private fun MyListingCard(
     onBoost: () -> Unit,
     onToggleStatus: () -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -1373,43 +2332,32 @@ private fun MyListingCard(
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE2E8F0))) {
-                    val imageUrl = item.firstImageUrl
-                    if (!imageUrl.isNullOrBlank()) {
-                        org.com.ui.components.RoomifyImage(url = imageUrl, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    } else {
-                        Icon(Icons.Rounded.Chair, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(30.dp))
+                Box(modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFF1F5F9))) {
+                    item.firstImageUrl?.let { url ->
+                        RoomifyImage(url = url, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
                 }
-
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(item.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = BrandNavy, maxLines = 1)
-                    Text(item.formattedPrice, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Color(0xFF059669))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(color = if (item.status == "AVAILABLE") Color(0xFFDCFCE7) else Color(0xFFF1F5F9), shape = RoundedCornerShape(4.dp)) {
-                            Text(if (item.status == "AVAILABLE") "AVAILABLE" else "SOLD", color = if (item.status == "AVAILABLE") Color(0xFF166534) else Color(0xFF64748B), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                        }
-                        if (item.isBoosted) {
-                            Surface(color = Color(0xFFFEF3C7), shape = RoundedCornerShape(4.dp)) {
-                                Text("⭐ Boosted", color = BrandAmber, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-                            }
-                        }
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.formatLocalizedPrice(strings), fontWeight = FontWeight.Black, fontSize = 13.sp, color = BrandGreen)
                 }
-
-                Button(onClick = onBoost, colors = ButtonDefaults.buttonColors(containerColor = BrandAmber), shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                    Text("🚀 Boost", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                if (!item.isBoosted) {
+                    Button(
+                        onClick = onBoost,
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandAmber),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(strings.marketSponsoredBadge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
                 }
             }
 
-            HorizontalDivider(color = BorderColor)
-
-            // Per-Item Performance Analytics Summary
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                ItemStatItem("Views", "${item.viewsCount}", Icons.Rounded.Visibility)
-                ItemStatItem("WhatsApp", "${item.whatsappClicks}", Icons.Rounded.Chat)
-                ItemStatItem("Calls", "${item.callClicks}", Icons.Rounded.Call)
-                ItemStatItem("Inquiries", "${item.inquiriesCount}", Icons.Rounded.MarkEmailUnread)
+                ItemStatItem(strings.marketMetricViews, "${item.viewsCount}", Icons.Rounded.Visibility)
+                ItemStatItem(strings.marketMetricWhatsApp, "${item.whatsappClicks}", Icons.Rounded.Chat)
+                ItemStatItem(strings.marketMetricCalls, "${item.callClicks}", Icons.Rounded.Call)
+                ItemStatItem(strings.marketMetricInquiries, "${item.inquiriesCount}", Icons.Rounded.MarkEmailUnread)
             }
 
             HorizontalDivider(color = BorderColor)
@@ -1419,16 +2367,16 @@ private fun MyListingCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(onClick = onViewDetail, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("Tazama", fontSize = 11.5.sp)
+                    Text(strings.viewDetailsShort, fontSize = 11.5.sp)
                 }
                 OutlinedButton(onClick = onEdit, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("Hariri", fontSize = 11.5.sp, color = BrandNavy, fontWeight = FontWeight.Bold)
+                    Text(strings.edit, fontSize = 11.5.sp, color = BrandNavy, fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(onClick = onToggleStatus, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text(if (item.status == "AVAILABLE") "Mark Sold" else "Mark Available", fontSize = 11.5.sp)
+                    Text(if (item.status == "AVAILABLE") strings.markSoldLabel else strings.markAvailableLabel, fontSize = 11.5.sp)
                 }
                 OutlinedButton(onClick = onDelete, shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("Futa", fontSize = 11.5.sp, color = Color(0xFFDC2626))
+                    Text(strings.delete, fontSize = 11.5.sp, color = Color(0xFFDC2626))
                 }
             }
         }
@@ -1444,33 +2392,222 @@ private fun ItemStatItem(label: String, value: String, icon: ImageVector) {
     }
 }
 
+// ============================================================
+// ENHANCED FURNITURE CARD (East African Supply, Pricing, Transport, Trust, WhatsApp/Call)
+// ============================================================
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FurnitureCard(furniture: Furniture, onClick: () -> Unit) {
+fun FurnitureCard(
+    furniture: Furniture,
+    userLat: Double? = null,
+    userLng: Double? = null,
+    selectedArea: String? = null,
+    fillWidth: Boolean = false,
+    onClick: () -> Unit
+) {
+    val strings = LocalRoomifyStrings.current
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+
+    val (supplyLabel, supplyBg, supplyFg) = when (furniture.effectiveSupplyType) {
+        "CUSTOM_FUNDI" -> Triple(strings.supplyTypeCustomFundi, Color(0xFFFEF3C7), Color(0xFF92400E))
+        "USED_MOVING_OUT" -> Triple(strings.supplyTypeUsedMovingOut, Color(0xFFE0E7FF), Color(0xFF3730A3))
+        else -> Triple(strings.supplyTypeReadyMade, Color(0xFFDCFCE7), BrandGreen)
+    }
+
+    val priceModeLabel = when (furniture.effectivePriceMode) {
+        "NEGOTIABLE" -> strings.priceModeNegotiable
+        "STARTING_FROM" -> strings.priceModeStartingFrom
+        else -> strings.priceModeFixed
+    }
+
+    val distanceKm = remember(userLat, userLng, selectedArea, furniture.address, furniture.latitude, furniture.longitude) {
+        PlaceSuggestionEngine.estimateDistanceKm(userLat, userLng, selectedArea, furniture.address, furniture.latitude, furniture.longitude)
+    }
+
     Card(
         onClick = onClick,
-        modifier = Modifier.width(220.dp),
+        modifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(248.dp),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, BorderColor)
+        border = BorderStroke(1.dp, BorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
     ) {
         Column {
-            Box(modifier = Modifier.fillMaxWidth().height(130.dp).background(Color(0xFFE2E8F0))) {
+            Box(modifier = Modifier.fillMaxWidth().height(136.dp).background(Color(0xFFE2E8F0))) {
                 val imageUrl = furniture.firstImageUrl
                 if (!imageUrl.isNullOrBlank()) {
-                    org.com.ui.components.RoomifyImage(url = imageUrl, contentDescription = furniture.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    RoomifyImage(url = imageUrl, contentDescription = furniture.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Chair, null, tint = BrandNavy.copy(alpha = 0.25f), modifier = Modifier.size(40.dp))
+                    }
                 }
+
+                // Supply Type badge (top-start)
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                    color = supplyBg,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        supplyLabel,
+                        color = supplyFg,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+
                 if (furniture.isBoosted) {
-                    Surface(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp), color = Color(0xFFFEF3C7), shape = RoundedCornerShape(6.dp)) {
-                        Text("Sponsored", color = BrandAmber, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        color = BrandAmber,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            strings.marketSponsoredBadge,
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
                     }
                 }
             }
-            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+
+            Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(furniture.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(furniture.formattedPrice, fontWeight = FontWeight.Black, fontSize = 13.sp, color = Color(0xFF059669))
-                Text("📍 ${furniture.displayLocation}", fontSize = 11.sp, color = Color(0xFF64748B), maxLines = 1)
+
+                // Price + Price Mode Tag
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        furniture.formatLocalizedPrice(strings),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp,
+                        color = BrandGreen,
+                        maxLines = 1
+                    )
+                    Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(4.dp)) {
+                        Text(
+                            priceModeLabel,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF475569),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
+                // Custom Fundi Wood / Lead Time line
+                if (furniture.effectiveSupplyType == "CUSTOM_FUNDI" &&
+                    (!furniture.materialType.isNullOrBlank() || !furniture.leadTime.isNullOrBlank())
+                ) {
+                    val customMeta = listOfNotNull(
+                        furniture.materialType?.takeIf { it.isNotBlank() },
+                        furniture.leadTime?.takeIf { it.isNotBlank() }
+                    ).joinToString(" • ")
+                    Text(customMeta, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF92400E), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+
+                // Neighborhood (mtaa) + approximate distance
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(12.dp))
+                    Text(
+                        text = buildString {
+                            append(furniture.resolvedMtaa)
+                            if (distanceKm != null) append(" • ~$distanceKm km")
+                        },
+                        fontSize = 10.5.sp,
+                        color = Color(0xFF64748B),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Compact Delivery & Trust Badges
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (furniture.isPhysicalVerified) {
+                        SmallMarketPill(strings.workshopVerifiedShort, Color(0xFFDCFCE7), BrandGreen)
+                    }
+                    SmallMarketPill(
+                        text = if (furniture.isFreeDelivery) strings.deliveryFreeBadge else strings.deliveryBuyerCoversBadge,
+                        bg = if (furniture.isFreeDelivery) Color(0xFFDCFCE7) else Color(0xFFF1F5F9),
+                        fg = if (furniture.isFreeDelivery) BrandGreen else Color(0xFF475569)
+                    )
+                    if (furniture.assemblyIncluded) {
+                        SmallMarketPill(strings.assemblyIncludedBadge, Color(0xFFE0F2FE), Color(0xFF0369A1))
+                    }
+                    if (furniture.payOnDelivery) {
+                        SmallMarketPill(strings.payOnDeliveryBadge, Color(0xFFFEF3C7), Color(0xFF92400E))
+                    }
+                    if (furniture.installmentsAccepted) {
+                        SmallMarketPill(strings.installmentsAcceptedBadge, Color(0xFFF3E8FF), Color(0xFF6B21A8))
+                    }
+                }
+
+                // WhatsApp & Direct Call-First Conversion Buttons
+                val waUrl = furniture.buildWhatsAppUrl(strings)
+                val phone = furniture.contactPhone
+                if (waUrl != null || !phone.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (waUrl != null) {
+                            Button(
+                                onClick = {
+                                    furniture.id?.let { fid -> scope.launch { try { RoomifyApi.trackFurnitureEvent(fid, "whatsapp") } catch (_: Exception) {} } }
+                                    uriHandler.openUri(waUrl)
+                                },
+                                modifier = Modifier.weight(1.15f).height(32.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
+                                contentPadding = PaddingValues(horizontal = 6.dp)
+                            ) {
+                                Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(strings.whatsappLabel, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                            }
+                        }
+                        if (!phone.isNullOrBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    furniture.id?.let { fid -> scope.launch { try { RoomifyApi.trackFurnitureEvent(fid, "call") } catch (_: Exception) {} } }
+                                    uriHandler.openUri("tel:$phone")
+                                },
+                                modifier = Modifier.weight(1f).height(32.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, BrandNavy),
+                                contentPadding = PaddingValues(horizontal = 6.dp)
+                            ) {
+                                Icon(Icons.Default.Call, null, tint = BrandNavy, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(strings.callNowLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = BrandNavy, maxLines = 1)
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SmallMarketPill(text: String, bg: Color, fg: Color) {
+    Surface(color = bg, shape = RoundedCornerShape(5.dp)) {
+        Text(
+            text = text,
+            color = fg,
+            fontSize = 8.8.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+        )
     }
 }
 
@@ -1481,37 +2618,36 @@ private fun BoostPromotionModal(
     onDismiss: () -> Unit,
     onBoostConfirmed: (durationDays: Int, paymentRef: String) -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
     var selectedDays by remember { mutableStateOf(7) }
     var payRef by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pandisha Tangazo (Boost Listing)", fontWeight = FontWeight.Bold) },
+        title = { Text(strings.boostListingTitle, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Ongeza fursa ya kuuzwa kwa kuweka tangazo lako mbele zaidi kwenye Market Overview na Market Map.", fontSize = 12.5.sp, color = Color(0xFF475569))
-
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(strings.boostListingSubtitle, fontSize = 12.5.sp, color = Color(0xFF475569))
                 val packages = listOf(
-                    7 to "Siku 7 — TZS 10,000",
-                    14 to "Siku 14 — TZS 18,000 (Punguzo 10%)",
-                    30 to "Siku 30 — TZS 35,000 (Punguzo 20%)"
+                    7 to "7d — TZS 10,000",
+                    14 to "14d — TZS 18,000",
+                    30 to "30d — TZS 35,000"
                 )
-
                 packages.forEach { (days, label) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { selectedDays = days },
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        onClick = { selectedDays = days },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selectedDays == days) BrandNavy.copy(alpha = 0.08f) else Color.White,
+                        border = BorderStroke(1.dp, if (selectedDays == days) BrandNavy else BorderColor)
                     ) {
-                        RadioButton(selected = selectedDays == days, onClick = { selectedDays = days }, colors = RadioButtonDefaults.colors(selectedColor = BrandAmber))
-                        Text(label, fontSize = 13.sp, fontWeight = if (selectedDays == days) FontWeight.Bold else FontWeight.Normal)
+                        Text(label, fontWeight = FontWeight.Bold, color = BrandNavy, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
                     }
                 }
-
                 OutlinedTextField(
                     value = payRef,
                     onValueChange = { payRef = it },
-                    label = { Text("Kumbukumbu ya Malipo (Payment Ref)") },
-                    placeholder = { Text("Mfano: Mpesa Ref / TigoPesa ID") },
+                    label = { Text(strings.boostPaymentRefLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1519,44 +2655,42 @@ private fun BoostPromotionModal(
         },
         confirmButton = {
             Button(
-                onClick = { onBoostConfirmed(selectedDays, payRef.ifBlank { "BOOST_REF_" + item.id }) },
-                colors = ButtonDefaults.buttonColors(containerColor = BrandAmber)
+                onClick = { onBoostConfirmed(selectedDays, payRef.trim()) },
+                enabled = payRef.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
             ) {
-                Text("Kamilisha Boost (TZS)", fontWeight = FontWeight.Bold)
+                Text(strings.boostConfirmBtn, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("Ghairi") }
+            OutlinedButton(onClick = onDismiss) { Text(strings.cancel) }
         }
     )
 }
 
-// Seller Profile Onboarding Modal
 @Composable
 private fun SellerProfileOnboardingModal(
     currentUser: User,
     onDismiss: () -> Unit,
     onProfileSaved: (Shop) -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf(currentUser.name + "'s Shop") }
+    var name by remember { mutableStateOf(currentUser.businessName ?: currentUser.name) }
     var phone by remember { mutableStateOf(currentUser.phone ?: "") }
     var whatsapp by remember { mutableStateOf(currentUser.phone ?: "") }
-    var address by remember { mutableStateOf("Kariakoo, Dar es Salaam") }
-    var category by remember { mutableStateOf("Furniture") }
+    var address by remember { mutableStateOf(currentUser.locationArea ?: "") }
     var isSubmitting by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Fungua Profile ya Muuzaji / Fundi", fontWeight = FontWeight.Bold) },
+        title = { Text(strings.sellerOnboardingTitle, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Kabla ya kuweka bidhaa, tafadhali kamilisha taarifa za duka au huduma yako.", fontSize = 12.sp, color = Color(0xFF64748B))
-
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Jina la Duka / Fundi") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Namba ya Simu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = whatsapp, onValueChange = { whatsapp = it }, label = { Text("Namba ya WhatsApp") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Eneo la Biashara") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(strings.sellerOnboardingNameLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text(strings.sellerOnboardingPhoneLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = whatsapp, onValueChange = { whatsapp = it }, label = { Text(strings.sellerOnboardingWhatsappLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text(strings.sellerOnboardingAreaLabel) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -1570,7 +2704,8 @@ private fun SellerProfileOnboardingModal(
                                 contactPhone = phone,
                                 whatsappPhone = whatsapp,
                                 address = address,
-                                sellerCategory = category,
+                                mtaa = address,
+                                sellerCategory = "Furniture",
                                 ownerId = currentUser.id,
                                 latitude = -6.8163,
                                 longitude = 39.2803
@@ -1579,8 +2714,7 @@ private fun SellerProfileOnboardingModal(
                             if (res.success && res.data != null) {
                                 onProfileSaved(res.data)
                             }
-                        } catch (e: Exception) {
-                            println("Seller profile onboarding error: ${e.message}")
+                        } catch (_: Exception) {
                         } finally {
                             isSubmitting = false
                         }
@@ -1589,32 +2723,27 @@ private fun SellerProfileOnboardingModal(
                 enabled = !isSubmitting && name.isNotBlank() && phone.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
             ) {
-                Text("Hifadhi na Endelea", fontWeight = FontWeight.Bold)
+                Text(strings.saveAndContinueLabel, fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text("Ghairi") } }
+        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(strings.cancel) } }
     )
 }
 
-private fun String.equalsIgnoreCase(other: String): Boolean = this.equals(other, ignoreCase = true)
-
-private fun matchesCategory(itemCategory: String, selectedCategory: String): Boolean {
-    if (selectedCategory == "Zote" || selectedCategory.equals("All", ignoreCase = true)) return true
-    if (itemCategory.equals(selectedCategory, ignoreCase = true)) return true
-
-    val itemLower = itemCategory.lowercase()
-    val selLower = selectedCategory.lowercase()
-
-    return when {
-        selLower.contains("samani") || selLower.contains("furniture") -> itemLower.contains("samani") || itemLower.contains("furniture") || itemLower.contains("chair") || itemLower.contains("table") || itemLower.contains("sofa") || itemLower.contains("bed")
-        selLower.contains("mapambo") || selLower.contains("decor") -> itemLower.contains("mapambo") || itemLower.contains("decor") || itemLower.contains("flower") || itemLower.contains("plant")
-        selLower.contains("vitanda") || selLower.contains("bed") || selLower.contains("magodoro") -> itemLower.contains("kitanda") || itemLower.contains("bed") || itemLower.contains("godoro") || itemLower.contains("mattress")
-        selLower.contains("kabati") || selLower.contains("wardrobe") || selLower.contains("meza") || selLower.contains("dawati") || selLower.contains("desk") -> itemLower.contains("kabati") || itemLower.contains("wardrobe") || itemLower.contains("meza") || itemLower.contains("dawati") || itemLower.contains("desk") || itemLower.contains("table")
-        selLower.contains("pazia") || selLower.contains("curtain") || selLower.contains("zulia") || selLower.contains("carpet") -> itemLower.contains("pazia") || itemLower.contains("curtain") || itemLower.contains("zulia") || itemLower.contains("carpet") || itemLower.contains("rug")
-        selLower.contains("jikoni") || selLower.contains("kitchen") -> itemLower.contains("jiko") || itemLower.contains("kitchen") || itemLower.contains("sahani") || itemLower.contains("cook")
-        selLower.contains("bafuni") || selLower.contains("bathroom") || selLower.contains("usafi") || selLower.contains("sanitary") -> itemLower.contains("bafu") || itemLower.contains("bath") || itemLower.contains("sinki") || itemLower.contains("toilet")
-        selLower.contains("umeme") || selLower.contains("electronics") || selLower.contains("appliances") -> itemLower.contains("tv") || itemLower.contains("fridge") || itemLower.contains("radio") || itemLower.contains("umeme") || itemLower.contains("electronic") || itemLower.contains("appliances")
-        selLower.contains("ofisi") || selLower.contains("office") || selLower.contains("fremu") || selLower.contains("frame") -> itemLower.contains("ofisi") || itemLower.contains("office") || itemLower.contains("fremu") || itemLower.contains("frame")
-        else -> itemLower.contains(selLower) || selLower.contains(itemLower)
+private fun matchesCategoryKey(itemCategory: String, itemTitle: String, selectedKey: String): Boolean {
+    if (selectedKey.equals("ALL", ignoreCase = true) || selectedKey.equals("Zote", ignoreCase = true)) return true
+    val hay = "${itemCategory.lowercase()} ${itemTitle.lowercase()}"
+    return when (selectedKey.uppercase()) {
+        "BEDS" -> hay.contains("kitanda") || hay.contains("bed") || hay.contains("godoro") || hay.contains("mattress")
+        "SOFAS" -> hay.contains("sofa") || hay.contains("couch") || hay.contains("samani") || hay.contains("kiti") || hay.contains("chair")
+        "TABLES" -> hay.contains("meza") || hay.contains("table") || hay.contains("dawati") || hay.contains("desk")
+        "WARDROBES" -> hay.contains("kabati") || hay.contains("wardrobe") || hay.contains("shelf") || hay.contains("storage")
+        "CURTAINS" -> hay.contains("pazia") || hay.contains("curtain") || hay.contains("zulia") || hay.contains("carpet") || hay.contains("rug")
+        "KITCHENWARE" -> hay.contains("jiko") || hay.contains("kitchen") || hay.contains("sahani") || hay.contains("cook")
+        "DECOR" -> hay.contains("mapambo") || hay.contains("decor") || hay.contains("ua") || hay.contains("flower") || hay.contains("plant")
+        "LIGHTING" -> hay.contains("taa") || hay.contains("light") || hay.contains("lamp")
+        "APPLIANCES" -> hay.contains("tv") || hay.contains("fridge") || hay.contains("friji") || hay.contains("umeme") || hay.contains("electronic")
+        "OFFICE" -> hay.contains("ofisi") || hay.contains("office") || hay.contains("fremu") || hay.contains("frame")
+        else -> hay.contains(selectedKey.lowercase())
     }
 }

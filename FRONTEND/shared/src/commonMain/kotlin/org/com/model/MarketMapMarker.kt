@@ -37,7 +37,21 @@ data class MarketMapMarker(
     @SerialName("contactPhone")
     val contactPhone: String? = null,
     @SerialName("whatsappPhone")
-    val whatsappPhone: String? = null
+    val whatsappPhone: String? = null,
+    @SerialName("supplyType")
+    val supplyType: String? = null,
+    @SerialName("priceMode")
+    val priceMode: String = "FIXED",
+    @SerialName("mtaa")
+    val mtaa: String? = null,
+    @SerialName("freeDelivery")
+    val freeDelivery: Boolean = false,
+    @SerialName("payOnDelivery")
+    val payOnDelivery: Boolean = false,
+    @SerialName("installmentsAccepted")
+    val installmentsAccepted: Boolean = false,
+    @SerialName("physicalLocationVerified")
+    val physicalLocationVerified: Boolean = false
 ) {
     val formattedPrice: String
         get() = if (price > 0) "TZS ${price.toLong().toString().reversed().chunked(3).joinToString(",").reversed()}" else ""

@@ -243,6 +243,7 @@ fun App() {
     var shopList by remember { mutableStateOf(emptyList<Shop>()) }
     var pendingShop by remember { mutableStateOf<Shop?>(null) }
     var showFurnitureDialog by remember { mutableStateOf(false) }
+    var marketAreaFilter by remember { mutableStateOf<String?>(null) }
     var activeConversation by remember { mutableStateOf<Conversation?>(null) }
     var fundiInitialSection by remember { mutableStateOf(FundiSection.OVERVIEW) }
     var pendingRequestFundi by remember { mutableStateOf<FundiListing?>(null) }
@@ -1213,6 +1214,10 @@ fun App() {
                                     onViewProperty = { room ->
                                         pendingRoom = room
                                         // Stays on details with a fresh keyed state for the selected room
+                                    },
+                                    onNavigateToFurnitureHub = { area ->
+                                        marketAreaFilter = area
+                                        currentRoute = "furniture_dashboard"
                                     }
                                 )
                             }
@@ -1252,7 +1257,11 @@ fun App() {
                             shops = shopList,
                             rooms = viewModel.rooms,
                             currentUser = authUser,
-                            onBack = { navigateBack() },
+                            initialAreaFilter = marketAreaFilter,
+                            onBack = {
+                                marketAreaFilter = null
+                                navigateBack()
+                            },
                             onViewDetail = {
                                 previousRoute = "furniture_dashboard"
                                 pendingFurniture = it

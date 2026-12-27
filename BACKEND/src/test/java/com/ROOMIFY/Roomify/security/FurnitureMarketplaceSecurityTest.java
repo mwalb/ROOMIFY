@@ -268,4 +268,66 @@ public class FurnitureMarketplaceSecurityTest {
         JsonNode hist = objectMapper.readTree(histRes.getResponse().getContentAsString()).path("data");
         assertTrue(hist.isArray() && hist.size() == 1);
     }
+
+    @Test
+    @DisplayName("5. Peer-to-peer USED_MOVING_OUT items round-trip Tanzanian marketplace fields and filter on Market Map")
+    void movingOutSaleAndTanzanianMarketplaceFilters() throws Exception {
+        String tenantToken = jwtUtil.generateToken(tenantUser.getEmail(), UserRole.TENANT.name());
+        String otherToken = jwtUtil.generateToken(sellerA.getEmail(), UserRole.FURNITURE_SELLER.name());
+
+        // Non-moving-out post by tenant stays blocked
+        mockMvc.perform(post("/api/furniture")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Commercial Bed\",\"price\":450000,\"supplyType\":\"READY_MADE\"}"))
+                .andExpect(status().isForbidden());
+
+        // Peer-to-peer USED_MOVING_OUT sale without shopId succeeds for authenticated tenant
+        String movingOutJson = "{"
+                + "\"title\":\"5x6 Bed Moving Out\","
+                + "\"price\":220000,"
+                + "\"supplyType\":\"USED_MOVING_OUT\","
+                + "\"priceMode\":\"NEGOTIABLE\","
+                + "\"mtaa\":\"Mwenge\","
+                + "\"deliveryMode\":\"FREE_DELIVERY\","
+                + "\"assemblyIncluded\":true,"
+                + "\"recommendedTransport\":\"KIRIKUU\","
+                + "\"payOnDelivery\":true,"
+                + "\"installmentsAccepted\":false,"
+                + "\"latitude\":-6.771,"
+                + "\"longitude\":39.228"
+                + "}";
+        MvcResult createRes = mockMvc.perform(post("/api/furniture")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(movingOutJson))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode data = objectMapper.readTree(createRes.getResponse().getContentAsString()).path("data");
+        long itemId = data.path("id").asLong();
+        assertEquals("USED_MOVING_OUT", data.path("supplyType").asText());
+        assertEquals("NEGOTIABLE", data.path("priceMode").asText());
+        assertEquals("Mwenge", data.path("mtaa").asText());
+        assertEquals("FREE_DELIVERY", data.path("deliveryMode").asText());
+        assertTrue(data.path("assemblyIncluded").asBoolean());
+        assertEquals("KIRIKUU", data.path("recommendedTransport").asText());
+        assertTrue(data.path("payOnDelivery").asBoolean());
+
+        // Another user cannot delete tenant's moving-out item
+        mockMvc.perform(delete("/api/furniture/" + itemId)
+                        .header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isForbidden());
+
+        // Market map filters by supplyType & freeDelivery & payOnDelivery
+        MvcResult mapRes = mockMvc.perform(get("/api/shops/map-markers?listingType=USED_MOVING_OUT&freeDelivery=true&payOnDelivery=true"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode markers = objectMapper.readTree(mapRes.getResponse().getContentAsString()).path("data");
+        assertTrue(markers.isArray() && markers.size() == 1);
+        assertEquals("item_" + itemId, markers.get(0).path("id").asText());
+        assertEquals("USED_MOVING_OUT", markers.get(0).path("supplyType").asText());
+        assertEquals("NEGOTIABLE", markers.get(0).path("priceMode").asText());
+        assertTrue(markers.get(0).path("freeDelivery").asBoolean());
+        assertTrue(markers.get(0).path("payOnDelivery").asBoolean());
+    }
 }
