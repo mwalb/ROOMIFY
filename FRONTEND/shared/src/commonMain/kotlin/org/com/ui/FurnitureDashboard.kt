@@ -1849,7 +1849,7 @@ private fun MarketAIArrangerView(
                 estimatedBudgetTzs = 890_000.0,
                 style = "Minimalist",
                 furnitureSet = setOf("Double Bed", "Wardrobe", "Study Desk", "Curtains"),
-                beforeImageUrl = "https://images.unsplash.com/photo-1484154218962-a197022b5858?w=800",
+                beforeImageUrl = "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800",
                 afterImageUrl = "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=800",
                 icon = Icons.Rounded.Apartment,
                 accent = Color(0xFF047857)
@@ -1874,62 +1874,105 @@ private fun MarketAIArrangerView(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Hero card with prominent high-contrast Upload Room Photo CTA
+        // Hero card made fully clickable with chevron icon
         Card(
+            onClick = onUploadRoomPhoto,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = BrandNavy)
         ) {
-            Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box(
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.16f)),
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = BrandAmber, modifier = Modifier.size(26.dp))
+                        Icon(
+                            Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = BrandAmber,
+                            modifier = Modifier.size(26.dp)
+                        )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text(strings.aiVisualizerTitle, fontWeight = FontWeight.Black, fontSize = 19.sp, color = Color.White)
-                        Text(strings.aiVisualizerSubtitle, fontSize = 12.5.sp, color = Color.White.copy(alpha = 0.88f))
+                        Text(
+                            strings.aiVisualizerTitle,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 19.sp,
+                            color = Color.White
+                        )
+                        Text(
+                            strings.aiVisualizerSubtitle,
+                            fontSize = 12.5.sp,
+                            color = Color.White.copy(alpha = 0.88f)
+                        )
                     }
                 }
-
-                Button(
-                    onClick = onUploadRoomPhoto,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = BrandAmber,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.height(48.dp),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp)
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.AddAPhoto, contentDescription = null, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(strings.uploadRoomPhotoCta, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Icon(
+                        Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
         }
 
-        // 3 Visual Before / After Sample Cards
+        // 3 Visual Before / After Sample Cards Header
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(strings.aiTemplatesTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy)
             Text(strings.aiTemplatesSubtitle, fontSize = 12.sp, color = Color(0xFF64748B))
         }
 
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 260.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp, max = 900.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            items(templates) { tpl ->
-                AiBeforeAfterTemplateCard(
-                    template = tpl,
-                    onUseTemplate = { onSelectTemplate(tpl) }
-                )
+        // 100% full-width grid matching right edge of hero banner
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            if (maxWidth >= 768.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    templates.forEach { tpl ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            AiBeforeAfterTemplateCard(
+                                template = tpl,
+                                onUseTemplate = { onSelectTemplate(tpl) }
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    templates.forEach { tpl ->
+                        AiBeforeAfterTemplateCard(
+                            template = tpl,
+                            onUseTemplate = { onSelectTemplate(tpl) }
+                        )
+                    }
+                }
             }
         }
     }
@@ -1941,7 +1984,6 @@ private fun AiBeforeAfterTemplateCard(
     onUseTemplate: () -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
-    var showAfter by remember(template.id) { mutableStateOf(true) }
 
     Card(
         onClick = onUseTemplate,
@@ -1958,9 +2000,8 @@ private fun AiBeforeAfterTemplateCard(
                     .height(170.dp)
                     .background(template.accent.copy(alpha = 0.1f))
             ) {
-                // Split Before/After preview when showing After, full Before when toggled
                 Row(modifier = Modifier.fillMaxSize()) {
-                    if (!showAfter) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         RoomifyImage(
                             url = template.beforeImageUrl,
                             contentDescription = "${template.title} - ${strings.aiBeforeLabel}",
@@ -1972,67 +2013,54 @@ private fun AiBeforeAfterTemplateCard(
                                 }
                             }
                         )
-                    } else {
-                        Box(modifier = Modifier.weight(0.4f).fillMaxHeight()) {
-                            RoomifyImage(
-                                url = template.beforeImageUrl,
-                                contentDescription = strings.aiBeforeLabel,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                                fallbackContent = {
-                                    Box(Modifier.fillMaxSize().background(Color(0xFFCBD5E1)))
-                                }
-                            )
-                        }
-                        Box(modifier = Modifier.width(2.dp).fillMaxHeight().background(Color.White))
-                        Box(modifier = Modifier.weight(0.6f).fillMaxHeight()) {
-                            RoomifyImage(
-                                url = template.afterImageUrl,
-                                contentDescription = strings.aiAfterLabel,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                                fallbackContent = {
-                                    Box(Modifier.fillMaxSize().background(template.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                                        Icon(template.icon, null, tint = template.accent, modifier = Modifier.size(48.dp))
-                                    }
-                                }
+                        // 'Before' badge pill on the top-left of the left image
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(8.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = BrandNavy
+                        ) {
+                            Text(
+                                strings.aiBeforeLabel,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
-                }
 
-                // Before / After toggle pills
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface(
-                        onClick = { showAfter = false },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (!showAfter) BrandNavy else Color.Black.copy(alpha = 0.55f)
-                    ) {
-                        Text(
-                            strings.aiBeforeLabel,
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    Box(modifier = Modifier.width(2.dp).fillMaxHeight().background(Color.White))
+
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        RoomifyImage(
+                            url = template.afterImageUrl,
+                            contentDescription = "${template.title} - ${strings.aiAfterLabel}",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                            fallbackContent = {
+                                Box(Modifier.fillMaxSize().background(template.accent.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                                    Icon(template.icon, null, tint = template.accent, modifier = Modifier.size(48.dp))
+                                }
+                            }
                         )
-                    }
-                    Surface(
-                        onClick = { showAfter = true },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (showAfter) BrandAmber else Color.Black.copy(alpha = 0.55f)
-                    ) {
-                        Text(
-                            strings.aiAfterLabel,
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                        // 'After' badge pill on the top-right of the right image
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            color = BrandAmber
+                        ) {
+                            Text(
+                                strings.aiAfterLabel,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
