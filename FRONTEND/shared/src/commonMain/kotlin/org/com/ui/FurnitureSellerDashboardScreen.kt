@@ -1684,6 +1684,7 @@ private fun ShopEditorForm(
             currentLat = latitude.takeIf { it.isNotBlank() },
             currentLng = longitude.takeIf { it.isNotBlank() },
             initialSearch = address.takeIf { it.isNotBlank() },
+            title = "Select Shop / Workshop Location",
             onConfirmed = { res ->
                 latitude = res.latitude.toString()
                 longitude = res.longitude.toString()
@@ -1808,6 +1809,7 @@ private fun CreateShopModalDialog(
             currentLat = latitude.takeIf { it.isNotBlank() },
             currentLng = longitude.takeIf { it.isNotBlank() },
             initialSearch = address.takeIf { it.isNotBlank() },
+            title = "Select Shop / Workshop Location",
             onConfirmed = { res ->
                 latitude = res.latitude.toString()
                 longitude = res.longitude.toString()

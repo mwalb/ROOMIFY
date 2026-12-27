@@ -840,6 +840,8 @@ fun RegisterScreen(
                         color = RegisterColors.TextSecondary
                     )
                 }
+
+                Spacer(modifier = Modifier.height(20.dp))
             }
         }
     }
@@ -892,6 +894,11 @@ fun RegisterScreen(
     }
 
     if (showLocationPicker) {
+        val pickerTitle = if (context == AuthContext.MARKET || selectedRole == "furniture_seller" || selectedRole == "fundi") {
+            "Select Shop / Workshop Location"
+        } else {
+            "Select Property Location"
+        }
         LocationPickerModal(
             currentLat = selectedLatitude?.toString(),
             currentLng = selectedLongitude?.toString(),
@@ -899,6 +906,7 @@ fun RegisterScreen(
                 listOf(localAuthorityArea, localAuthorityDistrict, localAuthorityRegion, locationArea)
                     .firstOrNull { it.isNotBlank() }
             },
+            title = pickerTitle,
             onConfirmed = { result ->
                 val resolved = PlaceSuggestionEngine.resolveLocationDetails(result)
                 selectedLatitude = resolved.latitude
@@ -1506,7 +1514,10 @@ private fun MapLocationPickerCard(
     onPickLocation: () -> Unit,
     contentWidth: androidx.compose.ui.unit.Dp
 ) {
-    val hasLocation = selectedAddress.isNotBlank() || (area.isNotBlank() && village.isNotBlank())
+    val displayAddr = selectedAddress.ifBlank {
+        listOf(area, village, ward, district, region).filter { it.isNotBlank() }.joinToString(", ")
+    }
+    val hasLocation = displayAddr.isNotBlank()
 
     Surface(
         modifier = Modifier.width(contentWidth),
@@ -1541,40 +1552,13 @@ private fun MapLocationPickerCard(
 
             if (hasLocation) {
                 Text(
-                    text = selectedAddress.ifBlank { area },
+                    text = displayAddr,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF064E3B),
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-
-                val summaryParts = listOfNotNull(
-                    area.takeIf { it.isNotBlank() }?.let { "Area: $it" },
-                    village.takeIf { it.isNotBlank() }?.let { "Street: $it" },
-                    ward.takeIf { it.isNotBlank() }?.let { "Ward: $it" },
-                    district.takeIf { it.isNotBlank() }?.let { "District: $it" },
-                    region.takeIf { it.isNotBlank() }?.let { "Region: $it" }
-                )
-                if (summaryParts.isNotEmpty()) {
-                    Text(
-                        text = summaryParts.joinToString(" • "),
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        color = Color(0xFF047857)
-                    )
-                }
-
-                if (latitude != null && longitude != null) {
-                    val shortLat = ((latitude * 10000.0).roundToInt() / 10000.0)
-                    val shortLng = ((longitude * 10000.0).roundToInt() / 10000.0)
-                    Text(
-                        text = "GPS: $shortLat, $shortLng",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF059669)
-                    )
-                }
             } else {
                 Text(
                     text = emptyHint,
@@ -1589,20 +1573,22 @@ private fun MapLocationPickerCard(
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth().height(40.dp),
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, RegisterColors.GradientStart)
+                border = BorderStroke(1.dp, if (hasLocation) Color(0xFF059669) else RegisterColors.GradientStart),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = if (hasLocation) Color(0xFF047857) else RegisterColors.GradientStart
+                )
             ) {
                 Icon(
                     imageVector = Icons.Default.LocationOn,
                     contentDescription = null,
-                    tint = RegisterColors.GradientStart,
+                    tint = if (hasLocation) Color(0xFF047857) else RegisterColors.GradientStart,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (hasLocation) "Change Map Location" else "Pick Location on Map",
+                    text = if (hasLocation) "Change Location" else "Pick Location on Map",
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = RegisterColors.GradientStart
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

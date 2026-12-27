@@ -483,14 +483,21 @@ actual fun PlatformLocationMap(
     longitude: String?,
     modifier: Modifier,
     initialSearch: String?,
+    title: String?,
     onLocationSelected: (AddressResult) -> Unit,
     onLocationConfirmed: (AddressResult) -> Unit,
     onDismiss: () -> Unit
 ) {
     val lat = latitude?.toDoubleOrNull() ?: -6.7924
     val lng = longitude?.toDoubleOrNull() ?: 39.2083
+    val isDefaultCoords = (latitude.isNullOrBlank() || latitude == "-6.7924") && (longitude.isNullOrBlank() || longitude == "39.2083")
     val mapId = remember { "full_map_picker_${window.performance.now().toInt()}" }
     val safeInitialSearch = (initialSearch ?: "")
+        .replace("&", "&amp;")
+        .replace("\"", "&quot;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    val safeTitle = (title ?: "Select Property Location")
         .replace("&", "&amp;")
         .replace("\"", "&quot;")
         .replace("<", "&lt;")
@@ -541,14 +548,14 @@ actual fun PlatformLocationMap(
             <div id="${mapId}_header" style="padding: 14px 18px; background: white; border-bottom: 1px solid #E2E8F0; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); z-index: 2;">
                 <div style="display: flex; align-items: center; justify-content: space-between;">
                     <div>
-                        <h3 style="margin: 0; font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 800; color: #142170;">Select Property Location</h3>
+                        <h3 style="margin: 0; font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 800; color: #142170;">$safeTitle</h3>
                         <div style="font-family: 'Inter', sans-serif; font-size: 12px; color: #64748B;">Search by place name, choose from live suggestions, or drag the map pin</div>
                     </div>
                     <button id="${mapId}_close" style="background: #F1F5F9; border: none; width: 36px; height: 36px; border-radius: 50%; font-size: 22px; cursor: pointer; color: #334155; display: flex; align-items: center; justify-content: center;">&times;</button>
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <div id="${mapId}_search_wrap" style="flex: 1; min-width: 220px; position: relative;">
-                        <input id="${mapId}_search_input" type="text" autocomplete="off" value="$safeInitialSearch" placeholder="Type place name (e.g. Mikocheni, Sinza, Mlimani City, Kariakoo)..." 
+                        <input id="${mapId}_search_input" type="text" autocomplete="off" value="$safeInitialSearch" placeholder="Search area, street, or landmark..." 
                             style="width: 100%; height: 44px; padding: 0 16px; border: 1.5px solid #CBD5E1; border-radius: 10px; font-family: 'Inter', sans-serif; font-size: 14px; outline: none; color: #0F172A; font-weight: 600;">
                         <div id="${mapId}_ac_dropdown" style="display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #FFFFFF; border: 1px solid #D5E0F0; border-radius: 12px; box-shadow: 0 14px 32px rgba(20,33,112,0.18); max-height: 320px; overflow-y: auto; z-index: 41000; font-family: 'Inter', sans-serif;"></div>
                     </div>
@@ -556,20 +563,27 @@ actual fun PlatformLocationMap(
                         style="height: 44px; padding: 0 20px; background: #142170; color: white; border: none; border-radius: 10px; font-weight: 800; font-size: 13px; cursor: pointer;">
                         Search Place
                     </button>
-                    <button id="${mapId}_gps_btn" 
-                        style="height: 44px; padding: 0 14px; background: #EEF2FF; color: #142170; border: 1.5px solid #C7D2FE; border-radius: 10px; font-weight: 800; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
-                        📍 My GPS
+                    <button id="${mapId}_gps_btn" title="My GPS" 
+                        style="height: 44px; width: 44px; background: #EEF2FF; color: #142170; border: 1.5px solid #C7D2FE; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#142170" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="8"></circle>
+                            <line x1="12" y1="2" x2="12" y2="4"></line>
+                            <line x1="12" y1="20" x2="12" y2="22"></line>
+                            <line x1="2" y1="12" x2="4" y2="12"></line>
+                            <line x1="20" y1="12" x2="22" y2="12"></line>
+                            <circle cx="12" cy="12" r="3" fill="#142170"></circle>
+                        </svg>
                     </button>
                 </div>
                 <div id="${mapId}_search_status" style="font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; color: #64748B; display: none;"></div>
             </div>
             <div id="${mapId}_canvas" style="flex: 1; background: #e5e3df;"></div>
             <div id="${mapId}_footer" style="padding: 18px 20px; background: white; box-shadow: 0 -4px 18px rgba(20,33,112,0.10); border-top: 1px solid #E2E8F0; z-index: 2;">
-                <div style="font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748B; margin-bottom: 4px;">Pinned Location Name & Address</div>
-                <div id="${mapId}_address" style="font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 800; min-height: 22px; line-height: 1.35; color: #0F172A;">
+                <div style="font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748B; margin-bottom: 4px;">Pinned Location Address</div>
+                <div id="${mapId}_address" style="font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 800; min-height: 22px; line-height: 1.35; color: #0F172A; margin-bottom: 12px;">
                     Click on the map or search a place name above...
                 </div>
-                <div id="${mapId}_coords" style="font-family: monospace; font-size: 12px; color: #475569; margin: 6px 0 14px 0;"></div>
+                <div id="${mapId}_coords" style="display: none;"></div>
                 <button id="${mapId}_confirm" disabled 
                     style="width: 100%; height: 50px; background: #142170; color: white; border: none; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; transition: opacity 0.2s;">
                     CONFIRM THIS LOCATION
@@ -860,7 +874,6 @@ actual fun PlatformLocationMap(
                             ? (knownName + ", " + formattedAddress)
                             : formattedAddress;
                         addressText.innerText = displayCombined;
-                        searchInput.value = displayCombined;
                         confirmBtn.disabled = false;
                         confirmBtn.style.opacity = "1";
                         window.postMessage({
@@ -914,7 +927,6 @@ actual fun PlatformLocationMap(
                                 : knownName;
 
                             addressText.innerText = cleanDisplay;
-                            searchInput.value = cleanDisplay;
 
                             window.postMessage({
                                 action: 'locationUpdated',
@@ -933,7 +945,6 @@ actual fun PlatformLocationMap(
                                     knownName = osmName;
                                     formattedAddress = osmFull;
                                     addressText.innerText = osmFull;
-                                    searchInput.value = osmFull;
                                     window.postMessage({
                                         action: 'locationUpdated',
                                         lat: latVal,
@@ -1037,27 +1048,39 @@ actual fun PlatformLocationMap(
                     }
                 });
 
-                if (gpsBtn) {
-                    gpsBtn.onclick = () => {
-                        if (!navigator.geolocation) return;
-                        searchStatus.innerText = "Detecting your current GPS location...";
-                        searchStatus.style.display = "block";
-                        searchStatus.style.color = "#142170";
-                        navigator.geolocation.getCurrentPosition(
-                            (pos) => {
-                                const loc = new google.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
-                                map.setCenter(loc);
-                                map.setZoom(17);
-                                searchStatus.style.display = "none";
-                                updateLocation(loc);
-                            },
-                            () => {
+                function fetchGPSLocation(isAuto) {
+                    if (!navigator.geolocation) {
+                        if (isAuto) updateLocation(selectedPos);
+                        return;
+                    }
+                    searchStatus.innerText = "Detecting your current GPS location...";
+                    searchStatus.style.display = "block";
+                    searchStatus.style.color = "#142170";
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => {
+                            const loc = new google.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+                            map.setCenter(loc);
+                            map.setZoom(17);
+                            searchStatus.style.display = "none";
+                            updateLocation(loc);
+                        },
+                        () => {
+                            if (isAuto) {
+                                searchStatus.innerText = "GPS unavailable. Centered on default location.";
+                                searchStatus.style.color = "#64748B";
+                                setTimeout(() => { searchStatus.style.display = "none"; }, 3000);
+                                updateLocation(selectedPos);
+                            } else {
                                 searchStatus.innerText = "Unable to read GPS location. Please allow browser location access or search by name.";
                                 searchStatus.style.color = "#DC2626";
-                            },
-                            { enableHighAccuracy: true, timeout: 8000 }
-                        );
-                    };
+                            }
+                        },
+                        { enableHighAccuracy: true, timeout: 8000 }
+                    );
+                }
+
+                if (gpsBtn) {
+                    gpsBtn.onclick = () => fetchGPSLocation(false);
                 }
 
                 confirmBtn.onclick = () => {
@@ -1080,8 +1103,8 @@ actual fun PlatformLocationMap(
                     window.postMessage({ action: 'modalPickerClosed' }, '*');
                 };
 
-                if ($lat !== -6.7924 || $lng !== 39.2083) {
-                    updateLocation(selectedPos);
+                if ($isDefaultCoords) {
+                    fetchGPSLocation(true);
                 } else if (searchInput.value.trim()) {
                     performSearch();
                 } else {

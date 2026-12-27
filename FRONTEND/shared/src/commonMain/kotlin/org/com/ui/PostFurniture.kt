@@ -497,6 +497,7 @@ fun PostFurniture(
             currentLat = latitude,
             currentLng = longitude,
             initialSearch = address,
+            title = "Select Shop / Workshop Location",
             onConfirmed = { result ->
                 latitude = result.latitude.toString()
                 longitude = result.longitude.toString()

@@ -35,10 +35,12 @@ fun LocationPickerModal(
     currentLat: String?,
     currentLng: String?,
     initialSearch: String? = null,
+    title: String? = null,
     onConfirmed: (AddressResult) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
+    val modalTitle = title ?: strings.selectPropertyLocation
     var tempResult by remember { mutableStateOf<AddressResult?>(null) }
     var fallbackSearchQuery by remember(initialSearch) { mutableStateOf(initialSearch.orEmpty()) }
     val primaryColor = Color(0xFF1A237E)
@@ -67,7 +69,7 @@ fun LocationPickerModal(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = strings.selectPropertyLocation,
+                            text = modalTitle,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -86,6 +88,7 @@ fun LocationPickerModal(
                             longitude = if (!currentLng.isNullOrBlank()) currentLng else null,
                             modifier = Modifier.fillMaxSize(),
                             initialSearch = initialSearch,
+                            title = modalTitle,
                             onLocationSelected = { result ->
                                 tempResult = result
                             },
@@ -116,10 +119,7 @@ fun LocationPickerModal(
                                 onValueChange = { fallbackSearchQuery = it },
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = {
-                                    Text(
-                                        if (strings.language == "Swahili") "Tafuta eneo, mtaa au wilaya..."
-                                        else "Search area, street, or district..."
-                                    )
+                                    Text("Search area, street, or landmark...")
                                 },
                                 leadingIcon = {
                                     Icon(Icons.Default.Search, contentDescription = null, tint = primaryColor)
@@ -218,18 +218,16 @@ fun LocationPickerModal(
                 Surface(tonalElevation = 8.dp, shadowElevation = 12.dp, color = Color.White) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
                         Text(if (strings.language == "Swahili") "Mahali palipochaguliwa:" else "Selected location:", fontSize = 12.sp, color = Color(0xFF4B5563))
+                        val pinnedDisplay = tempResult?.formattedAddress?.ifBlank { tempResult?.address }
+                            ?: tempResult?.address
+                            ?: if (strings.language == "Swahili") "Bofya kwenye ramani kuchagua mahali" else "Click on the map to pin the location"
                         Text(
-                            text = tempResult?.address ?: if (strings.language == "Swahili") "Bofya kwenye ramani kuchagua mahali" else "Click on the map to pin the location",
-                            fontSize = 16.sp,
+                            text = pinnedDisplay,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Black,
                             color = primaryColor,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = tempResult?.formattedAddress ?: "",
-                            fontSize = 12.sp,
-                            color = Color(0xFF4B5563),
-                            maxLines = 1
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         Spacer(Modifier.height(16.dp))

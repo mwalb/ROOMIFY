@@ -489,6 +489,11 @@ fun GoogleRoleSelectionDialog(
     }
 
     if (showLocationPicker) {
+        val pickerTitle = if (selectedRole == "furniture_seller" || selectedRole == "fundi") {
+            "Select Shop / Workshop Location"
+        } else {
+            "Select Property Location"
+        }
         LocationPickerModal(
             currentLat = selectedLatitude?.toString(),
             currentLng = selectedLongitude?.toString(),
@@ -496,6 +501,7 @@ fun GoogleRoleSelectionDialog(
                 listOf(localAuthorityArea, localAuthorityDistrict, localAuthorityRegion, locationArea)
                     .firstOrNull { it.isNotBlank() }
             },
+            title = pickerTitle,
             onConfirmed = { addressResult ->
                 val resolved = PlaceSuggestionEngine.resolveLocationDetails(addressResult)
                 selectedLatitude = resolved.latitude

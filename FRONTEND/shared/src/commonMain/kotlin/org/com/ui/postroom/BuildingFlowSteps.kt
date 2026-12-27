@@ -531,11 +531,7 @@ internal fun MapLocationPickerCard(
                     }
                 }
                 Text(
-                    text = if (hasPinned) {
-                        "${latitude.take(9)}, ${longitude.take(9)}"
-                    } else {
-                        strings.tapToPinOnMapSubtitle
-                    },
+                    text = if (hasPinned) "Location set on map" else strings.tapToPinOnMapSubtitle,
                     fontSize = 12.sp,
                     color = BuildingTextMuted,
                     maxLines = 1,
@@ -893,6 +889,7 @@ internal fun BuildingStep1Basics(
                 .filter { it.isNotBlank() }
                 .joinToString(", ")
                 .takeIf { it.isNotBlank() },
+            title = "Select Property Location",
             onDismiss = { showMapPickerModal = false },
             onConfirmed = { result ->
                 onLocationSelected(result)

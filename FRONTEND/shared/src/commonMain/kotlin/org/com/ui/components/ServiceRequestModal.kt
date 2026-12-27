@@ -151,6 +151,7 @@ fun ServiceRequestModal(
             currentLat = lat?.toString(),
             currentLng = lng?.toString(),
             initialSearch = address.ifBlank { null },
+            title = "Select Location",
             onDismiss = { showLocationPicker = false },
             onConfirmed = { res ->
                 lat = res.latitude

@@ -87,69 +87,6 @@ import org.com.i18n.LocalRoomifyStrings
 import org.com.model.GoogleRegisterRequest
 import org.com.ui.AppColors
 
-@Composable
-private fun CompactAuthLanguageToggle(
-    modifier: Modifier = Modifier
-) {
-    val localizationManager = LocalLocalizationManager.current
-    val isSwahili = localizationManager.currentLanguage == Language.SWAHILI
-
-    Surface(
-        modifier = modifier,
-        color = Color(0xFFF3F4F6),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Color(0xFFE5E7EB))
-    ) {
-        Row(
-            modifier = Modifier.padding(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { localizationManager.changeLanguage(Language.SWAHILI) },
-                color = if (isSwahili) LoginColors.GradientStart else Color.Transparent,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text("🇹🇿", fontSize = 11.sp)
-                    Text(
-                        "Kiswahili",
-                        fontSize = 11.sp,
-                        fontWeight = if (isSwahili) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSwahili) Color.White else Color(0xFF4B5563)
-                    )
-                }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { localizationManager.changeLanguage(Language.ENGLISH) },
-                color = if (!isSwahili) LoginColors.GradientStart else Color.Transparent,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text("🇬🇧", fontSize = 11.sp)
-                    Text(
-                        "English",
-                        fontSize = 11.sp,
-                        fontWeight = if (!isSwahili) FontWeight.Bold else FontWeight.Medium,
-                        color = if (!isSwahili) Color.White else Color(0xFF4B5563)
-                    )
-                }
-            }
-        }
-    }
-}
 
 
 /* ============================================================
@@ -862,16 +799,12 @@ private fun DesktopLoginLayout(
                    ==================================================== */
 
                 Box(
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
-                    CompactAuthLanguageToggle(
-                        modifier = Modifier.align(Alignment.TopEnd)
-                    )
-
                     Box(
                         modifier = Modifier
                             .size(60.dp)
-                            .align(Alignment.Center)
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
@@ -1381,6 +1314,10 @@ private fun DesktopLoginLayout(
                             LoginColors.TextSecondary
                     )
                 }
+
+                Spacer(
+                    modifier = Modifier.height(20.dp)
+                )
             }
         }
     }
@@ -1519,17 +1456,6 @@ private fun LoginFormCard(
                 .fillMaxWidth()
                 .padding(24.dp)
         ) {
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                CompactAuthLanguageToggle()
-            }
-
-            Spacer(
-                modifier = Modifier.height(8.dp)
-            )
 
             Text(
                 text = strings.signIn,
@@ -1975,6 +1901,10 @@ private fun LoginFormCard(
                         LoginColors.TextSecondary
                 )
             }
+
+            Spacer(
+                modifier = Modifier.height(20.dp)
+            )
         }
     }
 }

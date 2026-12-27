@@ -215,6 +215,7 @@ actual fun PlatformLocationMap(
     longitude: String?,
     modifier: Modifier,
     initialSearch: String?,
+    title: String?,
     onLocationSelected: (AddressResult) -> Unit,
     onLocationConfirmed: (AddressResult) -> Unit,
     onDismiss: () -> Unit

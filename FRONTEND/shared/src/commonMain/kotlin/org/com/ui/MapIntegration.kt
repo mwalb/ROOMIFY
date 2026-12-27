@@ -63,6 +63,7 @@ expect fun PlatformLocationMap(
     longitude: String?,
     modifier: Modifier,
     initialSearch: String? = null,
+    title: String? = null,
     onLocationSelected: (AddressResult) -> Unit,
     onLocationConfirmed: (AddressResult) -> Unit = {},
     onDismiss: () -> Unit = {}

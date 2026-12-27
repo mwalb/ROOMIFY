@@ -1349,6 +1349,7 @@ private fun SingleRoomStep1Basics(
             currentLat = state.latitude.takeIf { it.isNotBlank() },
             currentLng = state.longitude.takeIf { it.isNotBlank() },
             initialSearch = listOf(state.mtaa, state.district, state.region).filter { it.isNotBlank() }.joinToString(", ").takeIf { it.isNotBlank() },
+            title = "Select Property Location",
             onConfirmed = { result ->
                 onLocationSelected(result)
                 showMapModal = false

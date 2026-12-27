@@ -1554,6 +1554,7 @@ private fun FundiProfileManagementTab(
             currentLat = latitude,
             currentLng = longitude,
             initialSearch = address,
+            title = "Select Shop / Workshop Location",
             onConfirmed = { res ->
                 latitude = res.latitude.toString()
                 longitude = res.longitude.toString()
