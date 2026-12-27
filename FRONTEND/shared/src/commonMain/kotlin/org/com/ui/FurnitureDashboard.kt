@@ -456,7 +456,8 @@ fun FurnitureDashboard(
                                 onSelectStarterPack = { _ ->
                                     onNavigate("move_in_kits")
                                 },
-                                onPostProductClick = ::handleSellOrRegisterFundi
+                                onPostProductClick = ::handleSellOrRegisterFundi,
+                                onNavigate = onNavigate
                             )
                         }
                         MarketSection.PRODUCTS -> {
@@ -822,7 +823,8 @@ private fun MarketOverviewView(
     onViewDetail: (Furniture) -> Unit,
     onNavigateSection: (MarketSection) -> Unit,
     onSelectStarterPack: (StarterPackSpec) -> Unit,
-    onPostProductClick: () -> Unit
+    onPostProductClick: () -> Unit,
+    onNavigate: (String) -> Unit = {}
 ) {
     val strings = LocalRoomifyStrings.current
     val activePromo = rememberActiveSeasonalCampaign("FURNITURE_MARKET")

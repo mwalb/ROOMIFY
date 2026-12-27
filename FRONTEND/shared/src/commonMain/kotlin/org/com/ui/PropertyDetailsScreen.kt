@@ -1328,7 +1328,7 @@ private fun LocationAndAccessibilitySection(
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
             ) {
-                Icon(Icons.AutoMirrored.Filled.Navigation, null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Navigation, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(navLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }

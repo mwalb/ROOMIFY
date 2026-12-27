@@ -498,8 +498,8 @@ private fun Step1PhotoSelection(
     val roomPhotoPicker = rememberFilePickerLauncher(
         type = FilePickerFileType.Image,
         selectionMode = FilePickerSelectionMode.Single,
-        onResult = { file ->
-            if (file != null) {
+        onResult = { files ->
+            files.firstOrNull()?.let { file ->
                 isUploading = true
                 scope.launch {
                     try {
@@ -674,16 +674,20 @@ private fun Step2FurnitureSelection(
                 isUploadingItems = true
                 scope.launch {
                     try {
-                        val newItems = files.take(5 - uploadedItemPhotos.size).map { file ->
+                        val targetFiles = files.take(5 - uploadedItemPhotos.size)
+                        val newItems = mutableListOf<UploadedItemPhoto>()
+                        for (file in targetFiles) {
                             val bytes = file.readByteArray(platformContext)
                             val fileName = file.getName(platformContext) ?: "item_photo.jpg"
                             val res = ServiceRequestApi().uploadPhoto(bytes, fileName)
                             val url = if (res.success && !res.data.isNullOrBlank()) res.data!! else "data:image/jpeg;base64,${bytes.encodeBase64()}"
-                            UploadedItemPhoto(
-                                id = fileName + "_" + bytes.size,
-                                previewUrl = url,
-                                remoteUrl = url,
-                                label = "Item"
+                            newItems.add(
+                                UploadedItemPhoto(
+                                    id = fileName + "_" + bytes.size,
+                                    previewUrl = url,
+                                    remoteUrl = url,
+                                    label = "Item"
+                                )
                             )
                         }
                         onAddItemPhotos(newItems)
