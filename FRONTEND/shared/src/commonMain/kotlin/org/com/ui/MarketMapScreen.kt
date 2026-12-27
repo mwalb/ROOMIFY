@@ -1,5 +1,6 @@
 package org.com.ui
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -509,14 +510,18 @@ fun MarketMapScreen(
                 }
             }
 
-            // Mobile Collapsible Filter Drawer Overlay (same RoomifyMarketSidebar)
-            if (isMobile && isMobileDrawerOpen) {
+            // Mobile Collapsible Filter Drawer Overlay (same RoomifyMarketSidebar) with smooth slide-in / slide-out transition
+            AnimatedVisibility(
+                visible = isMobile && isMobileDrawerOpen,
+                enter = fadeIn() + slideInHorizontally(initialOffsetX = { -it }),
+                exit = fadeOut() + slideOutHorizontally(targetOffsetX = { -it }),
+                modifier = Modifier.zIndex(30f)
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Black.copy(alpha = 0.5f))
                         .clickable { isMobileDrawerOpen = false }
-                        .zIndex(30f)
                 ) {
                     Surface(
                         modifier = Modifier

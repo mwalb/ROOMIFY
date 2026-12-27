@@ -1,5 +1,6 @@
 package org.com.ui
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -541,8 +542,12 @@ fun FurnitureDashboard(
             }
         }
 
-        // Mobile Drawer Overlay (same RoomifyMarketSidebar)
-        if (isMobile && isMobileDrawerOpen) {
+        // Mobile Drawer Overlay (same RoomifyMarketSidebar) with smooth slide-in / slide-out transition
+        AnimatedVisibility(
+            visible = isMobile && isMobileDrawerOpen,
+            enter = fadeIn() + slideInHorizontally(initialOffsetX = { -it }),
+            exit = fadeOut() + slideOutHorizontally(targetOffsetX = { -it })
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
