@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SquareFoot
@@ -2363,7 +2364,7 @@ private fun RoomPropertyPopup(
                         contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Navigation,
+                            imageVector = Icons.Default.Navigation,
                             contentDescription = navLabel,
                             tint = Color(0xFF1A73E8),
                             modifier = Modifier.size(18.dp)

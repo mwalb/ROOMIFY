@@ -240,6 +240,12 @@ object RoomifyImageReloadBus {
     }
 }
 
+/**
+ * Top-level image resolution helper used across all UI components.
+ * Resolves relative, media, data, and absolute image URLs safely.
+ */
+fun resolveImageUrl(rawUrl: String?): String? = ApiClient.resolveImageUrl(rawUrl)
+
 private fun appendImageRetryParam(url: String, attempt: Int, epoch: Long): String {
     if (attempt <= 0) return url
     if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) {
@@ -251,15 +257,15 @@ private fun appendImageRetryParam(url: String, attempt: Int, epoch: Long): Strin
 
 @Composable
 fun RoomifyImage(
-    url: String,
+    url: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     placeholderIcon: ImageVector = Icons.Default.BrokenImage,
     fallbackContent: (@Composable (onRetry: () -> Unit) -> Unit)? = null
 ) {
-    val resolvedUrl = remember(url) { ApiClient.resolveUrl(url).trim() }
-    if (resolvedUrl.isBlank()) {
+    val resolvedUrl = remember(url) { resolveImageUrl(url)?.trim() }
+    if (resolvedUrl.isNullOrBlank()) {
         if (fallbackContent != null) {
             Box(modifier = modifier, contentAlignment = Alignment.Center) {
                 fallbackContent {}

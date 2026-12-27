@@ -68,15 +68,14 @@ object ApiClient {
     }
 
     /**
-     * Resolves a potentially relative path from the backend into a full URL.
-     * Handles local/remote hosts, dynamic platform IPs, relative paths, base64 data URLs, and file/blob URIs.
+     * Resolves a potentially relative image path or full URL into a clean, safe absolute image URL.
+     * Returns null if [rawUrl] is null or blank.
      */
-    fun resolveUrl(path: String?): String {
-        if (path.isNullOrBlank()) return ""
+    fun resolveImageUrl(rawUrl: String?): String? {
+        if (rawUrl.isNullOrBlank()) return null
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return null
 
-        val trimmed = path.trim()
-        // Strip local/dev/private-LAN/retired-Fly hosts so stored media paths always
-        // resolve cleanly against MEDIA_BASE_URL without mixed-content or dead-host failures.
         val cleanPath = trimmed
             .replace(Regex("^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+)(:\\d+)?", RegexOption.IGNORE_CASE), "")
             .replace(Regex("^(localhost|127\\.0\\.0\\.1|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+):\\d+", RegexOption.IGNORE_CASE), "")
@@ -84,7 +83,7 @@ object ApiClient {
 
         if (cleanPath.startsWith("http://", ignoreCase = true) ||
             cleanPath.startsWith("https://", ignoreCase = true) ||
-            cleanPath.startsWith("data:image", ignoreCase = true) ||
+            cleanPath.startsWith("data:", ignoreCase = true) ||
             cleanPath.startsWith("file://", ignoreCase = true) ||
             cleanPath.startsWith("blob:", ignoreCase = true)
         ) {
@@ -94,6 +93,14 @@ object ApiClient {
         val base = MEDIA_BASE_URL.trimEnd('/')
         val relative = if (cleanPath.startsWith("/")) cleanPath else "/$cleanPath"
         return "$base$relative"
+    }
+
+    /**
+     * Resolves a potentially relative path from the backend into a full URL.
+     * Handles local/remote hosts, dynamic platform IPs, relative paths, base64 data URLs, and file/blob URIs.
+     */
+    fun resolveUrl(path: String?): String {
+        return resolveImageUrl(path) ?: ""
     }
 
     fun setToken(newToken: String?, expiresAtMillis: Long? = null) {

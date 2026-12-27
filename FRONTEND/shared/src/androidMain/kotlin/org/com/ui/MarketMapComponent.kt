@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.ui.platform.LocalUriHandler
 import org.com.i18n.LocalRoomifyStrings
 import androidx.compose.material.icons.rounded.Chair
@@ -592,7 +593,7 @@ private fun MarketMarkerPreviewCard(
                     border = BorderStroke(1.5.dp, MarketNavy)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Navigation,
+                        imageVector = Icons.Default.Navigation,
                         contentDescription = navText,
                         tint = MarketNavy,
                         modifier = Modifier.size(15.dp)
