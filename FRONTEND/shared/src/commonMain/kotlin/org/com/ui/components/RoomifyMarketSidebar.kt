@@ -256,7 +256,7 @@ private fun DarkMarketDashboardSidebar(
                                         color = if (isSwahili) MarketPrimaryNavy else Color.White.copy(alpha = 0.3f),
                                         shape = RoundedCornerShape(4.dp)
                                     ) {
-                                        Text("TZ", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                        Text("SW", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                                     }
                                     Text(
                                         "Kiswahili",
@@ -1064,7 +1064,7 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
                                 color = if (isSwahili) MarketPrimaryNavy else Color.White.copy(alpha = 0.3f),
                                 shape = RoundedCornerShape(4.dp)
                             ) {
-                                Text("TZ", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                Text("SW", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                             }
                             Text(
                                 "Kiswahili",

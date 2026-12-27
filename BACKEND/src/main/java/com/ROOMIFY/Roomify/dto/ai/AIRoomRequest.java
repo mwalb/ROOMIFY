@@ -4,6 +4,12 @@ import lombok.Data;
 import java.util.List;
 
 @Data
+public class ItemPhotoSpec {
+    private String url;
+    private String label;
+}
+
+@Data
 public class AIRoomRequest {
     private String sourceImageUrl;
     private List<String> furniture;
@@ -12,4 +18,7 @@ public class AIRoomRequest {
     private Double roomLength;
     private Double ceilingHeight;
     private String additionalInstructions;
+    private String mode;
+    private Integer variations;
+    private List<ItemPhotoSpec> itemPhotos;
 }

@@ -9,8 +9,10 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,54 +20,86 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import io.kamel.image.KamelImage
-import io.kamel.image.asyncPainterResource
+import com.mohamedrejeb.calf.picker.FilePickerFileType
+import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
+import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
+import io.ktor.util.encodeBase64
 import kotlinx.coroutines.launch
+import org.com.i18n.Language
+import org.com.i18n.LocalLocalizationManager
+import org.com.i18n.LocalRoomifyStrings
 import org.com.model.AIRoomRequest
 import org.com.model.AIRoomResponse
+import org.com.model.ItemPhotoSpec
+import org.com.model.LayoutVariation
 import org.com.model.Room
 import org.com.network.ApiClient
 import org.com.network.RoomifyApi
+import org.com.network.ServiceRequestApi
 
-private val PrimaryColor = Color(0xFF1A237E)
-private val AccentColor = Color(0xFF03DAC5)
-private val MagicGradient = Brush.linearGradient(listOf(PrimaryColor, Color(0xFF6200EE)))
+// Roomify Brand Navy color theme
+private val BrandNavy = Color(0xFF142170)
+private val BrandNavyDark = Color(0xFF0F174A)
+private val BrandAmber = Color(0xFFD97706)
+private val BorderGray = Color(0xFFE2E8F0)
+private val SurfaceBg = Color(0xFFF8FAFC)
 
-val furnitureOptions = listOf(
-    "Bed", "Single Bed", "Double Bed", "Bunk Bed", "Wardrobe", "Study Desk",
-    "Office Desk", "Chair", "Sofa", "Coffee Table", "TV", "TV Stand",
-    "Bookshelf", "Dining Table", "Dining Chairs", "Bedside Table",
-    "Dresser", "Mirror", "Shoe Rack", "Curtains", "Plants"
+val sampleRoomPhotos = listOf(
+    "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=800",
+    "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=800",
+    "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800",
+    "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800"
+)
+
+val bedOptions = listOf("None", "Single Bed (4x6)", "Double Bed (5x6 / 6x6)", "Bunk Bed")
+
+val otherFurnitureOptions = listOf(
+    "Wardrobe", "Study Desk", "Office Desk", "Chair", "Sofa",
+    "Coffee Table", "TV", "TV Stand", "Bookshelf", "Dining Table",
+    "Curtains", "Shoe Rack", "Mirror", "Plants"
 )
 
 val styleOptions = listOf(
-    "Modern", "Minimalist", "Student", "Luxury", "Traditional",
-    "Scandinavian", "Industrial", "Cozy"
+    "Modern", "Minimalist", "Student", "Luxury", "Traditional", "Scandinavian"
 )
 
-private data class StyleMeta(val icon: androidx.compose.ui.graphics.vector.ImageVector, val description: String)
+private data class StyleMeta(val icon: ImageVector, val description: String)
 
-private val styleMeta: Map<String, StyleMeta> = mapOf(
+private val styleMetaMap: Map<String, StyleMeta> = mapOf(
     "Modern" to StyleMeta(Icons.Default.Weekend, "Clean lines, neutral tones, sleek pieces"),
-    "Minimalist" to StyleMeta(Icons.Default.CropSquare, "Only the essentials, lots of open space"),
+    "Minimalist" to StyleMeta(Icons.Default.CropSquare, "Only the essentials, open space"),
     "Student" to StyleMeta(Icons.Default.School, "Compact, practical, study-friendly"),
     "Luxury" to StyleMeta(Icons.Default.Diamond, "Rich textures, statement furniture"),
-    "Traditional" to StyleMeta(Icons.Default.HistoryEdu, "Classic wood and timeless warmth"),
-    "Scandinavian" to StyleMeta(Icons.Default.AcUnit, "Bright, airy, light wood"),
-    "Industrial" to StyleMeta(Icons.Default.Factory, "Raw metal, dark tones, loft feel"),
-    "Cozy" to StyleMeta(Icons.Default.LocalFireDepartment, "Warm, soft, inviting")
+    "Traditional" to StyleMeta(Icons.Default.HistoryEdu, "Classic wood & timeless warmth"),
+    "Scandinavian" to StyleMeta(Icons.Default.AcUnit, "Bright, airy, light wood accents")
 )
+
+data class UploadedItemPhoto(
+    val id: String,
+    val previewUrl: String,
+    val remoteUrl: String,
+    val label: String
+)
+
+enum class GenerationMode {
+    AUTOMATIC,
+    CUSTOM
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,39 +109,51 @@ fun AIRoomArrangerDialog(
     initialFurnitureName: String? = null,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalRoomifyStrings.current
+    val currentLang = LocalLocalizationManager.current.currentLanguage
+    val isSwahili = currentLang == Language.SWAHILI
+
     val candidateImages = remember(room, availableRooms) {
         if (room != null && room.images.isNotEmpty()) {
             room.images
         } else {
             val fromRooms = availableRooms.flatMap { it.images }.filter { it.isNotBlank() }
-            if (fromRooms.isNotEmpty()) {
-                fromRooms.take(8)
-            } else {
-                listOf(
-                    "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?w=800",
-                    "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=800",
-                    "https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?w=800"
-                )
-            }
+            if (fromRooms.isNotEmpty()) fromRooms.take(8) else sampleRoomPhotos
         }
     }
 
     var currentStep by remember { mutableStateOf(1) }
+
+    // Step 1 State
+    var uploadedRoomPhotoUrl by remember { mutableStateOf<String?>(null) }
+    var uploadedRoomPhotoBytes by remember { mutableStateOf<ByteArray?>(null) }
     var selectedImageUrl by remember {
         mutableStateOf(room?.images?.firstOrNull() ?: candidateImages.firstOrNull() ?: "")
     }
-    var selectedFurniture by remember { 
-        mutableStateOf(if (initialFurnitureName != null) setOf(initialFurnitureName) else setOf<String>()) 
+
+    // Step 2 State
+    var selectedBedType by remember { mutableStateOf("Double Bed (5x6 / 6x6)") }
+    var selectedFurniture by remember {
+        mutableStateOf(
+            if (initialFurnitureName != null) setOf(initialFurnitureName)
+            else setOf("Wardrobe", "Study Desk", "Curtains")
+        )
     }
+    var uploadedItemPhotos by remember { mutableStateOf<List<UploadedItemPhoto>>(emptyList()) }
+
+    // Step 3 State
     var selectedStyle by remember { mutableStateOf(styleOptions.first()) }
 
-    val roomArea = room?.area ?: 0.0
-    val initialDim = if(roomArea > 0) (kotlin.math.sqrt(roomArea) * 10).toInt() / 10.0 else 0.0
-    var roomWidth by remember { mutableStateOf(if(initialDim > 0) initialDim.toString() else "4.0") }
-    var roomLength by remember { mutableStateOf(if(initialDim > 0) initialDim.toString() else "4.5") }
-    var ceilingHeight by remember { mutableStateOf("2.8") }
+    // Step 4 State (Light gray placeholders, initial empty)
+    var roomWidth by remember { mutableStateOf("") }
+    var roomLength by remember { mutableStateOf("") }
+    var ceilingHeight by remember { mutableStateOf("") }
+
+    // Step 5 State
+    var generationMode by remember { mutableStateOf(GenerationMode.AUTOMATIC) }
     var instructions by remember { mutableStateOf("") }
 
+    // Execution & Results State
     var isGenerating by remember { mutableStateOf(false) }
     var generationResult by remember { mutableStateOf<AIRoomResponse?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -122,175 +168,302 @@ fun AIRoomArrangerDialog(
             modifier = Modifier.fillMaxSize().safeDrawingPadding(),
             color = Color.White
         ) {
-            Column(Modifier.fillMaxSize()) {
-                // Header
-                Box(
-                    modifier = Modifier.fillMaxWidth().background(MagicGradient).padding(16.dp)
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                // Centered Container max-w-3xl (768.dp) on desktop
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 768.dp)
+                        .fillMaxWidth()
+                        .fillMaxHeight()
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, null, tint = Color.White)
-                        }
-                        Text(
-                            "AI Room Arranger",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (generationResult == null) {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.2f),
-                                shape = CircleShape
-                            ) {
+                    // Header Bar (Dark Navy Theme)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(BrandNavy)
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onDismiss) {
+                                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "$currentStep/5",
+                                    "AI Room Visualizer",
                                     color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.5.sp
+                                )
+                                Text(
+                                    if (isSwahili) "Msaidizi wa Kuwaza Chumba Chako" else "Generative AI Interior Studio",
+                                    color = BrandAmber,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
-                        }
-                    }
-                }
-
-                if (generationResult != null) {
-                    ResultScreen(
-                        originalUrl = ApiClient.resolveUrl(selectedImageUrl),
-                        result = generationResult!!,
-                        selectedStyle = selectedStyle,
-                        selectedFurniture = selectedFurniture.toList(),
-                        onBack = { generationResult = null; currentStep = 5 },
-                        onClose = onDismiss
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier.weight(1f).padding(24.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(24.dp)
-                    ) {
-                        when (currentStep) {
-                            1 -> StepSelectImage(candidateImages, selectedImageUrl) { selectedImageUrl = it }
-                            2 -> StepSelectFurniture(selectedFurniture) {
-                                selectedFurniture = if (it in selectedFurniture) selectedFurniture - it else selectedFurniture + it
-                            }
-                            3 -> StepSelectStyle(selectedStyle) { selectedStyle = it }
-                            4 -> StepDimensions(roomWidth, roomLength, ceilingHeight, {roomWidth = it}, {roomLength = it}, {ceilingHeight = it})
-                            5 -> StepInstructions(instructions) { instructions = it }
-                        }
-                        
-                        if (errorMessage != null) {
-                            Surface(
-                                color = Color(0xFFFEF2F2),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, Color(0xFFFECACA))
-                            ) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(14.dp),
-                                    verticalAlignment = Alignment.Top
+                            if (generationResult == null) {
+                                Surface(
+                                    color = Color.White.copy(alpha = 0.2f),
+                                    shape = CircleShape
                                 ) {
-                                    Icon(
-                                        Icons.Default.ErrorOutline,
-                                        contentDescription = "Error",
-                                        tint = Color(0xFFDC2626),
-                                        modifier = Modifier.size(20.dp)
+                                    Text(
+                                        "$currentStep/5",
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
                                     )
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            "Couldn't generate room preview",
-                                            color = Color(0xFF991B1B),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            cleanAiError(errorMessage!!),
-                                            color = Color(0xFFB91C1C),
-                                            fontSize = 12.sp,
-                                            lineHeight = 17.sp
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { errorMessage = null },
-                                        modifier = Modifier.size(24.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            contentDescription = "Dismiss",
-                                            tint = Color(0xFF991B1B),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
 
-                    // Footer Actions
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (currentStep > 1) {
-                            OutlinedButton(
-                                onClick = { currentStep-- },
-                                modifier = Modifier.weight(1f).height(56.dp),
-                                shape = RoundedCornerShape(16.dp)
+                    // Main Content Body
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        if (generationResult != null) {
+                            ResultScreen(
+                                originalUrl = ApiClient.resolveUrl(uploadedRoomPhotoUrl ?: selectedImageUrl),
+                                result = generationResult!!,
+                                selectedStyle = selectedStyle,
+                                selectedFurniture = buildList {
+                                    if (selectedBedType != "None") add(selectedBedType)
+                                    addAll(selectedFurniture)
+                                },
+                                onBack = { generationResult = null; currentStep = 5 },
+                                onClose = onDismiss
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                                verticalArrangement = Arrangement.spacedBy(20.dp)
                             ) {
-                                Text("BACK")
-                            }
-                        }
+                                when (currentStep) {
+                                    1 -> Step1PhotoSelection(
+                                        candidateImages = candidateImages,
+                                        selectedImageUrl = selectedImageUrl,
+                                        uploadedPhotoUrl = uploadedRoomPhotoUrl,
+                                        uploadedPhotoBytes = uploadedRoomPhotoBytes,
+                                        onSelectSample = {
+                                            selectedImageUrl = it
+                                            uploadedRoomPhotoUrl = null
+                                            uploadedRoomPhotoBytes = null
+                                        },
+                                        onPhotoUploaded = { url, bytes ->
+                                            uploadedRoomPhotoUrl = url
+                                            uploadedRoomPhotoBytes = bytes
+                                            selectedImageUrl = url
+                                        },
+                                        onRemoveUploaded = {
+                                            uploadedRoomPhotoUrl = null
+                                            uploadedRoomPhotoBytes = null
+                                            selectedImageUrl = candidateImages.firstOrNull() ?: ""
+                                        }
+                                    )
 
-                        Button(
-                            onClick = {
-                                if (currentStep < 5) {
-                                    currentStep++
-                                } else {
-                                    isGenerating = true
-                                    errorMessage = null
-                                    scope.launch {
-                                        try {
-                                            val request = AIRoomRequest(
-                                                sourceImageUrl = selectedImageUrl,
-                                                furniture = selectedFurniture.toList(),
-                                                style = selectedStyle,
-                                                roomWidth = roomWidth.toDoubleOrNull(),
-                                                roomLength = roomLength.toDoubleOrNull(),
-                                                ceilingHeight = ceilingHeight.toDoubleOrNull(),
-                                                additionalInstructions = instructions
-                                            )
-                                            val response = RoomifyApi.visualizeRoom(request)
-                                            if (response.success && response.data != null) {
-                                                generationResult = response.data
-                                            } else {
-                                                errorMessage = response.message.ifBlank { "AI generation failed. Please try again." }
+                                    2 -> Step2FurnitureSelection(
+                                        selectedBedType = selectedBedType,
+                                        onSelectBedType = { selectedBedType = it },
+                                        selectedFurniture = selectedFurniture,
+                                        onToggleFurniture = { item ->
+                                            selectedFurniture = if (item in selectedFurniture) selectedFurniture - item else selectedFurniture + item
+                                        },
+                                        uploadedItemPhotos = uploadedItemPhotos,
+                                        onAddItemPhotos = { newItems ->
+                                            uploadedItemPhotos = (uploadedItemPhotos + newItems).take(5)
+                                        },
+                                        onUpdateItemLabel = { idx, newLabel ->
+                                            uploadedItemPhotos = uploadedItemPhotos.toMutableList().apply {
+                                                this[idx] = this[idx].copy(label = newLabel)
                                             }
-                                        } catch (e: Exception) {
-                                            errorMessage = e.message ?: "Connection error while contacting AI service."
-                                        } finally {
-                                            isGenerating = false
+                                        },
+                                        onRemoveItemPhoto = { idx ->
+                                            uploadedItemPhotos = uploadedItemPhotos.toMutableList().apply { removeAt(idx) }
+                                        }
+                                    )
+
+                                    3 -> Step3StyleSelection(
+                                        selectedStyle = selectedStyle,
+                                        onSelectStyle = { selectedStyle = it }
+                                    )
+
+                                    4 -> Step4Dimensions(
+                                        width = roomWidth,
+                                        length = roomLength,
+                                        height = ceilingHeight,
+                                        onWidthChange = { roomWidth = it },
+                                        onLengthChange = { roomLength = it },
+                                        onHeightChange = { ceilingHeight = it }
+                                    )
+
+                                    5 -> Step5ModeAndGenerate(
+                                        selectedRoomPreview = uploadedRoomPhotoUrl ?: selectedImageUrl,
+                                        selectedFurnitureCount = (if (selectedBedType != "None") 1 else 0) + selectedFurniture.size,
+                                        uploadedItemsCount = uploadedItemPhotos.size,
+                                        selectedStyle = selectedStyle,
+                                        mode = generationMode,
+                                        onModeChange = { generationMode = it },
+                                        instructions = instructions,
+                                        onInstructionsChange = { instructions = it }
+                                    )
+                                }
+
+                                if (errorMessage != null) {
+                                    Surface(
+                                        color = Color(0xFFFEF2F2),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, Color(0xFFFECACA))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Icon(
+                                                Icons.Default.ErrorOutline,
+                                                contentDescription = "Error",
+                                                tint = Color(0xFFDC2626),
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    "Couldn't generate room preview",
+                                                    color = Color(0xFF991B1B),
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp
+                                                )
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(
+                                                    cleanAiError(errorMessage!!),
+                                                    color = Color(0xFFB91C1C),
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 17.sp
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { errorMessage = null },
+                                                modifier = Modifier.size(24.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = "Dismiss",
+                                                    tint = Color(0xFF991B1B),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            },
-                            modifier = Modifier.weight(if(currentStep > 1) 2f else 1f).height(56.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
-                            enabled = when(currentStep) {
-                                1 -> selectedImageUrl.isNotBlank()
-                                2 -> selectedFurniture.isNotEmpty()
-                                else -> true
-                            } && !isGenerating
+                            }
+                        }
+                    }
+
+                    // Bottom Button Bar (Centered, max-w-3xl)
+                    if (generationResult == null) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color.White,
+                            shadowElevation = 8.dp,
+                            border = BorderStroke(1.dp, BorderGray)
                         ) {
-                            if (isGenerating) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(12.dp))
-                                    Text("DESIGNING YOUR ROOM…", fontWeight = FontWeight.Bold)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (currentStep > 1) {
+                                    OutlinedButton(
+                                        onClick = { currentStep-- },
+                                        modifier = Modifier.weight(1f).height(50.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, BrandNavy)
+                                    ) {
+                                        Text("BACK", fontWeight = FontWeight.Bold, color = BrandNavy)
+                                    }
                                 }
-                            } else {
-                                Text(if (currentStep == 5) "✨ GENERATE AI ROOM" else "NEXT STEP")
+
+                                Button(
+                                    onClick = {
+                                        if (currentStep < 5) {
+                                            currentStep++
+                                        } else {
+                                            isGenerating = true
+                                            errorMessage = null
+                                            scope.launch {
+                                                try {
+                                                    val activeFurnitureList = buildList {
+                                                        if (selectedBedType != "None") add(selectedBedType)
+                                                        addAll(selectedFurniture)
+                                                    }
+                                                    val request = AIRoomRequest(
+                                                        sourceImageUrl = uploadedRoomPhotoUrl ?: selectedImageUrl,
+                                                        furniture = activeFurnitureList,
+                                                        style = selectedStyle,
+                                                        roomWidth = roomWidth.toDoubleOrNull(),
+                                                        roomLength = roomLength.toDoubleOrNull(),
+                                                        ceilingHeight = ceilingHeight.toDoubleOrNull(),
+                                                        additionalInstructions = if (generationMode == GenerationMode.CUSTOM) instructions else null,
+                                                        mode = if (generationMode == GenerationMode.AUTOMATIC) "auto" else "custom",
+                                                        variations = 3,
+                                                        itemPhotos = uploadedItemPhotos.map { ItemPhotoSpec(url = it.remoteUrl, label = it.label) }
+                                                    )
+                                                    val response = RoomifyApi.visualizeRoom(request)
+                                                    if (response.success && response.data != null) {
+                                                        generationResult = response.data
+                                                    } else {
+                                                        errorMessage = response.message.ifBlank { "AI generation failed. Please try again." }
+                                                    }
+                                                } catch (e: Exception) {
+                                                    errorMessage = e.message ?: "Connection error while contacting AI service."
+                                                } finally {
+                                                    isGenerating = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.weight(if (currentStep > 1) 2f else 1f).height(50.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                                    enabled = when (currentStep) {
+                                        1 -> (uploadedRoomPhotoUrl != null || selectedImageUrl.isNotBlank())
+                                        2 -> (selectedBedType != "None" || selectedFurniture.isNotEmpty())
+                                        else -> true
+                                    } && !isGenerating
+                                ) {
+                                    if (isGenerating) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(10.dp))
+                                            Text("DESIGNING YOUR ROOM…", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        }
+                                    } else {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (currentStep == 5) {
+                                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    if (generationMode == GenerationMode.AUTOMATIC) {
+                                                        if (isSwahili) "PANGA OTOMATIKI" else "AUTO-GENERATE LAYOUTS"
+                                                    } else "GENERATE AI ROOM",
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.5.sp
+                                                )
+                                            } else {
+                                                Text("NEXT STEP", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                                Spacer(Modifier.width(6.dp))
+                                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -300,31 +473,152 @@ fun AIRoomArrangerDialog(
     }
 }
 
-@Composable
-private fun StepSelectImage(images: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Column {
-        Text("Step 1: Select Room Image", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Choose the photo you want to furnish with AI", color = Color.Gray, fontSize = 14.sp)
-        Spacer(Modifier.height(16.dp))
+// ============================================================
+// STEP 1: SELECT OR UPLOAD ROOM PHOTO
+// ============================================================
 
+@Composable
+private fun Step1PhotoSelection(
+    candidateImages: List<String>,
+    selectedImageUrl: String,
+    uploadedPhotoUrl: String?,
+    uploadedPhotoBytes: ByteArray?,
+    onSelectSample: (String) -> Unit,
+    onPhotoUploaded: (String, ByteArray) -> Unit,
+    onRemoveUploaded: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var isUploading by remember { mutableStateOf(false) }
+
+    val roomPhotoPicker = rememberFilePickerLauncher(
+        type = FilePickerFileType.Image,
+        selectionMode = FilePickerSelectionMode.Single,
+        onResult = { file ->
+            if (file != null) {
+                isUploading = true
+                scope.launch {
+                    try {
+                        val bytes = file.readBytes()
+                        val res = ServiceRequestApi.uploadPhoto(bytes, file.name)
+                        val url = if (res.success && !res.data.isNullOrBlank()) res.data!! else "data:image/jpeg;base64,${bytes.encodeBase64()}"
+                        onPhotoUploaded(url, bytes)
+                    } catch (_: Exception) {
+                    } finally {
+                        isUploading = false
+                    }
+                }
+            }
+        }
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column {
+            Text("Step 1: Room Photo", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+            Text("Upload your actual room photo or select a sample room template below", color = Color(0xFF64748B), fontSize = 13.sp)
+        }
+
+        // Dropzone / Upload Box
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .border(2.dp, if (uploadedPhotoUrl != null) BrandNavy else Color(0xFFCBD5E1), RoundedCornerShape(16.dp)),
+            color = if (uploadedPhotoUrl != null) BrandNavy.copy(alpha = 0.04f) else SurfaceBg
+        ) {
+            if (uploadedPhotoUrl != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                ) {
+                    RoomifyImage(
+                        url = ApiClient.resolveUrl(uploadedPhotoUrl),
+                        contentDescription = "Uploaded Room Photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.65f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .clickable { onRemoveUploaded() }
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Remove photo",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp).padding(4.dp)
+                        )
+                    }
+                    Surface(
+                        color = BrandNavy,
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+                    ) {
+                        Text(
+                            "YOUR ROOM PHOTO",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { roomPhotoPicker.launch() }
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isUploading) {
+                        CircularProgressIndicator(color = BrandNavy, modifier = Modifier.size(32.dp))
+                        Text("Uploading room photo…", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BrandNavy)
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(BrandNavy.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.CloudUpload, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(26.dp))
+                        }
+                        Text("Upload Your Room Photo", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+                        Text("Click to select JPG, PNG, or WebP photo of your room", fontSize = 12.sp, color = Color(0xFF64748B))
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = BorderGray, modifier = Modifier.padding(vertical = 4.dp))
+
+        Text("Or Choose a Sample Room Template", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+
+        // Sample Room Grid (aspect-video / aspect-4/3, ContentScale.Crop)
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.heightIn(max = 400.dp)
+            modifier = Modifier.heightIn(max = 320.dp)
         ) {
-            items(images) { imageUrl ->
+            items(candidateImages) { imageUrl ->
                 val fullUrl = ApiClient.resolveUrl(imageUrl)
+                val isSelected = (uploadedPhotoUrl == null && selectedImageUrl == imageUrl)
                 Box(
                     modifier = Modifier
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(14.dp))
                         .border(
-                            width = if (selected == imageUrl) 3.dp else 1.dp,
-                            color = if (selected == imageUrl) PrimaryColor else Color.LightGray,
-                            shape = RoundedCornerShape(16.dp)
+                            width = if (isSelected) 3.dp else 1.dp,
+                            color = if (isSelected) BrandNavy else BorderGray,
+                            shape = RoundedCornerShape(14.dp)
                         )
-                        .clickable { onSelect(imageUrl) }
+                        .clickable { onSelectSample(imageUrl) }
                 ) {
                     RoomifyImage(
                         url = fullUrl,
@@ -332,10 +626,10 @@ private fun StepSelectImage(images: List<String>, selected: String, onSelect: (S
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (selected == imageUrl) {
+                    if (isSelected) {
                         Surface(
-                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                            color = PrimaryColor,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                            color = BrandNavy,
                             shape = CircleShape
                         ) {
                             Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(16.dp).padding(2.dp))
@@ -347,77 +641,196 @@ private fun StepSelectImage(images: List<String>, selected: String, onSelect: (S
     }
 }
 
-@Composable
-private fun StepSelectFurniture(selected: Set<String>, onToggle: (String) -> Unit) {
-    Column {
-        Text("Step 2: Select Furniture", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("What items would you like to see in this room?", color = Color.Gray, fontSize = 14.sp)
-        Spacer(Modifier.height(16.dp))
+// ============================================================
+// STEP 2: SELECT FURNITURE + UPLOAD ASSOCIATED ITEM PHOTOS
+// ============================================================
 
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            furnitureOptions.forEach { item ->
-                FilterChip(
-                    selected = item in selected,
-                    onClick = { onToggle(item) },
-                    label = { Text(item) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PrimaryColor.copy(alpha = 0.1f),
-                        selectedLabelColor = PrimaryColor
-                    )
-                )
+@Composable
+private fun Step2FurnitureSelection(
+    selectedBedType: String,
+    onSelectBedType: (String) -> Unit,
+    selectedFurniture: Set<String>,
+    onToggleFurniture: (String) -> Unit,
+    uploadedItemPhotos: List<UploadedItemPhoto>,
+    onAddItemPhotos: (List<UploadedItemPhoto>) -> Unit,
+    onUpdateItemLabel: (Int, String) -> Unit,
+    onRemoveItemPhoto: (Int) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var isUploadingItems by remember { mutableStateOf(false) }
+
+    val itemPhotoPicker = rememberFilePickerLauncher(
+        type = FilePickerFileType.Image,
+        selectionMode = FilePickerSelectionMode.Multiple,
+        onResult = { files ->
+            if (files.isNotEmpty()) {
+                isUploadingItems = true
+                scope.launch {
+                    try {
+                        val newItems = files.take(5 - uploadedItemPhotos.size).map { file ->
+                            val bytes = file.readBytes()
+                            val res = ServiceRequestApi.uploadPhoto(bytes, file.name)
+                            val url = if (res.success && !res.data.isNullOrBlank()) res.data!! else "data:image/jpeg;base64,${bytes.encodeBase64()}"
+                            UploadedItemPhoto(
+                                id = file.name + "_" + bytes.size,
+                                previewUrl = url,
+                                remoteUrl = url,
+                                label = "Item"
+                            )
+                        }
+                        onAddItemPhotos(newItems)
+                    } catch (_: Exception) {
+                    } finally {
+                        isUploadingItems = false
+                    }
+                }
             }
         }
-    }
-}
+    )
 
-@Composable
-private fun StepSelectStyle(selected: String, onSelect: (String) -> Unit) {
-    Column {
-        Text("Step 3: Select Interior Style", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Choose an aesthetic for your furniture", color = Color.Gray, fontSize = 14.sp)
-        Spacer(Modifier.height(16.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column {
+            Text("Step 2: Select Furniture & Items", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+            Text("Choose furniture pieces and upload photos of items you already own", color = Color(0xFF64748B), fontSize = 13.sp)
+        }
 
-        styleOptions.forEach { style ->
-            val meta = styleMeta[style]
-            val isSelected = selected == style
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-                    .clickable { onSelect(style) },
-                color = if (isSelected) PrimaryColor.copy(alpha = 0.06f) else Color.White,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) PrimaryColor else Color(0xFFE5E7EB))
+        // Single-Select Bed Group
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Bed Type (Select One)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(if (isSelected) MagicGradient else Brush.linearGradient(listOf(Color(0xFFF1F5F9), Color(0xFFF1F5F9)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            meta?.icon ?: Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = if (isSelected) Color.White else PrimaryColor,
-                            modifier = Modifier.size(22.dp)
+                bedOptions.forEach { option ->
+                    val isSelected = selectedBedType == option
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onSelectBedType(option) },
+                        label = { Text(option, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BrandNavy,
+                            selectedLabelColor = Color.White,
+                            containerColor = SurfaceBg,
+                            labelColor = Color(0xFF334155)
                         )
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = BorderGray)
+
+        // Multi-Select Furniture Chips
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Additional Furniture & Decor", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                otherFurnitureOptions.forEach { item ->
+                    val isSelected = item in selectedFurniture
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onToggleFurniture(item) },
+                        label = { Text(item, fontSize = 12.sp) },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BrandNavy.copy(alpha = 0.12f),
+                            selectedLabelColor = BrandNavy,
+                            containerColor = SurfaceBg,
+                            labelColor = Color(0xFF475569)
+                        )
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = BorderGray)
+
+        // Optional Upload Specific Item Photos Section
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Upload Specific Item Photos (Optional)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+                    Text("Upload photos of items you already own or want to place (e.g., TV, Sofa, Bed, Wardrobe).", fontSize = 12.sp, color = Color(0xFF64748B))
+                }
+                if (uploadedItemPhotos.size < 5) {
+                    OutlinedButton(
+                        onClick = { itemPhotoPicker.launch() },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Add Photos", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(style, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        if (meta != null) {
-                            Text(meta.description, color = Color(0xFF64748B), fontSize = 12.sp)
+                }
+            }
+
+            if (isUploadingItems) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(color = BrandNavy, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    Text("Uploading item photos…", fontSize = 12.sp, color = BrandNavy)
+                }
+            }
+
+            if (uploadedItemPhotos.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(uploadedItemPhotos.size) { idx ->
+                        val item = uploadedItemPhotos[idx]
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, BorderGray)
+                        ) {
+                            Column(
+                                modifier = Modifier.width(100.dp).padding(6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(modifier = Modifier.size(88.dp).clip(RoundedCornerShape(8.dp))) {
+                                    RoomifyImage(
+                                        url = ApiClient.resolveUrl(item.previewUrl),
+                                        contentDescription = item.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    Surface(
+                                        color = Color.Black.copy(alpha = 0.65f),
+                                        shape = CircleShape,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(4.dp)
+                                            .clickable { onRemoveItemPhoto(idx) }
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Remove item photo",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp).padding(3.dp)
+                                        )
+                                    }
+                                }
+
+                                BasicTextField(
+                                    value = item.label,
+                                    onValueChange = { onUpdateItemLabel(idx, it) },
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = BrandNavy, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center),
+                                    cursorBrush = SolidColor(BrandNavy),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(SurfaceBg, RoundedCornerShape(6.dp))
+                                        .padding(vertical = 3.dp, horizontal = 4.dp)
+                                )
+                            }
                         }
-                    }
-                    if (isSelected) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = "Selected", tint = PrimaryColor)
                     }
                 }
             }
@@ -425,38 +838,285 @@ private fun StepSelectStyle(selected: String, onSelect: (String) -> Unit) {
     }
 }
 
-@Composable
-private fun StepDimensions(w: String, l: String, h: String, onW: (String) -> Unit, onL: (String) -> Unit, onH: (String) -> Unit) {
-    Column {
-        Text("Step 4: Room Dimensions (Optional)", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Accurate dimensions help AI place furniture realistically", color = Color.Gray, fontSize = 14.sp)
-        Spacer(Modifier.height(16.dp))
+// ============================================================
+// STEP 3: SELECT INTERIOR STYLE (2-Column Grid on Desktop)
+// ============================================================
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(value = w, onValueChange = onW, label = { Text("Width (m)") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
-            OutlinedTextField(value = l, onValueChange = onL, label = { Text("Length (m)") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
+@Composable
+private fun Step3StyleSelection(
+    selectedStyle: String,
+    onSelectStyle: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column {
+            Text("Step 3: Select Interior Style", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+            Text("Choose an aesthetic theme for your room arrangement", color = Color(0xFF64748B), fontSize = 13.sp)
         }
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(value = h, onValueChange = onH, label = { Text("Ceiling Height (m)") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.heightIn(max = 340.dp)
+        ) {
+            items(styleOptions) { style ->
+                val meta = styleMetaMap[style]
+                val isSelected = selectedStyle == style
+                Surface(
+                    onClick = { onSelectStyle(style) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (isSelected) BrandNavy.copy(alpha = 0.08f) else Color.White,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) BrandNavy else BorderGray)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) BrandNavy else SurfaceBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                meta?.icon ?: Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.White else BrandNavy,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(style, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BrandNavy)
+                            if (meta != null) {
+                                Text(meta.description, color = Color(0xFF64748B), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
+
+// ============================================================
+// STEP 4: ROOM DIMENSIONS (3-Column Row, Light Placeholders)
+// ============================================================
 
 @Composable
-private fun StepInstructions(value: String, onChange: (String) -> Unit) {
-    Column {
-        Text("Step 5: Additional Instructions", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Any specific layout requests or preferences?", color = Color.Gray, fontSize = 14.sp)
-        Spacer(Modifier.height(16.dp))
+private fun Step4Dimensions(
+    width: String,
+    length: String,
+    height: String,
+    onWidthChange: (String) -> Unit,
+    onLengthChange: (String) -> Unit,
+    onHeightChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column {
+            Text("Step 4: Room Dimensions (Optional)", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+            Text("Providing dimensions helps AI accurately scale and position furniture", color = Color(0xFF64748B), fontSize = 13.sp)
+        }
 
-        OutlinedTextField(
-            value = value,
-            onValueChange = onChange,
-            placeholder = { Text("e.g. Keep the window clear and put the study desk close to natural light.") },
-            modifier = Modifier.fillMaxWidth().height(150.dp),
-            shape = RoundedCornerShape(16.dp)
-        )
+        // Clean 3-Column Row for Width, Length, Ceiling Height
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedTextField(
+                value = width,
+                onValueChange = { onWidthChange(it.filter { c -> c.isDigit() || c == '.' }) },
+                label = { Text("Width (m)", fontSize = 12.sp) },
+                placeholder = { Text("4.0", color = Color(0xFF94A3B8)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            OutlinedTextField(
+                value = length,
+                onValueChange = { onLengthChange(it.filter { c -> c.isDigit() || c == '.' }) },
+                label = { Text("Length (m)", fontSize = 12.sp) },
+                placeholder = { Text("4.5", color = Color(0xFF94A3B8)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            OutlinedTextField(
+                value = height,
+                onValueChange = { onHeightChange(it.filter { c -> c.isDigit() || c == '.' }) },
+                label = { Text("Ceiling (m)", fontSize = 12.sp) },
+                placeholder = { Text("2.8", color = Color(0xFF94A3B8)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
+            )
+        }
+
+        Surface(
+            color = SurfaceBg,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, BorderGray)
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Info, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Dimensions are completely optional. AI will generate realistic proportions automatically if left blank.", fontSize = 12.sp, color = Color(0xFF475569))
+            }
+        }
     }
 }
+
+// ============================================================
+// STEP 5: AUTOMATIC MODE VS CUSTOM INSTRUCTIONS & GENERATE
+// ============================================================
+
+@Composable
+private fun Step5ModeAndGenerate(
+    selectedRoomPreview: String,
+    selectedFurnitureCount: Int,
+    uploadedItemsCount: Int,
+    selectedStyle: String,
+    mode: GenerationMode,
+    onModeChange: (GenerationMode) -> Unit,
+    instructions: String,
+    onInstructionsChange: (String) -> Unit
+) {
+    val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column {
+            Text("Step 5: Review & Generate", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+            Text("Select generation mode and review your choices before AI room creation", color = Color(0xFF64748B), fontSize = 13.sp)
+        }
+
+        // Selection Summary Strip
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = BrandNavy.copy(alpha = 0.05f),
+            border = BorderStroke(1.dp, BrandNavy.copy(alpha = 0.18f))
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))) {
+                    RoomifyImage(
+                        url = ApiClient.resolveUrl(selectedRoomPreview),
+                        contentDescription = "Room Preview",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Configuration Summary", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+                    Text(
+                        "$selectedFurnitureCount furniture pieces • $uploadedItemsCount item photos • $selectedStyle style",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFF334155),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // 2-Option Generation Mode Toggle
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Select Generation Mode", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
+
+            Surface(
+                onClick = { onModeChange(GenerationMode.AUTOMATIC) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = if (mode == GenerationMode.AUTOMATIC) BrandNavy.copy(alpha = 0.08f) else Color.White,
+                border = BorderStroke(if (mode == GenerationMode.AUTOMATIC) 2.dp else 1.dp, if (mode == GenerationMode.AUTOMATIC) BrandNavy else BorderGray)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = mode == GenerationMode.AUTOMATIC,
+                        onClick = { onModeChange(GenerationMode.AUTOMATIC) },
+                        colors = RadioButtonDefaults.colors(selectedColor = BrandNavy)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            if (isSwahili) "Automatic (Panga Haraka — Mipango Mingi)" else "Automatic (Fast — Multiple Layouts)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = BrandNavy
+                        )
+                        Text(
+                            "AI will automatically generate 3 different layout arrangements (e.g., Space-Saving, Balanced, Cozy) for quick comparison.",
+                            fontSize = 12.sp,
+                            color = Color(0xFF64748B)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = { onModeChange(GenerationMode.CUSTOM) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = if (mode == GenerationMode.CUSTOM) BrandNavy.copy(alpha = 0.08f) else Color.White,
+                border = BorderStroke(if (mode == GenerationMode.CUSTOM) 2.dp else 1.dp, if (mode == GenerationMode.CUSTOM) BrandNavy else BorderGray)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = mode == GenerationMode.CUSTOM,
+                        onClick = { onModeChange(GenerationMode.CUSTOM) },
+                        colors = RadioButtonDefaults.colors(selectedColor = BrandNavy)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            if (isSwahili) "Custom Instructions (Maelekezo Yako)" else "Custom Instructions",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = BrandNavy
+                        )
+                        Text(
+                            "Specify exact positions, window clearance, or specific layout requests.",
+                            fontSize = 12.sp,
+                            color = Color(0xFF64748B)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Custom Textarea (Revealed in Custom Mode)
+        if (mode == GenerationMode.CUSTOM) {
+            OutlinedTextField(
+                value = instructions,
+                onValueChange = onInstructionsChange,
+                placeholder = { Text("e.g. Keep the window clear and put the study desk close to natural light.", color = Color(0xFF94A3B8), fontSize = 13.sp) },
+                modifier = Modifier.fillMaxWidth().height(120.dp),
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+    }
+}
+
+// ============================================================
+// RESULTS SCREEN & FAST ARRANGEMENT SWITCHER
+// ============================================================
 
 @Composable
 private fun ResultScreen(
@@ -470,130 +1130,185 @@ private fun ResultScreen(
     val uriHandler = LocalUriHandler.current
     var savedToast by remember { mutableStateOf(false) }
 
-    val effectiveAfterUrl = remember(result.generatedImageUrl, selectedStyle, selectedFurniture) {
-        if (!result.generatedImageUrl.isNullOrBlank()) {
-            ApiClient.resolveUrl(result.generatedImageUrl)
+    val layouts = remember(result, selectedStyle, selectedFurniture) {
+        if (result.layouts.isNotEmpty()) {
+            result.layouts
         } else {
-            buildClientFallbackRenderUrl(selectedStyle, selectedFurniture)
+            val mainUrl = if (!result.generatedImageUrl.isNullOrBlank()) ApiClient.resolveUrl(result.generatedImageUrl)
+            else buildClientFallbackRenderUrl(selectedStyle, selectedFurniture, 123)
+            listOf(
+                LayoutVariation("l1", "Layout 1 (Space-Saving)", mainUrl, "Optimized for maximum floor clearance"),
+                LayoutVariation("l2", "Layout 2 (Balanced)", buildClientFallbackRenderUrl(selectedStyle, selectedFurniture, 456), "Centered arrangement for natural flow"),
+                LayoutVariation("l3", "Layout 3 (Cozy)", buildClientFallbackRenderUrl(selectedStyle, selectedFurniture, 789), "Inviting arrangement near natural light")
+            )
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState())) {
-        Text("AI Room Visualization", fontSize = 22.sp, fontWeight = FontWeight.Black, color = PrimaryColor)
-        Spacer(Modifier.height(16.dp))
+    var selectedLayoutIndex by remember { mutableStateOf(0) }
+    val activeLayout = layouts.getOrNull(selectedLayoutIndex) ?: layouts.first()
 
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("AI Room Visualization", fontSize = 20.sp, fontWeight = FontWeight.Black, color = BrandNavy)
+                Text("Generated layout preview for your room", fontSize = 12.sp, color = Color(0xFF64748B))
+            }
+            OutlinedButton(
+                onClick = onBack,
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Try Another Arrangement", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Fast Arrangement Switcher Tabs (Layout 1, Layout 2, Layout 3)
+        Surface(
+            color = SurfaceBg,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, BorderGray)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                layouts.forEachIndexed { idx, layout ->
+                    val isSelected = selectedLayoutIndex == idx
+                    Surface(
+                        onClick = { selectedLayoutIndex = idx },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) BrandNavy else Color.Transparent
+                    ) {
+                        Text(
+                            layout.name,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else Color(0xFF475569),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Before & After Interactive Slider View
         if (originalUrl.isNotBlank()) {
             BeforeAfterSlider(
                 beforeUrl = originalUrl,
-                afterUrl = effectiveAfterUrl,
-                modifier = Modifier.fillMaxWidth().height(340.dp)
+                afterUrl = activeLayout.imageUrl,
+                modifier = Modifier.fillMaxWidth().height(320.dp)
             )
             Text(
-                "Drag the handle left or right to compare Before & After",
-                fontSize = 12.sp,
+                "Drag handle left or right to compare Before & After layout",
+                fontSize = 11.5.sp,
                 color = Color(0xFF64748B),
-                modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )
         } else {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(340.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFFF0F2F5))
+                    .height(320.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFFF1F5F9))
             ) {
                 RoomifyImage(
-                    url = effectiveAfterUrl,
-                    contentDescription = "AI Visualization",
+                    url = activeLayout.imageUrl,
+                    contentDescription = activeLayout.name,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-
+        // AI Interior Design Plan Card
         Surface(
-            color = PrimaryColor.copy(alpha = 0.05f),
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, PrimaryColor.copy(alpha = 0.14f))
+            color = BrandNavy.copy(alpha = 0.05f),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, BrandNavy.copy(alpha = 0.14f))
         ) {
-            Column(Modifier.padding(18.dp)) {
+            Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = PrimaryColor, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("AI Interior Design Plan", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PrimaryColor)
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("AI Interior Design Plan", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = BrandNavy)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 FormattedAiRecommendation(
-                    raw = result.recommendation ?: "This layout optimizes space while maintaining the room's character."
+                    raw = result.recommendation ?: "This layout optimizes space while maintaining warmth and natural flow."
                 )
             }
         }
 
         if (savedToast) {
-            Spacer(Modifier.height(12.dp))
             Surface(
                 color = Color(0xFFDCFCE7),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, Color(0xFF86EFAC))
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF15803D), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF15803D), modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "Visualization opened in a new tab so you can save or share it.",
+                        "Visualization opened in browser tab for saving or sharing.",
                         color = Color(0xFF166534),
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(28.dp))
-
+        // Action Buttons
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 onClick = {
                     savedToast = true
-                    try {
-                        uriHandler.openUri(effectiveAfterUrl)
-                    } catch (_: Exception) {}
+                    try { uriHandler.openUri(activeLayout.imageUrl) } catch (_: Exception) {}
                 },
-                modifier = Modifier.weight(1f).height(50.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentColor, contentColor = Color.Black)
+                colors = ButtonDefaults.buttonColors(containerColor = BrandAmber, contentColor = Color.White)
             ) {
-                Icon(Icons.Default.Save, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("SAVE IMAGE", fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("SAVE IMAGE", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
             }
-            OutlinedButton(
-                onClick = onBack,
-                modifier = Modifier.weight(1f).height(50.dp),
-                shape = RoundedCornerShape(12.dp)
+
+            Button(
+                onClick = onClose,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("REGENERATE", fontWeight = FontWeight.Bold)
+                Text("DONE", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
             }
         }
     }
 }
 
-/**
- * Renders Gemini's Markdown recommendation (`### Headings`, `1. **Title:** details`, `- bullets`)
- * as clean styled sections instead of raw `###` and `**` characters.
- */
 @Composable
 private fun FormattedAiRecommendation(raw: String) {
     val lines = remember(raw) { raw.lines().map { it.trim() }.filter { it.isNotEmpty() } }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         lines.forEach { line ->
             when {
                 line.startsWith("#") -> {
@@ -601,8 +1316,8 @@ private fun FormattedAiRecommendation(raw: String) {
                     Text(
                         text = headingText,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        color = PrimaryColor,
+                        fontSize = 14.sp,
+                        color = BrandNavy,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -611,27 +1326,27 @@ private fun FormattedAiRecommendation(raw: String) {
                     val bodyPart = line.substringAfter(".").trim()
                     Surface(
                         color = Color.White,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, BorderGray)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .size(22.dp)
                                     .clip(CircleShape)
-                                    .background(PrimaryColor),
+                                    .background(BrandNavy),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(numPart, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(numPart, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = parseBoldInline(bodyPart),
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
                                 color = Color(0xFF1E293B),
                                 modifier = Modifier.weight(1f)
                             )
@@ -641,12 +1356,12 @@ private fun FormattedAiRecommendation(raw: String) {
                 line.startsWith("- ") || line.startsWith("* ") -> {
                     val bodyPart = line.drop(2).trim()
                     Row(verticalAlignment = Alignment.Top) {
-                        Text("•", color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Spacer(Modifier.width(8.dp))
+                        Text("•", color = BrandNavy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = parseBoldInline(bodyPart),
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
                             color = Color(0xFF1E293B)
                         )
                     }
@@ -654,8 +1369,8 @@ private fun FormattedAiRecommendation(raw: String) {
                 else -> {
                     Text(
                         text = parseBoldInline(line),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
                         color = Color(0xFF334155)
                     )
                 }
@@ -677,12 +1392,12 @@ private fun parseBoldInline(text: String) = buildAnnotatedString {
     }
 }
 
-private fun buildClientFallbackRenderUrl(style: String, furniture: List<String>): String {
+private fun buildClientFallbackRenderUrl(style: String, furniture: List<String>, seedValue: Int = 123): String {
     val items = if (furniture.isNotEmpty()) furniture.joinToString(", ") else "double bed, wardrobe, sofa, curtains"
     val cleanPrompt = "Photorealistic interior design photograph of a $style bedroom furnished with $items, warm lighting, wide angle lens"
         .replace(" ", "%20")
         .replace(",", "%2C")
-    val seed = kotlin.math.abs((style + items).hashCode()) % 99999
+    val seed = kotlin.math.abs((style + items).hashCode() + seedValue) % 99999
     return "https://image.pollinations.ai/prompt/$cleanPrompt?width=768&height=512&nologo=true&model=turbo&seed=$seed"
 }
 
@@ -703,7 +1418,6 @@ private fun FlowRow(
     }
 }
 
-/** Strips any raw JSON dump if an older backend returns one, keeping a readable one-liner. */
 private fun cleanAiError(raw: String): String {
     val trimmed = raw.trim()
     if (trimmed.contains("\"status\": \"PERMISSION_DENIED\"") || trimmed.contains("ACCESS_DENIED")) {
@@ -715,4 +1429,3 @@ private fun cleanAiError(raw: String): String {
         "AI service is temporarily unavailable. Please try again."
     }
 }
-

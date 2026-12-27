@@ -1085,41 +1085,48 @@ private fun MarketOverviewView(
                     }
                     Surface(
                         onClick = { onSelectStarterPack(pack) },
-                        modifier = Modifier.width(250.dp),
+                        modifier = Modifier.width(250.dp).height(185.dp),
                         shape = RoundedCornerShape(16.dp),
                         color = Color.White,
                         border = BorderStroke(1.dp, pack.accent.copy(alpha = 0.28f)),
                         shadowElevation = 2.dp
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(
-                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(pack.accent.copy(alpha = 0.12f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(pack.icon, contentDescription = null, tint = pack.accent, modifier = Modifier.size(22.dp))
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(
+                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(pack.accent.copy(alpha = 0.12f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(pack.icon, contentDescription = null, tint = pack.accent, modifier = Modifier.size(22.dp))
+                                    }
+                                    Text(pack.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Text(pack.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(pack.description, fontSize = 11.5.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(pack.description, fontSize = 11.5.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            HorizontalDivider(color = BorderColor)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(strings.marketPackEstimatedTotal, fontSize = 10.sp, color = Color(0xFF64748B))
-                                    Text(CurrencyUtils.formatTzs(matchedSum), fontWeight = FontWeight.Black, fontSize = 13.5.sp, color = pack.accent)
-                                }
-                                Surface(color = pack.accent.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp)) {
-                                    Text(
-                                        strings.marketPackBrowseItems,
-                                        color = pack.accent,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                    )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                HorizontalDivider(color = BorderColor)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(strings.marketPackEstimatedTotal, fontSize = 10.sp, color = Color(0xFF64748B))
+                                        Text(CurrencyUtils.formatTzs(matchedSum), fontWeight = FontWeight.Black, fontSize = 13.5.sp, color = pack.accent)
+                                    }
+                                    Surface(color = pack.accent.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp)) {
+                                        Text(
+                                            strings.marketPackBrowseItems,
+                                            color = pack.accent,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1154,9 +1161,6 @@ private fun MarketOverviewView(
                     ) {
                         Icon(Icons.Rounded.Inventory2, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(34.dp))
                         Text(strings.marketNoProductsTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BrandNavy)
-                        Button(onClick = onPostProductClick, colors = ButtonDefaults.buttonColors(containerColor = BrandNavy), shape = RoundedCornerShape(10.dp)) {
-                            Text(strings.sellOrRegisterFundiCta, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
                     }
                 }
             } else {
@@ -1254,36 +1258,63 @@ private fun MarketProductsView(
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Horizontal Category Pills
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(categories) { cat ->
-                val isSelected = cat.key.equals(filterState.selectedCategory, ignoreCase = true)
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { onUpdateFilterState(filterState.copy(selectedCategory = cat.key)) },
-                    leadingIcon = {
-                        Icon(
-                            cat.icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = if (isSelected) Color.White else BrandNavy
+        // Horizontal Category Pills with subtle right fade & scroll hint
+        Box(modifier = Modifier.fillMaxWidth()) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(end = 36.dp)
+            ) {
+                items(categories) { cat ->
+                    val isSelected = cat.key.equals(filterState.selectedCategory, ignoreCase = true)
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { onUpdateFilterState(filterState.copy(selectedCategory = cat.key)) },
+                        leadingIcon = {
+                            Icon(
+                                cat.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = if (isSelected) Color.White else BrandNavy
+                            )
+                        },
+                        label = {
+                            Text(
+                                marketCategoryLabel(cat.key, strings),
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 12.sp
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BrandNavy,
+                            selectedLabelColor = Color.White,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF334155)
                         )
-                    },
-                    label = {
-                        Text(
-                            marketCategoryLabel(cat.key, strings),
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            fontSize = 12.sp
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = BrandNavy,
-                        selectedLabelColor = Color.White,
-                        containerColor = Color.White,
-                        labelColor = Color(0xFF334155)
                     )
+                }
+            }
+            // Right-edge subtle fade gradient & scroll indicator arrow
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(40.dp)
+                    .height(36.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, Color(0xFFF1F5F9))
+                        )
+                    ),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = "More categories",
+                    tint = BrandNavy,
+                    modifier = Modifier.size(18.dp)
                 )
             }
+        }
         }
 
         // Compact Inline Filter Bar: Search, Area, Min-Max Budget, Supply Type / Condition
