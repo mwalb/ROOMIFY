@@ -89,6 +89,7 @@ import org.com.ui.FundiDashboardScreen
 import org.com.ui.FundiSection
 import org.com.ui.FurnitureSellerDashboardScreen
 import org.com.ui.MyServiceRequestsScreen
+import org.com.ui.auth.AuthContext
 import org.com.ui.auth.LoginScreen
 import org.com.ui.auth.RegisterScreen
 import org.com.ui.components.ServiceRequestModal
@@ -738,7 +739,7 @@ fun App() {
                         loadOwnerConversations()
                     }
                 }
-                if (currentRoute == "login" || currentRoute == "register" || currentRoute == "loading") {
+                if (currentRoute == "login" || currentRoute == "register" || currentRoute == "market_register" || currentRoute.startsWith("register:") || currentRoute == "loading") {
                     currentRoute = when {
                         authenticatedState.user.role.equals("OWNER", ignoreCase = true) -> "ownerdashboard"
                         authenticatedState.user.role.equals("DALALI", ignoreCase = true) -> "dalalidashboard"
@@ -1728,7 +1729,7 @@ fun App() {
                         // ================================================
                         val user = (authState as? AuthState.Authenticated)?.user ?: return@Surface
                         when (activeRoute) {
-                                "login", "register" -> {
+                                "login", "register", "market_register", "register:furniture_seller", "register:fundi" -> {
                                     LaunchedEffect(activeRoute, postLoginDestination) {
                                         val dest = postLoginDestination ?: getRoleHomeRoute()
                                         postLoginDestination = null
@@ -2231,9 +2232,17 @@ fun App() {
 
                     authState is AuthState.Error -> {
                         // Show error state with login/register
-                        if (activeRoute == "register") {
+                        if (activeRoute == "register" || activeRoute == "market_register" || activeRoute.startsWith("register:")) {
+                            val context = if (activeRoute == "register") AuthContext.ROOMS else AuthContext.MARKET
+                            val initialRole = when (activeRoute) {
+                                "register:furniture_seller" -> "furniture_seller"
+                                "register:fundi" -> "fundi"
+                                else -> null
+                            }
                             RegisterScreen(
                                 authState = authState,
+                                context = context,
+                                initialRole = initialRole,
                                 onRegister = { request ->
                                     scope.launch { authManager.register(request) }
                                 },
@@ -2247,7 +2256,9 @@ fun App() {
                                     authManager.dismissGoogleRoleSelection()
                                 },
                                 onLoginClick = { currentRoute = "login" },
-                                onBack = { currentRoute = "login" }
+                                onBack = {
+                                    currentRoute = if (context == AuthContext.MARKET) "furniture_dashboard" else "login"
+                                }
                             )
                         } else {
                             LoginScreen(
@@ -2272,7 +2283,7 @@ fun App() {
                                 },
                                 onRegisterClick = {
                                     println("App: 📝 Navigate to Register")
-                                    currentRoute = "register"
+                                    currentRoute = if (previousRoute == "furniture_dashboard" || previousRoute == "market_map" || previousRoute == "market_register") "market_register" else "register"
                                 },
                                 onBack = {
                                     println("App: ⬅️ Back from Login")
@@ -2293,10 +2304,18 @@ fun App() {
 
                     else -> {
                         // Logged-out state
-                        when (activeRoute) {
-                            "register" -> {
+                        when {
+                            activeRoute == "register" || activeRoute == "market_register" || activeRoute.startsWith("register:") -> {
+                                val context = if (activeRoute == "register") AuthContext.ROOMS else AuthContext.MARKET
+                                val initialRole = when (activeRoute) {
+                                    "register:furniture_seller" -> "furniture_seller"
+                                    "register:fundi" -> "fundi"
+                                    else -> null
+                                }
                                 RegisterScreen(
                                     authState = authState,
+                                    context = context,
+                                    initialRole = initialRole,
                                     onRegister = { request ->
                                         scope.launch { authManager.register(request) }
                                     },
@@ -2310,10 +2329,12 @@ fun App() {
                                         authManager.dismissGoogleRoleSelection()
                                     },
                                     onLoginClick = { currentRoute = "login" },
-                                    onBack = { currentRoute = "login" }
+                                    onBack = {
+                                        currentRoute = if (context == AuthContext.MARKET) "furniture_dashboard" else "map"
+                                    }
                                 )
                             }
-                            "login" -> {
+                            activeRoute == "login" -> {
                             LoginScreen(
                                 authState = authState,
                                 onLogin = { email, password ->
@@ -2336,7 +2357,7 @@ fun App() {
                                 },
                                     onRegisterClick = {
                                         println("App: 📝 Navigate to Register")
-                                        currentRoute = "register"
+                                        currentRoute = if (previousRoute == "furniture_dashboard" || previousRoute == "market_map" || previousRoute == "market_register") "market_register" else "register"
                                     },
                                     onBack = {
                                         println("App: ⬅️ Back from Login")

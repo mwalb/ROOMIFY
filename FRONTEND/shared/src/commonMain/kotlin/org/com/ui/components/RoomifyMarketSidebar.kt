@@ -675,7 +675,7 @@ fun RoomifyMarketSidebar(
                         }
 
                         OutlinedButton(
-                            onClick = { onNavigate("register"); onClose() },
+                            onClick = { onNavigate("market_register"); onClose() },
                             modifier = Modifier.weight(1f).height(42.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.5.dp, MarketPrimaryNavy),

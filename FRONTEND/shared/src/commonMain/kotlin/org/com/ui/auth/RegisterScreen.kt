@@ -95,6 +95,15 @@ import org.com.ui.components.LocationPickerModal
 
 
 /* ============================================================
+   AUTH CONTEXT (ROOMS VS FURNITURE MARKET)
+   ============================================================ */
+
+enum class AuthContext {
+    ROOMS,
+    MARKET
+}
+
+/* ============================================================
    ROOMIFY COLORS - HIGH CONTRAST & CLEAR READABILITY
    ============================================================ */
 
@@ -127,6 +136,8 @@ private object RegisterColors {
 @Composable
 fun RegisterScreen(
     authState: AuthState,
+    context: AuthContext = AuthContext.ROOMS,
+    initialRole: String? = null,
     onRegister: (RegisterRequest) -> Unit,
     onGoogleRegister: (GoogleRegisterRequest) -> Unit,
     onGoogleLogin: (String, String?) -> Unit = { _, _ -> },
@@ -135,7 +146,12 @@ fun RegisterScreen(
     onBack: () -> Unit
 ) {
 
-    var selectedRole by remember { mutableStateOf("tenant") }
+    val defaultRole = initialRole ?: when (context) {
+        AuthContext.ROOMS -> "tenant"
+        AuthContext.MARKET -> "furniture_seller"
+    }
+
+    var selectedRole by remember(context, initialRole) { mutableStateOf(defaultRole) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -197,6 +213,7 @@ fun RegisterScreen(
         GoogleRoleSelectionDialog(
             pending = authState,
             loading = loading,
+            authContext = context,
             initialPhone = phone,
             initialBusinessName = businessName,
             initialNidaNumber = nidaNumber,
@@ -294,8 +311,8 @@ fun RegisterScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Home,
-                        contentDescription = "Roomify",
+                        imageVector = if (context == AuthContext.MARKET) Icons.Default.Storefront else Icons.Default.Home,
+                        contentDescription = if (context == AuthContext.MARKET) "Roomify Market" else "Roomify",
                         tint = Color.White,
                         modifier = Modifier.size(30.dp)
                     )
@@ -314,10 +331,11 @@ fun RegisterScreen(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "Sign up to get started",
+                    text = if (context == AuthContext.MARKET) "Register your shop or craft on Roomify Market" else "Sign up to get started",
                     fontSize = 14.sp,
                     color = RegisterColors.TextSecondary,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -439,51 +457,53 @@ fun RegisterScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // ROLE CHIPS (Tenant, Property Owner, Furniture Seller & Fundi / Service Assistant)
+                // ROLE CHIPS (Filtered by AuthContext)
                 Column(
                     modifier = Modifier.width(contentWidth),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        RegisterRoleChip(
-                            label = "Tenant",
-                            icon = Icons.Default.Person,
-                            isSelected = selectedRole == "tenant",
-                            onClick = { selectedRole = "tenant" },
-                            modifier = Modifier.weight(1f)
-                        )
+                    if (context == AuthContext.ROOMS) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RegisterRoleChip(
+                                label = "Tenant",
+                                icon = Icons.Default.Person,
+                                isSelected = selectedRole == "tenant",
+                                onClick = { selectedRole = "tenant" },
+                                modifier = Modifier.weight(1f)
+                            )
 
-                        RegisterRoleChip(
-                            label = "Owner",
-                            icon = Icons.Default.Business,
-                            isSelected = selectedRole == "owner",
-                            onClick = { selectedRole = "owner" },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                            RegisterRoleChip(
+                                label = "Owner",
+                                icon = Icons.Default.Business,
+                                isSelected = selectedRole == "owner",
+                                onClick = { selectedRole = "owner" },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RegisterRoleChip(
+                                label = "Seller",
+                                icon = Icons.Default.Storefront,
+                                isSelected = selectedRole == "furniture_seller",
+                                onClick = { selectedRole = "furniture_seller" },
+                                modifier = Modifier.weight(1f)
+                            )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        RegisterRoleChip(
-                            label = "Seller",
-                            icon = Icons.Default.Storefront,
-                            isSelected = selectedRole == "furniture_seller",
-                            onClick = { selectedRole = "furniture_seller" },
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        RegisterRoleChip(
-                            label = "Fundi",
-                            icon = Icons.Default.Build,
-                            isSelected = selectedRole == "fundi",
-                            onClick = { selectedRole = "fundi" },
-                            modifier = Modifier.weight(1f)
-                        )
+                            RegisterRoleChip(
+                                label = "Fundi",
+                                icon = Icons.Default.Build,
+                                isSelected = selectedRole == "fundi",
+                                onClick = { selectedRole = "fundi" },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 
@@ -1739,4 +1759,55 @@ private fun ErrorMessageRegister(
             fontWeight = FontWeight.Medium
         )
     }
+}
+
+
+/* ============================================================
+   CONVENIENCE CONTEXT-AWARE REGISTRATION SCREENS
+   ============================================================ */
+
+@Composable
+fun RoomsRegisterScreen(
+    authState: AuthState,
+    onRegister: (RegisterRequest) -> Unit,
+    onGoogleRegister: (GoogleRegisterRequest) -> Unit,
+    onGoogleLogin: (String, String?) -> Unit = { _, _ -> },
+    onDismissGoogleRoleSelection: () -> Unit = {},
+    onLoginClick: () -> Unit,
+    onBack: () -> Unit
+) {
+    RegisterScreen(
+        authState = authState,
+        context = AuthContext.ROOMS,
+        onRegister = onRegister,
+        onGoogleRegister = onGoogleRegister,
+        onGoogleLogin = onGoogleLogin,
+        onDismissGoogleRoleSelection = onDismissGoogleRoleSelection,
+        onLoginClick = onLoginClick,
+        onBack = onBack
+    )
+}
+
+@Composable
+fun MarketRegisterScreen(
+    authState: AuthState,
+    initialRole: String? = null,
+    onRegister: (RegisterRequest) -> Unit,
+    onGoogleRegister: (GoogleRegisterRequest) -> Unit,
+    onGoogleLogin: (String, String?) -> Unit = { _, _ -> },
+    onDismissGoogleRoleSelection: () -> Unit = {},
+    onLoginClick: () -> Unit,
+    onBack: () -> Unit
+) {
+    RegisterScreen(
+        authState = authState,
+        context = AuthContext.MARKET,
+        initialRole = initialRole,
+        onRegister = onRegister,
+        onGoogleRegister = onGoogleRegister,
+        onGoogleLogin = onGoogleLogin,
+        onDismissGoogleRoleSelection = onDismissGoogleRoleSelection,
+        onLoginClick = onLoginClick,
+        onBack = onBack
+    )
 }

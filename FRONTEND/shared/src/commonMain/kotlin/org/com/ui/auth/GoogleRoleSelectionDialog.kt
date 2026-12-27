@@ -66,6 +66,7 @@ private val DialogBorder = Color(0xFFD5E0F0)
 fun GoogleRoleSelectionDialog(
     pending: AuthState.RequiresGoogleRoleSelection,
     loading: Boolean,
+    authContext: AuthContext = AuthContext.ROOMS,
     initialPhone: String = "",
     initialBusinessName: String = "",
     initialNidaNumber: String = "",
@@ -87,7 +88,8 @@ fun GoogleRoleSelectionDialog(
         "owner" -> "owner"
         "furniture_seller", "seller" -> "furniture_seller"
         "fundi", "service_assistant", "service_provider" -> "fundi"
-        else -> "tenant"
+        "tenant" -> "tenant"
+        else -> if (authContext == AuthContext.MARKET) "furniture_seller" else "tenant"
     }
     var selectedRole by remember(pending.idToken, pending.preferredRole) { mutableStateOf(defaultRole) }
     var phone by remember(pending.idToken) { mutableStateOf(initialPhone) }
@@ -222,47 +224,50 @@ fun GoogleRoleSelectionDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        GoogleRoleOptionChip(
-                            label = "Tenant",
-                            subtitle = "Find rooms",
-                            icon = Icons.Default.Person,
-                            selected = selectedRole == "tenant",
-                            onClick = { if (!effectiveLoading) selectedRole = "tenant" },
-                            modifier = Modifier.weight(1f)
-                        )
-                        GoogleRoleOptionChip(
-                            label = "Owner",
-                            subtitle = "List rooms",
-                            icon = Icons.Default.Business,
-                            selected = selectedRole == "owner",
-                            onClick = { if (!effectiveLoading) selectedRole = "owner" },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        GoogleRoleOptionChip(
-                            label = "Seller",
-                            subtitle = "Furniture shop",
-                            icon = Icons.Default.Storefront,
-                            selected = selectedRole == "furniture_seller",
-                            onClick = { if (!effectiveLoading) selectedRole = "furniture_seller" },
-                            modifier = Modifier.weight(1f)
-                        )
-                        GoogleRoleOptionChip(
-                            label = "Fundi",
-                            subtitle = "Service / Ufundi",
-                            icon = Icons.Default.Build,
-                            selected = selectedRole == "fundi",
-                            onClick = { if (!effectiveLoading) selectedRole = "fundi" },
-                            modifier = Modifier.weight(1f)
-                        )
+                    if (authContext == AuthContext.MARKET) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GoogleRoleOptionChip(
+                                label = "Seller",
+                                subtitle = "Furniture shop",
+                                icon = Icons.Default.Storefront,
+                                selected = selectedRole == "furniture_seller",
+                                onClick = { if (!effectiveLoading) selectedRole = "furniture_seller" },
+                                modifier = Modifier.weight(1f)
+                            )
+                            GoogleRoleOptionChip(
+                                label = "Fundi",
+                                subtitle = "Service / Ufundi",
+                                icon = Icons.Default.Build,
+                                selected = selectedRole == "fundi",
+                                onClick = { if (!effectiveLoading) selectedRole = "fundi" },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GoogleRoleOptionChip(
+                                label = "Tenant",
+                                subtitle = "Find rooms",
+                                icon = Icons.Default.Person,
+                                selected = selectedRole == "tenant",
+                                onClick = { if (!effectiveLoading) selectedRole = "tenant" },
+                                modifier = Modifier.weight(1f)
+                            )
+                            GoogleRoleOptionChip(
+                                label = "Owner",
+                                subtitle = "List rooms",
+                                icon = Icons.Default.Business,
+                                selected = selectedRole == "owner",
+                                onClick = { if (!effectiveLoading) selectedRole = "owner" },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 

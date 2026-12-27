@@ -98,7 +98,7 @@ fun FundiDashboardScreen(
             onBrowseMafundi = { onNavigate("furniture_dashboard") },
             onRegisterFundi = {
                 onLogout()
-                onNavigate("register")
+                onNavigate("register:fundi")
             },
             onBack = onBack
         )

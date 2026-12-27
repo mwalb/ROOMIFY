@@ -87,7 +87,7 @@ fun FurnitureSellerDashboardScreen(
             onBrowseMarket = { onNavigate("furniture_dashboard") },
             onSwitchToSellerAccount = {
                 onLogout()
-                onNavigate("register")
+                onNavigate("register:furniture_seller")
             },
             onBack = onBack
         )
