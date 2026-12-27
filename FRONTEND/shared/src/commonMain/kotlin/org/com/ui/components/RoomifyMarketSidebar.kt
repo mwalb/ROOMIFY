@@ -402,13 +402,14 @@ private fun DarkMarketDashboardSidebar(
                 }
 
                 // Move-In Supplier Kits Button
-                val isKitsActive = (activeSection == null)
+                val isKitsActive = false
                 val kitsLabel = if (currentLang == Language.SWAHILI) "Vifurushi vya Kuhamia" else "Move-In Supplier Kits"
                 Surface(
                     onClick = { onNavigate("move_in_kits") },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isKitsActive) Color.White.copy(alpha = 0.2f) else Color.Transparent
+                    color = Color.Transparent,
+                    border = null
                 ) {
                     Row(
                         modifier = Modifier

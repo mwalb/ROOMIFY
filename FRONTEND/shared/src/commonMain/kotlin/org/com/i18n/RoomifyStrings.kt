@@ -624,6 +624,7 @@ interface RoomifyStrings {
     val marketMaxPricePlaceholder: String
     val marketSupplyFilterLabel: String
     val marketNoProductsTitle: String
+    val marketNoProductsListedYet: String
     val marketNoProductsSubtitle: String
     val marketClearAllFilters: String
     val marketInStockLabel: String
@@ -1436,6 +1437,7 @@ object EnStrings : RoomifyStrings {
     override val marketMaxPricePlaceholder = "Max TZS"
     override val marketSupplyFilterLabel = "Supply Type"
     override val marketNoProductsTitle = "No Products Found"
+    override val marketNoProductsListedYet = "No Products Listed Yet"
     override val marketNoProductsSubtitle = "Try adjusting your filters or searching with different keywords."
     override val marketClearAllFilters = "Clear All Filters"
     override val marketInStockLabel = "In Stock"
@@ -2250,6 +2252,7 @@ object SwStrings : RoomifyStrings {
     override val marketMaxPricePlaceholder = "Hadi TZS"
     override val marketSupplyFilterLabel = "Aina ya Bidhaa"
     override val marketNoProductsTitle = "Hakuna Bidhaa Zilizopatikana"
+    override val marketNoProductsListedYet = "Hakuna Bidhaa Zilizowekwa Bado"
     override val marketNoProductsSubtitle = "Jaribu kubadilisha vichujio au tafuta kwa jina tofauti la bidhaa."
     override val marketClearAllFilters = "Futa Vichujio Vyote"
     override val marketInStockLabel = "Ipo Dukani"
