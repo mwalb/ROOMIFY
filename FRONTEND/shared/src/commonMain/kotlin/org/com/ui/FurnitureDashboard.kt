@@ -453,12 +453,8 @@ fun FurnitureDashboard(
                                 selectedArea = filterState.locationQuery,
                                 onViewDetail = onViewDetail,
                                 onNavigateSection = { activeSection = it },
-                                onSelectStarterPack = { pack ->
-                                    filterState = filterState.copy(
-                                        selectedCategory = pack.targetCategoryKey,
-                                        maxBudgetInput = pack.maxBudgetFilter
-                                    )
-                                    activeSection = MarketSection.PRODUCTS
+                                onSelectStarterPack = { _ ->
+                                    onNavigate("move_in_kits")
                                 },
                                 onPostProductClick = ::handleSellOrRegisterFundi
                             )
@@ -1064,9 +1060,18 @@ private fun MarketOverviewView(
 
         // Move-In Starter Packs (Vifurushi vya Kuanzia Maisha)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column {
-                Text(strings.marketStarterPacksTitle, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = BrandNavy)
-                Text(strings.marketStarterPacksSubtitle, fontSize = 12.sp, color = Color(0xFF64748B))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(strings.marketStarterPacksTitle, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = BrandNavy)
+                    Text(strings.marketStarterPacksSubtitle, fontSize = 12.sp, color = Color(0xFF64748B))
+                }
+                TextButton(onClick = { onNavigate("move_in_kits") }) {
+                    Text(strings.viewAll, color = BrandIndigo, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

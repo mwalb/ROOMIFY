@@ -2348,22 +2348,29 @@ private fun RoomPropertyPopup(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+                    val currentLang = org.com.i18n.LocalLocalizationManager.current.currentLanguage
+                    val navLabel = if (currentLang == org.com.i18n.Language.SWAHILI) "Elekeza" else "Navigate"
                     OutlinedButton(
-                        onClick = { onDirections(activeRoom) },
+                        onClick = {
+                            if (activeRoom.latitude != 0.0 && activeRoom.longitude != 0.0) {
+                                uriHandler.openUri("https://www.google.com/maps/dir/?api=1&destination=${activeRoom.latitude},${activeRoom.longitude}")
+                            }
+                        },
                         modifier = Modifier.height(44.dp),
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.5.dp, Color(0xFF1A73E8)),
                         contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Directions,
-                            contentDescription = "Directions",
+                            imageVector = Icons.AutoMirrored.Filled.Navigation,
+                            contentDescription = navLabel,
                             tint = Color(0xFF1A73E8),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Directions",
+                            text = navLabel,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF1A73E8)

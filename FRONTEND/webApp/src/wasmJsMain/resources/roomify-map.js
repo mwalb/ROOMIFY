@@ -5181,7 +5181,13 @@
                 thumbUrl = resolveMediaUrl(unit.fullImageUrls[0]);
             } else if (Array.isArray(unit.images) && unit.images.length > 0 && unit.images[0]) {
                 thumbUrl = resolveMediaUrl(unit.images[0]);
-            } else if (unit.image) {
+            } else if (unit.firstImageUrl && String(unit.firstImageUrl).trim().length > 0) {
+                thumbUrl = resolveMediaUrl(unit.firstImageUrl);
+            } else if (unit.imageUrl && String(unit.imageUrl).trim().length > 0) {
+                thumbUrl = resolveMediaUrl(unit.imageUrl);
+            } else if (unit.coverImage && String(unit.coverImage).trim().length > 0) {
+                thumbUrl = resolveMediaUrl(unit.coverImage);
+            } else if (unit.image && String(unit.image).trim().length > 0) {
                 thumbUrl = resolveMediaUrl(unit.image);
             }
 
@@ -5288,8 +5294,9 @@
             '<button class="roomify-popup-button" style="flex:1;cursor:pointer;margin-top:0;" onclick="window.roomifyOnViewDetailsClick(\'' + primaryRoomId + '\', event);">' +
             'View Building & All Units' +
             '</button>' +
-            '<button type="button" style="flex:0 0 auto;height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #1A73E8;background:#EFF6FF;color:#1A73E8;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="event.stopPropagation(); window.roomifyStartRouteForRoomId(\'' + primaryRoomId + '\', \'inapp\');">' +
-            '🧭 Directions' +
+            '<button type="button" style="flex:0 0 auto;height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #1A73E8;background:#EFF6FF;color:#1A73E8;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;" onclick="event.stopPropagation(); window.open(\'https://www.google.com/maps/dir/?api=1&destination=\' + (primaryRoom.latitude || primaryRoom.lat || 0) + \',\' + (primaryRoom.longitude || primaryRoom.lng || 0), \'_blank\', \'noopener,noreferrer\');" title="Navigate with Google Maps">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>' +
+            '<span>Navigate</span>' +
             '</button>' +
             '</div>' +
 
@@ -6071,6 +6078,12 @@
             photos = room.fullImageUrls.filter(function(u) { return u && String(u).trim().length > 0; });
         } else if (Array.isArray(room.images) && room.images.length > 0) {
             photos = room.images.filter(function(u) { return u && String(u).trim().length > 0; });
+        } else if (room.firstImageUrl && String(room.firstImageUrl).trim().length > 0) {
+            photos = [room.firstImageUrl];
+        } else if (room.imageUrl && String(room.imageUrl).trim().length > 0) {
+            photos = [room.imageUrl];
+        } else if (room.coverImage && String(room.coverImage).trim().length > 0) {
+            photos = [room.coverImage];
         } else if (room.image && String(room.image).trim().length > 0) {
             photos = [room.image];
         }
@@ -6230,9 +6243,10 @@
             '</button>' +
             '<button type="button" ' +
             ' style="flex:0 0 auto;height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #1A73E8;background:#EFF6FF;color:#1A73E8;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"' +
-            ' onclick="event.stopPropagation(); window.roomifyStartRouteForRoomId(\'' + safeRoomId + '\', \'inapp\');"' +
-            ' title="Show directions inside map">' +
-            '🧭 Directions' +
+            ' onclick="event.stopPropagation(); window.open(\'https://www.google.com/maps/dir/?api=1&destination=\' + (room.latitude || room.lat || 0) + \',\' + (room.longitude || room.lng || 0), \'_blank\', \'noopener,noreferrer\');"' +
+            ' title="Navigate with Google Maps">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>' +
+            '<span>Navigate</span>' +
             '</button>' +
             '</div>' +
 
@@ -7347,20 +7361,11 @@
 
     function renderLayersControlButton(btn) {
         var isSat = window.roomifyCurrentMapType === "hybrid";
-        var thumbBg = isSat
-            ? "linear-gradient(135deg,#B8D8BA 0%,#6B9E78 40%,#3B6E52 100%)"
-            : "radial-gradient(circle at 30% 35%,#1E3A5F 0%,#1B4332 55%,#0F172A 100%)";
-        var gridOverlay = isSat
-            ? '<path d="M0 16 L60 10 M12 0 L28 60 M0 38 L60 32" stroke="#FFFFFF" stroke-width="3" opacity="0.85"/>'
-            : '<circle cx="18" cy="20" r="8" fill="#4ADE80" opacity="0.35"/><circle cx="42" cy="36" r="12" fill="#38BDF8" opacity="0.3"/><path d="M6 42 Q28 24 54 14" stroke="#FBBF24" stroke-width="1.8" fill="none" opacity="0.7"/>';
         var label = isSat ? "Map" : "Satellite";
         btn.title = isSat ? "Switch to Default Map View" : "Switch to Satellite View";
         btn.innerHTML =
-            '<div style="position:relative;width:62px;height:62px;border-radius:12px;overflow:hidden;border:2.5px solid #FFFFFF;box-shadow:0 4px 16px rgba(15,23,42,0.32);background:' + thumbBg + ';cursor:pointer;">' +
-                '<svg viewBox="0 0 60 60" style="width:100%;height:100%;display:block;">' + gridOverlay + '</svg>' +
-                '<div style="position:absolute;inset:auto 0 0 0;background:linear-gradient(180deg,transparent,rgba(15,23,42,0.86));padding:6px 4px 4px 4px;display:flex;align-items:center;justify-content:center;gap:3px;color:#FFFFFF;font-family:Inter,Arial,sans-serif;font-size:10px;font-weight:800;">' +
-                    '<span>' + (isSat ? "🗺" : "🛰") + '</span><span>' + label + '</span>' +
-                '</div>' +
+            '<div style="height:38px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;box-shadow:0 4px 14px rgba(15,23,42,0.14);display:flex;align-items:center;gap:6px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:800;color:#0F172A;cursor:pointer;">' +
+                '<span style="font-size:14px;">' + (isSat ? "🗺" : "🛰") + '</span><span>' + label + '</span>' +
             '</div>';
     }
 
@@ -7386,25 +7391,46 @@
     window.roomifyInstallLayersControl = function() {
         var container = document.getElementById("google-map-container");
         if (!container) return;
-        var existing = document.getElementById("roomify-layers-control");
-        if (existing) {
-            renderLayersControlButton(existing);
-            updateLayersControlLayout();
-            return;
+
+        var topControls = document.getElementById("roomify-top-right-controls");
+        if (!topControls) {
+            topControls = document.createElement("div");
+            topControls.id = "roomify-top-right-controls";
+            topControls.style.cssText = "position:absolute;top:14px;right:14px;z-index:10001;display:flex;align-items:center;gap:8px;pointer-events:auto;";
+            container.appendChild(topControls);
         }
-        var btn = document.createElement("button");
-        btn.id = "roomify-layers-control";
-        btn.type = "button";
-        btn.style.cssText = "position:absolute;bottom:24px;left:18px;z-index:10001;padding:0;border:none;background:transparent;cursor:pointer;outline:none;transition:left 0.2s ease, transform 0.15s ease;";
-        btn.onmouseenter = function() { btn.style.transform = "scale(1.04)"; };
-        btn.onmouseleave = function() { btn.style.transform = "scale(1)"; };
-        btn.onclick = function(e) {
-            if (e) e.stopPropagation();
-            window.roomifyToggleSatellite();
-        };
+
+        var btn = document.getElementById("roomify-layers-control");
+        if (!btn) {
+            btn = document.createElement("button");
+            btn.id = "roomify-layers-control";
+            btn.type = "button";
+            btn.style.cssText = "padding:0;border:none;background:transparent;cursor:pointer;outline:none;";
+            btn.onclick = function(e) {
+                if (e) e.stopPropagation();
+                window.roomifyToggleSatellite();
+            };
+            topControls.appendChild(btn);
+        }
         renderLayersControlButton(btn);
-        container.appendChild(btn);
-        updateLayersControlLayout();
+
+        if (!document.getElementById("roomify-fullscreen-control")) {
+            var fsBtn = document.createElement("button");
+            fsBtn.id = "roomify-fullscreen-control";
+            fsBtn.type = "button";
+            fsBtn.title = "Toggle Fullscreen";
+            fsBtn.style.cssText = "height:38px;width:38px;border-radius:50%;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;box-shadow:0 4px 14px rgba(15,23,42,0.14);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#0F172A;outline:none;";
+            fsBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>';
+            fsBtn.onclick = function(e) {
+                if (e) e.stopPropagation();
+                if (!document.fullscreenElement && container) {
+                    container.requestFullscreen().catch(function(){});
+                } else {
+                    document.exitFullscreen().catch(function(){});
+                }
+            };
+            topControls.appendChild(fsBtn);
+        }
     };
 
     function haversineKm(lat1, lng1, lat2, lng2) {

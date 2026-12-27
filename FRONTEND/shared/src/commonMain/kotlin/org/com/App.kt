@@ -917,6 +917,9 @@ fun App() {
             "market_map", "ramani_maduka" -> {
                 currentRoute = "market_map"
             }
+            "move_in_kits", "market_move_in_kits", "starter_kits", "vifurushi" -> {
+                currentRoute = "move_in_kits"
+            }
             "ai_arranger", "ai_room_arranger", "space_planner" -> {
                 currentRoute = "ai_arranger"
             }
@@ -1323,6 +1326,13 @@ fun App() {
                                     openDirectChat(uid, fundi.name, "Fundi: ${fundi.name}", "furniture_dashboard")
                                 }
                             },
+                            onNavigate = ::navigateTo
+                        )
+                    }
+
+                    activeRoute == "move_in_kits" -> {
+                        org.com.ui.MoveInKitsScreen(
+                            onBackToMarket = { currentRoute = "furniture_dashboard" },
                             onNavigate = ::navigateTo
                         )
                     }

@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -80,9 +81,75 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.com.auth.AuthState
 import org.com.auth.rememberGoogleSignInLauncher
+import org.com.i18n.Language
+import org.com.i18n.LocalLocalizationManager
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.GoogleRegisterRequest
 import org.com.ui.AppColors
+
+@Composable
+private fun CompactAuthLanguageToggle(
+    modifier: Modifier = Modifier
+) {
+    val localizationManager = LocalLocalizationManager.current
+    val isSwahili = localizationManager.currentLanguage == Language.SWAHILI
+
+    Surface(
+        modifier = modifier,
+        color = Color(0xFFF3F4F6),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Color(0xFFE5E7EB))
+    ) {
+        Row(
+            modifier = Modifier.padding(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { localizationManager.changeLanguage(Language.SWAHILI) },
+                color = if (isSwahili) LoginColors.GradientStart else Color.Transparent,
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text("🇹🇿", fontSize = 11.sp)
+                    Text(
+                        "Kiswahili",
+                        fontSize = 11.sp,
+                        fontWeight = if (isSwahili) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSwahili) Color.White else Color(0xFF4B5563)
+                    )
+                }
+            }
+
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { localizationManager.changeLanguage(Language.ENGLISH) },
+                color = if (!isSwahili) LoginColors.GradientStart else Color.Transparent,
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text("🇬🇧", fontSize = 11.sp)
+                    Text(
+                        "English",
+                        fontSize = 11.sp,
+                        fontWeight = if (!isSwahili) FontWeight.Bold else FontWeight.Medium,
+                        color = if (!isSwahili) Color.White else Color(0xFF4B5563)
+                    )
+                }
+            }
+        }
+    }
+}
 
 
 /* ============================================================
@@ -791,34 +858,43 @@ private fun DesktopLoginLayout(
             ) {
 
                 /* ====================================================
-                   LOGO
+                   HEADER (TOGGLE & LOGO)
                    ==================================================== */
 
                 Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    LoginColors.GradientStart,
-                                    LoginColors.GradientEnd
-                                )
-                            )
-                        ),
-                    contentAlignment =
-                        Alignment.Center
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-
-                    Icon(
-                        imageVector =
-                            Icons.Default.Home,
-                        contentDescription =
-                            "Roomify",
-                        tint = Color.White,
-                        modifier =
-                            Modifier.size(30.dp)
+                    CompactAuthLanguageToggle(
+                        modifier = Modifier.align(Alignment.TopEnd)
                     )
+
+                    Box(
+                        modifier = Modifier
+                            .size(60.dp)
+                            .align(Alignment.Center)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        LoginColors.GradientStart,
+                                        LoginColors.GradientEnd
+                                    )
+                                )
+                            ),
+                        contentAlignment =
+                            Alignment.Center
+                    ) {
+
+                        Icon(
+                            imageVector =
+                                Icons.Default.Home,
+                            contentDescription =
+                                "Roomify",
+                            tint = Color.White,
+                            modifier =
+                                Modifier.size(30.dp)
+                        )
+                    }
                 }
 
                 Spacer(
@@ -851,8 +927,9 @@ private fun DesktopLoginLayout(
                     modifier = Modifier.height(8.dp)
                 )
 
+                val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
                 Text(
-                    text = "Tenants • Owners • Dalalis • Sellers • Fundi / Service Assistants\nSign in or use Google to go straight to your workspace.",
+                    text = if (isSwahili) "Wapangaji • Wamiliki\nIngia au tumia Google kwenda kwenye akaunti yako." else "Tenants • Owners\nSign in or use Google to go straight to your workspace.",
                     fontSize = 11.5.sp,
                     color = LoginColors.PlaceholderText,
                     textAlign = TextAlign.Center,
@@ -1064,7 +1141,9 @@ private fun DesktopLoginLayout(
                             containerColor =
                                 LoginColors.GradientStart,
                             disabledContainerColor =
-                                LoginColors.Border
+                                LoginColors.GradientStart.copy(alpha = 0.45f),
+                            disabledContentColor =
+                                Color.White.copy(alpha = 0.7f)
                         )
                 ) {
 
@@ -1219,67 +1298,49 @@ private fun DesktopLoginLayout(
                 )
 
                 /* ====================================================
-                   GUEST + SIGN UP
+                   BOTTOM AUTH ACTIONS (SIGN UP & GUEST LINKS)
                    ==================================================== */
 
                 Row(
-                    modifier = Modifier
-                        .width(contentWidth),
-                    horizontalArrangement =
-                        Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.width(contentWidth),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-
-                    OutlinedButton(
-                        onClick =
-                            onGuestLogin,
+                    val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
+                    Text(
+                        text = if (isSwahili) "Huna akaunti?" else "Don't have an account?",
+                        color = LoginColors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    TextButton(
+                        onClick = onRegisterClick,
                         enabled = !loading,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(40.dp),
-                        shape =
-                            RoundedCornerShape(10.dp),
-                        border =
-                            BorderStroke(
-                                1.dp,
-                                LoginColors.Border
-                            )
+                        modifier = Modifier.height(32.dp)
                     ) {
-
                         Text(
-                            text = strings.guest,
-                            fontSize = 12.sp,
-                            fontWeight =
-                                FontWeight.Medium,
-                            color =
-                                LoginColors.GradientStart
+                            text = if (isSwahili) "Jisajili" else "Sign Up",
+                            color = LoginColors.GradientStart,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
+                }
 
-                    OutlinedButton(
-                        onClick =
-                            onRegisterClick,
-                        enabled = !loading,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(40.dp),
-                        shape =
-                            RoundedCornerShape(10.dp),
-                        border =
-                            BorderStroke(
-                                1.dp,
-                                LoginColors.GradientStart
-                            )
-                    ) {
+                Spacer(modifier = Modifier.height(2.dp))
 
-                        Text(
-                            text = strings.signUp,
-                            fontSize = 12.sp,
-                            fontWeight =
-                                FontWeight.Medium,
-                            color =
-                                LoginColors.GradientStart
-                        )
-                    }
+                TextButton(
+                    onClick = onGuestLogin,
+                    enabled = !loading,
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
+                    Text(
+                        text = if (isSwahili) "Endelea kama Mgeni" else "Continue as Guest",
+                        color = LoginColors.TextSecondary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
 
                 Spacer(
@@ -1459,6 +1520,17 @@ private fun LoginFormCard(
                 .padding(24.dp)
         ) {
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                CompactAuthLanguageToggle()
+            }
+
+            Spacer(
+                modifier = Modifier.height(8.dp)
+            )
+
             Text(
                 text = strings.signIn,
                 fontSize = 24.sp,
@@ -1480,9 +1552,10 @@ private fun LoginFormCard(
                 modifier = Modifier.height(6.dp)
             )
 
+            val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
             Text(
-                text = "Auto-routes Tenants, Owners, Dalalis, Sellers & Fundi Service Assistants.",
-                fontSize = 11.sp,
+                text = if (isSwahili) "Wapangaji • Wamiliki" else "Tenants • Owners",
+                fontSize = 11.5.sp,
                 color = LoginColors.PlaceholderText
             )
 
@@ -1676,7 +1749,9 @@ private fun LoginFormCard(
                         containerColor =
                             LoginColors.GradientStart,
                         disabledContainerColor =
-                            LoginColors.Border
+                            LoginColors.GradientStart.copy(alpha = 0.45f),
+                        disabledContentColor =
+                            Color.White.copy(alpha = 0.7f)
                     )
             ) {
 
@@ -1818,66 +1893,50 @@ private fun LoginFormCard(
                 modifier = Modifier.height(10.dp)
             )
 
-            /* GUEST + REGISTER */
+            /* BOTTOM AUTH ACTIONS (SIGN UP & GUEST LINKS) */
 
             Row(
-                modifier =
-                    Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-
-                OutlinedButton(
-                    onClick =
-                        onGuestLogin,
+                val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
+                Text(
+                    text = if (isSwahili) "Huna akaunti?" else "Don't have an account?",
+                    color = LoginColors.TextSecondary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                TextButton(
+                    onClick = onRegisterClick,
                     enabled = !loading,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp),
-                    shape =
-                        RoundedCornerShape(11.dp),
-                    border =
-                        BorderStroke(
-                            1.dp,
-                            LoginColors.Border
-                        )
+                    modifier = Modifier.height(32.dp)
                 ) {
-
                     Text(
-                        text = strings.guest,
-                        fontSize = 12.sp,
-                        fontWeight =
-                            FontWeight.Medium,
-                        color =
-                            LoginColors.GradientStart
+                        text = if (isSwahili) "Jisajili" else "Sign Up",
+                        color = LoginColors.GradientStart,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
+            }
 
-                OutlinedButton(
-                    onClick =
-                        onRegisterClick,
-                    enabled = !loading,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp),
-                    shape =
-                        RoundedCornerShape(11.dp),
-                    border =
-                        BorderStroke(
-                            1.dp,
-                            LoginColors.GradientStart
-                        )
-                ) {
+            Spacer(modifier = Modifier.height(2.dp))
 
-                    Text(
-                        text = strings.signUp,
-                        fontSize = 12.sp,
-                        fontWeight =
-                            FontWeight.Medium,
-                        color =
-                            LoginColors.GradientStart
-                    )
-                }
+            TextButton(
+                onClick = onGuestLogin,
+                enabled = !loading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(32.dp)
+            ) {
+                val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
+                Text(
+                    text = if (isSwahili) "Endelea kama Mgeni" else "Continue as Guest",
+                    color = LoginColors.TextSecondary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
 
             Spacer(

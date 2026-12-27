@@ -44,6 +44,7 @@
             customFundi: sw ? "Kwa Oda / Kuchongesha" : "Custom by Fundi",
             usedMovingOut: sw ? "Vitu vya Kuhama" : "Used / Moving-Out",
             viewDetails: sw ? "Tazama Maelezo" : "View Details",
+            navigateLabel: sw ? "Elekeza" : "Navigate",
             whatsapp: "WhatsApp",
             callNow: sw ? "Piga Simu" : "Call Now",
             sellerDefault: sw ? "Muuzaji wa Roomify" : "Roomify Seller",
@@ -64,7 +65,7 @@
         }
     };
     window.marketViewport = {
-        left: 310,
+        left: 400,
         top: 64,
         width: 0,
         height: 0,
@@ -141,7 +142,7 @@
             ".market-popup-icon { width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, #142170, #283593); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; box-shadow: 0 4px 10px rgba(20, 33, 112, 0.22); }" +
             ".market-popup-type { font-size: 10.5px; font-weight: 800; color: #142170; letter-spacing: 0.6px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }" +
             ".market-popup-title { font-size: 15.5px; font-weight: 800; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }" +
-            ".market-popup-close { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #F1F5F9; cursor: pointer; color: #334155; font-size: 14px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }" +
+            ".market-popup-close { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #F1F5F9; cursor: pointer; color: #334155; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.18s ease; }" +
             ".market-popup-close:hover { background: #E2E8F0; }" +
             ".market-popup-image-box { width: 100%; height: 145px; margin: 8px 0 10px 0; border-radius: 12px; overflow: hidden; background: #F1F5F9; border: 1px solid #E2E8F0; position: relative; }" +
             ".market-popup-image { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1); }" +
@@ -155,7 +156,7 @@
             ".market-popup-price-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; margin-bottom: 10px; }" +
             ".market-popup-price-label { font-size: 9.5px; font-weight: 800; color: #64748B; letter-spacing: 0.6px; text-transform: uppercase; }" +
             ".market-popup-price { font-size: 16.5px; font-weight: 900; color: #142170; }" +
-            ".market-popup-button { display: block; width: 100%; height: 42px; padding: 0 12px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #142170, #283593); color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 14px rgba(20, 33, 112, 0.24); transition: transform 0.16s ease, box-shadow 0.16s ease; }" +
+            ".market-popup-button { display: block; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #142170, #283593); color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 14px rgba(20, 33, 112, 0.24); transition: transform 0.16s ease, box-shadow 0.16s ease; }" +
             ".market-popup-button:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(20, 33, 112, 0.34); }";
         document.head.appendChild(style);
     }
@@ -214,7 +215,7 @@
             container.style.height = Math.round(vp.height) + "px";
         } else {
             var isSmall = window.innerWidth < 600;
-            var leftFallback = isSmall ? 0 : 310;
+            var leftFallback = isSmall ? 0 : 400;
             var topFallback = 64;
             container.style.left = leftFallback + "px";
             container.style.top = topFallback + "px";
@@ -368,12 +369,14 @@
         } catch (e) {}
         window.marketCurrentMapType = savedMarketMapType;
 
+        /*
+         * STEP 4: Exact MAP_STYLE_DETAILED from Rooms Map so third-party business names & POI icons are desaturated/faint
+         */
         var defaultMarketStyles = [
-            {
-                featureType: "poi",
-                elementType: "labels",
-                stylers: [{ visibility: "simplified" }]
-            }
+            { "featureType": "all", "elementType": "labels.text.fill", "stylers": [{ "color": "#616161" }] },
+            { "featureType": "poi", "elementType": "labels.icon", "stylers": [{ "saturation": -100 }, { "lightness": 10 }] },
+            { "featureType": "poi", "elementType": "labels.text.fill", "stylers": [{ "color": "#616161" }] },
+            { "featureType": "road", "elementType": "all", "stylers": [{ "saturation": -50 }] }
         ];
 
         var defaultPos = { lat: -6.7924, lng: 39.2083 }; // Dar es Salaam
@@ -407,31 +410,55 @@
 
         function renderMarketLayersBtn(btn) {
             var isSat = window.marketCurrentMapType === "hybrid";
-            var thumbBg = isSat
-                ? "linear-gradient(135deg,#B8D8BA 0%,#6B9E78 40%,#3B6E52 100%)"
-                : "radial-gradient(circle at 30% 35%,#1E3A5F 0%,#1B4332 55%,#0F172A 100%)";
             var label = isSat ? mt("mapLabel") : mt("satelliteLabel");
             btn.title = label;
             btn.innerHTML =
-                '<div style="position:relative;width:58px;height:58px;border-radius:12px;overflow:hidden;border:2.5px solid #FFFFFF;box-shadow:0 4px 14px rgba(15,23,42,0.28);background:' + thumbBg + ';cursor:pointer;">' +
-                    '<div style="position:absolute;inset:auto 0 0 0;background:linear-gradient(180deg,transparent,rgba(15,23,42,0.86));padding:6px 4px 4px 4px;display:flex;align-items:center;justify-content:center;gap:3px;color:#FFFFFF;font-family:Inter,Arial,sans-serif;font-size:9.5px;font-weight:800;">' +
-                        '<span>' + (isSat ? "🗺" : "🛰") + '</span><span>' + escapeHtml(label) + '</span>' +
-                    '</div>' +
+                '<div style="height:38px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;box-shadow:0 4px 14px rgba(15,23,42,0.14);display:flex;align-items:center;gap:6px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:800;color:#0F172A;cursor:pointer;">' +
+                    '<span style="font-size:14px;">' + (isSat ? "🗺" : "🛰") + '</span><span>' + escapeHtml(label) + '</span>' +
                 '</div>';
         }
         window.marketRenderLayersBtn = renderMarketLayersBtn;
+
+        /*
+         * STEP 3: Top-Right Controls Container containing Satellite & Fullscreen side-by-side
+         */
+        var topControls = document.getElementById("market-top-right-controls");
+        if (!topControls) {
+            topControls = document.createElement("div");
+            topControls.id = "market-top-right-controls";
+            topControls.style.cssText = "position:absolute;top:14px;right:14px;z-index:35;display:flex;align-items:center;gap:8px;pointer-events:auto;";
+            parts.container.appendChild(topControls);
+        }
 
         if (!document.getElementById("market-layers-control")) {
             var lBtn = document.createElement("button");
             lBtn.id = "market-layers-control";
             lBtn.type = "button";
-            lBtn.style.cssText = "position:absolute;bottom:54px;left:14px;z-index:30;padding:0;border:none;background:transparent;cursor:pointer;outline:none;";
+            lBtn.style.cssText = "padding:0;border:none;background:transparent;cursor:pointer;outline:none;";
             lBtn.onclick = function (e) {
                 if (e) e.stopPropagation();
                 window.marketToggleSatellite();
             };
             renderMarketLayersBtn(lBtn);
-            parts.container.appendChild(lBtn);
+            topControls.appendChild(lBtn);
+        }
+
+        if (!document.getElementById("market-fullscreen-control")) {
+            var fsBtn = document.createElement("button");
+            fsBtn.id = "market-fullscreen-control";
+            fsBtn.type = "button";
+            fsBtn.title = "Toggle Fullscreen";
+            fsBtn.style.cssText = "height:38px;width:38px;border-radius:50%;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;box-shadow:0 4px 14px rgba(15,23,42,0.14);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#0F172A;outline:none;";
+            fsBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>';
+            fsBtn.onclick = function(e) {
+                if (e) e.stopPropagation();
+                if (!document.fullscreenElement) {
+                    parts.container.requestFullscreen().catch(function(){});
+                } else {
+                    document.exitFullscreen().catch(function(){});
+                }
+            };
+            topControls.appendChild(fsBtn);
         }
 
         window.marketInfoOverlay = new MarketInfoOverlay();
@@ -485,53 +512,6 @@
 
     window.marketHideMap = function () {
         window.marketIsMapPage = false;
-    window.marketLang = "en";
-    window.marketLastOverlayArgs = null;
-
-    function mt(key) {
-        var sw = window.marketLang === "sw";
-        var dict = {
-            legendShopsItems: sw ? "Maduka & Bidhaa" : "Shops & Products",
-            legendSponsored: sw ? "Imedhaminiwa" : "Sponsored",
-            legendVerified: sw ? "Imethibitishwa" : "Verified",
-            physicalVerified: sw ? "Duka/Karani Imethibitishwa" : "Physical Shop/Workshop Verified",
-            nearby: sw ? "Karibu nami" : "Nearby",
-            results: sw ? "matokeo" : "results",
-            connectionIssue: sw ? "Tatizo la Mtandao" : "Connection Issue",
-            noResults: sw ? "Hakuna Maduka au Bidhaa Zilizopatikana" : "No Shops or Products Found",
-            tryFilters: sw ? "Jaribu kubadilisha eneo, kategoria au bajeti." : "Try changing your area, category, or budget filters.",
-            clearFilter: sw ? "Futa Kichujio" : "Clear Filter",
-            mapLabel: sw ? "Ramani" : "Map",
-            satelliteLabel: sw ? "Setilaiti" : "Satellite",
-            kindItem: sw ? "Bidhaa" : "Product",
-            kindFundi: sw ? "Fundi" : "Craftsman",
-            kindShop: sw ? "Duka" : "Shop",
-            priceLabel: sw ? "BEI" : "PRICE",
-            fromPrefix: sw ? "Kuanzia " : "From ",
-            negotiable: sw ? "Bei ya Maelewano" : "Negotiable",
-            readyMade: sw ? "Tayari Dukani" : "Ready-Made",
-            customFundi: sw ? "Kwa Oda / Kuchongesha" : "Custom by Fundi",
-            usedMovingOut: sw ? "Vitu vya Kuhama" : "Used / Moving-Out",
-            viewDetails: sw ? "Tazama Maelezo" : "View Details",
-            whatsapp: "WhatsApp",
-            callNow: sw ? "Piga Simu" : "Call Now",
-            sellerDefault: sw ? "Muuzaji wa Roomify" : "Roomify Seller",
-            generalCategory: sw ? "Jumla" : "General"
-        };
-        return dict[key] || key;
-    }
-
-    window.marketSetLanguage = function (lang) {
-        window.marketLang = (String(lang || "en").toLowerCase().indexOf("sw") === 0) ? "sw" : "en";
-        var lBtn = document.getElementById("market-layers-control");
-        if (lBtn && typeof window.marketRenderLayersBtn === "function") {
-            window.marketRenderLayersBtn(lBtn);
-        }
-        if (window.marketLastOverlayArgs) {
-            var a = window.marketLastOverlayArgs;
-            window.marketUpdateOverlayState(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]);
-        }
-    };
         applyContainerLayout();
         if (window.marketInfoOverlay) {
             window.marketInfoOverlay.hide();
@@ -573,9 +553,10 @@
                 "</div></div>";
         }
 
+        // STEP 3: Shift Legend below the top-right controls (top: 60px) so it never overlaps
         if (!isEmpty && !isLoading) {
             html +=
-                '<div style="position:absolute;top:14px;right:14px;pointer-events:none;">' +
+                '<div style="position:absolute;top:60px;right:14px;pointer-events:none;">' +
                 '<div style="display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;border-radius:999px;padding:6px 12px;box-shadow:0 6px 18px rgba(15,23,42,0.12);font-size:11px;font-weight:700;color:#0F172A;">' +
                 '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>' + escapeHtml(mt("legendShopsItems")) + '</span>' +
                 '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#D97706;display:inline-block;"></span>' + escapeHtml(mt("legendSponsored")) + '</span>' +
@@ -695,7 +676,23 @@
             rawPrice = mt("fromPrefix") + rawPrice;
         }
         var priceStr = escapeHtml(rawPrice);
-        var imgUrl = markerData.imageUrl ? resolveMediaUrl(markerData.imageUrl) : "";
+
+        /*
+         * STEP 5: Thorough photo field extraction for product/shop popup cards
+         */
+        var photos = [];
+        if (Array.isArray(markerData.fullImageUrls) && markerData.fullImageUrls.length > 0) {
+            photos = markerData.fullImageUrls.filter(function(u) { return u && String(u).trim().length > 0; });
+        } else if (Array.isArray(markerData.images) && markerData.images.length > 0) {
+            photos = markerData.images.filter(function(u) { return u && String(u).trim().length > 0; });
+        } else if (markerData.imageUrl && String(markerData.imageUrl).trim().length > 0) {
+            photos = [markerData.imageUrl];
+        } else if (markerData.coverImage && String(markerData.coverImage).trim().length > 0) {
+            photos = [markerData.coverImage];
+        } else if (markerData.image && String(markerData.image).trim().length > 0) {
+            photos = [markerData.image];
+        }
+        var imgUrl = photos.length > 0 ? resolveMediaUrl(photos[0]) : "";
 
         var kindLabel = markerData.type === "ITEM" ? mt("kindItem") : (markerData.type === "FUNDI" ? mt("kindFundi") : mt("kindShop"));
         var kindGlyph = markerData.type === "ITEM" ? "🛋️" : (markerData.type === "FUNDI" ? "🛠️" : "🏪");
@@ -716,7 +713,7 @@
 
         var imageHtml = imgUrl
             ? '<div class="market-popup-image-box">' +
-              '<img src="' + escapeHtml(imgUrl) + '" class="market-popup-image" onerror="if(window.roomifyRetryImg){window.roomifyRetryImg(this, true);}else{this.parentElement.style.display=\'none\';}" />' +
+              '<img src="' + escapeHtml(imgUrl) + '" class="market-popup-image" style="width:100%;height:100%;object-fit:cover;" onerror="if(window.roomifyRetryImg){window.roomifyRetryImg(this, true);}else{this.parentElement.style.display=\'none\';}" />' +
               "</div>"
             : "";
 
@@ -736,13 +733,25 @@
         if (cleanWa || markerData.contactPhone) {
             contactHtml = '<div style="display:flex;gap:6px;margin-top:6px;">';
             if (cleanWa) {
-                contactHtml += '<a href="https://wa.me/' + escapeHtml(cleanWa) + '" target="_blank" rel="noopener" style="flex:1;text-align:center;text-decoration:none;background:#25D366;color:#FFFFFF;border-radius:10px;padding:7px 8px;font-size:11.5px;font-weight:800;">' + escapeHtml(mt("whatsapp")) + '</a>';
+                contactHtml += '<a href="https://wa.me/' + escapeHtml(cleanWa) + '" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;background:#25D366;color:#FFFFFF;border-radius:10px;padding:7px 8px;font-size:11.5px;font-weight:800;">' + escapeHtml(mt("whatsapp")) + '</a>';
             }
             if (markerData.contactPhone) {
                 contactHtml += '<a href="tel:' + escapeHtml(markerData.contactPhone) + '" style="flex:1;text-align:center;text-decoration:none;border:1px solid #142170;color:#142170;border-radius:10px;padding:7px 8px;font-size:11.5px;font-weight:800;">' + escapeHtml(mt("callNow")) + '</a>';
             }
             contactHtml += '</div>';
         }
+
+        /*
+         * STEP 2: Navigate button opening external Google Maps
+         */
+        var lat = Number(markerData.latitude) || 0;
+        var lng = Number(markerData.longitude) || 0;
+        var navHtml = (lat !== 0 && lng !== 0)
+            ? '<a href="https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng + '" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:38px;padding:0 12px;margin-top:6px;border:1.5px solid #142170;border-radius:12px;background:#EEF2FF;color:#142170;font-family:inherit;font-size:12.5px;font-weight:800;text-decoration:none;box-sizing:border-box;">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>' +
+              '<span>' + escapeHtml(mt("navigateLabel")) + '</span>' +
+              '</a>'
+            : '';
 
         return (
             '<div class="market-popup-wrapper" onclick="event.stopPropagation();">' +
@@ -753,13 +762,15 @@
             '<div class="market-popup-type">' + category + "</div>" +
             '<div class="market-popup-title" title="' + name + '">' + name + "</div>" +
             "</div>" +
-            '<button class="market-popup-close" data-market-close-popup="true">✕</button>' +
+            /* STEP 1: Crisp SVG close icon */
+            '<button class="market-popup-close" data-market-close-popup="true" title="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>' +
             "</div>" +
             imageHtml +
             '<div class="market-popup-location">📍 <span>' + area + "</span></div>" +
             '<div class="market-popup-badges">' + badges + "</div>" +
             priceHtml +
             contactHtml +
+            navHtml +
             '<button class="market-popup-button" style="margin-top:8px;" onclick="window.marketOnMarkerClick(\'' +
             escapeHtml(markerData.id) +
             "', '" +

@@ -208,7 +208,7 @@ fun MarketMapScreen(
                 if (!isMobile && isDesktopSidebarOpen) {
                     Surface(
                         modifier = Modifier
-                            .width(315.dp)
+                            .width(400.dp)
                             .fillMaxHeight(),
                         color = Color.White,
                         border = BorderStroke(1.dp, BorderColor),
@@ -520,7 +520,7 @@ fun MarketMapScreen(
                 ) {
                     Surface(
                         modifier = Modifier
-                            .width(minOf(315.dp, width * 0.88f))
+                            .width(minOf(400.dp, width * 0.88f))
                             .fillMaxHeight()
                             .align(Alignment.CenterStart)
                             .clickable(enabled = false) {},

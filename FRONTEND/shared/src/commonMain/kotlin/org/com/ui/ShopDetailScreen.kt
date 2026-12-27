@@ -623,24 +623,22 @@ private fun ShopInfoCard(
                 }
             }
 
-            // 1. In-App Map Directions (fallback to external Google Maps if no callback wired)
+            // 1. External Google Maps Navigation
             if (shop.latitude != 0.0 && shop.longitude != 0.0) {
+                val currentLang = org.com.i18n.LocalLocalizationManager.current.currentLanguage
+                val navLabel = if (currentLang == org.com.i18n.Language.SWAHILI) "Elekeza Duka" else "Navigate to Shop"
                 Button(
                     onClick = {
                         onTrackAction("directions")
-                        if (onShowRoute != null) {
-                            onShowRoute(shop)
-                        } else {
-                            uriHandler.openUri("https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}")
-                        }
+                        uriHandler.openUri("https://www.google.com/maps/dir/?api=1&destination=${shop.latitude},${shop.longitude}")
                     },
                     modifier = Modifier.fillMaxWidth().height(44.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Default.Directions, null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Navigation, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Ramani & Elekezo ya Duka", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    Text(navLabel, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 }
             } else {
                 OutlinedButton(

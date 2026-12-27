@@ -269,20 +269,20 @@ actual fun MarketMapComponent(
             }
         }
 
-        // Satellite / Map Layers Toggle Button
+        // Satellite / Map Layers Toggle Button (Top-Right)
         val strings = LocalRoomifyStrings.current
         Surface(
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 14.dp, bottom = if (previewMarker != null) 250.dp else 44.dp)
+                .align(Alignment.TopEnd)
+                .padding(top = 14.dp, end = 14.dp)
                 .clickable { isSatelliteMode = !isSatelliteMode },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(999.dp),
             color = if (isSatelliteMode) Color(0xFF0F172A) else Color.White,
             border = BorderStroke(1.5.dp, if (isSatelliteMode) Color(0xFF38BDF8) else RoomifyColors.CardBorder),
             shadowElevation = 6.dp
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -290,7 +290,7 @@ actual fun MarketMapComponent(
                     imageVector = Icons.Default.Layers,
                     contentDescription = strings.marketMapSatelliteLabel,
                     tint = if (isSatelliteMode) Color(0xFF38BDF8) else MarketNavy,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = if (isSatelliteMode) strings.marketMapViewLabel else strings.marketMapSatelliteLabel,
@@ -301,12 +301,12 @@ actual fun MarketMapComponent(
             }
         }
 
-        // Map Legend Pill positioned at Top-Right to never collide with map provider logo (Bottom-Left)
+        // Map Legend Pill positioned at Top-Right below Satellite Toggle
         if (marketMarkers.isNotEmpty()) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 14.dp, end = 14.dp),
+                    .padding(top = 60.dp, end = 14.dp),
                 shape = RoundedCornerShape(999.dp),
                 color = Color.White.copy(alpha = 0.95f),
                 border = BorderStroke(1.dp, RoomifyColors.CardBorder),
@@ -577,6 +577,33 @@ private fun MarketMarkerPreviewCard(
                             Text(strings.callNowLabel, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MarketNavy)
                         }
                     }
+                }
+            }
+
+            if (marker.latitude != 0.0 && marker.longitude != 0.0) {
+                val currentLang = org.com.i18n.LocalLocalizationManager.current.currentLanguage
+                val navText = if (currentLang == org.com.i18n.Language.SWAHILI) "Elekeza" else "Navigate"
+                OutlinedButton(
+                    onClick = {
+                        uriHandler.openUri("https://www.google.com/maps/dir/?api=1&destination=${marker.latitude},${marker.longitude}")
+                    },
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.5.dp, MarketNavy)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Navigation,
+                        contentDescription = navText,
+                        tint = MarketNavy,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = navText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MarketNavy
+                    )
                 }
             }
 

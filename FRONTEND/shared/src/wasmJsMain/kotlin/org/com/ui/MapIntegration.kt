@@ -245,8 +245,6 @@ private fun buildMapHtml(apiKey: String): String {
                 let marker;
                 let geocoder;
                 let infoWindow;
-                let directionsService;
-                let directionsRenderer;
                 
                 function initMap() {
                     const defaultLocation = { lat: -6.7924, lng: 39.2083 };
@@ -260,10 +258,6 @@ private fun buildMapHtml(apiKey: String): String {
                     });
                     geocoder = new google.maps.Geocoder();
                     infoWindow = new google.maps.InfoWindow();
-                    directionsService = new google.maps.DirectionsService();
-                    directionsRenderer = new google.maps.DirectionsRenderer({
-                        map: map, polylineOptions: { strokeColor: '#1A237E', strokeWeight: 5 }
-                    });
                     
                     map.addListener('click', function(e) {
                         const lat = e.latLng.lat();

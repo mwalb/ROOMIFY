@@ -252,7 +252,12 @@ private fun DarkMarketDashboardSidebar(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text("🇹🇿", fontSize = 11.sp)
+                                    Surface(
+                                        color = if (isSwahili) MarketPrimaryNavy else Color.White.copy(alpha = 0.3f),
+                                        shape = RoundedCornerShape(4.dp)
+                                    ) {
+                                        Text("TZ", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                    }
                                     Text(
                                         "Kiswahili",
                                         fontSize = 11.sp,
@@ -274,7 +279,12 @@ private fun DarkMarketDashboardSidebar(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text("🇬🇧", fontSize = 11.sp)
+                                    Surface(
+                                        color = if (!isSwahili) MarketPrimaryNavy else Color.White.copy(alpha = 0.3f),
+                                        shape = RoundedCornerShape(4.dp)
+                                    ) {
+                                        Text("EN", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                                    }
                                     Text(
                                         "English",
                                         fontSize = 11.sp,
@@ -291,10 +301,15 @@ private fun DarkMarketDashboardSidebar(
                     onClick = onClose,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(32.dp)
-                        .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                        .size(36.dp)
+                        .background(Color.White.copy(alpha = 0.22f), CircleShape)
                 ) {
-                    Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
 
@@ -375,6 +390,52 @@ private fun DarkMarketDashboardSidebar(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Move-In Supplier Kits Button
+                val kitsLabel = if (currentLang == Language.SWAHILI) "Vifurushi vya Kuhamia" else "Move-In Supplier Kits"
+                Surface(
+                    onClick = { onNavigate("move_in_kits") },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Rounded.Inventory2,
+                            contentDescription = null,
+                            tint = MarketAmberAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            kitsLabel,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            color = MarketAmberAccent,
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                "KITS",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
                         }
                     }
                 }
@@ -999,7 +1060,12 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("🇹🇿", fontSize = 12.sp)
+                            Surface(
+                                color = if (isSwahili) MarketPrimaryNavy else Color.White.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text("TZ", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                            }
                             Text(
                                 "Kiswahili",
                                 fontSize = 11.sp,
@@ -1021,7 +1087,12 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("🇬🇧", fontSize = 12.sp)
+                            Surface(
+                                color = if (!isSwahili) MarketPrimaryNavy else Color.White.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text("EN", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                            }
                             Text(
                                 "English",
                                 fontSize = 11.sp,
@@ -1037,10 +1108,15 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
             onClick = onClose,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .size(34.dp)
-                .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                .size(36.dp)
+                .background(Color.White.copy(alpha = 0.22f), CircleShape)
         ) {
-            Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Icon(
+                Icons.Default.Close,
+                contentDescription = "Close",
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
