@@ -152,6 +152,14 @@ fun RegisterScreen(
     }
 
     var selectedRole by remember(context, initialRole) { mutableStateOf(defaultRole) }
+
+    androidx.compose.runtime.LaunchedEffect(context, initialRole) {
+        if (context == AuthContext.ROOMS && selectedRole != "tenant" && selectedRole != "owner") {
+            selectedRole = "tenant"
+        } else if (context == AuthContext.MARKET && selectedRole != "furniture_seller" && selectedRole != "fundi") {
+            selectedRole = initialRole ?: "furniture_seller"
+        }
+    }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }

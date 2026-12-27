@@ -4,9 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,7 +128,7 @@ fun RoomifyMarketSidebar(
     onClearFilters: () -> Unit,
     onNearbyClick: () -> Unit,
     onBackToRooms: () -> Unit,
-    onSellOrRegisterFundi: () -> Unit,
+    onSellOrRegisterFundi: () -> Unit = {},
     onNavigate: (String) -> Unit,
     onLogout: () -> Unit,
     onClose: () -> Unit
@@ -142,11 +138,7 @@ fun RoomifyMarketSidebar(
     var locationSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var showSuggestions by remember { mutableStateOf(false) }
 
-    val hasUnappliedEdits = draft != filterState
-    val showFilterActionRow = activeSection == MarketSection.PRODUCTS ||
-        activeSection == MarketSection.MARKET_MAP ||
-        hasUnappliedEdits ||
-        draft.hasActiveFilters
+    val showFilters = activeSection == MarketSection.MARKET_MAP || activeSection == MarketSection.PRODUCTS
 
     LaunchedEffect(draft.locationQuery) {
         val q = draft.locationQuery.trim()
@@ -220,333 +212,359 @@ fun RoomifyMarketSidebar(
                     }
                 }
 
-                // Nearby Me Full-Width Outlined Button (exact clone of RoomifySidebar)
-                OutlinedButton(
-                    onClick = {
-                        draft = draft.copy(isNearbyActive = !draft.isNearbyActive)
-                        onNearbyClick()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(
-                        1.5.dp,
-                        if (filterState.isNearbyActive) MarketAmberAccent else MarketPrimaryNavy
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (filterState.isNearbyActive) Color(0xFFFFFBEB) else Color.White,
-                        contentColor = if (filterState.isNearbyActive) MarketAmberAccent else MarketPrimaryNavy
-                    )
-                ) {
-                    Icon(
-                        Icons.Rounded.MyLocation,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = if (filterState.isNearbyActive) MarketAmberAccent else MarketPrimaryNavy
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = strings.nearbyMe,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = if (filterState.isNearbyActive) MarketAmberAccent else MarketPrimaryNavy
-                    )
-                }
-
-                // Search / Preferences Card (exact clone of RoomifySidebar Preferences card)
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFCBD5E1))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            strings.preferences,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF111827)
+                if (showFilters) {
+                    // Nearby Me Full-Width Outlined Button (exact clone of RoomifySidebar)
+                    OutlinedButton(
+                        onClick = {
+                            draft = draft.copy(isNearbyActive = !draft.isNearbyActive)
+                            onNearbyClick()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(
+                            1.5.dp,
+                            if (filterState.isNearbyActive) MarketAmberAccent else MarketPrimaryNavy
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (filterState.isNearbyActive) Color(0xFFFFFBEB) else Color.White,
+                            contentColor = if (filterState.isNearbyActive) MarketAmberAccent else MarketPrimaryNavy
                         )
+                    ) {
+                        Icon(
+                            Icons.Rounded.MyLocation,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (filterState.isNearbyActive) MarketAmberAccent else MarketPrimaryNavy
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = strings.nearbyMe,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = if (filterState.isNearbyActive) MarketAmberAccent else MarketPrimaryNavy
+                        )
+                    }
 
-                        // Location input
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                    // Preferences Card containing ONLY requested 4 fields
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.LocationOn,
-                                    contentDescription = null,
-                                    tint = MarketPrimaryNavy,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                BasicTextField(
-                                    value = draft.locationQuery,
-                                    onValueChange = { draft = draft.copy(locationQuery = it) },
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                                    decorationBox = { inner ->
-                                        if (draft.locationQuery.isEmpty()) {
-                                            Text(
-                                                strings.marketLocationPlaceholder,
-                                                color = Color(0xFF9CA3AF),
-                                                fontSize = 12.5.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        inner()
-                                    }
-                                )
-                                if (draft.locationQuery.isNotEmpty()) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = strings.clearFilter,
-                                        tint = Color.Gray,
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .clickable {
-                                                draft = draft.copy(locationQuery = "")
-                                                showSuggestions = false
-                                            }
-                                    )
-                                }
-                            }
-                        }
+                            Text(
+                                strings.preferences,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF111827)
+                            )
 
-                        if (showSuggestions && locationSuggestions.isNotEmpty()) {
+                            // 1. Location text input
                             Surface(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = Color.White,
-                                shadowElevation = 4.dp,
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                border = BorderStroke(1.dp, Color(0xFFCBD5E1))
                             ) {
-                                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                                    items(locationSuggestions) { suggestion ->
-                                        Row(
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.LocationOn,
+                                        contentDescription = null,
+                                        tint = MarketPrimaryNavy,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    BasicTextField(
+                                        value = draft.locationQuery,
+                                        onValueChange = { draft = draft.copy(locationQuery = it) },
+                                        modifier = Modifier.weight(1f),
+                                        singleLine = true,
+                                        textStyle = TextStyle(color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                                        decorationBox = { inner ->
+                                            if (draft.locationQuery.isEmpty()) {
+                                                Text(
+                                                    "e.g. Mwenge, Sinza, Kariakoo, UDSM...",
+                                                    color = Color(0xFF9CA3AF),
+                                                    fontSize = 12.5.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            inner()
+                                        }
+                                    )
+                                    if (draft.locationQuery.isNotEmpty()) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = strings.clearFilter,
+                                            tint = Color.Gray,
                                             modifier = Modifier
-                                                .fillMaxWidth()
+                                                .size(16.dp)
                                                 .clickable {
-                                                    draft = draft.copy(locationQuery = suggestion)
+                                                    draft = draft.copy(locationQuery = "")
                                                     showSuggestions = false
                                                 }
-                                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(Icons.Default.LocationOn, null, tint = MarketPrimaryNavy, modifier = Modifier.size(15.dp))
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(suggestion, fontSize = 12.5.sp, color = Color(0xFF334155))
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (showSuggestions && locationSuggestions.isNotEmpty()) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color.White,
+                                    shadowElevation = 4.dp,
+                                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                ) {
+                                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                                        items(locationSuggestions) { suggestion ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        draft = draft.copy(locationQuery = suggestion)
+                                                        showSuggestions = false
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(Icons.Default.LocationOn, null, tint = MarketPrimaryNavy, modifier = Modifier.size(15.dp))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(suggestion, fontSize = 12.5.sp, color = Color(0xFF334155))
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        // What are you looking for? chips
-                        Text(
-                            strings.whatAreYouLookingFor,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MarketTextDarkGray
-                        )
-                        val lookingForOptions = listOf(
-                            "ALL" to strings.all,
-                            "READY_MADE" to strings.marketChipReadyMade,
-                            "CUSTOM_FUNDI" to strings.marketChipCustomFundi,
-                            "USED_MOVING_OUT" to strings.marketChipUsedMovingOut,
-                            "SHOPS" to strings.marketChipShops,
-                            "MAFUNDI" to strings.marketChipMafundi
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            lookingForOptions.forEach { (key, label) ->
-                                MarketCompactChip(
-                                    label = label,
-                                    selected = draft.lookingFor.equals(key, ignoreCase = true),
-                                    onClick = { draft = draft.copy(lookingFor = key) }
-                                )
-                            }
-                        }
-
-                        // Category chips
-                        Text(
-                            strings.category,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MarketTextDarkGray
-                        )
-                        val categoryOptions = listOf(
-                            "ALL" to strings.all,
-                            "BEDS" to strings.catBedsMattresses,
-                            "SOFAS" to strings.catSofasSeating,
-                            "TABLES" to strings.catTablesDesks,
-                            "WARDROBES" to strings.catWardrobesStorage,
-                            "CURTAINS" to strings.catCurtainsCarpets,
-                            "KITCHENWARE" to strings.catKitchenware
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            categoryOptions.forEach { (key, label) ->
-                                MarketCompactChip(
-                                    label = label,
-                                    selected = draft.selectedCategory.equals(key, ignoreCase = true),
-                                    onClick = { draft = draft.copy(selectedCategory = key) }
-                                )
-                            }
-                        }
-
-                        // Max budget input (TZS)
-                        Text(
-                            strings.maxBudget,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MarketTextDarkGray
-                        )
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, Color(0xFFCBD5E1))
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp)
+                            // 2. What are you looking for? (Major categories only)
+                            Text(
+                                strings.whatAreYouLookingFor,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MarketTextDarkGray
+                            )
+                            val categoryChips = listOf(
+                                "ALL" to strings.all,
+                                "BEDS" to strings.catBedsMattresses,
+                                "SOFAS" to strings.catSofasSeating,
+                                "TABLES" to strings.catTablesDesks,
+                                "CURTAINS" to strings.catCurtainsCarpets,
+                                "SHOPS" to strings.marketChipShops,
+                                "MAFUNDI" to strings.marketChipMafundi
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("TZS", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MarketPrimaryNavy)
-                                Spacer(Modifier.width(8.dp))
-                                BasicTextField(
-                                    value = draft.maxBudgetInput,
-                                    onValueChange = { draft = draft.copy(maxBudgetInput = it) },
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                                    decorationBox = { inner ->
-                                        if (draft.maxBudgetInput.isEmpty()) {
-                                            Text(strings.marketBudgetShortPlaceholder, color = Color(0xFF9CA3AF), fontSize = 12.5.sp)
-                                        }
-                                        inner()
+                                categoryChips.forEach { (key, label) ->
+                                    val isSelected = if (key == "SHOPS" || key == "MAFUNDI") {
+                                        draft.lookingFor.equals(key, ignoreCase = true)
+                                    } else {
+                                        draft.selectedCategory.equals(key, ignoreCase = true)
                                     }
-                                )
-                                if (draft.maxBudgetInput.isNotEmpty()) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = strings.clearFilter,
-                                        tint = Color.Gray,
-                                        modifier = Modifier.size(16.dp).clickable { draft = draft.copy(maxBudgetInput = "") }
+                                    MarketCompactChip(
+                                        label = label,
+                                        selected = isSelected,
+                                        onClick = {
+                                            if (key == "SHOPS" || key == "MAFUNDI") {
+                                                draft = draft.copy(lookingFor = key)
+                                            } else {
+                                                draft = draft.copy(selectedCategory = key)
+                                            }
+                                        }
                                     )
                                 }
                             }
-                        }
 
-                        // Trust & Delivery multi-select chips
-                        Text(
-                            strings.marketTrustAndDelivery,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MarketTextDarkGray
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            MarketCompactChip(
-                                label = strings.marketChipVerifiedShop,
-                                selected = draft.verifiedOnly,
-                                onClick = { draft = draft.copy(verifiedOnly = !draft.verifiedOnly) }
+                            // 3. Max budget input (TZS)
+                            Text(
+                                strings.maxBudget,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MarketTextDarkGray
                             )
-                            MarketCompactChip(
-                                label = strings.marketChipFreeDelivery,
-                                selected = draft.freeDeliveryOnly,
-                                onClick = { draft = draft.copy(freeDeliveryOnly = !draft.freeDeliveryOnly) }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                ) {
+                                    Text("TZS", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MarketPrimaryNavy)
+                                    Spacer(Modifier.width(8.dp))
+                                    BasicTextField(
+                                        value = draft.maxBudgetInput,
+                                        onValueChange = { draft = draft.copy(maxBudgetInput = it) },
+                                        modifier = Modifier.weight(1f),
+                                        singleLine = true,
+                                        textStyle = TextStyle(color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                                        decorationBox = { inner ->
+                                            if (draft.maxBudgetInput.isEmpty()) {
+                                                Text(strings.marketBudgetShortPlaceholder, color = Color(0xFF9CA3AF), fontSize = 12.5.sp)
+                                            }
+                                            inner()
+                                        }
+                                    )
+                                    if (draft.maxBudgetInput.isNotEmpty()) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = strings.clearFilter,
+                                            tint = Color.Gray,
+                                            modifier = Modifier.size(16.dp).clickable { draft = draft.copy(maxBudgetInput = "") }
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 4. Type checkbox chips
+                            Text(
+                                strings.listingType,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MarketTextDarkGray
                             )
-                            MarketCompactChip(
-                                label = strings.marketChipPayOnDelivery,
-                                selected = draft.payOnDeliveryOnly,
-                                onClick = { draft = draft.copy(payOnDeliveryOnly = !draft.payOnDeliveryOnly) }
+                            val typeOptions = listOf(
+                                "ALL" to strings.all,
+                                "READY_MADE" to strings.marketChipReadyMade,
+                                "CUSTOM_FUNDI" to strings.marketChipCustomFundi,
+                                "USED_MOVING_OUT" to strings.marketChipUsedMovingOut
                             )
-                            MarketCompactChip(
-                                label = strings.marketChipInstallments,
-                                selected = draft.installmentsOnly,
-                                onClick = { draft = draft.copy(installmentsOnly = !draft.installmentsOnly) }
-                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                typeOptions.forEach { (key, label) ->
+                                    MarketCompactChip(
+                                        label = label,
+                                        selected = draft.lookingFor.equals(key, ignoreCase = true),
+                                        onClick = { draft = draft.copy(lookingFor = key) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
 
-                // Bottom-of-Scroll Symmetrical ROOMS HUB Switcher Card (mirrors FURNITURE HUB card in RoomifySidebar)
-                Surface(
-                    onClick = onBackToRooms,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFFE8EAF6),
-                    border = BorderStroke(1.5.dp, MarketPrimaryNavy.copy(alpha = 0.25f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                // Switcher Card (mirrors FURNITURE HUB card in Rooms sidebar)
+                if (activeSection == MarketSection.MARKET_MAP) {
+                    Surface(
+                        onClick = {
+                            onSelectSection(MarketSection.OVERVIEW)
+                            onClose()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFFE8EAF6),
+                        border = BorderStroke(1.5.dp, MarketPrimaryNavy.copy(alpha = 0.25f))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MarketPrimaryNavy),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MarketPrimaryNavy),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Storefront,
+                                    contentDescription = strings.marketTitle,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "MARKET DASHBOARD",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF3949AB),
+                                    letterSpacing = 0.6.sp
+                                )
+                                Text(
+                                    strings.backToDashboard,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = MarketPrimaryNavy
+                                )
+                            }
                             Icon(
-                                Icons.Default.HomeWork,
-                                contentDescription = strings.backToRoomsTitle,
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = MarketPrimaryNavy
                             )
                         }
-                        Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                strings.marketRoomsHubLabel,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 10.sp,
-                                color = Color(0xFF3949AB),
-                                letterSpacing = 0.6.sp
-                            )
-                            Text(
-                                strings.backToRoomsTitle,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                color = MarketPrimaryNavy
-                            )
-                            Text(
-                                strings.backToRoomsSubtitle,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
-                                color = Color(0xFF283593)
+                    }
+                } else {
+                    Surface(
+                        onClick = onBackToRooms,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFFE8EAF6),
+                        border = BorderStroke(1.5.dp, MarketPrimaryNavy.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MarketPrimaryNavy),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.HomeWork,
+                                    contentDescription = strings.backToRoomsTitle,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    strings.marketRoomsHubLabel,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF3949AB),
+                                    letterSpacing = 0.6.sp
+                                )
+                                Text(
+                                    strings.backToRoomsTitle,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = MarketPrimaryNavy
+                                )
+                            }
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = MarketPrimaryNavy
                             )
                         }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MarketPrimaryNavy
-                        )
                     }
                 }
             }
 
-            // 3. Sticky Bottom Footer (mirrors RoomifySidebar footer)
+            // 3. Sticky Bottom Footer (STRICTLY 2 ROWS ONLY)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color.White,
@@ -557,9 +575,10 @@ fun RoomifyMarketSidebar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (showFilterActionRow) {
+                    // Row 1: Apply Filter + Clear Filter (ONLY shown when map or products section is active)
+                    if (showFilters) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -570,17 +589,15 @@ fun RoomifyMarketSidebar(
                                     showSuggestions = false
                                     onApplyFilters(draft)
                                 },
-                                modifier = Modifier.weight(1f).height(44.dp),
+                                modifier = Modifier.weight(1f).height(48.dp),
                                 shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MarketPrimaryNavy),
-                                contentPadding = PaddingValues(horizontal = 8.dp)
+                                colors = ButtonDefaults.buttonColors(containerColor = MarketPrimaryNavy)
                             ) {
                                 Text(
                                     strings.applyFilter,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontSize = 13.sp,
+                                    letterSpacing = 0.5.sp
                                 )
                             }
 
@@ -590,114 +607,48 @@ fun RoomifyMarketSidebar(
                                     showSuggestions = false
                                     onClearFilters()
                                 },
-                                modifier = Modifier.weight(1f).height(44.dp),
+                                modifier = Modifier.weight(1f).height(48.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.5.dp, MarketPrimaryNavy),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MarketPrimaryNavy),
-                                contentPadding = PaddingValues(horizontal = 8.dp)
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MarketPrimaryNavy)
                             ) {
                                 Text(
                                     strings.clearFilter,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontSize = 13.sp,
+                                    letterSpacing = 0.5.sp
                                 )
                             }
                         }
-
-                        Button(
-                            onClick = onSellOrRegisterFundi,
-                            modifier = Modifier.fillMaxWidth().height(42.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MarketAmberAccent,
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 10.dp)
-                        ) {
-                            Icon(Icons.Rounded.AddBusiness, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                strings.sellOrRegisterFundiCta,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    } else {
-                        Button(
-                            onClick = onSellOrRegisterFundi,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MarketPrimaryNavy,
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 10.dp)
-                        ) {
-                            Icon(Icons.Rounded.AddBusiness, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                strings.sellOrRegisterFundiCta,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
-                }
-            }
 
-            // Bottom-most utility link row (exact clone of RoomifySidebar)
-            HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .padding(14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (user == null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = { onNavigate("login"); onClose() },
-                            modifier = Modifier.weight(1f).height(42.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MarketPrimaryNavy)
-                        ) {
-                            Text(strings.login, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
-                        }
-
+                    // Row 2: Single Login/Register or Single Customer Panel Link Row (STRICTLY ONE ROW)
+                    if (user == null) {
                         OutlinedButton(
                             onClick = { onNavigate("market_register"); onClose() },
-                            modifier = Modifier.weight(1f).height(42.dp),
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.5.dp, MarketPrimaryNavy),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MarketPrimaryNavy)
                         ) {
-                            Text(strings.loginRegister, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "-> ${strings.loginRegister}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
                         }
-                    }
-                } else {
-                    val (dashboardTitle, dashboardRoute) = when {
-                        user.isOwner() -> strings.ownerDashboard to "ownerdashboard"
-                        user.isDalali() -> strings.dalaliDashboard to "dalalidashboard"
-                        user.isFundi() -> strings.marketNavFundiWorkspace to "fundi_dashboard"
-                        user.isFurnitureSeller() -> strings.marketNavSellerWorkspace to "seller_dashboard"
-                        user.isAdmin() || user.isSuperAdmin() -> strings.adminPanel to "admindashboard"
-                        else -> strings.customerPanel to "tenant"
-                    }
+                    } else {
+                        val (dashboardTitle, dashboardRoute) = when {
+                            user.isOwner() -> strings.ownerDashboard to "ownerdashboard"
+                            user.isDalali() -> strings.dalaliDashboard to "dalalidashboard"
+                            user.isFundi() -> strings.marketNavFundiWorkspace to "fundi_dashboard"
+                            user.isFurnitureSeller() -> strings.marketNavSellerWorkspace to "seller_dashboard"
+                            user.isAdmin() || user.isSuperAdmin() -> strings.adminPanel to "admindashboard"
+                            else -> strings.customerPanel to "tenant"
+                        }
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
                         Surface(
                             onClick = { onNavigate(dashboardRoute); onClose() },
                             modifier = Modifier.fillMaxWidth(),
@@ -705,7 +656,7 @@ fun RoomifyMarketSidebar(
                             color = MarketPrimaryNavy
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -716,9 +667,9 @@ fun RoomifyMarketSidebar(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    dashboardTitle,
+                                    "-> $dashboardTitle",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 13.sp,
                                     color = Color.White,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
@@ -730,44 +681,6 @@ fun RoomifyMarketSidebar(
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp)
                                 )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onNavigate("profile"); onClose() }
-                                .padding(vertical = 2.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MarketPrimaryNavy.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!user.profileImage.isNullOrBlank()) {
-                                    RoomifyImage(
-                                        url = user.profileImage,
-                                        contentDescription = user.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                        fallbackContent = {
-                                            Text(user.initials, color = MarketPrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        }
-                                    )
-                                } else {
-                                    Text(user.initials, color = MarketPrimaryNavy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(user.name, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Color(0xFF111827), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(strings.accountSettings, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = MarketTextDarkGray, maxLines = 1)
-                            }
-                            IconButton(onClick = { onLogout(); onClose() }) {
-                                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = strings.logout, tint = Color.Red, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -790,7 +703,7 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
                 brush = Brush.verticalGradient(listOf(MarketPrimaryNavy, MarketPrimaryNavy.copy(alpha = 0.85f))),
                 shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
             )
-            .padding(top = 28.dp, bottom = 20.dp, start = 18.dp, end = 18.dp)
+            .padding(top = 36.dp, bottom = 24.dp, start = 20.dp, end = 20.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
@@ -799,38 +712,37 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(38.dp)
                         .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Rounded.Chair,
-                        contentDescription = strings.marketTitle,
+                        Icons.Rounded.Storefront,
+                        contentDescription = "Roomify Market Logo",
                         tint = Color.White,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = strings.marketTitle,
+                    text = "Roomify Market",
                     color = Color.White,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Black
                 )
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = strings.marketSidebarSubtitle,
+                text = strings.furnishYourSpace,
                 color = Color.White.copy(alpha = 0.95f),
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
-            // Kiswahili / English pill toggle
+            // Interactive Language Selector Toggle (Swahili / English)
             Surface(
                 color = Color.White.copy(alpha = 0.18f),
                 shape = RoundedCornerShape(20.dp),
@@ -854,7 +766,7 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("TZ", fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (isSwahili) MarketPrimaryNavy else Color.White)
+                            Text("🇹🇿", fontSize = 12.sp)
                             Text(
                                 "Kiswahili",
                                 fontSize = 11.sp,
@@ -876,7 +788,7 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("EN", fontSize = 10.sp, fontWeight = FontWeight.Black, color = if (!isSwahili) MarketPrimaryNavy else Color.White)
+                            Text("🇬🇧", fontSize = 12.sp)
                             Text(
                                 "English",
                                 fontSize = 11.sp,
@@ -888,20 +800,14 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
                 }
             }
         }
-
         IconButton(
             onClick = onClose,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .size(32.dp)
+                .size(34.dp)
                 .background(Color.White.copy(alpha = 0.2f), CircleShape)
         ) {
-            Icon(
-                Icons.Default.Close,
-                contentDescription = strings.closeLabel,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
-            )
+            Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
     }
 }
@@ -913,43 +819,28 @@ private fun MarketSidebarNavPill(
     isActive: Boolean,
     onClick: () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val containerColor = when {
-        isActive -> MarketPrimaryNavy
-        isHovered -> Color(0xFFE8EAF6)
-        else -> Color.White
-    }
-    val borderColor = when {
-        isActive -> MarketPrimaryNavy
-        isHovered -> MarketPrimaryNavy.copy(alpha = 0.45f)
-        else -> Color(0xFFCBD5E1)
-    }
-    val contentColor = if (isActive) Color.White else MarketTextDarkGray
-
     Surface(
-        modifier = Modifier
-            .hoverable(interactionSource)
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
-        shadowElevation = if (isActive) 2.dp else 0.dp
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (isActive) MarketPrimaryNavy else Color(0xFFF1F5F9),
+        border = BorderStroke(1.dp, if (isActive) MarketPrimaryNavy else Color(0xFFCBD5E1))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(14.dp))
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (isActive) Color.White else MarketPrimaryNavy,
+                modifier = Modifier.size(14.dp)
+            )
             Text(
-                text = label,
-                color = contentColor,
+                label,
                 fontSize = 11.5.sp,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                color = if (isActive) Color.White else MarketTextDarkGray
             )
         }
     }
@@ -962,24 +853,17 @@ private fun MarketCompactChip(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
         color = if (selected) MarketPrimaryNavy else Color(0xFFF1F5F9),
-        border = BorderStroke(
-            1.dp,
-            if (selected) MarketPrimaryNavy else Color(0xFFCBD5E1)
-        )
+        border = BorderStroke(1.dp, if (selected) MarketPrimaryNavy else Color(0xFFCBD5E1))
     ) {
         Text(
-            text = label,
-            fontSize = 11.sp,
+            label,
+            fontSize = 11.5.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) Color.White else MarketTextDarkGray,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
     }
 }

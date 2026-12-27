@@ -245,6 +245,7 @@ fun App() {
     var pendingShop by remember { mutableStateOf<Shop?>(null) }
     var showFurnitureDialog by remember { mutableStateOf(false) }
     var marketAreaFilter by remember { mutableStateOf<String?>(null) }
+    var marketDashboardSection by remember { mutableStateOf(org.com.ui.MarketSection.SHOPS) }
     var activeConversation by remember { mutableStateOf<Conversation?>(null) }
     var fundiInitialSection by remember { mutableStateOf(FundiSection.OVERVIEW) }
     var pendingRequestFundi by remember { mutableStateOf<FundiListing?>(null) }
@@ -906,7 +907,8 @@ fun App() {
                 }
                 currentRoute = "analytics"
             }
-            "furniture", "furniture_choice" -> {
+            "furniture", "furniture_choice", "furniture_shops", "maduka_mafundi" -> {
+                marketDashboardSection = org.com.ui.MarketSection.SHOPS
                 currentRoute = "furniture_dashboard"
             }
             "furniture_dashboard" -> {
@@ -1258,6 +1260,7 @@ fun App() {
                             shops = shopList,
                             rooms = viewModel.rooms,
                             currentUser = authUser,
+                            initialSection = marketDashboardSection,
                             initialAreaFilter = marketAreaFilter,
                             onBack = {
                                 marketAreaFilter = null
@@ -2374,7 +2377,7 @@ fun App() {
                                     }
                                 )
                             }
-                            "discovery" -> {
+                            activeRoute == "discovery" -> {
                                 currentRoute = "map"
                             }
                             else -> {

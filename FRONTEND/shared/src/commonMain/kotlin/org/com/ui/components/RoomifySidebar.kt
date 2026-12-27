@@ -571,7 +571,7 @@ fun RoomifySidebar(
 
                 // 6. Furniture Hub Banner at the Bottom
                 Surface(
-                    onClick = { onNavigate("furniture_choice"); onClose() },
+                    onClick = { onNavigate("furniture_shops"); onClose() },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
                     color = Color(0xFFE8EAF6),

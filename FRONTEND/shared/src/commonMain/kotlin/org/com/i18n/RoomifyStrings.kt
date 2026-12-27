@@ -570,6 +570,7 @@ interface RoomifyStrings {
     val marketRoomsHubLabel: String
     val backToRoomsTitle: String
     val backToRoomsSubtitle: String
+    val backToDashboard: String
     val sellOrRegisterFundiCta: String
     val customerPanel: String
     val dalaliDashboard: String
@@ -1381,6 +1382,7 @@ object EnStrings : RoomifyStrings {
     override val marketRoomsHubLabel = "ROOMS HUB"
     override val backToRoomsTitle = "Back to Rooms"
     override val backToRoomsSubtitle = "Find Your Living Space"
+    override val backToDashboard = "Back to Dashboard"
     override val sellOrRegisterFundiCta = "Sell Item / Register as Fundi"
     override val customerPanel = "Customer Panel"
     override val dalaliDashboard = "Dalali Dashboard"
@@ -2194,6 +2196,7 @@ object SwStrings : RoomifyStrings {
     override val marketRoomsHubLabel = "VYUMBA & NYUMBA"
     override val backToRoomsTitle = "Rudi kwenye Vyumba"
     override val backToRoomsSubtitle = "Tafuta Chumba au Nyumba"
+    override val backToDashboard = "Rudi Kwenye Dashibodi"
     override val sellOrRegisterFundiCta = "Uza Bidhaa / Jisajili kama Fundi"
     override val customerPanel = "Paneli ya Mteja"
     override val dalaliDashboard = "Dashibodi ya Dalali"

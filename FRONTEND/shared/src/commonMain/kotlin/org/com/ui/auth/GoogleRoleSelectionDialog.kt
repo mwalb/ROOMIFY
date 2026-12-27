@@ -85,13 +85,21 @@ fun GoogleRoleSelectionDialog(
     onConfirm: (GoogleRegisterRequest) -> Unit
 ) {
     val defaultRole = when (pending.preferredRole?.lowercase()) {
-        "owner" -> "owner"
-        "furniture_seller", "seller" -> "furniture_seller"
-        "fundi", "service_assistant", "service_provider" -> "fundi"
-        "tenant" -> "tenant"
+        "owner" -> if (authContext == AuthContext.ROOMS) "owner" else "furniture_seller"
+        "furniture_seller", "seller" -> if (authContext == AuthContext.MARKET) "furniture_seller" else "tenant"
+        "fundi", "service_assistant", "service_provider" -> if (authContext == AuthContext.MARKET) "fundi" else "tenant"
+        "tenant" -> if (authContext == AuthContext.ROOMS) "tenant" else "furniture_seller"
         else -> if (authContext == AuthContext.MARKET) "furniture_seller" else "tenant"
     }
     var selectedRole by remember(pending.idToken, pending.preferredRole) { mutableStateOf(defaultRole) }
+
+    androidx.compose.runtime.LaunchedEffect(authContext) {
+        if (authContext == AuthContext.ROOMS && selectedRole != "tenant" && selectedRole != "owner") {
+            selectedRole = "tenant"
+        } else if (authContext == AuthContext.MARKET && selectedRole != "furniture_seller" && selectedRole != "fundi") {
+            selectedRole = "furniture_seller"
+        }
+    }
     var phone by remember(pending.idToken) { mutableStateOf(initialPhone) }
     var businessName by remember(pending.idToken) { mutableStateOf(initialBusinessName) }
     var nidaNumber by remember(pending.idToken) { mutableStateOf(initialNidaNumber) }
