@@ -1317,7 +1317,6 @@ private fun MarketProductsView(
                 )
             }
         }
-        }
 
         // Compact Inline Filter Bar: Search, Area, Min-Max Budget, Supply Type / Condition
         Surface(
