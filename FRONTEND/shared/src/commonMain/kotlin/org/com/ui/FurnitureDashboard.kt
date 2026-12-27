@@ -65,6 +65,7 @@ enum class MarketSection(val displayName: String, val searchPlaceholder: String)
     PRODUCTS("Products", "Search products..."),
     SHOPS("Shops & Craftsmen", "Search shops or craftsmen..."),
     MARKET_MAP("Shops Map", "Search map..."),
+    MOVE_IN_KITS("Move-In Supplier Kits", "Search kits..."),
     AI_ARRANGER("AI Room Visualizer", "Search templates..."),
     MY_LISTINGS("My Listings", "Search listings...")
 }
@@ -457,7 +458,7 @@ fun FurnitureDashboard(
                                 onViewDetail = onViewDetail,
                                 onNavigateSection = { activeSection = it },
                                 onSelectStarterPack = { _ ->
-                                    onNavigate("move_in_kits")
+                                    activeSection = MarketSection.MOVE_IN_KITS
                                 },
                                 onPostProductClick = ::handleSellOrRegisterFundi,
                                 onNavigate = onNavigate
@@ -495,6 +496,12 @@ fun FurnitureDashboard(
                         }
                         MarketSection.MARKET_MAP -> {
                             LaunchedEffect(Unit) { onNavigate("market_map") }
+                        }
+                        MarketSection.MOVE_IN_KITS -> {
+                            MoveInKitsScreen(
+                                onBackToMarket = { activeSection = MarketSection.OVERVIEW },
+                                onNavigate = onNavigate
+                            )
                         }
                         MarketSection.AI_ARRANGER -> {
                             MarketAIArrangerView(
@@ -1020,7 +1027,7 @@ private fun MarketOverviewView(
                     Text(strings.marketStarterPacksTitle, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = BrandNavy)
                     Text(strings.marketStarterPacksSubtitle, fontSize = 12.sp, color = Color(0xFF64748B))
                 }
-                TextButton(onClick = { onNavigate("move_in_kits") }) {
+                TextButton(onClick = { onNavigateSection(MarketSection.MOVE_IN_KITS) }) {
                     Text(strings.viewAll, color = BrandIndigo, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
@@ -2316,26 +2323,26 @@ fun FurnitureCard(
                 }
             }
 
-            Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(furniture.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(furniture.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
                 // Price + Price Mode Tag
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         furniture.formatLocalizedPrice(strings),
                         fontWeight = FontWeight.Black,
-                        fontSize = 13.sp,
+                        fontSize = 14.5.sp,
                         color = BrandGreen,
                         maxLines = 1
                     )
                     Surface(color = Color(0xFFF1F5F9), shape = RoundedCornerShape(4.dp)) {
                         Text(
                             priceModeLabel,
-                            fontSize = 8.5.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF475569),
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
                         )
                     }
                 }
@@ -2348,18 +2355,18 @@ fun FurnitureCard(
                         furniture.materialType?.takeIf { it.isNotBlank() },
                         furniture.leadTime?.takeIf { it.isNotBlank() }
                     ).joinToString(" • ")
-                    Text(customMeta, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF92400E), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(customMeta, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF92400E), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
                 // Neighborhood (mtaa) + approximate distance
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(12.dp))
+                    Icon(Icons.Rounded.LocationOn, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(13.dp))
                     Text(
                         text = buildString {
                             append(furniture.resolvedMtaa)
                             if (distanceKm != null) append(" • ~$distanceKm km")
                         },
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                         color = Color(0xFF64748B),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -2440,11 +2447,11 @@ private fun SmallMarketPill(text: String, bg: Color, fg: Color) {
         Text(
             text = text,
             color = fg,
-            fontSize = 8.8.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
         )
     }
 }

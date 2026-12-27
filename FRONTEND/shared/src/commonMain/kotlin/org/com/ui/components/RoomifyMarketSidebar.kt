@@ -98,6 +98,7 @@ fun MarketSection.localizedLabel(strings: RoomifyStrings): String = when (this) 
     MarketSection.PRODUCTS -> strings.marketNavProducts
     MarketSection.SHOPS -> strings.marketNavShopsMafundi
     MarketSection.MARKET_MAP -> strings.marketNavMap
+    MarketSection.MOVE_IN_KITS -> strings.marketStarterPacksTitle
     MarketSection.AI_ARRANGER -> strings.marketNavAiVisualizer
     MarketSection.MY_LISTINGS -> strings.marketNavMyListings
 }
@@ -211,16 +212,29 @@ private fun DarkMarketDashboardSidebar(
                                 Icons.Rounded.Storefront,
                                 contentDescription = "Roomify Market Logo",
                                 tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Roomify Market",
-                            color = Color.White,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Black
-                        )
+                        Column {
+                            Text(
+                                text = "ROOMIFY",
+                                color = Color.White,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 1.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Market Dashboard",
+                                color = MarketAmberAccent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(4.dp))
@@ -402,13 +416,13 @@ private fun DarkMarketDashboardSidebar(
                 }
 
                 // Move-In Supplier Kits Button
-                val isKitsActive = false
+                val isKitsActive = activeSection == MarketSection.MOVE_IN_KITS
                 val kitsLabel = if (currentLang == Language.SWAHILI) "Vifurushi vya Kuhamia" else "Move-In Supplier Kits"
                 Surface(
-                    onClick = { onNavigate("move_in_kits") },
+                    onClick = { onSelectSection(MarketSection.MOVE_IN_KITS) },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = Color.Transparent,
+                    color = if (isKitsActive) Color.White.copy(alpha = 0.2f) else Color.Transparent,
                     border = null
                 ) {
                     Row(
@@ -1042,16 +1056,29 @@ private fun MarketSidebarHeader(onClose: () -> Unit, showCloseButton: Boolean = 
                         Icons.Rounded.Storefront,
                         contentDescription = "Roomify Market Logo",
                         tint = Color.White,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "Roomify Market",
-                    color = Color.White,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Black
-                )
+                Column {
+                    Text(
+                        text = "ROOMIFY",
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Market Dashboard",
+                        color = MarketAmberAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
             Text(

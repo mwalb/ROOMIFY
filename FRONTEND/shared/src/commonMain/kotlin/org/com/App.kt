@@ -1330,9 +1330,29 @@ fun App() {
                         )
                     }
 
-                    activeRoute == "move_in_kits" -> {
-                        org.com.ui.MoveInKitsScreen(
-                            onBackToMarket = { currentRoute = "furniture_dashboard" },
+                    activeRoute == "move_in_kits" || activeRoute == "market_move_in_kits" || activeRoute == "starter_kits" || activeRoute == "vifurushi" -> {
+                        val authUser = (authState as? AuthState.Authenticated)?.user
+                        org.com.ui.FurnitureDashboard(
+                            furnitures = furnitureList,
+                            shops = shopList,
+                            rooms = viewModel.rooms,
+                            currentUser = authUser,
+                            initialSection = org.com.ui.MarketSection.MOVE_IN_KITS,
+                            initialAreaFilter = marketAreaFilter,
+                            onBack = {
+                                marketAreaFilter = null
+                                navigateBack()
+                            },
+                            onViewDetail = {
+                                previousRoute = "furniture_dashboard"
+                                pendingFurniture = it
+                                currentRoute = "furniture_detail"
+                            },
+                            onViewShop = {
+                                previousRoute = "furniture_dashboard"
+                                pendingShop = it
+                                currentRoute = "shop_detail"
+                            },
                             onNavigate = ::navigateTo
                         )
                     }

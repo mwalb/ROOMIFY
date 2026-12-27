@@ -2,17 +2,17 @@ package org.com.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Send
@@ -21,8 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +32,7 @@ import org.com.i18n.Language
 import org.com.i18n.LocalLocalizationManager
 import org.com.i18n.LocalRoomifyStrings
 import org.com.ui.components.roomifyAmbientBackground
-import org.com.ui.theme.RoomifyColors
+import org.com.util.CurrencyUtils
 
 private val DarkNavy = Color(0xFF1A237E)
 private val MarketAmber = Color(0xFFD97706)
@@ -60,12 +58,12 @@ data class MoveInKit(
     val whatsappPhone: String = "255712345678"
 ) {
     val formattedPrice: String
-        get() = "${priceTzs.toLong().toString().reversed().chunked(3).joinToString(",").reversed()} TZS"
+        get() = CurrencyUtils.formatTzs(priceTzs)
 }
 
 @Composable
 fun MoveInKitsScreen(
-    onBackToMarket: () -> Unit,
+    onBackToMarket: () -> Unit = {},
     onNavigate: (String) -> Unit = {}
 ) {
     val strings = LocalRoomifyStrings.current
@@ -78,8 +76,6 @@ fun MoveInKitsScreen(
     // Custom Request Form State
     var customRoomType by remember { mutableStateOf("SINGLE") }
     var customBudgetInput by remember { mutableStateOf("") }
-    var customAreaInput by remember { mutableStateOf("") }
-    var customNoteInput by remember { mutableStateOf("") }
 
     val sampleKits = remember {
         listOf(
@@ -131,7 +127,7 @@ fun MoveInKitsScreen(
                     "Dawati la Kusomea & Taa",
                     "Mtungi wa Gesi 6kg + Raki ya Kupikia"
                 ),
-                priceTzs = 850_000.0,
+                priceTzs = 890_000.0,
                 priceTagEn = "Installments Available",
                 priceTagSw = "Lipia Kidogo Kidogo",
                 deliveryInfoEn = "Free Delivery & Installation",
@@ -161,7 +157,7 @@ fun MoveInKitsScreen(
                     "Kabati Milango 3 + Kioo cha Kujipamba",
                     "Mapazia ya Sebule & Zulia la Sakafuni"
                 ),
-                priceTzs = 1_350_000.0,
+                priceTzs = 1_150_000.0,
                 priceTagEn = "Negotiable",
                 priceTagSw = "Bei Maelewano",
                 deliveryInfoEn = "Free Transport & Assembly",
@@ -235,62 +231,21 @@ fun MoveInKitsScreen(
         else sampleKits.filter { it.roomType == selectedRoomType }
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize().roomifyAmbientBackground()
     ) {
-        // 1. Top White Header Bar
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-            shadowElevation = 2.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBackToMarket,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .background(Color(0xFFF1F5F9), CircleShape)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = DarkNavy,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isSwahili) "Vifurushi vya Kuhamia" else "Move-In Supplier Kits",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Black,
-                        color = DarkNavy
-                    )
-                    Text(
-                        text = if (isSwahili) "Vifurushi vya samani na vitu vya nyumba kutoka kwa mafundi na maduka" else "Complete room bundles from verified suppliers & craftsmen",
-                        fontSize = 12.sp,
-                        color = Color(0xFF64748B),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+        val isDesktop = maxWidth >= 768.dp
 
-        LazyColumn(
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (isDesktop) 2 else 1),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 2. Room-Type Filter Tabs Row
-            item {
+            // 1. Room-Type Filter Tabs Row (Full width span)
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = if (isSwahili) "Chagua Aina ya Chumba:" else "Select Room Type:",
@@ -338,7 +293,7 @@ fun MoveInKitsScreen(
                 }
             }
 
-            // 3. Kits List
+            // 2. Kits List (2-Column Grid on Desktop, 1-Column on Mobile)
             items(filteredKits) { kit ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -560,8 +515,8 @@ fun MoveInKitsScreen(
                 }
             }
 
-            // 4. Custom Request Fallback Card
-            item {
+            // 3. Custom Request Fallback Card (Full width span)
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     shape = RoundedCornerShape(18.dp),
