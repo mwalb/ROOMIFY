@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.com.auth.AuthState
-import org.com.getCurrentLocation
 import org.com.getPlatform
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.MarketMapMarker
@@ -159,25 +158,17 @@ fun MarketMapScreen(
     }
 
     fun triggerNearbyMe() {
-        scope.launch {
-            if (filterState.isNearbyActive) {
-                userLocationLat = null
-                userLocationLng = null
-                filterState = filterState.copy(isNearbyActive = false)
-            } else {
-                val pos = try {
-                    getCurrentLocation()
-                } catch (_: Exception) {
-                    null
-                }
-                val coords = pos?.let { it.latitude to it.longitude }
-                    ?: PlaceSuggestionEngine.findCoordinatesForPlace(filterState.locationQuery)
-                    ?: (-6.7924 to 39.2083)
-                userLocationLat = coords.first
-                userLocationLng = coords.second
-                activeRadiusKm = 5.0
-                filterState = filterState.copy(isNearbyActive = true)
-            }
+        if (filterState.isNearbyActive) {
+            userLocationLat = null
+            userLocationLng = null
+            filterState = filterState.copy(isNearbyActive = false)
+        } else {
+            val coords = PlaceSuggestionEngine.findCoordinatesForPlace(filterState.locationQuery)
+                ?: (-6.7924 to 39.2083)
+            userLocationLat = coords.first
+            userLocationLng = coords.second
+            activeRadiusKm = 5.0
+            filterState = filterState.copy(isNearbyActive = true)
         }
     }
 

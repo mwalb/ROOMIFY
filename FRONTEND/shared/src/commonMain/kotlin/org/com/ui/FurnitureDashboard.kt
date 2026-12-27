@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import org.com.getCurrentLocation
 import org.com.i18n.LocalRoomifyStrings
 import org.com.i18n.RoomifyStrings
 import org.com.model.*
@@ -236,31 +235,14 @@ fun FurnitureDashboard(
             userLocationLng = null
             return
         }
-        scope.launch {
-            val pos = try {
-                getCurrentLocation()
-            } catch (_: Exception) {
-                null
-            }
-            if (pos != null) {
-                userLocationLat = pos.latitude
-                userLocationLng = pos.longitude
-                filterState = filterState.copy(isNearbyActive = true)
-                if (activeSection == MarketSection.OVERVIEW) {
-                    activeSection = MarketSection.PRODUCTS
-                }
-            } else {
-                // Fallback to Dar es Salaam center if GPS unavailable
-                val fallback = PlaceSuggestionEngine.findCoordinatesForPlace(
-                    filterState.locationQuery.ifBlank { "Sinza" }
-                ) ?: (-6.7834 to 39.2665)
-                userLocationLat = fallback.first
-                userLocationLng = fallback.second
-                filterState = filterState.copy(isNearbyActive = true)
-                if (activeSection == MarketSection.OVERVIEW) {
-                    activeSection = MarketSection.PRODUCTS
-                }
-            }
+        val fallback = PlaceSuggestionEngine.findCoordinatesForPlace(
+            filterState.locationQuery.ifBlank { "Sinza" }
+        ) ?: (-6.7834 to 39.2665)
+        userLocationLat = fallback.first
+        userLocationLng = fallback.second
+        filterState = filterState.copy(isNearbyActive = true)
+        if (activeSection == MarketSection.OVERVIEW) {
+            activeSection = MarketSection.PRODUCTS
         }
     }
 
@@ -689,10 +671,7 @@ fun FurnitureDashboard(
     selectedAiTemplate?.let { tpl ->
         AIRoomArrangerDialog(
             availableRooms = rooms,
-            initialStyle = tpl.style,
-            initialFurnitureSet = tpl.furnitureSet,
-            initialSampleImageUrl = tpl.beforeImageUrl,
-            initialRoomDimensions = tpl.roomDimensions,
+            initialFurnitureName = tpl.furnitureSet.firstOrNull(),
             onDismiss = { selectedAiTemplate = null }
         )
     }

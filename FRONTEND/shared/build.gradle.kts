@@ -192,7 +192,7 @@ kotlin {
 
             implementation(libs.kamel.image)
             implementation("media.kamel:kamel-image-default:1.0.9")
-            implementation(compose.materialIconsExtended)
+            implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
             implementation(libs.kotlinx.serialization.json)
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")
         }

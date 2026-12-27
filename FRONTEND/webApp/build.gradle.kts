@@ -31,15 +31,15 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":shared"))
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.components.resources)
-            implementation("org.jetbrains.compose.material:material-icons-extended:1.6.0")
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.components.resources)
+            implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
         }
 
         wasmJsMain.dependencies {
-            implementation(compose.ui)
+            implementation(libs.compose.ui)
         }
     }
 }

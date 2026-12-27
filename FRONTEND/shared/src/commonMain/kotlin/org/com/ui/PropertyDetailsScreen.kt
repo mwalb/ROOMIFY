@@ -2372,7 +2372,6 @@ private fun UnfurnishedFurnitureCalloutCard(
         }
     }
 }
-}
 
 private fun jsEncodeUri(str: String): String {
     return str.replace(" ", "%20")

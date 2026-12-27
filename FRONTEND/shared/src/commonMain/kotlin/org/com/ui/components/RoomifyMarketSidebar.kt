@@ -157,7 +157,7 @@ fun RoomifyMarketSidebar(
                 emptyList()
             }
             val fallbackLocal = if (remote.isEmpty()) {
-                val bundle = PlaceSuggestionEngine.getSuggestions(q)
+                val bundle = PlaceSuggestionEngine.suggest(q)
                 bundle.primary.map { it.name }.take(5)
             } else {
                 remote
