@@ -132,7 +132,8 @@ fun RoomifyMarketSidebar(
     onSellOrRegisterFundi: () -> Unit = {},
     onNavigate: (String) -> Unit,
     onLogout: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    showCloseButton: Boolean = true
 ) {
     if (activeSection == MarketSection.MARKET_MAP) {
         MarketMapSidebar(
@@ -143,7 +144,8 @@ fun RoomifyMarketSidebar(
             onClearFilters = onClearFilters,
             onNearbyClick = onNearbyClick,
             onNavigate = onNavigate,
-            onClose = onClose
+            onClose = onClose,
+            showCloseButton = showCloseButton
         )
     } else {
         DarkMarketDashboardSidebar(
@@ -153,7 +155,8 @@ fun RoomifyMarketSidebar(
             onSelectSection = onSelectSection,
             onBackToRooms = onBackToRooms,
             onNavigate = onNavigate,
-            onClose = onClose
+            onClose = onClose,
+            showCloseButton = showCloseButton
         )
     }
 }
@@ -166,7 +169,8 @@ private fun DarkMarketDashboardSidebar(
     onSelectSection: (MarketSection) -> Unit,
     onBackToRooms: () -> Unit,
     onNavigate: (String) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    showCloseButton: Boolean = true
 ) {
     val strings = LocalRoomifyStrings.current
     val localizationManager = LocalLocalizationManager.current
@@ -302,15 +306,17 @@ private fun DarkMarketDashboardSidebar(
                     }
                 }
 
-                // Shrunk circular close button matching Rooms sidebar (34.dp diameter)
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(34.dp)
-                        .background(Color.White.copy(alpha = 0.2f), CircleShape)
-                ) {
-                    Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                // Shrunk circular close button matching Rooms sidebar (34.dp diameter) - Hidden on desktop, shown on mobile drawer view
+                if (showCloseButton) {
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(34.dp)
+                            .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                    ) {
+                        Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
                 }
             }
 
@@ -396,13 +402,13 @@ private fun DarkMarketDashboardSidebar(
                 }
 
                 // Move-In Supplier Kits Button
+                val isKitsActive = (activeSection == null)
                 val kitsLabel = if (currentLang == Language.SWAHILI) "Vifurushi vya Kuhamia" else "Move-In Supplier Kits"
                 Surface(
                     onClick = { onNavigate("move_in_kits") },
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    color = Color.White.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                    color = if (isKitsActive) Color.White.copy(alpha = 0.2f) else Color.Transparent
                 ) {
                     Row(
                         modifier = Modifier
@@ -413,7 +419,7 @@ private fun DarkMarketDashboardSidebar(
                         Icon(
                             Icons.Rounded.Inventory2,
                             contentDescription = null,
-                            tint = MarketAmberAccent,
+                            tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(12.dp))
@@ -421,20 +427,20 @@ private fun DarkMarketDashboardSidebar(
                             kitsLabel,
                             color = Color.White,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = if (isKitsActive) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         Surface(
                             color = MarketAmberAccent,
-                            shape = RoundedCornerShape(999.dp)
+                            shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
                                 "KITS",
                                 color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Black,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -510,7 +516,8 @@ private fun MarketMapSidebar(
     onClearFilters: () -> Unit,
     onNearbyClick: () -> Unit,
     onNavigate: (String) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    showCloseButton: Boolean = true
 ) {
     val strings = LocalRoomifyStrings.current
     var draft by remember(filterState) { mutableStateOf(filterState) }
@@ -548,7 +555,7 @@ private fun MarketMapSidebar(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Top Header (Left-aligned layout matching Rooms sidebar 1:1)
-            MarketSidebarHeader(onClose = onClose)
+            MarketSidebarHeader(onClose = onClose, showCloseButton = showCloseButton)
 
             // 2. Scrollable Body
             Column(
@@ -1001,7 +1008,7 @@ private fun MarketMapSidebar(
 }
 
 @Composable
-private fun MarketSidebarHeader(onClose: () -> Unit) {
+private fun MarketSidebarHeader(onClose: () -> Unit, showCloseButton: Boolean = true) {
     val strings = LocalRoomifyStrings.current
     val localizationManager = LocalLocalizationManager.current
     val currentLang = localizationManager.currentLanguage
@@ -1127,15 +1134,17 @@ private fun MarketSidebarHeader(onClose: () -> Unit) {
             }
         }
 
-        // Shrunk circular close button matching Rooms sidebar (34.dp diameter)
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(34.dp)
-                .background(Color.White.copy(alpha = 0.2f), CircleShape)
-        ) {
-            Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        // Shrunk circular close button matching Rooms sidebar (34.dp diameter) - Hidden on desktop, shown on mobile drawer view
+        if (showCloseButton) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(34.dp)
+                    .background(Color.White.copy(alpha = 0.2f), CircleShape)
+            ) {
+                Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
         }
     }
 }

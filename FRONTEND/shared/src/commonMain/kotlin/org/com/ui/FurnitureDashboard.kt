@@ -289,7 +289,8 @@ fun FurnitureDashboard(
                         onSellOrRegisterFundi = ::handleSellOrRegisterFundi,
                         onNavigate = onNavigate,
                         onLogout = onLogout,
-                        onClose = { isDesktopSidebarOpen = false }
+                        onClose = { isDesktopSidebarOpen = false },
+                        showCloseButton = false
                     )
                 }
             }
@@ -605,7 +606,8 @@ fun FurnitureDashboard(
                             isMobileDrawerOpen = false
                             onLogout()
                         },
-                        onClose = { isMobileDrawerOpen = false }
+                        onClose = { isMobileDrawerOpen = false },
+                        showCloseButton = true
                     )
                 }
             }
@@ -879,108 +881,49 @@ private fun MarketOverviewView(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // Single Compact Merged Hero Banner (max ~140.dp height) with Inline Search Input
+        // Single Compact Merged Hero Banner
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 140.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(
                     Brush.horizontalGradient(listOf(BrandNavy, BrandIndigo))
                 )
-                .padding(horizontal = 18.dp, vertical = 14.dp)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Surface(
-                            color = BrandAmber,
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Text(
-                                text = activePromo?.title?.takeIf { it.isNotBlank() } ?: strings.marketHeroBadge,
-                                color = Color.White,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 9.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = strings.marketHeroTitle,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 18.sp,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = activePromo?.subtitle?.takeIf { it.isNotBlank() } ?: strings.marketHeroSubtitle,
-                            fontSize = 11.5.sp,
-                            color = Color.White.copy(alpha = 0.88f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                // Inline Search Bar inside the single compact banner
                 Surface(
-                    modifier = Modifier.fillMaxWidth().height(40.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White
+                    color = BrandAmber,
+                    shape = RoundedCornerShape(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    strings.marketHeroSearchPlaceholder,
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 12.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = onSearchQueryChange,
-                                singleLine = true,
-                                textStyle = TextStyle(color = BrandNavy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                                cursorBrush = SolidColor(BrandNavy),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() }),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        Surface(
-                            onClick = onSubmitSearch,
-                            shape = RoundedCornerShape(8.dp),
-                            color = BrandNavy
-                        ) {
-                            Text(
-                                strings.search,
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
+                    Text(
+                        text = strings.marketHeroBadge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 9.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
                 }
+                Text(
+                    text = strings.marketHeroTitle,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 18.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = strings.marketHeroSubtitle,
+                    fontSize = 11.5.sp,
+                    color = Color.White.copy(alpha = 0.88f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
@@ -1150,8 +1093,10 @@ private fun MarketOverviewView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(strings.marketRecentProductsTitle, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, color = BrandNavy)
-                TextButton(onClick = { onNavigateSection(MarketSection.PRODUCTS) }) {
-                    Text(strings.viewAll, color = BrandIndigo, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                if (recentItems.isNotEmpty()) {
+                    TextButton(onClick = { onNavigateSection(MarketSection.PRODUCTS) }) {
+                        Text(strings.viewAll, color = BrandIndigo, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             }
             if (recentItems.isEmpty()) {

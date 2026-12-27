@@ -234,7 +234,8 @@ fun MarketMapScreen(
                             },
                             onNavigate = onNavigate,
                             onLogout = onLogout,
-                            onClose = { isDesktopSidebarOpen = false }
+                            onClose = { isDesktopSidebarOpen = false },
+                            showCloseButton = false
                         )
                     }
                 }
@@ -569,7 +570,8 @@ fun MarketMapScreen(
                                 isMobileDrawerOpen = false
                                 onLogout()
                             },
-                            onClose = { isMobileDrawerOpen = false }
+                            onClose = { isMobileDrawerOpen = false },
+                            showCloseButton = true
                         )
                     }
                 }
