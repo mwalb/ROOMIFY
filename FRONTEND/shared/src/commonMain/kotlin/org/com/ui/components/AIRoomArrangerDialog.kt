@@ -177,6 +177,13 @@ fun AIRoomArrangerDialog(
     val sampleTemplates = remember { defaultSampleTemplates }
 
     var currentStep by remember { mutableStateOf(1) }
+    var maxStepReached by remember { mutableStateOf(1) }
+
+    LaunchedEffect(currentStep) {
+        if (currentStep > maxStepReached) {
+            maxStepReached = currentStep
+        }
+    }
 
     // Step 1 State
     var uploadedRoomPhotoUrl by remember { mutableStateOf<String?>(null) }
@@ -194,6 +201,18 @@ fun AIRoomArrangerDialog(
         )
     }
     var uploadedItemPhotos by remember { mutableStateOf<List<UploadedItemPhoto>>(emptyList()) }
+
+    // Single source of truth for all selected furniture & bed items
+    val bedItemClean = remember(selectedBedType) {
+        if (selectedBedType != "None") selectedBedType.substringBefore(" (") else null
+    }
+
+    val allSelectedItems = remember(bedItemClean, selectedFurniture) {
+        buildList {
+            if (bedItemClean != null) add(bedItemClean)
+            addAll(selectedFurniture)
+        }
+    }
 
     // Step 3 State
     var selectedStyle by remember { mutableStateOf(styleOptions.first()) }
@@ -267,57 +286,61 @@ fun AIRoomArrangerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        // STEP 1: Architectural Studio Backdrop Canvas
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFFF3F5FA))
-                .drawBehind {
-                    val width = size.width
-                    val height = size.height
-
-                    // Top-left ambient corner glow (Roomify indigo #3949AB at 10% alpha fading to transparent)
-                    val topLeftGlow = Brush.radialGradient(
-                        colors = listOf(Color(0xFF3949AB).copy(alpha = 0.10f), Color.Transparent),
-                        center = Offset(0f, 0f),
-                        radius = width.coerceAtLeast(height) * 0.55f
-                    )
-                    drawRect(brush = topLeftGlow)
-
-                    // Bottom-right ambient corner glow (Warm studio amber #F59E0B at 7% alpha fading to transparent)
-                    val bottomRightGlow = Brush.radialGradient(
-                        colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.07f), Color.Transparent),
-                        center = Offset(width, height),
-                        radius = width.coerceAtLeast(height) * 0.55f
-                    )
-                    drawRect(brush = bottomRightGlow)
-
-                    // Subtle Blueprint Dot Grid (24.dp spaced, 1.2.dp radius dots in #1A237E at 5% alpha)
-                    val dotRadiusPx = 1.2.dp.toPx()
-                    val stepPx = 24.dp.toPx()
-                    val dotColor = Color(0xFF1A237E).copy(alpha = 0.05f)
-
-                    var x = stepPx / 2f
-                    while (x < width) {
-                        var y = stepPx / 2f
-                        while (y < height) {
-                            drawCircle(
-                                color = dotColor,
-                                radius = dotRadiusPx,
-                                center = Offset(x, y)
-                            )
-                            y += stepPx
-                        }
-                        x += stepPx
-                    }
-                }
-                .padding(vertical = 16.dp, horizontal = 12.dp),
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val isDesktop = maxWidth >= 900.dp
+            val isDesktop = maxWidth >= 900.dp
+            val outerPadding = if (isDesktop) 24.dp else 12.dp
 
-                // Crisp Card Framing Container
+            // STEP 1: Architectural Studio Backdrop Canvas (Centered Root Outer Container)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFFF3F5FA))
+                    .drawBehind {
+                        val width = size.width
+                        val height = size.height
+
+                        // Top-left ambient corner glow
+                        val topLeftGlow = Brush.radialGradient(
+                            colors = listOf(Color(0xFF3949AB).copy(alpha = 0.10f), Color.Transparent),
+                            center = Offset(0f, 0f),
+                            radius = width.coerceAtLeast(height) * 0.55f
+                        )
+                        drawRect(brush = topLeftGlow)
+
+                        // Bottom-right ambient corner glow
+                        val bottomRightGlow = Brush.radialGradient(
+                            colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.07f), Color.Transparent),
+                            center = Offset(width, height),
+                            radius = width.coerceAtLeast(height) * 0.55f
+                        )
+                        drawRect(brush = bottomRightGlow)
+
+                        // Subtle Blueprint Dot Grid
+                        val dotRadiusPx = 1.2.dp.toPx()
+                        val stepPx = 24.dp.toPx()
+                        val dotColor = Color(0xFF1A237E).copy(alpha = 0.05f)
+
+                        var x = stepPx / 2f
+                        while (x < width) {
+                            var y = stepPx / 2f
+                            while (y < height) {
+                                drawCircle(
+                                    color = dotColor,
+                                    radius = dotRadiusPx,
+                                    center = Offset(x, y)
+                                )
+                                y += stepPx
+                            }
+                            x += stepPx
+                        }
+                    }
+                    .padding(outerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                // Crisp Card Framing Container sitting dead-center on Desktop
                 Surface(
                     modifier = Modifier
                         .widthIn(max = if (isDesktop) 1040.dp else 760.dp)
@@ -396,11 +419,12 @@ fun AIRoomArrangerDialog(
                                         stepsList.forEach { (stepNum, stepTitle) ->
                                             val isActive = currentStep == stepNum
                                             val isDone = currentStep > stepNum
+                                            val isClickable = stepNum <= maxStepReached
 
                                             Surface(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .clickable { if (isDone) currentStep = stepNum },
+                                                    .clickable(enabled = isClickable) { currentStep = stepNum },
                                                 shape = RoundedCornerShape(10.dp),
                                                 color = if (isActive) Color.White.copy(alpha = 0.18f) else Color.Transparent
                                             ) {
@@ -476,34 +500,41 @@ fun AIRoomArrangerDialog(
                                                 }
                                             }
 
+                                            val dimensionsText = if (roomWidth.isNotBlank() && roomLength.isNotBlank()) {
+                                                "${roomWidth}m × ${roomLength}m"
+                                            } else {
+                                                room?.title ?: sampleTemplates.find { it.imageUrl == selectedImageUrl }?.let { if (isSwahili) it.titleSw else it.titleEn } ?: (if (isSwahili) "Chumba cha Kawaida" else "Standard Room")
+                                            }
+
                                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Text(
-                                                    text = selectedStyle,
+                                                    text = "$selectedStyle Style",
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = Color.White
                                                 )
                                                 Text(
-                                                    text = if (selectedBedType != "None") selectedBedType else "${selectedFurniture.size} Items",
-                                                    fontSize = 11.sp,
-                                                    color = Color.White.copy(alpha = 0.8f)
+                                                    text = dimensionsText,
+                                                    fontSize = 11.5.sp,
+                                                    color = Color.White.copy(alpha = 0.85f)
                                                 )
                                             }
                                         }
 
-                                        // Live Summary Chips
+                                        // Live Summary Chips (Actual item names, clean bed name, no duplicate labels)
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            if (selectedBedType != "None") {
-                                                BriefChip(selectedBedType)
+                                            val maxVisibleChips = 3
+                                            val visibleItems = allSelectedItems.take(maxVisibleChips)
+                                            val remainingCount = allSelectedItems.size - visibleItems.size
+
+                                            visibleItems.forEach { item ->
+                                                BriefChip(item)
                                             }
-                                            if (selectedFurniture.isNotEmpty()) {
-                                                BriefChip("${selectedFurniture.size} furniture")
+                                            if (remainingCount > 0) {
+                                                BriefChip("+${remainingCount} ${if (isSwahili) "zaidi" else "more"}")
                                             }
                                             if (uploadedItemPhotos.isNotEmpty()) {
-                                                BriefChip("${uploadedItemPhotos.size} photo items")
-                                            }
-                                            if (roomWidth.isNotBlank() && roomLength.isNotBlank()) {
-                                                BriefChip("${roomWidth}m x ${roomLength}m")
+                                                BriefChip("${uploadedItemPhotos.size} ${if (isSwahili) "picha" else "photo items"}")
                                             }
                                         }
                                     }
@@ -542,22 +573,9 @@ fun AIRoomArrangerDialog(
                                             color = Color(0xFF0F172A)
                                         )
                                     }
-
-                                    Surface(
-                                        color = BrandNavy.copy(alpha = 0.08f),
-                                        shape = CircleShape
-                                    ) {
-                                        Text(
-                                            "$currentStep / 5",
-                                            color = BrandNavy,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
                                 }
 
-                                // STEP 3 #1 FIX: Clamped Progress Bar inside clipped container
+                                // Clamped Progress Bar inside clipped container
                                 val clampedProgress = (currentStep / 5f).coerceIn(0f, 1f)
                                 val animatedProgress by animateFloatAsState(
                                     targetValue = clampedProgress,
@@ -584,10 +602,7 @@ fun AIRoomArrangerDialog(
                                             originalUrl = ApiClient.resolveUrl(uploadedRoomPhotoUrl ?: selectedImageUrl),
                                             result = generationResult!!,
                                             selectedStyle = selectedStyle,
-                                            selectedFurniture = buildList {
-                                                if (selectedBedType != "None") add(selectedBedType)
-                                                addAll(selectedFurniture)
-                                            },
+                                            selectedFurniture = allSelectedItems,
                                             onBack = { generationResult = null; currentStep = 5 },
                                             onClose = onDismiss
                                         )
@@ -659,9 +674,12 @@ fun AIRoomArrangerDialog(
 
                                                 5 -> Step5ModeAndGenerate(
                                                     selectedRoomPreview = uploadedRoomPhotoUrl ?: selectedImageUrl,
-                                                    selectedFurnitureCount = (if (selectedBedType != "None") 1 else 0) + selectedFurniture.size,
-                                                    uploadedItemsCount = uploadedItemPhotos.size,
                                                     selectedStyle = selectedStyle,
+                                                    roomWidth = roomWidth,
+                                                    roomLength = roomLength,
+                                                    ceilingHeight = ceilingHeight,
+                                                    allSelectedItems = allSelectedItems,
+                                                    uploadedItemPhotos = uploadedItemPhotos,
                                                     mode = generationMode,
                                                     onModeChange = { generationMode = it },
                                                     instructions = instructions,
@@ -762,31 +780,23 @@ fun AIRoomArrangerDialog(
                                     Spacer(Modifier.width(6.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            "AI Room Visualizer",
+                                            text = when (currentStep) {
+                                                1 -> if (isSwahili) "Chagua Picha ya Chumba" else "Select Room Photo"
+                                                2 -> if (isSwahili) "Chagua Samani & Vitu" else "Select Furniture & Upload Items"
+                                                3 -> if (isSwahili) "Chagua Mtindo wa Chumba" else "Choose Interior Design Style"
+                                                4 -> if (isSwahili) "Vipimo vya Chumba (Sio Lazima)" else "Room Dimensions (Optional)"
+                                                else -> if (isSwahili) "Kagua na Tengeneza na AI" else "Review & Generate AI Visuals"
+                                            },
                                             color = Color.White,
-                                            fontSize = 17.sp,
-                                            fontWeight = FontWeight.Black
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            if (isSwahili) "Studio ya AI ya Kupanga Chumba" else "Generative AI Interior Studio",
+                                            text = "${if (isSwahili) "HATUA YA" else "STEP"} $currentStep ${if (isSwahili) "KATI YA 5" else "OF 5"}",
                                             color = BrandAmber,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
-                                    }
-                                    if (generationResult == null) {
-                                        Surface(
-                                            color = Color.White.copy(alpha = 0.2f),
-                                            shape = CircleShape
-                                        ) {
-                                            Text(
-                                                "$currentStep/5",
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -820,10 +830,7 @@ fun AIRoomArrangerDialog(
                                         originalUrl = ApiClient.resolveUrl(uploadedRoomPhotoUrl ?: selectedImageUrl),
                                         result = generationResult!!,
                                         selectedStyle = selectedStyle,
-                                        selectedFurniture = buildList {
-                                            if (selectedBedType != "None") add(selectedBedType)
-                                            addAll(selectedFurniture)
-                                        },
+                                        selectedFurniture = allSelectedItems,
                                         onBack = { generationResult = null; currentStep = 5 },
                                         onClose = onDismiss
                                     )
@@ -895,9 +902,12 @@ fun AIRoomArrangerDialog(
 
                                             5 -> Step5ModeAndGenerate(
                                                 selectedRoomPreview = uploadedRoomPhotoUrl ?: selectedImageUrl,
-                                                selectedFurnitureCount = (if (selectedBedType != "None") 1 else 0) + selectedFurniture.size,
-                                                uploadedItemsCount = uploadedItemPhotos.size,
                                                 selectedStyle = selectedStyle,
+                                                roomWidth = roomWidth,
+                                                roomLength = roomLength,
+                                                ceilingHeight = ceilingHeight,
+                                                allSelectedItems = allSelectedItems,
+                                                uploadedItemPhotos = uploadedItemPhotos,
                                                 mode = generationMode,
                                                 onModeChange = { generationMode = it },
                                                 instructions = instructions,
@@ -1001,7 +1011,6 @@ private fun Step1PhotoSelection(
     onPhotoUploaded: (String, ByteArray) -> Unit,
     onRemoveUploaded: () -> Unit
 ) {
-    val strings = LocalRoomifyStrings.current
     val currentLang = LocalLocalizationManager.current.currentLanguage
     val isSwahili = currentLang == Language.SWAHILI
     val platformContext = LocalPlatformContext.current
@@ -1037,13 +1046,6 @@ private fun Step1PhotoSelection(
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = if (isSwahili) "1. Weka au Chagua Picha ya Chumba" else "1. Upload or Select a Room Photo",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = BrandNavy
-        )
-
         // Upload Dropzone
         if (uploadedPhotoUrl != null) {
             Surface(
@@ -1117,7 +1119,7 @@ private fun Step1PhotoSelection(
 
         Text(
             text = if (isSwahili) "Au Chagua Kigezo cha Chumba Mfano" else "Or Choose a Sample Room Template",
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
             color = BrandNavy
         )
@@ -1244,13 +1246,6 @@ private fun Step2FurnitureSelection(
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = if (isSwahili) "2. Chagua Samani na Vitu Vya Kuwekwa" else "2. Select Furniture & Items to Arrange",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = BrandNavy
-        )
-
         // Bed Type Selection
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (isSwahili) "Aina ya Kitanda:" else "Bed Type:", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
@@ -1392,16 +1387,7 @@ private fun Step3StyleSelection(
     selectedStyle: String,
     onSelectStyle: (String) -> Unit
 ) {
-    val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
-
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = if (isSwahili) "3. Chagua Mtindo wa Muonekano" else "3. Choose Interior Design Style",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = BrandNavy
-        )
-
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1463,19 +1449,11 @@ private fun Step4Dimensions(
     val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column {
-            Text(
-                text = if (isSwahili) "4. Weka Vipimo vya Chumba (Sio Lazima)" else "4. Enter Room Dimensions (Optional)",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = BrandNavy
-            )
-            Text(
-                text = if (isSwahili) "Vipimo husaidia AI kupanga samani kwa saizi halisi" else "Accurate dimensions help AI scale furniture accurately",
-                fontSize = 12.sp,
-                color = Color(0xFF64748B)
-            )
-        }
+        Text(
+            text = if (isSwahili) "Vipimo husaidia AI kupanga samani kwa saizi halisi ya chumba." else "Accurate dimensions help AI scale furniture precisely to your room layout.",
+            fontSize = 12.5.sp,
+            color = Color(0xFF64748B)
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
@@ -1515,12 +1493,16 @@ private fun Step4Dimensions(
 // STEP 5: REVIEW & GENERATE
 // ============================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Step5ModeAndGenerate(
     selectedRoomPreview: String,
-    selectedFurnitureCount: Int,
-    uploadedItemsCount: Int,
     selectedStyle: String,
+    roomWidth: String,
+    roomLength: String,
+    ceilingHeight: String,
+    allSelectedItems: List<String>,
+    uploadedItemPhotos: List<UploadedItemPhoto>,
     mode: GenerationMode,
     onModeChange: (GenerationMode) -> Unit,
     instructions: String,
@@ -1529,35 +1511,149 @@ private fun Step5ModeAndGenerate(
     val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            text = if (isSwahili) "5. Kagua na Tengeneza Muonekano" else "5. Review & Generate AI Visuals",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = BrandNavy
-        )
-
-        // Summary Card
+        // Structured Design Brief Card
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             color = SurfaceBg,
             border = BorderStroke(1.dp, BorderGray),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                RoomifyImage(
-                    url = ApiClient.resolveUrl(selectedRoomPreview),
-                    contentDescription = "Room Preview",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(60.dp).clip(RoundedCornerShape(10.dp))
-                )
+                // Top section: Room Photo Thumbnail + Style & Room Dimensions
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    RoomifyImage(
+                        url = ApiClient.resolveUrl(selectedRoomPreview),
+                        contentDescription = "Room Preview",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(10.dp))
+                    )
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("$selectedStyle Style", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = BrandNavy)
-                    Text("$selectedFurnitureCount Furniture Pieces • $uploadedItemsCount Custom Photo Items", fontSize = 12.sp, color = Color(0xFF64748B))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "$selectedStyle Style",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            color = BrandNavy
+                        )
+
+                        val dims = if (roomWidth.isNotBlank() && roomLength.isNotBlank()) {
+                            if (ceilingHeight.isNotBlank()) "${roomWidth}m × ${roomLength}m (h: ${ceilingHeight}m)"
+                            else "${roomWidth}m × ${roomLength}m"
+                        } else {
+                            if (isSwahili) "Vipimo: Sio lazima" else "Dimensions: Not specified"
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.SquareFoot,
+                                contentDescription = null,
+                                tint = Color(0xFF64748B),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = dims,
+                                fontSize = 12.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = BorderGray.copy(alpha = 0.6f))
+
+                // Selected Items Row
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = if (isSwahili) "Samani na Vitu Vilivyochaguliwa:" else "Selected Furniture & Decor Items:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = BrandNavy
+                    )
+
+                    if (allSelectedItems.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            allSelectedItems.forEach { item ->
+                                Surface(
+                                    color = BrandNavy.copy(alpha = 0.07f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, BrandNavy.copy(alpha = 0.15f))
+                                ) {
+                                    Text(
+                                        text = item,
+                                        color = BrandNavy,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = if (isSwahili) "Hakuna samani iliyochaguliwa" else "No furniture items selected",
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+                    }
+                }
+
+                // Custom Photo Items (only show if uploadedItemPhotos is not empty)
+                if (uploadedItemPhotos.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (isSwahili) "Picha za Vitu Vyako (${uploadedItemPhotos.size}):" else "Your Custom Photo Items (${uploadedItemPhotos.size}):",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BrandNavy
+                        )
+
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(uploadedItemPhotos.size) { idx ->
+                                val item = uploadedItemPhotos[idx]
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color.White)
+                                        .border(1.dp, BorderGray, RoundedCornerShape(8.dp))
+                                        .padding(4.dp)
+                                ) {
+                                    RoomifyImage(
+                                        url = ApiClient.resolveUrl(item.previewUrl),
+                                        contentDescription = item.label,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp))
+                                    )
+                                    if (item.label.isNotBlank()) {
+                                        Text(
+                                            text = item.label,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = BrandNavy,
+                                            modifier = Modifier.padding(end = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1567,10 +1663,70 @@ private fun Step5ModeAndGenerate(
             value = instructions,
             onValueChange = onInstructionsChange,
             label = { Text(if (isSwahili) "Maelezo ya Ziada kwa AI (Optional)" else "Additional Instructions for AI (Optional)") },
-            placeholder = { Text("e.g. Place wardrobe next to door, bed near window with soft warm lighting") },
+            placeholder = { Text(if (isSwahili) "Mfano: Weka kabati karibu na mlango..." else "e.g. Place wardrobe next to door, bed near window with soft warm lighting") },
             modifier = Modifier.fillMaxWidth().height(90.dp),
             shape = RoundedCornerShape(12.dp)
         )
+
+        // One-Tap Quick Suggestion Chips directly under Additional Instructions
+        val quickSuggestions = if (isSwahili) listOf(
+            "Mwanga wa joto na utulivu",
+            "Acha nafasi kubwa ya kutembea",
+            "Bakiza sakafu na kuta za awali",
+            "Samani za bei nafuu za hapa"
+        ) else listOf(
+            "Warm cozy lighting",
+            "Maximize walking space",
+            "Keep existing floor & walls",
+            "Budget-friendly local furniture"
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = if (isSwahili) "Mapendekezo ya Haraka:" else "Quick Suggestions:",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF64748B)
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                quickSuggestions.forEach { suggestion ->
+                    Surface(
+                        onClick = {
+                            if (instructions.isBlank()) {
+                                onInstructionsChange(suggestion)
+                            } else if (!instructions.contains(suggestion)) {
+                                onInstructionsChange("$instructions, $suggestion")
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = SurfaceBg,
+                        border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                tint = BrandNavy,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = suggestion,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = BrandNavy
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
