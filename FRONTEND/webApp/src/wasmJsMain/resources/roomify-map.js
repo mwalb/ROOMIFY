@@ -4111,15 +4111,10 @@
         // Location button listener
         const locationBtn = document.getElementById("use-my-location");
         if (locationBtn) {
-            locationBtn.onclick = function() {
-                if (navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition(function(position) {
-                        const lat = position.coords.latitude;
-                        const lng = position.coords.longitude;
-                        if (typeof window.roomifyMoveToRoom === "function") {
-                            window.roomifyMoveToRoom(lat, lng);
-                        }
-                    });
+            locationBtn.onclick = function(e) {
+                if (e) e.preventDefault();
+                if (typeof window.roomifyHandleNearMeClick === "function") {
+                    window.roomifyHandleNearMeClick();
                 }
             };
         }
@@ -5768,170 +5763,111 @@
         };
     }
 
-    function buildPricePillSvg(opts) {
+    function buildVerticalPricePinSvg(opts) {
         var text = opts.text || "";
         var status = opts.status || "AVAILABLE";
         var selected = !!opts.selected;
+        var hovered = !!opts.hovered;
+        var isBuilding = !!opts.isBuilding;
         var countBadge = opts.countBadge || "";
 
         var bg = "#16A34A";
         var textCol = "#FFFFFF";
+        var iconCol = "#FFFFFF";
         var alpha = 1.0;
 
-        if (status === "PENDING") {
-            bg = "#EAB308";
+        var normStatus = normalizePropertyStatus(status || "AVAILABLE") || "AVAILABLE";
+        if (normStatus === "PENDING") {
+            bg = "#FACC15";
             textCol = "#0F172A";
-        } else if (status === "RENTED") {
+            iconCol = "#0F172A";
+            alpha = 1.0;
+        } else if (normStatus === "RENTED") {
             bg = "#DC2626";
             textCol = "#FFFFFF";
-            alpha = 0.82;
+            iconCol = "#FFFFFF";
+            alpha = 0.85;
         }
 
-        var scale = selected ? 1.15 : 1.0;
-        var charWidth = 7.5;
-        var textWidth = Math.max(38, text.length * charWidth);
-        var padX = 14;
-        var pillWidth = Math.round((textWidth + padX * 2) * scale);
-        var pillHeight = Math.round(28 * scale);
-        var badgeExtra = countBadge ? 12 : 0;
-        var width = pillWidth + Math.round(badgeExtra * scale) + 8;
-        var height = pillHeight + Math.round(badgeExtra * scale) + 8;
+        var scale = selected ? 1.1 : (hovered ? 1.05 : 1.0);
+        var charWidth = 6.8;
+        var rawTextW = text.length * charWidth;
+        var padX = 10;
+        var cardW = Math.max(isBuilding ? 48 : 42, Math.round(rawTextW + padX * 2));
+        var cardH = 36;
+        var tipH = 7;
+        var rx = 8;
 
-        var rx = pillHeight / 2;
-        var strokeW = selected ? 3.5 : 2;
+        var strokeW = selected ? 3.0 : 1.8;
         var strokeCol = "#FFFFFF";
 
+        var margin = Math.ceil(strokeW + 4);
+        var totalW = cardW + margin * 2;
+        var totalH = cardH + tipH + margin * 2;
+
+        var x = margin;
+        var y = margin;
+        var centerX = x + cardW / 2;
+        var cardBottom = y + cardH;
+        var tipBottom = cardBottom + tipH;
+
+        var uid = "vpin_" + (isBuilding ? "b" : "s") + "_" + normStatus + (selected ? "_sel" : "") + (countBadge ? "_c" : "");
+
+        var pathD =
+            "M " + (x + rx) + " " + y + " " +
+            "H " + (x + cardW - rx) + " " +
+            "A " + rx + " " + rx + " 0 0 1 " + (x + cardW) + " " + (y + rx) + " " +
+            "V " + (cardBottom - rx) + " " +
+            "A " + rx + " " + rx + " 0 0 1 " + (x + cardW - rx) + " " + cardBottom + " " +
+            "H " + (centerX + 5) + " " +
+            "L " + centerX + " " + tipBottom + " " +
+            "L " + (centerX - 5) + " " + cardBottom + " " +
+            "H " + (x + rx) + " " +
+            "A " + rx + " " + rx + " 0 0 1 " + x + " " + (cardBottom - rx) + " " +
+            "V " + (y + rx) + " " +
+            "A " + rx + " " + rx + " 0 0 1 " + (x + rx) + " " + y + " " +
+            "Z";
+
+        var houseIconSvg =
+            '<path d="M7 1L1 6v6.5A1.5 1.5 0 0 0 2.5 14h3V10h3v4h3a1.5 1.5 0 0 0 1.5-1.5V6L7 1z" fill="' + iconCol + '"/>';
+
+        var buildingIconSvg =
+            '<path d="M2 13.5V2a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v11.5h1.5v1H1.5v-1H2zm2.5-9.5v2h2v-2h-2zm4 0v2h2v-2h-2zm-4 3.5v2h2v-2h-2zm4 0v2h2v-2h-2zm-4 3.5v3.5h2v-3.5h-2zm4 0v3.5h2v-3.5h-2z" fill="' + iconCol + '"/>';
+
+        var iconSvg = isBuilding ? buildingIconSvg : houseIconSvg;
+
         var badgeSvg = countBadge ? (
-            '<g transform="translate(' + (pillWidth - 2) + ', 2)">' +
-              '<circle cx="8" cy="8" r="9" fill="#FFFFFF"/>' +
-              '<circle cx="8" cy="8" r="7.5" fill="#1E3A8A"/>' +
-              '<text x="8" y="11.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="900" fill="#FFFFFF">' + escapeHtml(countBadge) + '</text>' +
+            '<g transform="translate(' + (x + cardW - 2) + ', ' + (y + 2) + ')">' +
+              '<circle cx="0" cy="0" r="9" fill="#FFFFFF"/>' +
+              '<circle cx="0" cy="0" r="7.5" fill="#0F172A"/>' +
+              '<text x="0" y="3.2" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="8.5" font-weight="900" fill="#FFFFFF">' + escapeHtml(countBadge) + '</text>' +
             '</g>'
         ) : '';
 
-        var shadowSvg = selected
-            ? '<rect x="2" y="4" width="' + pillWidth + '" height="' + pillHeight + '" rx="' + rx + '" fill="#0F172A" fill-opacity="0.38"/>'
-            : '<rect x="2" y="3" width="' + pillWidth + '" height="' + pillHeight + '" rx="' + rx + '" fill="#0F172A" fill-opacity="0.22"/>';
+        var shadowFilter = selected
+            ? '<filter id="sh_' + uid + '" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.45"/></filter>'
+            : '<filter id="sh_' + uid + '" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.28"/></filter>';
+
+        var finalW = Math.round(totalW * scale);
+        var finalH = Math.round(totalH * scale);
 
         var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + finalW + '" height="' + finalH + '" viewBox="0 0 ' + totalW + ' ' + totalH + '">' +
+            '<defs>' + shadowFilter + '</defs>' +
             '<g opacity="' + alpha + '">' +
-            shadowSvg +
-            '<rect x="2" y="2" width="' + pillWidth + '" height="' + pillHeight + '" rx="' + rx + '" fill="' + bg + '" stroke="' + strokeCol + '" stroke-width="' + strokeW + '"/>' +
-            '<text x="' + (pillWidth / 2 + 2) + '" y="' + (pillHeight / 2 + 5) + '" text-anchor="middle" font-family="Arial,sans-serif" font-size="' + Math.round(11.5 * scale) + '" font-weight="800" fill="' + textCol + '">' + escapeHtml(text) + '</text>' +
-            badgeSvg +
+              '<path d="' + pathD + '" fill="' + bg + '" stroke="' + strokeCol + '" stroke-width="' + strokeW + '" filter="url(#sh_' + uid + ')"/>' +
+              '<text x="' + centerX + '" y="' + (y + 15) + '" text-anchor="middle" font-family="system-ui, -apple-system, Arial, sans-serif" font-size="11.5" font-weight="900" fill="' + textCol + '" style="white-space:nowrap;">' + escapeHtml(text) + '</text>' +
+              '<g transform="translate(' + (centerX - 7) + ', ' + (y + 19) + ')">' +
+                iconSvg +
+              '</g>' +
+              badgeSvg +
             '</g>' +
             '</svg>';
 
         return {
             url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
-            scaledSize: new google.maps.Size(width, height),
-            anchor: new google.maps.Point(Math.round(width / 2), Math.round(height / 2))
-        };
-    }
-
-    function buildCompactAnimatedTeardropPin(opts) {
-        var isBulk = !!opts.isBulk;
-        var selected = !!opts.selected;
-        var hovered = !!opts.hovered;
-        var isSaved = !!opts.isSaved;
-        var primaryColor = opts.primaryColor || "#22C55E";
-        var secondaryColor = opts.secondaryColor || "#15803D";
-        var innerBgColor = opts.innerBgColor || secondaryColor;
-        var glyphColor = opts.glyphColor || "#FFFFFF";
-        var pulseColor = opts.pulseColor || primaryColor;
-        var alpha = 1.0;
-        var animatePulse = opts.animatePulse !== false;
-        var countBadge = opts.countBadge || "";
-        var uid = "rmp_" + (isBulk ? "b" : "s") + "_" + String(primaryColor).replace("#", "") + (selected ? "1" : "0") + (hovered ? "1" : "0") + (isSaved ? "v" : "x") + (countBadge ? "c" : "n");
-
-        var baseW = isBulk ? 54 : 44;
-        var baseH = isBulk ? 60 : 52;
-        var scale = selected ? 1.26 : (hovered ? 1.16 : 1.0);
-        var width = Math.round(baseW * scale);
-        var height = Math.round(baseH * scale);
-
-        var auraSvg = animatePulse
-            ? '<circle cx="26" cy="26" r="16" fill="' + pulseColor + '" fill-opacity="0.22" stroke="' + pulseColor + '" stroke-width="2.8" opacity="0.92">' +
-                '<animate attributeName="r" values="16;26;16" dur="' + (selected || hovered ? '1.25s' : '2.1s') + '" repeatCount="indefinite"/>' +
-                '<animate attributeName="opacity" values="0.92;0.12;0.92" dur="' + (selected || hovered ? '1.25s' : '2.1s') + '" repeatCount="indefinite"/>' +
-              '</circle>' +
-              (isBulk
-                ? '<circle cx="26" cy="26" r="19.5" fill="none" stroke="' + pulseColor + '" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.88">' +
-                    '<animateTransform attributeName="transform" type="rotate" from="0 26 26" to="360 26 26" dur="8s" repeatCount="indefinite"/>' +
-                  '</circle>'
-                : '')
-            : '';
-
-        var selectionRingSvg = selected
-            ? '<circle cx="26" cy="26" r="19.2" fill="none" stroke="#1E293B" stroke-width="2.6" opacity="0.95"/>'
-            : '';
-
-        var innerIconSvg = isBulk
-            ? '<g transform="translate(18.5, 18.5)">' +
-                '<path d="M2 14V2.5A1.5 1.5 0 0 1 3.5 1h8A1.5 1.5 0 0 1 13 2.5V14h1.5v1.5H.5V14H2zm2.5-10.5v2h2v-2h-2zm4 0v2h2v-2h-2zm-4 3.5v2h2V7h-2zm4 0v2h2V7h-2zm-4 3.5v3.5h2v-3.5h-2zm4 0v3.5h2v-3.5h-2z" fill="' + glyphColor + '"/>' +
-              '</g>'
-            : '<g transform="translate(18, 18.5)">' +
-                '<path d="M8 1L1 7h2v7.5A1.5 1.5 0 0 0 4.5 16h7A1.5 1.5 0 0 0 13 14.5V7h2L8 1zm-1.5 13v-4h3v4h-3z" fill="' + glyphColor + '"/>' +
-              '</g>';
-
-        var savedDotSvg = isSaved
-            ? '<circle cx="13" cy="14" r="4.6" fill="#E91E63" stroke="#FFFFFF" stroke-width="1.6"/>'
-            : '';
-
-        var countBadgeSvg = countBadge
-            ? '<g transform="translate(40, 13)">' +
-                '<circle cx="0" cy="0" r="9.5" fill="none" stroke="#1E293B" stroke-width="2" opacity="0.85">' +
-                  '<animate attributeName="r" values="9.5;14.5;9.5" dur="1.65s" repeatCount="indefinite"/>' +
-                  '<animate attributeName="opacity" values="0.85;0;0.85" dur="1.65s" repeatCount="indefinite"/>' +
-                '</circle>' +
-                '<g>' +
-                  '<animateTransform attributeName="transform" type="scale" values="1;1.14;1" dur="1.65s" repeatCount="indefinite"/>' +
-                  '<circle cx="0" cy="0" r="9.2" fill="url(#bdg_' + uid + ')" stroke="#FFFFFF" stroke-width="2.1"/>' +
-                  '<ellipse cx="-2.4" cy="-3.2" rx="3.4" ry="1.8" fill="rgba(255,255,255,0.38)" transform="rotate(-25 -2.4 -3.2)"/>' +
-                  '<text x="0" y="3.4" text-anchor="middle" font-family="Arial,sans-serif" font-size="9.2" font-weight="900" fill="#FFFFFF">' + escapeHtml(countBadge) + '</text>' +
-                '</g>' +
-              '</g>'
-            : '';
-
-        var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="-3 -4 62 68">' +
-            '<defs>' +
-                '<linearGradient id="g_' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
-                    '<stop offset="0%" stop-color="' + primaryColor + '"/>' +
-                    '<stop offset="100%" stop-color="' + secondaryColor + '"/>' +
-                '</linearGradient>' +
-                '<linearGradient id="bdg_' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
-                    '<stop offset="0%" stop-color="#1E3A8A"/>' +
-                    '<stop offset="100%" stop-color="#0F172A"/>' +
-                '</linearGradient>' +
-                '<clipPath id="c_' + uid + '">' +
-                    '<path d="M26 9C16.61 9 9 16.61 9 26c0 10.9 14.3 25.4 16.15 27.25a1.2 1.2 0 0 0 1.7 0C28.7 51.4 43 36.9 43 26 43 16.61 35.39 9 26 9z"/>' +
-                '</clipPath>' +
-                '<filter id="sh_' + uid + '" x="-35%" y="-35%" width="170%" height="170%">' +
-                    '<feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#0F172A" flood-opacity="0.42"/>' +
-                '</filter>' +
-            '</defs>' +
-            '<g opacity="' + alpha + '">' +
-                auraSvg +
-                selectionRingSvg +
-                '<path d="M26 9C16.61 9 9 16.61 9 26c0 10.9 14.3 25.4 16.15 27.25a1.2 1.2 0 0 0 1.7 0C28.7 51.4 43 36.9 43 26 43 16.61 35.39 9 26 9z" fill="url(#g_' + uid + ')" stroke="#FFFFFF" stroke-width="2.4" filter="url(#sh_' + uid + ')"/>' +
-                '<circle cx="26" cy="26" r="12" fill="' + innerBgColor + '" stroke="rgba(255,255,255,0.55)" stroke-width="1.4"/>' +
-                '<g clip-path="url(#c_' + uid + ')">' +
-                    '<rect x="-12" y="10" width="9" height="44" fill="rgba(255,255,255,0.34)" transform="rotate(24 26 26)">' +
-                        '<animateTransform attributeName="transform" type="translate" values="-10 0; 48 0; 48 0" keyTimes="0;0.45;1" dur="3.1s" repeatCount="indefinite"/>' +
-                    '</rect>' +
-                '</g>' +
-                innerIconSvg +
-                savedDotSvg +
-                countBadgeSvg +
-            '</g>' +
-            '</svg>';
-
-        return {
-            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
-            scaledSize: new google.maps.Size(width, height),
-            anchor: new google.maps.Point(Math.round(width * 26 / 56), height - Math.round(6 * height / 62))
+            scaledSize: new google.maps.Size(finalW, finalH),
+            anchor: new google.maps.Point(Math.round(finalW / 2), finalH)
         };
     }
 
@@ -5944,32 +5880,14 @@
         isSaved,
         hovered
     ) {
-        var zoom = (window.roomifyMap && typeof window.roomifyMap.getZoom === "function") ? window.roomifyMap.getZoom() : 15;
         var normStatus = normalizePropertyStatus(status || "AVAILABLE") || "AVAILABLE";
-
-        if (zoom < 14) {
-            var pal = getStatusPinPalette(normStatus);
-            return buildCompactAnimatedTeardropPin({
-                isBulk: !!isComplex,
-                selected: selected,
-                hovered: hovered,
-                isSaved: isSaved,
-                primaryColor: pal.primary,
-                secondaryColor: pal.secondary,
-                innerBgColor: pal.innerBg,
-                glyphColor: pal.glyph,
-                pulseColor: pal.pulse,
-                alpha: 1.0,
-                animatePulse: true,
-                countBadge: ""
-            });
-        }
-
-        var priceText = "🏠 " + formatCompactPrice(price);
-        return buildPricePillSvg({
+        var priceText = formatCompactPrice(price);
+        return buildVerticalPricePinSvg({
             text: priceText,
             status: normStatus,
             selected: selected,
+            hovered: hovered,
+            isBuilding: false,
             countBadge: ""
         });
     }
@@ -5985,58 +5903,20 @@
         isSaved,
         maxPriceVal
     ) {
-        var zoom = (window.roomifyMap && typeof window.roomifyMap.getZoom === "function") ? window.roomifyMap.getZoom() : 15;
         var bStatus = availableRooms > 0 ? "AVAILABLE" : ((inProcessRooms || 0) > 0 ? "PENDING" : "RENTED");
         var countBadge = String(totalRooms > 99 ? "99+" : totalRooms);
-
-        if (zoom < 14) {
-            var pal = getStatusPinPalette(bStatus);
-            return buildCompactAnimatedTeardropPin({
-                isBulk: true,
-                selected: selected,
-                hovered: hovered,
-                isSaved: isSaved,
-                primaryColor: pal.primary,
-                secondaryColor: pal.secondary,
-                innerBgColor: pal.innerBg,
-                glyphColor: pal.glyph,
-                pulseColor: pal.pulse,
-                alpha: 1.0,
-                animatePulse: true,
-                countBadge: countBadge
-            });
-        }
-
         var minP = Number(minPrice) || 0;
         var maxP = Number(maxPriceVal) || minP;
-        var rangeText = "🏢 " + formatCompactRange(minP, maxP);
+        var rangeText = formatCompactRange(minP, maxP);
 
-        return buildPricePillSvg({
+        return buildVerticalPricePinSvg({
             text: rangeText,
             status: bStatus,
             selected: selected,
+            hovered: hovered,
+            isBuilding: true,
             countBadge: countBadge
         });
-    }
-
-    function createDotIcon(status, selected, hovered, isViewed, isSaved) {
-        var size = 12;
-        if (selected) size = 18;
-        else if (hovered) size = 15;
-
-        var color = statusColor(status);
-        var stroke = selected ? "#1E293B" : "#FFFFFF";
-
-        var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="' + (size + 8) + '" height="' + (size + 8) + '" viewBox="0 0 ' + (size + 8) + ' ' + (size + 8) + '">' +
-            '<circle cx="' + (size/2 + 4) + '" cy="' + (size/2 + 4) + '" r="' + (size/2) + '" fill="' + color + '" stroke="' + stroke + '" stroke-width="2.5"/>' +
-            '</svg>';
-
-        return {
-            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
-            scaledSize: new google.maps.Size(size + 8, size + 8),
-            anchor: new google.maps.Point(size/2 + 4, size/2 + 4)
-        };
     }
 
 
@@ -8582,19 +8462,14 @@
             var bStatus = (dto.availableUnitCount || 0) > 0
                 ? "AVAILABLE"
                 : (((dto.inProcessUnitCount || 0) > 0 || dtoStatus === "PENDING") ? "PENDING" : "RENTED");
-            var pal = getStatusPinPalette(bStatus);
-            return buildCompactAnimatedTeardropPin({
-                isBulk: true,
+            var minP = Number(dto.minPrice || dto.price || 0);
+            var maxP = Number(dto.maxPrice || dto.price || minP);
+            return buildVerticalPricePinSvg({
+                text: formatCompactRange(minP, maxP),
+                status: bStatus,
                 selected: false,
                 hovered: !!hovered,
-                isSaved: false,
-                primaryColor: pal.primary,
-                secondaryColor: pal.secondary,
-                innerBgColor: pal.innerBg,
-                glyphColor: pal.glyph,
-                pulseColor: pal.pulse,
-                alpha: 1.0,
-                animatePulse: true,
+                isBuilding: true,
                 countBadge: String(total > 99 ? "99+" : total)
             });
         } else {
@@ -8602,19 +8477,13 @@
             if (!dtoRoomStatus) {
                 dtoRoomStatus = (dto.availableUnitCount !== undefined && dto.availableUnitCount <= 0) ? "RENTED" : "AVAILABLE";
             }
-            var rPal = getStatusPinPalette(dtoRoomStatus);
-            return buildCompactAnimatedTeardropPin({
-                isBulk: false,
+            var price = Number(dto.price || dto.minPrice || 0);
+            return buildVerticalPricePinSvg({
+                text: formatCompactPrice(price),
+                status: dtoRoomStatus,
                 selected: false,
                 hovered: !!hovered,
-                isSaved: false,
-                primaryColor: rPal.primary,
-                secondaryColor: rPal.secondary,
-                innerBgColor: rPal.innerBg,
-                glyphColor: rPal.glyph,
-                pulseColor: rPal.pulse,
-                alpha: 1.0,
-                animatePulse: true,
+                isBuilding: false,
                 countBadge: ""
             });
         }
@@ -8712,6 +8581,32 @@
      */
     window.roomifyUserLocationMarker = null;
 
+    function buildPulsingBlueDotIcon() {
+        var svg =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
+            '<defs>' +
+              '<filter id="rmfBlueDotShadow" x="-30%" y="-30%" width="160%" height="160%">' +
+                '<feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.32"/>' +
+              '</filter>' +
+            '</defs>' +
+            '<!-- Outer pulsing ring (pointer-events: none) -->' +
+            '<g pointer-events="none" style="pointer-events:none;">' +
+              '<circle cx="24" cy="24" r="7" fill="rgba(37, 99, 235, 0.35)" pointer-events="none">' +
+                '<animate attributeName="r" values="7;18.2;7" dur="1.8s" repeatCount="indefinite" keyTimes="0;0.7;1" keySplines="0.25 0.1 0.25 1; 0.25 0.1 0.25 1" calcMode="spline"/>' +
+                '<animate attributeName="opacity" values="0.55;0;0.55" dur="1.8s" repeatCount="indefinite" keyTimes="0;0.7;1" keySplines="0.25 0.1 0.25 1; 0.25 0.1 0.25 1" calcMode="spline"/>' +
+              '</circle>' +
+            '</g>' +
+            '<!-- Inner solid dot: 14px circle, #2563EB, 2.5px solid #FFFFFF border -->' +
+            '<circle cx="24" cy="24" r="7" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.5" filter="url(#rmfBlueDotShadow)"/>' +
+            '</svg>';
+
+        return {
+            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+            scaledSize: new google.maps.Size(48, 48),
+            anchor: new google.maps.Point(24, 24)
+        };
+    }
+
     window.roomifySetUserLocation = function(lat, lng) {
         if (!window.roomifyMap || !isFinite(lat) || !isFinite(lng)) return;
 
@@ -8721,25 +8616,67 @@
             window.roomifyUserLocationMarker.setPosition(pos);
             window.roomifyUserLocationMarker.setMap(window.roomifyMap);
         } else {
-            var svg =
-                '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
-                '<circle cx="24" cy="24" r="18" fill="rgba(37, 99, 235, 0.2)"/>' +
-                '<circle cx="24" cy="24" r="10" fill="#2563EB" stroke="#FFFFFF" stroke-width="3"/>' +
-                '</svg>';
-
             window.roomifyUserLocationMarker = new google.maps.Marker({
                 position: pos,
                 map: window.roomifyMap,
                 title: "My Current Location",
-                icon: {
-                    url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
-                    scaledSize: new google.maps.Size(48, 48),
-                    anchor: new google.maps.Point(24, 24)
-                },
+                icon: buildPulsingBlueDotIcon(),
+                clickable: false,
                 zIndex: 9999
             });
         }
     };
+
+    window.roomifyHandleNearMeClick = function() {
+        if (!navigator.geolocation) {
+            if (typeof window.roomifyShowToast === "function") {
+                window.roomifyShowToast("Geolocation is not supported by your browser.");
+            }
+            return;
+        }
+
+        if (typeof window.roomifyShowToast === "function") {
+            window.roomifyShowToast("Locating your position...");
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                var lat = position.coords.latitude;
+                var lng = position.coords.longitude;
+
+                if (window.roomifyMap) {
+                    window.roomifyMap.panTo({ lat: lat, lng: lng });
+                    window.roomifyMap.setZoom(15);
+                }
+
+                window.roomifySetUserLocation(lat, lng);
+
+                if (typeof window.roomifyShowToast === "function") {
+                    window.roomifyShowToast("Centered on your location");
+                }
+            },
+            function(error) {
+                console.warn("Roomify: Geolocation error", error);
+                var msg = "Could not access your location.";
+                if (error.code === error.PERMISSION_DENIED) {
+                    msg = "Location permission was denied.";
+                }
+                if (typeof window.roomifyShowToast === "function") {
+                    window.roomifyShowToast(msg);
+                }
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        );
+    };
+
+    document.addEventListener("click", function(e) {
+        var btn = e.target ? e.target.closest("#use-my-location") : null;
+        if (btn) {
+            e.preventDefault();
+            e.stopPropagation();
+            window.roomifyHandleNearMeClick();
+        }
+    });
 
     window.roomifyClearUserLocation = function() {
         if (window.roomifyUserLocationMarker) {
