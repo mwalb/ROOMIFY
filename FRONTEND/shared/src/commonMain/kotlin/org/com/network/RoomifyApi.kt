@@ -1011,6 +1011,32 @@ object RoomifyApi {
         }
     }
 
+    suspend fun processMarketCheckout(request: org.com.model.MarketCheckoutRequest): org.com.model.MarketCheckoutResult {
+        return try {
+            val response = ApiClient.post<ApiResponse<org.com.model.MarketCheckoutResponseData>>("market-orders/checkout", request)
+            if (response.success && response.data != null) {
+                org.com.model.MarketCheckoutResult(
+                    success = true,
+                    order = response.data.order,
+                    payment = response.data.payment,
+                    referenceNumber = response.data.referenceNumber ?: response.data.order?.referenceNumber ?: response.data.payment?.referenceNumber
+                )
+            } else {
+                org.com.model.MarketCheckoutResult(
+                    success = false,
+                    errorMessage = response.message ?: "Failed to process market order payment"
+                )
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            org.com.model.MarketCheckoutResult(
+                success = false,
+                errorMessage = e.message ?: "Network error during market payment"
+            )
+        }
+    }
+
     suspend fun getOwnerFinances(ownerId: Long): ApiResponse<FinancesSummary> {
         return try {
             ApiClient.get("payments/finances/$ownerId")

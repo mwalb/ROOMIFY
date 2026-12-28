@@ -64,6 +64,7 @@ data class MoveInKit(
 @Composable
 fun MoveInKitsScreen(
     onBackToMarket: () -> Unit = {},
+    onBuyKit: ((org.com.model.MoveInKit) -> Unit)? = null,
     onNavigate: (String) -> Unit = {}
 ) {
     val strings = LocalRoomifyStrings.current
@@ -77,154 +78,7 @@ fun MoveInKitsScreen(
     var customRoomType by remember { mutableStateOf("SINGLE") }
     var customBudgetInput by remember { mutableStateOf("") }
 
-    val sampleKits = remember {
-        listOf(
-            MoveInKit(
-                id = "kit_1",
-                titleEn = "Single Room Essential Kit",
-                titleSw = "Kifurushi cha Chumba Kimoja (Essential)",
-                roomType = "SINGLE",
-                supplierName = "Mwenge Modern Woodworks",
-                area = "Mwenge, Dar es Salaam",
-                verified = true,
-                itemsEn = listOf(
-                    "5x6 Solid Wooden Bed",
-                    "3-Inch High Density Mattress",
-                    "Full Window Curtains (2 Pairs)",
-                    "Study / Computer Table & Chair"
-                ),
-                itemsSw = listOf(
-                    "Kitanda cha Mbao 5x6",
-                    "Godoro la Bodi Inchi 3",
-                    "Mapazia ya Dirisha (Jozi 2)",
-                    "Meza na Kiti cha Kusomea"
-                ),
-                priceTzs = 420_000.0,
-                priceTagEn = "Negotiable",
-                priceTagSw = "Bei Maelewano",
-                deliveryInfoEn = "Free Delivery in Dar",
-                deliveryInfoSw = "Usafiri Bure Dar es Salaam",
-                contactPhone = "0712345678",
-                whatsappPhone = "255712345678"
-            ),
-            MoveInKit(
-                id = "kit_2",
-                titleEn = "Self-Contained Starter Pack",
-                titleSw = "Kifurushi cha Chumba & Choo (Starter)",
-                roomType = "SELF_CONTAINED",
-                supplierName = "Sinza Craftsmen Workshop",
-                area = "Sinza Afrika Sana",
-                verified = true,
-                itemsEn = listOf(
-                    "5x6 Bed + Spring Mattress",
-                    "2-Door Wooden Wardrobe (Kabati)",
-                    "Study Desk & Reading Lamp",
-                    "6kg Gas Cylinder + Single Burner Rack"
-                ),
-                itemsSw = listOf(
-                    "Kitanda 5x6 + Godoro la Spring",
-                    "Kabati la Nguo la Mbao (Milango 2)",
-                    "Dawati la Kusomea & Taa",
-                    "Mtungi wa Gesi 6kg + Raki ya Kupikia"
-                ),
-                priceTzs = 890_000.0,
-                priceTagEn = "Installments Available",
-                priceTagSw = "Lipia Kidogo Kidogo",
-                deliveryInfoEn = "Free Delivery & Installation",
-                deliveryInfoSw = "Usafiri & Fundi Anafunga Bure",
-                contactPhone = "0754123456",
-                whatsappPhone = "255754123456"
-            ),
-            MoveInKit(
-                id = "kit_3",
-                titleEn = "1-Bedroom / Living Room Full Pack",
-                titleSw = "Kifurushi cha Chumba & Sebule (Full)",
-                roomType = "LIVING_ROOM",
-                supplierName = "Kariakoo Home Comforts",
-                area = "Kariakoo, Dar es Salaam",
-                verified = true,
-                itemsEn = listOf(
-                    "L-Shape 5-Seater Sofa Set",
-                    "Modern Glass Coffee Table",
-                    "5x6 Bed + High Density Mattress",
-                    "3-Door Wardrobe + Dressing Mirror",
-                    "Full Window Curtains & Living Room Carpet"
-                ),
-                itemsSw = listOf(
-                    "Sofa Set L-Shape Viti 5",
-                    "Meza ya Kahawa ya Kioo",
-                    "Kitanda 5x6 + Godoro la Bodi",
-                    "Kabati Milango 3 + Kioo cha Kujipamba",
-                    "Mapazia ya Sebule & Zulia la Sakafuni"
-                ),
-                priceTzs = 1_150_000.0,
-                priceTagEn = "Negotiable",
-                priceTagSw = "Bei Maelewano",
-                deliveryInfoEn = "Free Transport & Assembly",
-                deliveryInfoSw = "Usafiri Bure na Ufungaji",
-                contactPhone = "0789123456",
-                whatsappPhone = "255789123456"
-            ),
-            MoveInKit(
-                id = "kit_4",
-                titleEn = "Single Room Student Budget Kit",
-                titleSw = "Kifurushi cha Mwanafunzi (Budget)",
-                roomType = "SINGLE",
-                supplierName = "UDSM Survey Furniture Hub",
-                area = "Mwenge / Survey",
-                verified = true,
-                itemsEn = listOf(
-                    "4.5x6 Wooden Bed Frame",
-                    "Density Mattress",
-                    "Compact Study Desk",
-                    "Window Curtains & Extension Cable"
-                ),
-                itemsSw = listOf(
-                    "Kitanda 4.5x6 cha Mbao",
-                    "Godoro Safi la Bodi",
-                    "Dawati Dogo la Kusomea",
-                    "Pazia la Dirisha & Waya wa Umeme"
-                ),
-                priceTzs = 320_000.0,
-                priceTagEn = "Fixed Price",
-                priceTagSw = "Bei Halisi",
-                deliveryInfoEn = "Fundi Delivers & Sets Up",
-                deliveryInfoSw = "Fundi Anafunga Mahali Pako",
-                contactPhone = "0655123456",
-                whatsappPhone = "255655123456"
-            ),
-            MoveInKit(
-                id = "kit_5",
-                titleEn = "Self-Contained Executive Bundle",
-                titleSw = "Kifurushi cha Chumba & Choo (Executive)",
-                roomType = "SELF_CONTAINED",
-                supplierName = "Kijitonyama Interior Hub",
-                area = "Kijitonyama, Dar es Salaam",
-                verified = true,
-                itemsEn = listOf(
-                    "6x6 Hardwood Bed + Orthopedic Mattress",
-                    "4-Door Wardrobe with Hangers",
-                    "Executive Office Desk & Swivel Chair",
-                    "Smart TV Stand / Console Table",
-                    "2-Burner Gas Stove + 13kg Gas Cylinder"
-                ),
-                itemsSw = listOf(
-                    "Kitanda Mbao Ngumu 6x6 + Godoro Bodi",
-                    "Kabati Milango 4 ya Nguo",
-                    "Dawati la Ofisi & Kiti cha Kuzunguka",
-                    "Meza ya TV / Stand ya TV",
-                    "Jiko la Gesi Bamba 2 + Mtungi 13kg"
-                ),
-                priceTzs = 1_280_000.0,
-                priceTagEn = "Installments Accepted",
-                priceTagSw = "Inalipwa kwa Awamu",
-                deliveryInfoEn = "Free Delivery in Dar",
-                deliveryInfoSw = "Usafiri Bure Dar es Salaam",
-                contactPhone = "0713987654",
-                whatsappPhone = "255713987654"
-            )
-        )
-    }
+    val sampleKits = remember { org.com.model.MoveInKitsRepository.defaultKits }
 
     val filteredKits = remember(sampleKits, selectedRoomType) {
         if (selectedRoomType == "ALL") sampleKits
@@ -466,52 +320,73 @@ fun MoveInKitsScreen(
                             }
                         }
 
-                        // Two Primary Action Buttons: WhatsApp & Call Supplier
-                        Row(
+                        // Primary Action: Nunua Kifurushi (Buy Kit) + Secondary Contact Buttons
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            val kitTitle = if (isSwahili) kit.titleSw else kit.titleEn
-                            val msg = if (isSwahili)
-                                "Habari ${kit.supplierName}, nimeona kifurushi cha '${kitTitle}' (${kit.formattedPrice}) kwenye Roomify Market. Naomba maelezo ya kununua."
-                            else
-                                "Hello ${kit.supplierName}, I saw your '${kitTitle}' bundle (${kit.formattedPrice}) on Roomify Market. Please share purchase details."
-
                             Button(
-                                onClick = {
-                                    val waUrl = "https://wa.me/${kit.whatsappPhone}?text=${encodeURIComponent(msg)}"
-                                    uriHandler.openUri(waUrl)
-                                },
-                                modifier = Modifier.weight(1f).height(42.dp),
+                                onClick = { onBuyKit?.invoke(kit) },
+                                modifier = Modifier.fillMaxWidth().height(42.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
+                                colors = ButtonDefaults.buttonColors(containerColor = DarkNavy)
                             ) {
-                                Icon(Icons.Rounded.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.Rounded.ShoppingBag, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = if (isSwahili) "WhatsApp Muuzaji" else "WhatsApp Supplier",
-                                    fontSize = 12.sp,
+                                    text = if (isSwahili) "Nunua Kifurushi" else "Buy Kit",
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White
                                 )
                             }
 
-                            OutlinedButton(
-                                onClick = {
-                                    uriHandler.openUri("tel:${kit.contactPhone}")
-                                },
-                                modifier = Modifier.weight(1f).height(42.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.5.dp, DarkNavy)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.Call, contentDescription = null, tint = DarkNavy, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = if (isSwahili) "Piga Simu" else "Call Supplier",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkNavy
-                                )
+                                val kitTitle = if (isSwahili) kit.titleSw else kit.titleEn
+                                val msg = if (isSwahili)
+                                    "Habari ${kit.supplierName}, nimeona kifurushi cha '${kitTitle}' (${kit.formattedPrice}) kwenye Roomify Market. Naomba maelezo ya kununua."
+                                else
+                                    "Hello ${kit.supplierName}, I saw your '${kitTitle}' bundle (${kit.formattedPrice}) on Roomify Market. Please share purchase details."
+
+                                Button(
+                                    onClick = {
+                                        val waUrl = "https://wa.me/${kit.whatsappPhone}?text=${encodeURIComponent(msg)}"
+                                        uriHandler.openUri(waUrl)
+                                    },
+                                    modifier = Modifier.weight(1f).height(38.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366))
+                                ) {
+                                    Icon(Icons.Rounded.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = if (isSwahili) "WhatsApp" else "WhatsApp",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        uriHandler.openUri("tel:${kit.contactPhone}")
+                                    },
+                                    modifier = Modifier.weight(1f).height(38.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.5.dp, DarkNavy)
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = null, tint = DarkNavy, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = if (isSwahili) "Piga Simu" else "Call",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DarkNavy
+                                    )
+                                }
                             }
                         }
                     }

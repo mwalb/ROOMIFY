@@ -16,6 +16,7 @@ public class Payment {
     private Long id;
 
     private Long bookingId;
+    private Long marketOrderId;
     private Long roomId;
     private Long userId;
     private Long ownerId;

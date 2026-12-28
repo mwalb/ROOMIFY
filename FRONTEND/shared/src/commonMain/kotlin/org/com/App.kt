@@ -241,6 +241,8 @@ fun App() {
     
     var furnitureList by remember { mutableStateOf(emptyList<Furniture>()) }
     var pendingFurniture by remember { mutableStateOf<Furniture?>(null) }
+    var checkoutProduct by remember { mutableStateOf<Furniture?>(null) }
+    var checkoutKit by remember { mutableStateOf<org.com.model.MoveInKit?>(null) }
     var shopList by remember { mutableStateOf(emptyList<Shop>()) }
     var pendingShop by remember { mutableStateOf<Shop?>(null) }
     var showFurnitureDialog by remember { mutableStateOf(false) }
@@ -1326,6 +1328,26 @@ fun App() {
                                     openDirectChat(uid, fundi.name, "Fundi: ${fundi.name}", "furniture_dashboard")
                                 }
                             },
+                            onBuyProduct = { item ->
+                                if (authState is AuthState.Authenticated) {
+                                    checkoutProduct = item
+                                    checkoutKit = null
+                                    previousRoute = activeRoute
+                                    currentRoute = "market_checkout"
+                                } else {
+                                    currentRoute = "login"
+                                }
+                            },
+                            onBuyKit = { kit ->
+                                if (authState is AuthState.Authenticated) {
+                                    checkoutKit = kit
+                                    checkoutProduct = null
+                                    previousRoute = activeRoute
+                                    currentRoute = "market_checkout"
+                                } else {
+                                    currentRoute = "login"
+                                }
+                            },
                             onNavigate = ::navigateTo
                         )
                     }
@@ -1352,6 +1374,26 @@ fun App() {
                                 previousRoute = "furniture_dashboard"
                                 pendingShop = it
                                 currentRoute = "shop_detail"
+                            },
+                            onBuyProduct = { item ->
+                                if (authState is AuthState.Authenticated) {
+                                    checkoutProduct = item
+                                    checkoutKit = null
+                                    previousRoute = activeRoute
+                                    currentRoute = "market_checkout"
+                                } else {
+                                    currentRoute = "login"
+                                }
+                            },
+                            onBuyKit = { kit ->
+                                if (authState is AuthState.Authenticated) {
+                                    checkoutKit = kit
+                                    checkoutProduct = null
+                                    previousRoute = activeRoute
+                                    currentRoute = "market_checkout"
+                                } else {
+                                    currentRoute = "login"
+                                }
                             },
                             onNavigate = ::navigateTo
                         )
@@ -1524,6 +1566,16 @@ fun App() {
                                 if (uid > 0L) {
                                     openDirectChat(uid, item.ownerName ?: "Seller", "Bidhaa / Huduma: ${item.title}", "furniture_detail")
                                 }
+                            },
+                            onBuyNow = { item ->
+                                if (authState is AuthState.Authenticated) {
+                                    checkoutProduct = item
+                                    checkoutKit = null
+                                    previousRoute = "furniture_detail"
+                                    currentRoute = "market_checkout"
+                                } else {
+                                    currentRoute = "login"
+                                }
                             }
                         )
                         } else if (isRestoringFurnitureDetail) {
@@ -1534,6 +1586,28 @@ fun App() {
                             LaunchedEffect(Unit) { navigateBack("furniture_dashboard") }
                             Box(Modifier.fillMaxSize())
                         }
+                    }
+
+                    activeRoute == "market_checkout" -> {
+                        val authUser = (authState as? AuthState.Authenticated)?.user
+                        org.com.ui.MarketCheckoutScreen(
+                            product = checkoutProduct,
+                            kit = checkoutKit,
+                            currentUser = authUser,
+                            onBack = {
+                                navigateBack("furniture_dashboard")
+                                checkoutProduct = null
+                                checkoutKit = null
+                            },
+                            onCheckoutConfirmed = { req ->
+                                RoomifyApi.processMarketCheckout(req)
+                            },
+                            onDone = {
+                                currentRoute = "furniture_dashboard"
+                                checkoutProduct = null
+                                checkoutKit = null
+                            }
+                        )
                     }
 
                     activeRoute == "ai_arranger" || activeRoute == "ai_room_arranger" -> {

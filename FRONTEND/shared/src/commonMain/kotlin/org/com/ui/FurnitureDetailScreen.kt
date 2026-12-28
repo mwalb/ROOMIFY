@@ -51,7 +51,8 @@ fun FurnitureDetailScreen(
     furniture: Furniture,
     onBack: () -> Unit,
     onViewShop: ((Long) -> Unit)? = null,
-    onChatWithSeller: ((Furniture) -> Unit)? = null
+    onChatWithSeller: ((Furniture) -> Unit)? = null,
+    onBuyNow: ((Furniture) -> Unit)? = null
 ) {
     val uriHandler = LocalUriHandler.current
     val strings = LocalRoomifyStrings.current
@@ -129,49 +130,86 @@ fun FurnitureDetailScreen(
                                 }
                             }
 
-                            // Order / Inquiry via WhatsApp
-                            val whatsappPhone = furniture.whatsappPhone?.ifBlank { furniture.contactPhone } ?: furniture.contactPhone
-                            if (!whatsappPhone.isNullOrBlank()) {
-                                val cleanNum = whatsappPhone.replace("+", "").replace(" ", "").replace("-", "")
-                                Button(
-                                    onClick = {
-                                        furniture.id?.let { fid ->
-                                            scope.launch { RoomifyApi.trackFurnitureEvent(fid, "whatsapp") }
-                                        }
-                                        val variantInfo = selectedVariant?.let { " (Variant: ${it.name})" } ?: ""
-                                        val message = "Habari%20${furniture.ownerName}%2C%20nataka%20kuagiza%20${furniture.title}$variantInfo%20-%20Quantity%3A%20$quantity%20(Total%3A%20${CurrencyUtils.formatTzs(totalPrice)})."
-                                        uriHandler.openUri("https://wa.me/$cleanNum?text=$message")
-                                    },
-                                    enabled = isAvailable,
-                                    modifier = Modifier.weight(1.5f).height(50.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = if (isAvailable) Color(0xFF25D366) else Color.Gray)
-                                ) {
-                                    Icon(Icons.Default.ShoppingCart, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        if (isAvailable) "Agiza Sasa (Order)" else "Hazipatikani",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.5.sp,
-                                        color = Color.White
-                                    )
+                            val isServiceListing = furniture.category.contains("SERVICE", ignoreCase = true) ||
+                                    furniture.category.contains("FUNDI", ignoreCase = true) ||
+                                    furniture.category.contains("CRAFTSMEN", ignoreCase = true) ||
+                                    furniture.effectiveSupplyType == "CUSTOM_FUNDI"
+
+                            val isSwahili = org.com.i18n.LocalLocalizationManager.current.currentLanguage == org.com.i18n.Language.SWAHILI
+
+                            Column(
+                                modifier = Modifier.weight(1.5f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (!isServiceListing) {
+                                    Button(
+                                        onClick = { onBuyNow?.invoke(furniture) },
+                                        enabled = isAvailable,
+                                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
+                                    ) {
+                                        Icon(Icons.Default.ShoppingCart, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            if (isSwahili) "Nunua Sasa" else "Buy Now",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = Color.White
+                                        )
+                                    }
                                 }
-                            } else if (!furniture.contactPhone.isNullOrBlank()) {
-                                Button(
-                                    onClick = {
-                                        furniture.id?.let { fid ->
-                                            scope.launch { RoomifyApi.trackFurnitureEvent(fid, "call") }
-                                        }
-                                        uriHandler.openUri("tel:${furniture.contactPhone}")
-                                    },
-                                    enabled = isAvailable,
-                                    modifier = Modifier.weight(1.5f).height(50.dp),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = BrandNavy)
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(Icons.Default.Call, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Piga Simu Kuagiza", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                    val whatsappPhone = furniture.whatsappPhone?.ifBlank { furniture.contactPhone } ?: furniture.contactPhone
+                                    if (!whatsappPhone.isNullOrBlank()) {
+                                        val cleanNum = whatsappPhone.replace("+", "").replace(" ", "").replace("-", "")
+                                        Button(
+                                            onClick = {
+                                                furniture.id?.let { fid ->
+                                                    scope.launch { RoomifyApi.trackFurnitureEvent(fid, "whatsapp") }
+                                                }
+                                                val variantInfo = selectedVariant?.let { " (Variant: ${it.name})" } ?: ""
+                                                val message = "Habari%20${furniture.ownerName}%2C%20nataka%20kuagiza%20${furniture.title}$variantInfo%20-%20Quantity%3A%20$quantity%20(Total%3A%20${CurrencyUtils.formatTzs(totalPrice)})."
+                                                uriHandler.openUri("https://wa.me/$cleanNum?text=$message")
+                                            },
+                                            enabled = isAvailable,
+                                            modifier = Modifier.weight(1f).height(40.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = if (isAvailable) Color(0xFF25D366) else Color.Gray)
+                                        ) {
+                                            Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                "WhatsApp",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+
+                                    if (!furniture.contactPhone.isNullOrBlank()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                furniture.id?.let { fid ->
+                                                    scope.launch { RoomifyApi.trackFurnitureEvent(fid, "call") }
+                                                }
+                                                uriHandler.openUri("tel:${furniture.contactPhone}")
+                                            },
+                                            enabled = isAvailable,
+                                            modifier = Modifier.weight(1f).height(40.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, BrandNavy)
+                                        ) {
+                                            Icon(Icons.Default.Call, null, tint = BrandNavy, modifier = Modifier.size(15.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Piga Simu", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = BrandNavy)
+                                        }
+                                    }
                                 }
                             }
                         }

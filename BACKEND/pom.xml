@@ -18,6 +18,7 @@
         <java.version>21</java.version>
         <jjwt.version>0.12.6</jjwt.version>
         <google.api.version>2.9.0</google.api.version>
+        <lombok.version>1.18.34</lombok.version>
     </properties>
 
     <dependencies>

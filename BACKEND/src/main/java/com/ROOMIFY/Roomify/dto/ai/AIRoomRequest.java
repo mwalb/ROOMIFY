@@ -4,7 +4,7 @@ import lombok.Data;
 import java.util.List;
 
 @Data
-public class ItemPhotoSpec {
+class ItemPhotoSpec {
     private String url;
     private String label;
 }

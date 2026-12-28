@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.com.i18n.Language
+import org.com.i18n.LocalLocalizationManager
 import org.com.i18n.LocalRoomifyStrings
 import org.com.i18n.RoomifyStrings
 import org.com.model.*
@@ -79,6 +81,7 @@ private data class CategoryChipItem(val key: String, val icon: ImageVector)
 
 private data class StarterPackSpec(
     val id: String,
+    val kitId: String,
     val title: String,
     val description: String,
     val targetCategoryKey: String,
@@ -121,6 +124,8 @@ fun FurnitureDashboard(
     onChatWithFundi: ((Shop) -> Unit)? = null,
     onLogout: () -> Unit = {},
     onOpenSupplyOnboarding: (String?) -> Unit = {},
+    onBuyProduct: ((Furniture) -> Unit)? = null,
+    onBuyKit: ((org.com.model.MoveInKit) -> Unit)? = null,
     onNavigate: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -461,6 +466,8 @@ fun FurnitureDashboard(
                                     activeSection = MarketSection.MOVE_IN_KITS
                                 },
                                 onPostProductClick = ::handleSellOrRegisterFundi,
+                                onBuyProduct = onBuyProduct,
+                                onBuyKit = onBuyKit,
                                 onNavigate = onNavigate
                             )
                         }
@@ -475,7 +482,8 @@ fun FurnitureDashboard(
                                 onSearchQueryChange = { searchQuery = it },
                                 onUpdateFilterState = { filterState = it },
                                 onClearFilters = ::handleClearFilters,
-                                onViewDetail = onViewDetail
+                                onViewDetail = onViewDetail,
+                                onBuyProduct = onBuyProduct
                             )
                         }
                         MarketSection.SHOPS -> {
@@ -500,6 +508,7 @@ fun FurnitureDashboard(
                         MarketSection.MOVE_IN_KITS -> {
                             MoveInKitsScreen(
                                 onBackToMarket = { activeSection = MarketSection.OVERVIEW },
+                                onBuyKit = onBuyKit,
                                 onNavigate = onNavigate
                             )
                         }
@@ -839,6 +848,8 @@ private fun MarketOverviewView(
     onNavigateSection: (MarketSection) -> Unit,
     onSelectStarterPack: (StarterPackSpec) -> Unit,
     onPostProductClick: () -> Unit,
+    onBuyProduct: ((Furniture) -> Unit)? = null,
+    onBuyKit: ((org.com.model.MoveInKit) -> Unit)? = null,
     onNavigate: (String) -> Unit = {}
 ) {
     val strings = LocalRoomifyStrings.current
@@ -851,6 +862,7 @@ private fun MarketOverviewView(
         listOf(
             StarterPackSpec(
                 id = "single_room",
+                kitId = "kit_1",
                 title = strings.marketPackSingleRoom,
                 description = strings.marketPackSingleRoomDesc,
                 targetCategoryKey = "BEDS",
@@ -862,6 +874,7 @@ private fun MarketOverviewView(
             ),
             StarterPackSpec(
                 id = "self_contained",
+                kitId = "kit_2",
                 title = strings.marketPackSelfContained,
                 description = strings.marketPackSelfContainedDesc,
                 targetCategoryKey = "ALL",
@@ -873,6 +886,7 @@ private fun MarketOverviewView(
             ),
             StarterPackSpec(
                 id = "living_room",
+                kitId = "kit_3",
                 title = strings.marketPackLivingRoom,
                 description = strings.marketPackLivingRoomDesc,
                 targetCategoryKey = "SOFAS",
@@ -1009,6 +1023,7 @@ private fun MarketOverviewView(
                             userLat = userLat,
                             userLng = userLng,
                             selectedArea = selectedArea,
+                            onBuyNow = onBuyProduct,
                             onClick = { onViewDetail(item) }
                         )
                     }
@@ -1032,58 +1047,166 @@ private fun MarketOverviewView(
                 }
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(starterPacks) { pack ->
-                    val matchedSum = remember(furnitures, pack.id) {
-                        val matches = furnitures.filter { item ->
-                            val hay = "${item.title} ${item.category} ${item.description}".lowercase()
-                            pack.keywords.any { kw -> hay.contains(kw) }
-                        }.take(3)
-                        if (matches.size >= 2) matches.sumOf { it.price } else pack.fallbackEstimateTzs
-                    }
-                    Surface(
-                        onClick = { onSelectStarterPack(pack) },
-                        modifier = Modifier.width(250.dp).height(185.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, pack.accent.copy(alpha = 0.28f)),
-                        shadowElevation = 2.dp
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isWide = maxWidth >= 768.dp
+                val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
+
+                if (isWide) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(14.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Box(
-                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(pack.accent.copy(alpha = 0.12f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(pack.icon, contentDescription = null, tint = pack.accent, modifier = Modifier.size(22.dp))
-                                    }
-                                    Text(pack.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Text(pack.description, fontSize = 11.5.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                HorizontalDivider(color = BorderColor)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                        starterPacks.forEach { pack ->
+                            val kit = org.com.model.MoveInKitsRepository.getKitById(pack.kitId)
+                            val kitPrice = kit?.priceTzs ?: pack.fallbackEstimateTzs
+
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, pack.accent.copy(alpha = 0.28f)),
+                                shadowElevation = 2.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Column {
-                                        Text(strings.marketPackEstimatedTotal, fontSize = 10.sp, color = Color(0xFF64748B))
-                                        Text(CurrencyUtils.formatTzs(matchedSum), fontWeight = FontWeight.Black, fontSize = 13.5.sp, color = pack.accent)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(
+                                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(pack.accent.copy(alpha = 0.12f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(pack.icon, contentDescription = null, tint = pack.accent, modifier = Modifier.size(22.dp))
+                                        }
+                                        Text(pack.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Surface(color = pack.accent.copy(alpha = 0.1f), shape = RoundedCornerShape(8.dp)) {
-                                        Text(
-                                            strings.marketPackBrowseItems,
-                                            color = pack.accent,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                        )
+                                    Text(pack.description, fontSize = 11.5.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+                                    HorizontalDivider(color = BorderColor)
+
+                                    // Price on its own row
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Text(strings.marketPackEstimatedTotal, fontSize = 10.sp, color = Color(0xFF64748B))
+                                        Text(CurrencyManager.formatPrice(kitPrice), fontWeight = FontWeight.Black, fontSize = 15.sp, color = pack.accent)
+                                    }
+
+                                    // Action buttons on the row below
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { kit?.let { onBuyKit?.invoke(it) } },
+                                            modifier = Modifier.weight(1.2f).height(34.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                                            contentPadding = PaddingValues(horizontal = 4.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.ShoppingBag, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                if (isSwahili) "Nunua Kifurushi" else "Buy Kit",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                maxLines = 1
+                                            )
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { onSelectStarterPack(pack) },
+                                            modifier = Modifier.weight(1f).height(34.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, pack.accent),
+                                            contentPadding = PaddingValues(horizontal = 4.dp)
+                                        ) {
+                                            Text(
+                                                if (isSwahili) "Angalia" else "View Items",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = pack.accent,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(starterPacks) { pack ->
+                            val kit = org.com.model.MoveInKitsRepository.getKitById(pack.kitId)
+                            val kitPrice = kit?.priceTzs ?: pack.fallbackEstimateTzs
+
+                            Surface(
+                                modifier = Modifier.width(280.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, pack.accent.copy(alpha = 0.28f)),
+                                shadowElevation = 2.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(
+                                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(pack.accent.copy(alpha = 0.12f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(pack.icon, contentDescription = null, tint = pack.accent, modifier = Modifier.size(22.dp))
+                                        }
+                                        Text(pack.title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text(pack.description, fontSize = 11.5.sp, color = Color(0xFF475569), maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+                                    HorizontalDivider(color = BorderColor)
+
+                                    // Price on its own row
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Text(strings.marketPackEstimatedTotal, fontSize = 10.sp, color = Color(0xFF64748B))
+                                        Text(CurrencyManager.formatPrice(kitPrice), fontWeight = FontWeight.Black, fontSize = 15.sp, color = pack.accent)
+                                    }
+
+                                    // Action buttons on the row below
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { kit?.let { onBuyKit?.invoke(it) } },
+                                            modifier = Modifier.weight(1.2f).height(34.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                                            contentPadding = PaddingValues(horizontal = 4.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.ShoppingBag, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                if (isSwahili) "Nunua Kifurushi" else "Buy Kit",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White,
+                                                maxLines = 1
+                                            )
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { onSelectStarterPack(pack) },
+                                            modifier = Modifier.weight(1f).height(34.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, pack.accent),
+                                            contentPadding = PaddingValues(horizontal = 4.dp)
+                                        ) {
+                                            Text(
+                                                if (isSwahili) "Angalia" else "View Items",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = pack.accent,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1131,6 +1254,7 @@ private fun MarketOverviewView(
                             userLat = userLat,
                             userLng = userLng,
                             selectedArea = selectedArea,
+                            onBuyNow = onBuyProduct,
                             onClick = { onViewDetail(item) }
                         )
                     }
@@ -1169,7 +1293,8 @@ private fun MarketProductsView(
     onSearchQueryChange: (String) -> Unit,
     onUpdateFilterState: (MarketFilterState) -> Unit,
     onClearFilters: () -> Unit,
-    onViewDetail: (Furniture) -> Unit
+    onViewDetail: (Furniture) -> Unit,
+    onBuyProduct: ((Furniture) -> Unit)? = null
 ) {
     val strings = LocalRoomifyStrings.current
     val isAllSelected = filterState.selectedCategory.equals("ALL", true) || filterState.selectedCategory.equals("Zote", true)
@@ -1324,6 +1449,7 @@ private fun MarketProductsView(
                         userLng = userLng,
                         selectedArea = filterState.locationQuery,
                         fillWidth = true,
+                        onBuyNow = onBuyProduct,
                         onClick = { onViewDetail(item) }
                     )
                 }
@@ -2249,6 +2375,7 @@ fun FurnitureCard(
     userLng: Double? = null,
     selectedArea: String? = null,
     fillWidth: Boolean = false,
+    onBuyNow: ((Furniture) -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
@@ -2394,44 +2521,76 @@ fun FurnitureCard(
                     }
                 }
 
-                // WhatsApp & Direct Call-First Conversion Buttons
-                val waUrl = furniture.buildWhatsAppUrl(strings)
-                val phone = furniture.contactPhone
-                if (waUrl != null || !phone.isNullOrBlank()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (waUrl != null) {
-                            Button(
-                                onClick = {
-                                    furniture.id?.let { fid -> scope.launch { try { RoomifyApi.trackFurnitureEvent(fid, "whatsapp") } catch (_: Exception) {} } }
-                                    uriHandler.openUri(waUrl)
-                                },
-                                modifier = Modifier.weight(1.15f).height(32.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
-                                contentPadding = PaddingValues(horizontal = 6.dp)
-                            ) {
-                                Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(strings.whatsappLabel, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
-                            }
+                // Primary Buy Now Button (for Physical Products) + WhatsApp & Direct Call
+                val isServiceListing = furniture.category.contains("SERVICE", ignoreCase = true) ||
+                        furniture.category.contains("FUNDI", ignoreCase = true) ||
+                        furniture.category.contains("CRAFTSMEN", ignoreCase = true) ||
+                        furniture.effectiveSupplyType == "CUSTOM_FUNDI"
+
+                val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (!isServiceListing) {
+                        Button(
+                            onClick = { onBuyNow?.invoke(furniture) },
+                            modifier = Modifier.fillMaxWidth().height(34.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
+                            contentPadding = PaddingValues(horizontal = 6.dp)
+                        ) {
+                            Icon(Icons.Default.ShoppingCart, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (isSwahili) "Nunua Sasa" else "Buy Now",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
                         }
-                        if (!phone.isNullOrBlank()) {
-                            OutlinedButton(
-                                onClick = {
-                                    furniture.id?.let { fid -> scope.launch { try { RoomifyApi.trackFurnitureEvent(fid, "call") } catch (_: Exception) {} } }
-                                    uriHandler.openUri("tel:$phone")
-                                },
-                                modifier = Modifier.weight(1f).height(32.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, BrandNavy),
-                                contentPadding = PaddingValues(horizontal = 6.dp)
-                            ) {
-                                Icon(Icons.Default.Call, null, tint = BrandNavy, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(strings.callNowLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = BrandNavy, maxLines = 1)
+                    }
+
+                    val waUrl = furniture.buildWhatsAppUrl(strings)
+                    val phone = furniture.contactPhone
+                    if (waUrl != null || !phone.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (waUrl != null) {
+                                Button(
+                                    onClick = {
+                                        furniture.id?.let { fid -> scope.launch { try { RoomifyApi.trackFurnitureEvent(fid, "whatsapp") } catch (_: Exception) {} } }
+                                        uriHandler.openUri(waUrl)
+                                    },
+                                    modifier = Modifier.weight(1.15f).height(30.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
+                                    contentPadding = PaddingValues(horizontal = 6.dp)
+                                ) {
+                                    Icon(Icons.Default.Chat, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(strings.whatsappLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                }
+                            }
+                            if (!phone.isNullOrBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        furniture.id?.let { fid -> scope.launch { try { RoomifyApi.trackFurnitureEvent(fid, "call") } catch (_: Exception) {} } }
+                                        uriHandler.openUri("tel:$phone")
+                                    },
+                                    modifier = Modifier.weight(1f).height(30.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, BrandNavy),
+                                    contentPadding = PaddingValues(horizontal = 6.dp)
+                                ) {
+                                    Icon(Icons.Default.Call, null, tint = BrandNavy, modifier = Modifier.size(12.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(strings.callNowLabel, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy, maxLines = 1)
+                                }
                             }
                         }
                     }
