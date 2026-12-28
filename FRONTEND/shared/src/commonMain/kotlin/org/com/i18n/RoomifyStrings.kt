@@ -810,6 +810,67 @@ interface RoomifyStrings {
         isFundi: Boolean,
         reference: String
     ): String
+
+    // Seller Portal Strings
+    val sellerOverview: String
+    val sellerOrders: String
+    val sellerMyProducts: String
+    val sellerMyShop: String
+    val sellerPortalTitle: String
+
+    val setUpShop: String
+    val shareShopWhatsApp: String
+    val pendingVerification: String
+    val verifiedShopBadge: String
+    val onboardingTitle: String
+    val onboardingStep1: String
+    val onboardingStep2: String
+    val onboardingStep3: String
+
+    val totalSales: String
+    val activeOrders: String
+    val customerReach: String
+    val customerReachSub: String
+    val postFirstProductCta: String
+
+    val sameAsPhone: String
+    val emailOptional: String
+    val deliveryTermsLabel: String
+    val deliveryOptionFreeDar: String
+    val deliveryOptionBuyerPays: String
+    val deliveryOptionUpcountry: String
+    val openingHoursLabel: String
+    val openingHoursPlaceholder: String
+    val payoutSectionTitle: String
+    val payoutPhoneLabel: String
+    val payoutNameLabel: String
+    val tinNumberLabel: String
+    val shopPhotosLabel: String
+
+    val noProductsListedYet: String
+    val noProductsListedSubtitle: String
+    val postProductCta: String
+    val filterAll: String
+    val filterAvailable: String
+    val filterSold: String
+    val filterBoosted: String
+
+    val totalEarned: String
+    val pendingPayout: String
+    val ordersAll: String
+    val ordersPending: String
+    val ordersPreparing: String
+    val ordersCompleted: String
+    val paidBadge: String
+    val pendingPaymentBadge: String
+    val whatsAppBuyer: String
+    val callBuyer: String
+    val startPreparing: String
+    val outForDelivery: String
+    val markDelivered: String
+    val deliveredBadge: String
+    val noOrdersYetTitle: String
+    val noOrdersYetSubtitle: String
 }
 
 object EnStrings : RoomifyStrings {
@@ -1626,6 +1687,67 @@ object EnStrings : RoomifyStrings {
     } else {
         "Hello $name, I found your shop in $area on Roomify Market. Ref: $reference. Please share available items."
     }
+
+    // Seller Portal Strings
+    override val sellerOverview = "Overview"
+    override val sellerOrders = "Orders"
+    override val sellerMyProducts = "My Products"
+    override val sellerMyShop = "My Shop"
+    override val sellerPortalTitle = "Seller Portal"
+
+    override val setUpShop = "Set Up Shop"
+    override val shareShopWhatsApp = "Share Shop on WhatsApp"
+    override val pendingVerification = "Pending Verification"
+    override val verifiedShopBadge = "Verified Shop"
+    override val onboardingTitle = "Guided 3-Step Setup"
+    override val onboardingStep1 = "Complete Shop Profile & Map Pin"
+    override val onboardingStep2 = "Add Mobile Money Payout Number"
+    override val onboardingStep3 = "Post Your First Product"
+
+    override val totalSales = "Total Sales"
+    override val activeOrders = "Active Orders"
+    override val customerReach = "Customer Reach"
+    override val customerReachSub = "Views, WhatsApp & Calls"
+    override val postFirstProductCta = "+ Post Your First Product"
+
+    override val sameAsPhone = "Same as Phone"
+    override val emailOptional = "Email (Optional)"
+    override val deliveryTermsLabel = "Delivery Terms"
+    override val deliveryOptionFreeDar = "Free Delivery in Dar"
+    override val deliveryOptionBuyerPays = "Buyer Pays Transport (Kirikuu / Bajaj)"
+    override val deliveryOptionUpcountry = "Upcountry / Mikoani Shipping Available"
+    override val openingHoursLabel = "Opening Hours"
+    override val openingHoursPlaceholder = "Mon–Sat, 8:00 AM – 7:00 PM"
+    override val payoutSectionTitle = "Mobile Money Payout Account"
+    override val payoutPhoneLabel = "Payout Phone / Lipa Namba"
+    override val payoutNameLabel = "Registered Account Name"
+    override val tinNumberLabel = "TIN / Business License Number (Optional)"
+    override val shopPhotosLabel = "Shop / Showroom Photos"
+
+    override val noProductsListedYet = "No products listed yet"
+    override val noProductsListedSubtitle = "Start listing furniture and home goods to reach buyers on Roomify Market."
+    override val postProductCta = "+ Post Product"
+    override val filterAll = "All"
+    override val filterAvailable = "Available"
+    override val filterSold = "Sold"
+    override val filterBoosted = "Boosted"
+
+    override val totalEarned = "Total Earned"
+    override val pendingPayout = "Pending Payout"
+    override val ordersAll = "All"
+    override val ordersPending = "Pending"
+    override val ordersPreparing = "Preparing"
+    override val ordersCompleted = "Completed"
+    override val paidBadge = "Paid"
+    override val pendingPaymentBadge = "Pending Payment"
+    override val whatsAppBuyer = "WhatsApp Buyer"
+    override val callBuyer = "Call Buyer"
+    override val startPreparing = "Start Preparing"
+    override val outForDelivery = "Out for Delivery"
+    override val markDelivered = "Mark Delivered"
+    override val deliveredBadge = "Delivered"
+    override val noOrdersYetTitle = "No orders yet"
+    override val noOrdersYetSubtitle = "Share your shop link with customers on WhatsApp to start receiving orders."
 }
 
 object SwStrings : RoomifyStrings {
@@ -2441,4 +2563,65 @@ object SwStrings : RoomifyStrings {
     } else {
         "Habari $name, nimeona duka lako hapa $area kupitia Roomify Market. Kumb: $reference. Naomba orodha ya bidhaa zilizopo."
     }
+
+    // Seller Portal Strings
+    override val sellerOverview = "Muhtasari"
+    override val sellerOrders = "Oda za Wateja"
+    override val sellerMyProducts = "Bidhaa Zangu"
+    override val sellerMyShop = "Duka Langu"
+    override val sellerPortalTitle = "Portal ya Muuzaji"
+
+    override val setUpShop = "Fungua Duka"
+    override val shareShopWhatsApp = "Shiriki Duka WhatsApp"
+    override val pendingVerification = "Kuthibitishwa"
+    override val verifiedShopBadge = "Duka Lililothibitishwa"
+    override val onboardingTitle = "Hatua 3 za Kukamilisha Duka"
+    override val onboardingStep1 = "Kamilisha Taarifa na Ramani ya Duka"
+    override val onboardingStep2 = "Weka Namba ya Kupokea Malipo"
+    override val onboardingStep3 = "Posti Bidhaa Yako ya Kwanza"
+
+    override val totalSales = "Jumla ya Mauzo"
+    override val activeOrders = "Oda Zinazoendelea"
+    override val customerReach = "Wateja Waliokutafuta"
+    override val customerReachSub = "Mitazamo, WhatsApp & Simu"
+    override val postFirstProductCta = "+ Posti Bidhaa ya Kwanza"
+
+    override val sameAsPhone = "Sawa na Namba ya Simu"
+    override val emailOptional = "Barua Pepe (Si Lazima)"
+    override val deliveryTermsLabel = "Utaratibu wa Usafiri"
+    override val deliveryOptionFreeDar = "Usafiri Bure Dar"
+    override val deliveryOptionBuyerPays = "Mnunuzi Analipia Usafiri"
+    override val deliveryOptionUpcountry = "Tunasafirisha Mikoani"
+    override val openingHoursLabel = "Muda wa Kazi"
+    override val openingHoursPlaceholder = "Jumatatu–Jumamosi, 8:00 Asubuhi – 1:00 Jioni"
+    override val payoutSectionTitle = "Akaunti ya Kupokea Malipo"
+    override val payoutPhoneLabel = "Namba ya Kupokea Malipo / Lipa Namba"
+    override val payoutNameLabel = "Jina la Akaunti"
+    override val tinNumberLabel = "Namba ya TIN / Leseni ya Biashara (Si Lazima)"
+    override val shopPhotosLabel = "Picha za Duka"
+
+    override val noProductsListedYet = "Hujaposti bidhaa bado"
+    override val noProductsListedSubtitle = "Anza kuposti samani na vitu vya nyumbani ili kuwafikia wateja Roomify Market."
+    override val postProductCta = "+ Posti Bidhaa"
+    override val filterAll = "Zote"
+    override val filterAvailable = "Zilizopo"
+    override val filterSold = "Zilizouzwa"
+    override val filterBoosted = "Zilizokuzwa"
+
+    override val totalEarned = "Mapato Yote"
+    override val pendingPayout = "Malipo Yanayosubiri"
+    override val ordersAll = "Zote"
+    override val ordersPending = "Mpya"
+    override val ordersPreparing = "Zinaandaliwa"
+    override val ordersCompleted = "Zimekamilika"
+    override val paidBadge = "Imelipiwa"
+    override val pendingPaymentBadge = "Inasubiri Malipo"
+    override val whatsAppBuyer = "WhatsApp Mteja"
+    override val callBuyer = "Piga Simu Mteja"
+    override val startPreparing = "Anza Kuandaa"
+    override val outForDelivery = "Inasafirishwa"
+    override val markDelivered = "Weka Imewasilishwa"
+    override val deliveredBadge = "Imewasilishwa"
+    override val noOrdersYetTitle = "Bado huna oda"
+    override val noOrdersYetSubtitle = "Shiriki kiungo cha duka lako na wateja kwenye WhatsApp ili kuanza kupokea oda."
 }

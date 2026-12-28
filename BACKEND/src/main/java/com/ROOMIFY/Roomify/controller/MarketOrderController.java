@@ -248,4 +248,41 @@ public class MarketOrderController {
         }
         return ResponseEntity.ok(new ApiResponse<>(true, order, "Market order retrieved"));
     }
+
+    @GetMapping("/seller")
+    public ResponseEntity<ApiResponse<List<MarketOrder>>> getSellerOrders() {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return error(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        List<MarketOrder> allOrders = marketOrderRepository.findAll();
+        List<MarketOrder> sellerOrders = new ArrayList<>();
+        String userPhone = currentUser.getPhone() != null ? currentUser.getPhone().trim() : "";
+        for (MarketOrder o : allOrders) {
+            if (currentUserService.isAdmin(currentUser) ||
+                (o.getSupplierPhone() != null && !userPhone.isBlank() && o.getSupplierPhone().contains(userPhone)) ||
+                o.getUserId().equals(currentUser.getId())) {
+                sellerOrders.add(o);
+            }
+        }
+        sellerOrders.sort((a, b) -> Long.compare(b.getId(), a.getId()));
+        return ResponseEntity.ok(new ApiResponse<>(true, sellerOrders, "Seller orders retrieved"));
+    }
+
+    @PutMapping("/{id}/status")
+    public ResponseEntity<ApiResponse<MarketOrder>> updateOrderStatus(@PathVariable Long id, @RequestParam String status) {
+        User currentUser = currentUserService.getCurrentUser();
+        if (currentUser == null) {
+            return error(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        Optional<MarketOrder> orderOpt = marketOrderRepository.findById(id);
+        if (orderOpt.isEmpty()) {
+            return error(HttpStatus.NOT_FOUND, "Order not found");
+        }
+        MarketOrder order = orderOpt.get();
+        order.setStatus(status.toUpperCase(Locale.ROOT));
+        order.setUpdatedAt(LocalDateTime.now().toString());
+        MarketOrder saved = marketOrderRepository.save(order);
+        return ResponseEntity.ok(new ApiResponse<>(true, saved, "Order status updated to " + status));
+    }
 }

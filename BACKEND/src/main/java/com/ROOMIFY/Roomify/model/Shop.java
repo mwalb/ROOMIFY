@@ -45,6 +45,12 @@ public class Shop {
 
     private boolean deliveryAvailable = true;
     private boolean storePickup = true;
+    private String deliveryTerms;
+    private String openingHours;
+    private String payoutProvider;
+    private String payoutPhone;
+    private String payoutName;
+    private String tinNumber;
     private String mtaa;
     private boolean freeDelivery = false;
     private boolean assemblyIncluded = false;

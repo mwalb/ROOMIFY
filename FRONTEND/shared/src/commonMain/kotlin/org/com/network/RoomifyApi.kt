@@ -1037,6 +1037,22 @@ object RoomifyApi {
         }
     }
 
+    suspend fun getSellerOrders(): ApiResponse<List<org.com.model.MarketOrder>> {
+        return try {
+            ApiClient.get("market-orders/seller")
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
+            ApiResponse.failure(e.message ?: "Failed to fetch seller orders")
+        }
+    }
+
+    suspend fun updateOrderStatus(orderId: Long, newStatus: String): ApiResponse<org.com.model.MarketOrder> {
+        return try {
+            ApiClient.put("market-orders/$orderId/status?status=$newStatus", null)
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
+            ApiResponse.failure(e.message ?: "Failed to update order status")
+        }
+    }
+
     suspend fun getOwnerFinances(ownerId: Long): ApiResponse<FinancesSummary> {
         return try {
             ApiClient.get("payments/finances/$ownerId")

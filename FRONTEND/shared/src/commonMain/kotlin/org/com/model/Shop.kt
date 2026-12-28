@@ -45,6 +45,18 @@ data class Shop(
     val deliveryAvailable: Boolean = true,
     @SerialName("storePickup")
     val storePickup: Boolean = true,
+    @SerialName("deliveryTerms")
+    val deliveryTerms: String? = null,
+    @SerialName("openingHours")
+    val openingHours: String? = null,
+    @SerialName("payoutProvider")
+    val payoutProvider: String? = null,
+    @SerialName("payoutPhone")
+    val payoutPhone: String? = null,
+    @SerialName("payoutName")
+    val payoutName: String? = null,
+    @SerialName("tinNumber")
+    val tinNumber: String? = null,
     @SerialName("mtaa")
     val mtaa: String? = null,
     @SerialName("freeDelivery")
