@@ -1618,6 +1618,67 @@ fun App() {
                         )
                     }
 
+                    activeRoute == "post_furniture_moving_out" -> {
+                        val ctx = platformContext
+                        val authUser = (authState as? AuthState.Authenticated)?.user
+                        if (authUser == null) {
+                            LaunchedEffect(Unit) {
+                                postLoginDestination = "post_furniture_moving_out"
+                                currentRoute = "login"
+                            }
+                            Box(Modifier.fillMaxSize())
+                        } else {
+                            var postError by remember { mutableStateOf<String?>(null) }
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                postError?.let { err ->
+                                    Surface(
+                                        color = Color(0xFFFEE2E2),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = err,
+                                            color = Color(0xFFDC2626),
+                                            modifier = Modifier.padding(12.dp),
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                                org.com.ui.PostFurnitureMovingOutScreen(
+                                    user = authUser,
+                                    onBack = { currentRoute = "furniture_dashboard" },
+                                    onSubmit = { furniture, files ->
+                                        scope.launch {
+                                            postError = null
+                                            try {
+                                                val createResponse = RoomifyApi.createFurniture(furniture)
+                                                if (createResponse.success && createResponse.data?.id != null) {
+                                                    val furnitureId = createResponse.data!!.id!!
+
+                                                    if (files.isNotEmpty()) {
+                                                        val imageBytes = files.map { it.readByteArray(ctx) }
+                                                        RoomifyApi.uploadFurnitureImages(furnitureId, imageBytes)
+                                                    }
+
+                                                    val refreshResponse = RoomifyApi.getAllFurniture()
+                                                    if (refreshResponse.success && refreshResponse.data != null) {
+                                                        furnitureList = refreshResponse.data!!
+                                                    }
+                                                    currentRoute = "furniture_dashboard"
+                                                } else {
+                                                    postError = createResponse.message.ifBlank { "Failed to publish listing" }
+                                                }
+                                            } catch (e: Exception) {
+                                                postError = e.message ?: "Furniture posting failed"
+                                                println("App: Resale posting failed: ${e.message}")
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
                     activeRoute == "post_furniture" -> {
                         val ctx = platformContext
                         val authUser = (authState as? AuthState.Authenticated)?.user
@@ -1836,12 +1897,18 @@ fun App() {
                         // ================================================
                         val user = (authState as? AuthState.Authenticated)?.user ?: return@Surface
                         when (activeRoute) {
-                                "login", "register", "market_register", "register:furniture_seller", "register:fundi" -> {
+                                "login", "register", "market_register" -> {
                                     LaunchedEffect(activeRoute, postLoginDestination) {
                                         val dest = postLoginDestination ?: getRoleHomeRoute()
                                         postLoginDestination = null
                                         currentRoute = dest
                                     }
+                                }
+                                "register:furniture_seller" -> {
+                                    currentRoute = "seller_dashboard"
+                                }
+                                "register:fundi" -> {
+                                    currentRoute = "fundi_dashboard"
                                 }
                                 "discovery" -> {
                                     currentRoute = "map"

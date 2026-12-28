@@ -3494,7 +3494,13 @@
                 <!-- 2. Preferences Card with Visible Outer Border -->
                 <div class="roomify-sidebar-section" style="margin-bottom: 20px;">
                     <div style="border: 1px solid #CBD5E1; border-radius: 20px; padding: 20px; background: #ffffff;">
-                        <div id="sidebar-pref-heading" style="font-size: 16px; font-weight: bold; color: #111827; margin-bottom: 16px;">${loc.preferences || (isSw ? "Vigezo na Mapendekezo" : "Preferences")}</div>
+                        <div id="sidebar-pref-heading-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                            <div id="sidebar-pref-heading" style="font-size: 16px; font-weight: bold; color: #111827;">${loc.preferences || (isSw ? "Vigezo na Mapendekezo" : "Preferences")}</div>
+                            <div id="sidebar-currency-toggle" style="border-radius: 999px; border: 1px solid #E2E8F0; background: #F8FAFC; padding: 2px; display: inline-flex; align-items: center; gap: 2px;">
+                                <button type="button" id="sidebar-curr-tzs" class="roomify-curr-btn ${((window.roomifyActiveCurrency || 'TZS') === 'TZS' ? 'active' : '')}" onclick="window.setRoomifyCurrency('TZS')" style="border: none; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: bold; cursor: pointer; background: ${((window.roomifyActiveCurrency || 'TZS') === 'TZS' ? '#1E296B' : 'transparent')}; color: ${((window.roomifyActiveCurrency || 'TZS') === 'TZS' ? '#ffffff' : '#64748B')}; transition: all 0.2s;">TZS</button>
+                                <button type="button" id="sidebar-curr-usd" class="roomify-curr-btn ${((window.roomifyActiveCurrency || 'TZS') === 'USD' ? 'active' : '')}" onclick="window.setRoomifyCurrency('USD')" style="border: none; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: bold; cursor: pointer; background: ${((window.roomifyActiveCurrency || 'TZS') === 'USD' ? '#1E296B' : 'transparent')}; color: ${((window.roomifyActiveCurrency || 'TZS') === 'USD' ? '#ffffff' : '#64748B')}; transition: all 0.2s;">USD</button>
+                            </div>
+                        </div>
 
                         <!-- Location Field (Placeholder "Location", no separate heading above) -->
                         <div id="sidebar-search-wrapper" style="margin-bottom: 16px; position: relative;">
@@ -3513,9 +3519,13 @@
                             <div class="roomify-chip" data-type="Office / Frame"><span class="roomify-chip-checkbox"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span><span>${loc.officeFrame || (isSw ? "Ofisi / Fremu" : "Office / Frame")}</span></div>
                         </div>
 
-                        <!-- Max Budget Field (Placeholder "Max budget", no separate heading above) -->
+                        <!-- Max Budget Field (Section Label + Styled box with dynamic leading prefix span) -->
                         <div style="margin-bottom: 16px;">
-                            <input type="text" id="sidebar-budget-input" placeholder="${loc.maxBudget || (isSw ? 'Kiwango cha juu cha bajeti' : 'Max budget')}" style="width: 100%; height: 48px; border: 1.5px solid #CBD5E1; border-radius: 14px; padding: 0 14px; outline: none; font-size: 14px; background: #ffffff; color: #0F172A; font-weight: 600;">
+                            <div id="sidebar-budget-label" style="font-size: 13px; font-weight: 700; color: #1E293B; margin-bottom: 8px;">${loc.maxBudget || (isSw ? 'Bajeti ya juu' : 'Max budget')}</div>
+                            <div style="display: flex; align-items: center; border: 1.5px solid #CBD5E1; border-radius: 14px; background: #ffffff; padding: 0 14px; height: 48px;">
+                                <span id="sidebar-budget-prefix" style="font-size: 13px; font-weight: 700; color: #64748B; margin-right: 8px; user-select: none;">${window.roomifyActiveCurrency || 'TZS'}</span>
+                                <input type="text" inputmode="numeric" id="sidebar-budget-input" placeholder="${(isSw ? ('Hadi ' + (window.roomifyActiveCurrency || 'TZS')) : ('Max ' + (window.roomifyActiveCurrency || 'TZS')))}" style="width: 100%; border: none; outline: none; font-size: 14px; background: transparent; color: #0F172A; font-weight: 600;">
+                            </div>
                         </div>
 
                         <!-- Status Section inside Preferences card -->
@@ -3926,16 +3936,24 @@
         setupChips("type-chips", "data-type", (type) => {});
         setupChips("status-chips", "data-status", (status) => {});
 
-        // Max Budget Comma Formatting
+        // Max Budget Comma Formatting while preserving cursor position
         const budgetInput = document.getElementById("sidebar-budget-input");
         if (budgetInput) {
             budgetInput.addEventListener("input", function(e) {
-                let numStr = e.target.value.replace(/[^0-9]/g, "");
-                if (numStr) {
-                    let num = parseInt(numStr, 10);
-                    e.target.value = num.toLocaleString();
-                } else {
-                    e.target.value = "";
+                let input = e.target;
+                let oldVal = input.value;
+                let cursor = input.selectionStart;
+                let raw = oldVal.replace(/\D/g, "");
+                if (!raw) {
+                    input.value = "";
+                    return;
+                }
+                let formatted = Number(raw).toLocaleString("en-US");
+                input.value = formatted;
+                let diff = formatted.length - oldVal.length;
+                let newCursor = cursor + diff;
+                if (newCursor >= 0 && newCursor <= formatted.length) {
+                    input.setSelectionRange(newCursor, newCursor);
                 }
             });
         }
@@ -4005,9 +4023,14 @@
 
             const maxBudgetEl = document.getElementById("sidebar-budget-input");
             const rawBudget = maxBudgetEl ? maxBudgetEl.value.trim() : "";
-            var clean = rawBudget.toLowerCase().replace(/,/g, "").replace("tzs", "").trim();
+            var clean = rawBudget.toLowerCase().replace(/,/g, "").replace("tzs", "").replace("usd", "").replace("$", "").trim();
             var parsedBudget = parseFloat(clean);
             if (isNaN(parsedBudget) || parsedBudget <= 0) parsedBudget = null;
+
+            // If USD is active, convert maxBudgetUsd * tzsPerUsd into TZS before filtering rooms
+            var activeCurr = window.roomifyActiveCurrency || "TZS";
+            var tzsPerUsd = 2650.0;
+            var parsedBudgetTzs = (parsedBudget !== null && activeCurr === "USD") ? (parsedBudget * tzsPerUsd) : parsedBudget;
 
             const statusChipsEl = document.getElementById("status-chips");
             const statusActiveEl = statusChipsEl ? statusChipsEl.querySelector(".active") : null;
@@ -4026,7 +4049,7 @@
             if (sourceRooms && sourceRooms.length > 0) {
                 matches = sourceRooms.filter(function(room) {
                     if (!room) return false;
-                    if (parsedBudget !== null && room.price > parsedBudget) return false;
+                    if (parsedBudgetTzs !== null && room.price > parsedBudgetTzs) return false;
                     if (type && type !== "ALL") {
                         var pType = String(room.propertyType || "").toLowerCase();
                         var target = type.toLowerCase();
@@ -5626,12 +5649,57 @@
         return "TZS " + Math.round(value).toLocaleString("en-US");
     }
 
-    window.roomifyActiveCurrency = "TZS";
-    window.roomifySetCurrency = function (curr) {
+    window.roomifyActiveCurrency = (function() {
+        try {
+            return localStorage.getItem("roomify_currency") === "USD" ? "USD" : "TZS";
+        } catch(e) {
+            return "TZS";
+        }
+    })();
+
+    window.setRoomifyCurrency = function (curr) {
         if (!curr) return;
         var newCurr = String(curr).toUpperCase() === "USD" ? "USD" : "TZS";
-        if (window.roomifyActiveCurrency === newCurr) return;
         window.roomifyActiveCurrency = newCurr;
+
+        try {
+            localStorage.setItem("roomify_currency", newCurr);
+        } catch(e) {}
+
+        // 1. Update HTML Filter Drawer UI pill buttons
+        var tzsBtn = document.getElementById("sidebar-curr-tzs");
+        var usdBtn = document.getElementById("sidebar-curr-usd");
+        if (tzsBtn && usdBtn) {
+            if (newCurr === "TZS") {
+                tzsBtn.style.background = "#1E296B";
+                tzsBtn.style.color = "#ffffff";
+                tzsBtn.classList.add("active");
+                usdBtn.style.background = "transparent";
+                usdBtn.style.color = "#64748B";
+                usdBtn.classList.remove("active");
+            } else {
+                usdBtn.style.background = "#1E296B";
+                usdBtn.style.color = "#ffffff";
+                usdBtn.classList.add("active");
+                tzsBtn.style.background = "transparent";
+                tzsBtn.style.color = "#64748B";
+                tzsBtn.classList.remove("active");
+            }
+        }
+
+        // 2. Update Max budget prefix and placeholder
+        var prefixEl = document.getElementById("sidebar-budget-prefix");
+        if (prefixEl) {
+            prefixEl.textContent = newCurr;
+        }
+
+        var budgetInput = document.getElementById("sidebar-budget-input");
+        if (budgetInput) {
+            var isSw = (window.roomifyLocalization && window.roomifyLocalization.languageCode === "sw");
+            budgetInput.placeholder = isSw ? ("Hadi " + newCurr) : ("Max " + newCurr);
+        }
+
+        // 3. Refresh map price markers & popup info window
         if (typeof refreshMarkerIcons === "function") {
             refreshMarkerIcons();
         }
@@ -5639,7 +5707,14 @@
             var data = window.roomifyCurrentOverlayData;
             window.roomifyInfoOverlay.setContent(buildPopupContent(data.room, data.building));
         }
+
+        // 4. Dispatch custom events for Kotlin & Market sync
+        document.dispatchEvent(new CustomEvent("roomify-currency-change", { detail: newCurr }));
+        document.dispatchEvent(new CustomEvent("roomifyCurrencyChange", { detail: newCurr }));
+        window.dispatchEvent(new CustomEvent("roomify-currency-change", { detail: newCurr }));
     };
+
+    window.roomifySetCurrency = window.setRoomifyCurrency;
 
     /*
      * ============================================================

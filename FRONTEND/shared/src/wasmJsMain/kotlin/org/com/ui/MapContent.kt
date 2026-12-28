@@ -616,9 +616,20 @@ actual fun MapContent(
             }
         }
 
+        val currencyListener: (Event) -> Unit = { event ->
+            val code = getEventDetail(event)
+            if (code != null) {
+                org.com.util.CurrencyManager.selectedCurrency = if (code.uppercase() == "USD") org.com.util.Currency.USD else org.com.util.Currency.TZS
+            }
+        }
+
         document.addEventListener("roomifyLanguageChange", listener)
+        document.addEventListener("roomify-currency-change", currencyListener)
+        document.addEventListener("roomifyCurrencyChange", currencyListener)
         onDispose {
             document.removeEventListener("roomifyLanguageChange", listener)
+            document.removeEventListener("roomify-currency-change", currencyListener)
+            document.removeEventListener("roomifyCurrencyChange", currencyListener)
         }
     }
 
