@@ -5619,19 +5619,18 @@
      */
 
     function formatFullPrice(price) {
-
-        var value =
-            Number(price);
-
-        if (
-            !isFinite(value) ||
-            value <= 0
-        ) {
-
+        var value = Number(price);
+        if (!isFinite(value) || value <= 0) {
             return "Price on request";
         }
+        var curr = window.roomifyActiveCurrency || "TZS";
+        if (curr === "USD") {
+            var usdVal = Math.round(value / 2650.0);
+            return "$" + usdVal.toLocaleString("en-US");
+        }
+        return "TZS " + Math.round(value).toLocaleString("en-US");
+    }
 
-        return (
     window.roomifyActiveCurrency = "TZS";
     window.roomifySetCurrency = function (curr) {
         if (!curr) return;
@@ -5646,19 +5645,6 @@
             window.roomifyInfoOverlay.setContent(buildPopupContent(data.room, data.building));
         }
     };
-
-    function formatFullPrice(price) {
-        var value = Number(price);
-        if (!isFinite(value) || value <= 0) {
-            return "Price on request";
-        }
-        var curr = window.roomifyActiveCurrency || "TZS";
-        if (curr === "USD") {
-            var usdVal = Math.round(value / 2650.0);
-            return "$" + usdVal.toLocaleString("en-US");
-        }
-        return "TZS " + Math.round(value).toLocaleString("en-US");
-    }
 
     /*
      * ============================================================
