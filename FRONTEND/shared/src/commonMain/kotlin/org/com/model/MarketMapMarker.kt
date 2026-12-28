@@ -54,7 +54,7 @@ data class MarketMapMarker(
     val physicalLocationVerified: Boolean = false
 ) {
     val formattedPrice: String
-        get() = if (price > 0) "TZS ${price.toLong().toString().reversed().chunked(3).joinToString(",").reversed()}" else ""
+        get() = if (price > 0) org.com.util.CurrencyManager.formatPrice(price) else ""
 
     val fullImageUrl: String?
         get() = imageUrl?.let { ApiClient.resolveUrl(it) }

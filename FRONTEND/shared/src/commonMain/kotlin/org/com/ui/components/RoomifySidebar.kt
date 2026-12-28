@@ -38,6 +38,7 @@ import org.com.model.isSuperAdmin
 import org.com.model.initials
 import org.com.network.ApiClient
 import org.com.network.RoomifyApi
+import org.com.util.*
 
 private val PrimaryColor = Color(0xFF1A237E)
 private val BackgroundGray = Color(0xFFF1F5F9)
@@ -83,6 +84,8 @@ fun RoomifySidebar(
         val type = if (selectedType.uppercase() == "ALL") null else selectedType
 
         val cleanBudget = budgetInput.replace("TZS", "", ignoreCase = true)
+            .replace("USD", "", ignoreCase = true)
+            .replace("$", "")
             .replace(",", "")
             .trim()
         val parsedBudget = when {
@@ -94,10 +97,11 @@ fun RoomifySidebar(
             }
             else -> cleanBudget.toDoubleOrNull()
         }
+        val parsedBudgetTzs = parsedBudget?.let { CurrencyManager.convertActiveToTzs(it) }
 
         val status = if (selectedStatus.uppercase() == "ALL") null else selectedStatus
 
-        val hasMatches = onSearch(type, area, parsedBudget, status)
+        val hasMatches = onSearch(type, area, parsedBudgetTzs, status)
         if (hasMatches) {
             showNoResults = false
             onClose()
@@ -190,13 +194,19 @@ fun RoomifySidebar(
                         modifier = Modifier.padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            strings.preferences,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF111827),
-                            modifier = Modifier.padding(bottom = 16.dp).align(Alignment.Start)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                strings.preferences,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF111827)
+                            )
+                            CurrencySwitcherPill()
+                        }
 
                         // Location Field
                         Surface(
@@ -322,14 +332,23 @@ fun RoomifySidebar(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 14.dp)
                             ) {
+                                Text(
+                                    text = CurrencyManager.selectedCurrency.name,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PrimaryColor
+                                )
+                                Spacer(Modifier.width(8.dp))
                                 BasicTextField(
                                     value = budgetInput,
-                                    onValueChange = { budgetInput = it },
+                                    onValueChange = { budgetInput = it.filter { c -> c.isDigit() } },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
+                                    visualTransformation = CurrencyVisualTransformation(),
                                     decorationBox = { inner ->
                                         if (budgetInput.isEmpty()) {
-                                            Text(strings.maxBudget, color = Color(0xFF9CA3AF), fontSize = 13.sp)
+                                            val ph = if (CurrencyManager.selectedCurrency == Currency.USD) "Max USD (e.g. 100)" else strings.maxBudget
+                                            Text(ph, color = Color(0xFF9CA3AF), fontSize = 13.sp)
                                         }
                                         inner()
                                     }

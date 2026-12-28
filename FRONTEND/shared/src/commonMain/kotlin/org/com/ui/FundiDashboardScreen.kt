@@ -53,7 +53,7 @@ import org.com.ui.components.ServiceRequestStatusBadge
 import org.com.ui.components.SkeletonBox
 import org.com.ui.components.serviceCategoryLabel
 import org.com.ui.theme.RoomifyColors
-import org.com.util.CurrencyUtils
+import org.com.util.*
 import org.com.viewmodel.ServiceRequestViewModel
 
 private val FundiNavy = Color(0xFF142170)
@@ -269,7 +269,7 @@ fun FundiDashboardScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (isSwahili) "Dashibodi ya Fundi" else "Fundi Dashboard",
+                                    text = if (activeSection == FundiSection.OVERVIEW) (if (isSwahili) "Dashibodi ya Fundi" else "Fundi Dashboard") else activeSection.localizedTitle(isSwahili),
                                     fontSize = if (isPhone) 16.sp else 18.sp,
                                     fontWeight = FontWeight.Black,
                                     color = FundiSlate,
@@ -1622,139 +1622,182 @@ private fun FundiServicesTab(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                placeholder = { Text(if (isSwahili) "Tafuta kazi na rate zao..." else "Search your services & rates...") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f)
-            )
-            Button(
-                onClick = onAddService,
-                colors = ButtonDefaults.buttonColors(containerColor = FundiNavy),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.height(52.dp)
-            ) {
-                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (isSwahili) "Weka Kazi" else "Add Service", fontWeight = FontWeight.Bold)
-            }
-        }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isDesktop = maxWidth >= 768.dp
 
-        if (filtered.isEmpty()) {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, FundiBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Render compact search bar ONLY if total services > 5
+            if (myServices.size > 5) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text(if (isSwahili) "Tafuta huduma..." else "Search services...") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (filtered.isEmpty()) {
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, FundiBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Rounded.Handyman, null, tint = Color.LightGray, modifier = Modifier.size(46.dp))
-                    Text(if (isSwahili) "Hakuna kazi au rate zilizowekwa bado" else "No services or rate cards added yet", fontWeight = FontWeight.Bold, color = FundiNavy)
-                    Text(
-                        if (isSwahili) "Chapisha huduma zako wazi (mf. Uunganishaji Umeme, Ukarabati wa Mabomba) ili wateja wajue bei zako."
-                        else "Publish clear service packages (e.g., Electrical Inspection, Plumbing Repair, Custom Wardrobe) so clients know your starting rates.",
-                        fontSize = 12.5.sp,
-                        color = Color(0xFF64748B),
-                        textAlign = TextAlign.Center
-                    )
-                    Button(onClick = onAddService, colors = ButtonDefaults.buttonColors(containerColor = FundiNavy)) {
-                        Text(if (isSwahili) "+ Weka Kazi ya Kwanza" else "+ Add First Service", fontWeight = FontWeight.Bold)
+                    Column(
+                        modifier = Modifier.padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Rounded.Handyman, null, tint = Color.LightGray, modifier = Modifier.size(46.dp))
+                        Text(if (isSwahili) "Bado huna kazi zilizochapishwa" else "No services added yet", fontWeight = FontWeight.Bold, color = FundiNavy)
+                        Text(
+                            if (isSwahili) "Chapisha huduma zako wazi (mf. Uunganishaji Umeme, Ukarabati wa Mabomba) ili wateja waweze kukuomba kazi."
+                            else "Publish clear service packages (e.g., Electrical Inspection, Plumbing Repair, Custom Carpentry) so clients know your starting rates.",
+                            fontSize = 12.5.sp,
+                            color = Color(0xFF64748B),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
-            }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-                items(filtered, key = { it.id ?: it.hashCode() }) { item ->
-                    val isAvailable = item.status.equals("AVAILABLE", true)
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, FundiBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(60.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(FundiAmberLight)
-                                        .clickable { onViewService(item) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    val url = item.firstImageUrl
-                                    if (!url.isNullOrBlank()) {
-                                        org.com.ui.components.RoomifyImage(
-                                            url = url,
-                                            contentDescription = item.title,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
-                                        Icon(Icons.Rounded.Handyman, null, tint = FundiAmber, modifier = Modifier.size(28.dp))
-                                    }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(item.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiSlate, modifier = Modifier.weight(1f))
-                                        Surface(
-                                            color = if (isAvailable) FundiGreenLight else Color(0xFFF1F5F9),
-                                            shape = RoundedCornerShape(6.dp)
-                                        ) {
-                                            Text(
-                                                text = if (isAvailable) (if (isSwahili) "Hai" else "Active") else (if (isSwahili) "Imesitishwa" else "Paused"),
-                                                color = if (isAvailable) FundiGreen else Color(0xFF64748B),
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(CurrencyUtils.formatTzs(item.price), fontWeight = FontWeight.Black, fontSize = 14.sp, color = FundiNavy)
-                                    Text(
-                                        "${item.category} • ${if (isSwahili) "Mitazamo" else "Views"}: ${item.viewsCount}",
-                                        fontSize = 11.5.sp,
-                                        color = Color(0xFF64748B)
+            } else if (isDesktop) {
+                val rows = filtered.chunked(2)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
+                    items(rows, key = { row -> row.first().id ?: row.hashCode() }) { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            rowItems.forEach { item ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    FundiServiceCardItem(
+                                        item = item,
+                                        isSwahili = isSwahili,
+                                        onViewService = onViewService,
+                                        onEditService = onEditService,
+                                        onToggleStatus = onToggleStatus,
+                                        onDeleteService = onDeleteService
                                     )
                                 }
                             }
-
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(onClick = { onEditService(item) }, shape = RoundedCornerShape(8.dp)) {
-                                    Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(if (isSwahili) "Hariri" else "Edit", fontSize = 12.sp)
-                                }
-                                OutlinedButton(onClick = { onToggleStatus(item) }, shape = RoundedCornerShape(8.dp)) {
-                                    Text(if (isAvailable) (if (isSwahili) "Sitisha" else "Pause") else (if (isSwahili) "Washa" else "Activate"), fontSize = 12.sp)
-                                }
-                                OutlinedButton(onClick = { onDeleteService(item) }, shape = RoundedCornerShape(8.dp)) {
-                                    Icon(Icons.Rounded.DeleteOutline, null, tint = FundiRed, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(if (isSwahili) "Ondoa" else "Remove", fontSize = 12.sp, color = FundiRed)
-                                }
+                            if (rowItems.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
+                    items(filtered, key = { it.id ?: it.hashCode() }) { item ->
+                        FundiServiceCardItem(
+                            item = item,
+                            isSwahili = isSwahili,
+                            onViewService = onViewService,
+                            onEditService = onEditService,
+                            onToggleStatus = onToggleStatus,
+                            onDeleteService = onDeleteService
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FundiServiceCardItem(
+    item: Furniture,
+    isSwahili: Boolean,
+    onViewService: (Furniture) -> Unit,
+    onEditService: (Furniture) -> Unit,
+    onToggleStatus: (Furniture) -> Unit,
+    onDeleteService: (Furniture) -> Unit
+) {
+    val isAvailable = item.status.equals("AVAILABLE", true)
+    val category = item.category.ifBlank { "Fundi / Service" }
+    val pricingType = when {
+        item.condition.equals("FIXED", ignoreCase = true) -> if (isSwahili) "Bei Halisi" else "Fixed Price"
+        item.condition.equals("NEGOTIABLE", ignoreCase = true) -> if (isSwahili) "Inazungumzika" else "Negotiable"
+        item.condition.equals("HOURLY", ignoreCase = true) -> if (isSwahili) "Kwa Saa" else "Hourly Rate"
+        item.condition.equals("DAILY", ignoreCase = true) -> if (isSwahili) "Kwa Siku" else "Daily Rate"
+        else -> if (isSwahili) "Kuanzia" else "Starting from"
+    }
+    val viewsLabel = if (isSwahili) "${item.viewsCount} mitazamo" else (if (item.viewsCount == 1L) "1 view" else "${item.viewsCount} views")
+
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, FundiBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(FundiAmberLight)
+                        .clickable { onViewService(item) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val url = item.firstImageUrl
+                    if (!url.isNullOrBlank()) {
+                        org.com.ui.components.RoomifyImage(
+                            url = url,
+                            contentDescription = item.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(Icons.Rounded.Handyman, null, tint = FundiAmber, modifier = Modifier.size(28.dp))
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(item.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiSlate, modifier = Modifier.weight(1f))
+                        Surface(
+                            color = if (isAvailable) FundiGreenLight else Color(0xFFF1F5F9),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = if (isAvailable) (if (isSwahili) "Hai" else "Active") else (if (isSwahili) "Imesitishwa" else "Paused"),
+                                color = if (isAvailable) FundiGreen else Color(0xFF64748B),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    Text(CurrencyUtils.formatTzs(item.price), fontWeight = FontWeight.Black, fontSize = 14.sp, color = FundiNavy)
+                    Text(
+                        "$category • $pricingType • $viewsLabel",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFF64748B)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = { onEditService(item) }, shape = RoundedCornerShape(8.dp)) {
+                    Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (isSwahili) "Hariri" else "Edit", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { onToggleStatus(item) }, shape = RoundedCornerShape(8.dp)) {
+                    Text(if (isAvailable) (if (isSwahili) "Sitisha" else "Pause") else (if (isSwahili) "Washa" else "Activate"), fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { onDeleteService(item) }, shape = RoundedCornerShape(8.dp)) {
+                    Icon(Icons.Rounded.DeleteOutline, null, tint = FundiRed, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (isSwahili) "Ondoa" else "Remove", fontSize = 12.sp, color = FundiRed)
                 }
             }
         }
@@ -2038,8 +2081,9 @@ private fun FundiServiceModal(
                     OutlinedTextField(
                         value = priceText,
                         onValueChange = { priceText = it.filter { ch -> ch.isDigit() } },
-                        label = { Text(if (isSwahili) "Bei (TZS) *" else "Price / Rate (TZS) *") },
+                        label = { Text(if (isSwahili) "Bei (${CurrencyManager.selectedCurrency.name}) *" else "Price / Rate (${CurrencyManager.selectedCurrency.name}) *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = CurrencyVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2237,9 +2281,10 @@ private fun FundiRequestsTab(
                     OutlinedTextField(
                         value = counterPriceInput,
                         onValueChange = { counterPriceInput = it.filter { c -> c.isDigit() } },
-                        label = { Text("${strings.quotedPriceLabel} (TZS)") },
+                        label = { Text("${strings.quotedPriceLabel} (${CurrencyManager.selectedCurrency.name})") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = CurrencyVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(

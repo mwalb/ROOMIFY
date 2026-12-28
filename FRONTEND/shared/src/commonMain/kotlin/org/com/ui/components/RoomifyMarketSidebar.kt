@@ -48,6 +48,7 @@ import org.com.network.RoomifyApi
 import org.com.ui.MarketSection
 import org.com.ui.PlaceSuggestionEngine
 import org.com.ui.theme.RoomifyColors
+import org.com.util.*
 
 private val MarketPrimaryNavy = Color(0xFF1A237E)
 private val MarketTextDarkGray = Color(0xFF374151)
@@ -83,14 +84,17 @@ data class MarketFilterState(
 
 fun parseTzsBudget(raw: String): Double? {
     val clean = raw.replace("TZS", "", ignoreCase = true)
+        .replace("USD", "", ignoreCase = true)
+        .replace("$", "")
         .replace(",", "")
         .trim()
     if (clean.isBlank()) return null
-    return when {
+    val parsed = when {
         clean.lowercase().endsWith("k") -> clean.dropLast(1).toDoubleOrNull()?.let { it * 1_000.0 }
         clean.lowercase().endsWith("m") -> clean.dropLast(1).toDoubleOrNull()?.let { it * 1_000_000.0 }
         else -> clean.toDoubleOrNull()
     }
+    return parsed?.let { CurrencyManager.convertActiveToTzs(it) }
 }
 
 fun MarketSection.localizedLabel(strings: RoomifyStrings): String = when (this) {
@@ -626,12 +630,19 @@ private fun MarketMapSidebar(
                         modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            strings.preferences,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF111827)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                strings.preferences,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF111827)
+                            )
+                            CurrencySwitcherPill()
+                        }
 
                         // Location Field (48.dp height, 14.dp corners, 1.dp border stroke)
                         Surface(
@@ -772,17 +783,19 @@ private fun MarketMapSidebar(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(horizontal = 14.dp)
                             ) {
-                                Text("TZS", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MarketPrimaryNavy)
+                                Text(CurrencyManager.selectedCurrency.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MarketPrimaryNavy)
                                 Spacer(Modifier.width(8.dp))
                                 BasicTextField(
                                     value = draft.maxBudgetInput,
-                                    onValueChange = { draft = draft.copy(maxBudgetInput = it) },
+                                    onValueChange = { draft = draft.copy(maxBudgetInput = it.filter { c -> c.isDigit() }) },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
+                                    visualTransformation = CurrencyVisualTransformation(),
                                     textStyle = TextStyle(color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                     decorationBox = { inner ->
                                         if (draft.maxBudgetInput.isEmpty()) {
-                                            Text(strings.marketBudgetShortPlaceholder, color = Color(0xFF9CA3AF), fontSize = 13.sp)
+                                            val ph = if (CurrencyManager.selectedCurrency == Currency.USD) "Max USD (e.g. 100)" else strings.marketMaxPricePlaceholder
+                                            Text(ph, color = Color(0xFF9CA3AF), fontSize = 13.sp)
                                         }
                                         inner()
                                     }

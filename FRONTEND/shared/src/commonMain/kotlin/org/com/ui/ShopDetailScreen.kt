@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import org.com.model.Furniture
 import org.com.model.Shop
 import org.com.network.RoomifyApi
-import org.com.util.CurrencyUtils
+import org.com.util.*
 
 private val BrandNavy = Color(0xFF142170)
 private val BrandIndigo = Color(0xFF283593)
@@ -446,12 +446,15 @@ private fun ShopCatalogCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        CurrencyUtils.formatTzs(furniture.price),
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
-                        color = BrandAmber
-                    )
+                    Column {
+                        Text(
+                            CurrencyUtils.formatTzs(furniture.price),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            color = BrandAmber
+                        )
+                        ApproxCurrencyNote()
+                    }
 
                     Surface(
                         color = BrandNavy.copy(alpha = 0.08f),

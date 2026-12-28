@@ -52,7 +52,7 @@ import org.com.ui.components.LocationPickerModal
 import org.com.ui.theme.LocalReducedMotion
 import org.com.ui.theme.RoomifyMotion
 import org.com.ui.theme.pressScale
-import org.com.util.CurrencyUtils
+import org.com.util.*
 
 private val BuildingNavy = Color(0xFF142170)
 private val BuildingBlue = Color(0xFF1E3A8A)
@@ -1171,6 +1171,7 @@ internal fun BuildingStep2FloorsAndUnits(
                             onValueChange = { bulkRentInput = it.filter { c -> c.isDigit() } },
                             label = { Text(strings.newRentTzsLabel, fontSize = 11.sp) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            visualTransformation = CurrencyVisualTransformation(),
                             singleLine = true,
                             shape = RoundedCornerShape(10.dp),
                             modifier = rentMod
@@ -1550,8 +1551,9 @@ private fun FloorRoomTypeRow(
                     value = entry.monthlyRent,
                     onValueChange = { onRentChange(it.filter { c -> c.isDigit() }) },
                     label = { Text(strings.monthlyRentLabel, fontSize = 11.sp) },
-                    placeholder = { Text("TZS", fontSize = 12.sp) },
+                    placeholder = { Text(CurrencyManager.selectedCurrency.name, fontSize = 12.sp) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = CurrencyVisualTransformation(),
                     isError = hasRentError,
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
@@ -1651,8 +1653,9 @@ private fun FloorRoomTypeRow(
                         value = entry.monthlyRent,
                         onValueChange = { onRentChange(it.filter { c -> c.isDigit() }) },
                         label = { Text(strings.monthlyRentLabel, fontSize = 11.sp) },
-                        placeholder = { Text("TZS", fontSize = 12.sp) },
+                        placeholder = { Text(CurrencyManager.selectedCurrency.name, fontSize = 12.sp) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = CurrencyVisualTransformation(),
                         isError = hasRentError,
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),

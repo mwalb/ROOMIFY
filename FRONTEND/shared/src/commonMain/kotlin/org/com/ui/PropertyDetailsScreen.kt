@@ -48,6 +48,7 @@ import org.com.network.ApiClient
 import org.com.network.RoomifyApi
 import org.com.network.safeApiCatching
 import org.com.ui.components.AIRoomArrangerDialog
+import org.com.util.*
 import org.com.ui.components.AmenityPill
 import org.com.ui.components.SpacePlannerDialog
 import org.com.util.formatDate
@@ -764,7 +765,10 @@ fun PropertyDetailsScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("MONTHLY RENT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
-                                    Text(room.formattedPrice, fontSize = 16.sp, fontWeight = FontWeight.Black, color = PrimaryColor)
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(room.formattedPrice, fontSize = 16.sp, fontWeight = FontWeight.Black, color = PrimaryColor)
+                                        ApproxCurrencyNote()
+                                    }
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -836,6 +840,7 @@ fun PropertyDetailsScreen(
                                 Column {
                                     Text("MONTHLY RENT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
                                     Text(room.formattedPrice, fontSize = 17.sp, fontWeight = FontWeight.Black, color = PrimaryColor)
+                                    ApproxCurrencyNote()
                                 }
 
                                 if (isOwnerView) {

@@ -64,15 +64,11 @@ data class Room(
 
     fun getFormattedAdvanceRent(isSwahili: Boolean = false): String {
         val total = price * (if (rentAdvanceMonths > 0) rentAdvanceMonths else 1)
-        val formatted = total.toLong().toString()
-            .reversed()
-            .chunked(3)
-            .joinToString(",")
-            .reversed()
+        val formatted = org.com.util.CurrencyManager.formatPrice(total)
         return if (isSwahili) {
-            "$formatted TZS (Miezi $rentAdvanceMonths Mbele)"
+            "$formatted (Miezi $rentAdvanceMonths Mbele)"
         } else {
-            "$formatted TZS ($rentAdvanceMonths months upfront)"
+            "$formatted ($rentAdvanceMonths months upfront)"
         }
     }
 
@@ -94,22 +90,12 @@ data class Room(
 
     val formattedFacilitationFee: String
         get() = if (effectiveFacilitationFee > 0) {
-            val formatted = effectiveFacilitationFee.toLong().toString()
-                .reversed()
-                .chunked(3)
-                .joinToString(",")
-                .reversed()
-            "$formatted TZS"
+            org.com.util.CurrencyManager.formatPrice(effectiveFacilitationFee)
         } else "FREE (Direct from Landlord)"
 
     val formattedPrice: String
         get() = if (price > 0) {
-            val formatted = price.toLong().toString()
-                .reversed()
-                .chunked(3)
-                .joinToString(",")
-                .reversed()
-            "$formatted TZS"
+            org.com.util.CurrencyManager.formatPrice(price)
         } else "Price on request"
 
     val propertySummary: String

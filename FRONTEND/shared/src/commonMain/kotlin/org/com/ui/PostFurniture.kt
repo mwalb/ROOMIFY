@@ -45,6 +45,7 @@ import org.com.model.Shop
 import org.com.network.RoomifyApi
 import org.com.ui.components.AutocompleteTextField
 import org.com.ui.components.LocationPickerModal
+import org.com.util.*
 
 private val BrandNavy = Color(0xFF142170)
 private val BrandIndigo = Color(0xFF283593)
@@ -1118,14 +1119,15 @@ private fun FormFieldsSection(
                 OutlinedTextField(
                     value = price,
                     onValueChange = { input -> onPriceChange(input.filter { it.isDigit() }) },
-                    label = { Text("Bei (TZS) *") },
+                    label = { Text("Price (${CurrencyManager.selectedCurrency.name}) *") },
                     placeholder = { Text("e.g. 250000") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = CurrencyVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     leadingIcon = {
                         Text(
-                            text = "TZS",
+                            text = CurrencyManager.selectedCurrency.name,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = BrandNavy,

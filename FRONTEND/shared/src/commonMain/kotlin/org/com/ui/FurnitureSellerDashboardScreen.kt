@@ -46,7 +46,7 @@ import org.com.model.*
 import org.com.network.RoomifyApi
 import org.com.ui.components.LocationPickerModal
 import org.com.ui.theme.ResponsiveTwoColumn
-import org.com.util.CurrencyUtils
+import org.com.util.*
 
 private val SellerNavy = Color(0xFF142170)
 private val SellerIndigo = Color(0xFF283593)
@@ -2164,8 +2164,9 @@ private fun EditFurnitureModal(
                     OutlinedTextField(
                         value = priceText,
                         onValueChange = { priceText = it.filter { c -> c.isDigit() } },
-                        label = { Text("Price (TZS) *") },
+                        label = { Text("Price (${CurrencyManager.selectedCurrency.name}) *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        visualTransformation = CurrencyVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )

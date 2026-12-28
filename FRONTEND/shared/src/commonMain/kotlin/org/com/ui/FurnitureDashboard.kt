@@ -50,7 +50,7 @@ import org.com.ui.components.localizedLabel
 import org.com.ui.components.marketCategoryLabel
 import org.com.ui.components.rememberActiveSeasonalCampaign
 import org.com.ui.components.roomifyAmbientBackground
-import org.com.util.CurrencyUtils
+import org.com.util.*
 
 private val BrandNavy = Color(0xFF142170)
 private val BrandIndigo = Color(0xFF283593)
@@ -706,7 +706,7 @@ fun FurnitureDashboard(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = editTitle, onValueChange = { editTitle = it }, label = { Text(strings.itemTitle) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = editPrice, onValueChange = { editPrice = it.filter { c -> c.isDigit() } }, label = { Text("${strings.price} (TZS)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editPrice, onValueChange = { editPrice = it.filter { c -> c.isDigit() } }, label = { Text("${strings.price} (${CurrencyManager.selectedCurrency.name})") }, visualTransformation = CurrencyVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = editDesc, onValueChange = { editDesc = it }, label = { Text(strings.description) }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
                 }
             },

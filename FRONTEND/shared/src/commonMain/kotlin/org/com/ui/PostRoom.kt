@@ -55,7 +55,7 @@ import org.com.ui.postroom.UploadItemStatus
 import org.com.ui.postroom.UploadProgressItem
 import org.com.ui.theme.RoomifyMotion
 import org.com.ui.theme.pressScale
-import org.com.util.CurrencyUtils
+import org.com.util.*
 import kotlin.math.roundToInt
 
 private val PrimaryNavy = Color(0xFF142170)
@@ -1028,11 +1028,12 @@ private fun SingleRoomStep1Basics(
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = state.price,
-            onValueChange = onPriceChange,
+            onValueChange = { input -> onPriceChange(input.filter { it.isDigit() }) },
             label = { Text(strings.monthlyRentRequiredLabel) },
             placeholder = { Text("150000, 250000...") },
-            leadingIcon = { Text("TZS", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
+            leadingIcon = { Text(CurrencyManager.selectedCurrency.name, modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.Bold, color = PrimaryNavy) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            visualTransformation = CurrencyVisualTransformation(),
             isError = state.showValidationErrors && state.step1Errors.containsKey("price"),
             shape = RoundedCornerShape(12.dp),
             singleLine = true,
@@ -2294,6 +2295,7 @@ private fun IndividualUnitEditDialog(
                     onValueChange = { rentInput = it.filter { c -> c.isDigit() } },
                     label = { Text(strings.monthlyRentTzsLabel) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = CurrencyVisualTransformation(),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 )

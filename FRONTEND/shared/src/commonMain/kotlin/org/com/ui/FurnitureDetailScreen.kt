@@ -34,7 +34,7 @@ import org.com.model.Furniture
 import org.com.model.ProductVariant
 import org.com.network.RoomifyApi
 import org.com.ui.components.AIRoomArrangerDialog
-import org.com.util.CurrencyUtils
+import org.com.util.*
 
 private val BrandNavy = Color(0xFF142170)
 private val BrandIndigo = Color(0xFF283593)
@@ -111,6 +111,7 @@ fun FurnitureDetailScreen(
                                     fontSize = 18.sp,
                                     color = BrandNavy
                                 )
+                                ApproxCurrencyNote()
                             }
 
                             if (onChatWithSeller != null && furniture.postedBy != null && furniture.postedBy > 0) {

@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.location.Location
+import org.com.util.CurrencyManager
 import androidx.compose.ui.layout.ContentScale
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
@@ -484,18 +485,140 @@ private fun createRouteEtaMarkerIcon(
     return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
 
+private fun drawPricePillMarker(
+    text: String,
+    fillColorInt: Int,
+    textColorInt: Int,
+    selected: Boolean,
+    countBadgeText: String? = null,
+    alpha: Float = 1.0f
+): BitmapDescriptor {
+    val scale = if (selected) 1.1f else 1.0f
+
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = textColorInt
+        this.alpha = (255 * alpha).toInt()
+        textSize = 28f * scale
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.LEFT
+    }
+
+    val padX = 18f * scale
+    val padY = 12f * scale
+    val textWidth = textPaint.measureText(text)
+    val textHeight = textPaint.descent() - textPaint.ascent()
+
+    val badgeExtraSpace = if (!countBadgeText.isNullOrBlank()) 14f * scale else 0f
+
+    val pillWidth = textWidth + (padX * 2f)
+    val pillHeight = textHeight + (padY * 1.5f)
+
+    val width = (pillWidth + badgeExtraSpace + 24f * scale).toInt().coerceAtLeast(100)
+    val height = (pillHeight + badgeExtraSpace + 24f * scale).toInt().coerceAtLeast(60)
+
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    val rectLeft = 12f * scale
+    val rectTop = 12f * scale + (if (!countBadgeText.isNullOrBlank()) 8f * scale else 0f)
+    val rectRight = rectLeft + pillWidth
+    val rectBottom = rectTop + pillHeight
+    val pillRect = RectF(rectLeft, rectTop, rectRight, rectBottom)
+
+    val cornerRadius = pillHeight / 2f
+
+    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb((60 * alpha).toInt(), 15, 23, 42)
+        style = Paint.Style.FILL
+    }
+    canvas.drawRoundRect(
+        RectF(rectLeft + 2f, rectTop + 4f, rectRight + 2f, rectBottom + 4f),
+        cornerRadius, cornerRadius, shadowPaint
+    )
+
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = fillColorInt
+        this.alpha = (255 * alpha).toInt()
+        style = Paint.Style.FILL
+    }
+    canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, fillPaint)
+
+    val strokeW = if (selected) 4.5f * scale else 2.5f * scale
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb((255 * alpha).toInt(), 255, 255, 255)
+        style = Paint.Style.STROKE
+        strokeWidth = strokeW
+    }
+    canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, borderPaint)
+
+    val textX = rectLeft + padX
+    val textY = rectTop + (pillHeight / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
+    canvas.drawText(text, textX, textY, textPaint)
+
+    if (!countBadgeText.isNullOrBlank()) {
+        val bx = rectRight - 2f * scale
+        val by = rectTop + 2f * scale
+        val br = 13f * scale
+
+        val bBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(bx, by, br + 2.5f * scale, bBorderPaint)
+
+        val bFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF1E3A8A.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(bx, by, br, bFillPaint)
+
+        val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 13f * scale
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val bTextY = by - ((countPaint.descent() + countPaint.ascent()) / 2f)
+        canvas.drawText(countBadgeText, bx, bTextY, countPaint)
+    }
+
+    return BitmapDescriptorFactory.fromBitmap(bitmap)
+}
+
 private fun createPriceMarker(
     room: Room,
     selected: Boolean,
     isSaved: Boolean = false,
-    isViewed: Boolean = false
+    isViewed: Boolean = false,
+    zoomLevel: Float = 15f
 ): BitmapDescriptor {
-    val color = statusColor(status = room.status, selected = selected, isSaved = isSaved, isViewed = isViewed)
-    return drawCompactTeardropPin(
-        colorInt = color,
+    val normStatus = normalizeRoomMapStatus(room.status)
+    val colorInt = when (normStatus) {
+        "AVAILABLE" -> ROOMIFY_GREEN.toInt()
+        "PENDING" -> ROOMIFY_YELLOW.toInt()
+        else -> ROOMIFY_RED.toInt()
+    }
+    val textColorInt = if (normStatus == "PENDING") 0xFF1E293B.toInt() else android.graphics.Color.WHITE
+    val alpha = if (normStatus == "RENTED") 0.8f else 1.0f
+
+    if (zoomLevel < 14f) {
+        return drawCompactTeardropPin(
+            colorInt = colorInt,
+            selected = selected,
+            isBuilding = room.propertyId != null,
+            isSaved = isSaved
+        )
+    }
+
+    val priceText = CurrencyManager.formatCompactMapPrice(room.price)
+    val pillText = "🏠 $priceText"
+    return drawPricePillMarker(
+        text = pillText,
+        fillColorInt = colorInt,
+        textColorInt = textColorInt,
         selected = selected,
-        isBuilding = room.propertyId != null,
-        isSaved = isSaved
+        countBadgeText = null,
+        alpha = alpha
     )
 }
 
@@ -509,22 +632,56 @@ private fun createBuildingPriceMarker(
     buildingRooms: List<Room>,
     selected: Boolean,
     isSaved: Boolean = false,
-    isViewed: Boolean = false
+    isViewed: Boolean = false,
+    zoomLevel: Float = 15f
 ): BitmapDescriptor {
-    val availableCount = buildingRooms.count { normalizeRoomMapStatus(it.status) == "AVAILABLE" }
-    val inProcessCount = buildingRooms.count { normalizeRoomMapStatus(it.status) == "PENDING" }
-    val color = when {
-        availableCount > 0 -> ROOMIFY_GREEN.toInt()
-        inProcessCount > 0 -> ROOMIFY_YELLOW.toInt()
+    val availableRooms = buildingRooms.filter { normalizeRoomMapStatus(it.status) == "AVAILABLE" }
+    val inProgressRooms = buildingRooms.filter { normalizeRoomMapStatus(it.status) == "PENDING" }
+
+    val colorInt = when {
+        availableRooms.isNotEmpty() -> ROOMIFY_GREEN.toInt()
+        inProgressRooms.isNotEmpty() -> ROOMIFY_YELLOW.toInt()
         else -> ROOMIFY_RED.toInt()
     }
+
+    val textColorInt = if (availableRooms.isEmpty() && inProgressRooms.isNotEmpty()) {
+        0xFF1E293B.toInt()
+    } else {
+        android.graphics.Color.WHITE
+    }
+
+    val alpha = if (availableRooms.isEmpty() && inProgressRooms.isEmpty()) 0.8f else 1.0f
     val badgeText = if (buildingRooms.size > 99) "99+" else buildingRooms.size.toString()
-    return drawCompactTeardropPin(
-        colorInt = color,
+
+    if (zoomLevel < 14f) {
+        return drawCompactTeardropPin(
+            colorInt = colorInt,
+            selected = selected,
+            isBuilding = true,
+            isSaved = isSaved,
+            countBadgeText = badgeText
+        )
+    }
+
+    val relevantRooms = when {
+        availableRooms.isNotEmpty() -> availableRooms
+        inProgressRooms.isNotEmpty() -> inProgressRooms
+        else -> buildingRooms
+    }
+
+    val minPrice = relevantRooms.map { it.price }.minOrNull() ?: 0.0
+    val maxPrice = relevantRooms.map { it.price }.maxOrNull() ?: 0.0
+
+    val rangeText = CurrencyManager.formatCompactMapRange(minPrice, maxPrice)
+    val pillText = "🏢 $rangeText"
+
+    return drawPricePillMarker(
+        text = pillText,
+        fillColorInt = colorInt,
+        textColorInt = textColorInt,
         selected = selected,
-        isBuilding = true,
-        isSaved = isSaved,
-        countBadgeText = badgeText
+        countBadgeText = badgeText,
+        alpha = alpha
     )
 }
 
@@ -1030,6 +1187,9 @@ actual fun MapContent(
                         }
                     }
 
+                val currentZoomVal = cameraPositionState.position.zoom
+                val activeCurrency = CurrencyManager.selectedCurrency
+
                 buildingMap.forEach { (key, groupRooms) ->
                     if (groupRooms.size > 1 || (groupRooms.firstOrNull()?.propertyId != null && (groupRooms.firstOrNull()?.propertyId ?: 0L) > 0L)) {
                         val first = groupRooms.first()
@@ -1038,11 +1198,15 @@ actual fun MapContent(
                         val isViewed = groupRooms.any { viewedRoomIds.contains(it.id ?: -1L) }
                         val primaryRoom = groupRooms.firstOrNull { it.status.equals("AVAILABLE", ignoreCase = true) } ?: first
 
+                        val markerIcon = remember(key, isSelected, isSaved, isViewed, currentZoomVal >= 14f, activeCurrency) {
+                            createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed, currentZoomVal)
+                        }
+
                         Marker(
                             state = remember(key) { MarkerState(position = LatLng(first.latitude, first.longitude)) }.apply {
                                 position = LatLng(first.latitude, first.longitude)
                             },
-                            icon = createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed),
+                            icon = markerIcon,
                             title = first.title ?: "Building",
                             onClick = {
                                 onRoomSelected(primaryRoom)
@@ -1055,11 +1219,15 @@ actual fun MapContent(
                         val isSaved = savedRoomIds.contains(room.id ?: -1L)
                         val isViewed = viewedRoomIds.contains(room.id ?: -1L)
 
+                        val markerIcon = remember(room.id, isSelected, isSaved, isViewed, currentZoomVal >= 14f, activeCurrency) {
+                            createPriceMarker(room, isSelected, isSaved, isViewed, currentZoomVal)
+                        }
+
                         Marker(
                             state = remember(room.id) { MarkerState(position = LatLng(room.latitude, room.longitude)) }.apply {
                                 position = LatLng(room.latitude, room.longitude)
                             },
-                            icon = createPriceMarker(room, isSelected, isSaved, isViewed),
+                            icon = markerIcon,
                             title = room.title ?: "Room",
                             onClick = {
                                 onRoomSelected(room)
