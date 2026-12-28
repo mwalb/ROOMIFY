@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -320,6 +321,13 @@ fun RoomifySidebar(
                         Spacer(Modifier.height(16.dp))
 
                         // Max Budget Field
+                        Text(
+                            strings.maxBudget,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextDarkGray,
+                            modifier = Modifier.padding(bottom = 8.dp).align(Alignment.Start)
+                        )
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -345,9 +353,10 @@ fun RoomifySidebar(
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
                                     visualTransformation = CurrencyVisualTransformation(),
+                                    textStyle = TextStyle(color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                     decorationBox = { inner ->
                                         if (budgetInput.isEmpty()) {
-                                            val ph = if (CurrencyManager.selectedCurrency == Currency.USD) "Max USD (e.g. 100)" else strings.maxBudget
+                                            val ph = strings.marketMaxPricePlaceholder
                                             Text(ph, color = Color(0xFF9CA3AF), fontSize = 13.sp)
                                         }
                                         inner()
