@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -713,263 +714,344 @@ private fun FundiOverviewTab(
     val totalLeads = myServices.sumOf { it.whatsappClicks + it.callClicks + it.inquiriesCount } +
             myProfiles.sumOf { it.whatsappClicks + it.callClicks + it.inquiriesCount }
 
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = FundiNavy,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .background(Brush.horizontalGradient(listOf(FundiNavy, FundiIndigo)))
-                        .padding(20.dp)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isDesktop = maxWidth >= 768.dp
+
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = FundiNavy,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Karibu, ${user.name}",
-                                    color = Color.White,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Black
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = primaryProfile?.let {
-                                        "${it.sellerCategory ?: "Fundi / Service"} • ${it.address ?: "Dar es Salaam"}"
-                                    } ?: (if (isSwahili) "Kamilisha wasifu wako wa fundi ili wateja wa karibu wakutafute." else "Complete your Fundi Service Profile so nearby clients can discover & message you."),
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    fontSize = 12.5.sp
-                                )
-                            }
+                    Box(
+                        modifier = Modifier
+                            .background(Brush.horizontalGradient(listOf(FundiNavy, FundiIndigo)))
+                            .padding(20.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isSwahili) "Karibu, ${user.name}" else "Welcome, ${user.name}",
+                                        color = Color.White,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = primaryProfile?.let {
+                                            "${it.sellerCategory ?: "Fundi / Service"} • ${it.address ?: "Dar es Salaam"}"
+                                        } ?: (if (isSwahili) "Kamilisha wasifu wako wa fundi ili wateja wa karibu wakutafute." else "Complete your Fundi Service Profile so nearby clients can discover & message you."),
+                                        color = Color.White.copy(alpha = 0.85f),
+                                        fontSize = 12.5.sp
+                                    )
+                                }
 
-                            Surface(
-                                color = if (primaryProfile?.verified == true) FundiGreen else FundiAmber,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = if (primaryProfile?.verified == true) "✔ VERIFIED FUNDI"
-                                    else if (primaryProfile != null) "⏳ PENDING VERIFY"
-                                    else "SETUP PROFILE",
-                                    color = Color.White,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Button(
-                                onClick = onAddService,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300), contentColor = FundiNavy),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (isSwahili) "Weka Kazi" else "Add Service", fontWeight = FontWeight.Black, fontSize = 12.sp)
-                            }
-                            OutlinedButton(
-                                onClick = onManageProfile,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Rounded.Build, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (primaryProfile == null) "Setup Profile" else "Edit Fundi Profile", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = onOpenInbox,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Rounded.Chat, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Leads (${conversations.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Surface(
+                                    color = if (primaryProfile?.verified == true) FundiGreen else FundiAmber,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (primaryProfile?.verified == true) Icons.Rounded.Verified
+                                            else if (primaryProfile != null) Icons.Rounded.Schedule
+                                            else Icons.Rounded.PersonAdd,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = if (primaryProfile?.verified == true) "VERIFIED FUNDI"
+                                            else if (primaryProfile != null) "PENDING VERIFY"
+                                            else "SETUP PROFILE",
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Black
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FundiKpiCard(if (isSwahili) "Kazi Hai" else "Active Services", "$activeServices", Icons.Rounded.Handyman, FundiNavy, Modifier.weight(1f), onManageServices)
-                    FundiKpiCard(if (isSwahili) "Mazungumzo" else "Client Chats", "${conversations.size}", Icons.Rounded.Chat, Color(0xFF059669), Modifier.weight(1f), onOpenInbox)
+            item {
+                if (isDesktop) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FundiKpiCard(if (isSwahili) "Kazi Hai" else "Active Services", "$activeServices", Icons.Rounded.Handyman, FundiNavy, Modifier.weight(1f), onManageServices)
+                        FundiKpiCard(if (isSwahili) "Mazungumzo" else "Client Chats", "${conversations.size}", Icons.Rounded.Chat, Color(0xFF059669), Modifier.weight(1f), onOpenInbox)
+                        FundiKpiCard(if (isSwahili) "Mitazamo" else "Profile Views", "$totalViews", Icons.Rounded.Visibility, Color(0xFF2563EB), Modifier.weight(1f), onManageProfile)
+                        FundiKpiCard(if (isSwahili) "Wateja Wanaovutiwa" else "Direct Leads", "$totalLeads", Icons.Rounded.Call, FundiAmber, Modifier.weight(1f), onManageProfile)
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FundiKpiCard(if (isSwahili) "Kazi Hai" else "Active Services", "$activeServices", Icons.Rounded.Handyman, FundiNavy, Modifier.weight(1f), onManageServices)
+                            FundiKpiCard(if (isSwahili) "Mazungumzo" else "Client Chats", "${conversations.size}", Icons.Rounded.Chat, Color(0xFF059669), Modifier.weight(1f), onOpenInbox)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FundiKpiCard(if (isSwahili) "Mitazamo" else "Profile Views", "$totalViews", Icons.Rounded.Visibility, Color(0xFF2563EB), Modifier.weight(1f), onManageProfile)
+                            FundiKpiCard(if (isSwahili) "Wateja Wanaovutiwa" else "Direct Leads", "$totalLeads", Icons.Rounded.Call, FundiAmber, Modifier.weight(1f), onManageProfile)
+                        }
+                    }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FundiKpiCard(if (isSwahili) "Mitazamo" else "Profile Views", "$totalViews", Icons.Rounded.Visibility, Color(0xFF2563EB), Modifier.weight(1f), onManageProfile)
-                    FundiKpiCard(if (isSwahili) "Wateja Wanaovutiwa" else "Direct Leads", "$totalLeads", Icons.Rounded.Call, FundiAmber, Modifier.weight(1f), onManageProfile)
+            }
+
+            item {
+                if (isDesktop) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Surface(
+                            color = Color.White,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, FundiBorder),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(if (isSwahili) "Hali ya Wasifu Wako" else "Fundi Readiness Checklist", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiNavy)
+                                FundiReadinessRow(if (isSwahili) "Wasifu Rasmi Umechapishwa" else "Official Fundi Profile Published", primaryProfile != null)
+                                FundiReadinessRow(if (isSwahili) "Utaalamu Umechaguliwa" else "Trade Specialty Selected", !primaryProfile?.sellerCategory.isNullOrBlank())
+                                FundiReadinessRow(if (isSwahili) "Simu na WhatsApp Imewekwa" else "Phone & WhatsApp Configured", !primaryProfile?.contactPhone.isNullOrBlank())
+                                FundiReadinessRow(if (isSwahili) "Ramani Imeunganishwa" else "Service Map Coordinates Pinned", primaryProfile != null && primaryProfile.latitude != 0.0 && primaryProfile.longitude != 0.0)
+                                FundiReadinessRow(if (isSwahili) "Angalau Kazi 1 Imechapishwa" else "At Least 1 Service / Rate Published", activeServices > 0)
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            FundiRecentInquiriesSection(
+                                conversations = conversations,
+                                isSwahili = isSwahili,
+                                onOpenInbox = onOpenInbox,
+                                onOpenChat = onOpenChat
+                            )
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Surface(
+                            color = Color.White,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, FundiBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(if (isSwahili) "Hali ya Wasifu Wako" else "Fundi Readiness Checklist", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiNavy)
+                                FundiReadinessRow(if (isSwahili) "Wasifu Rasmi Umechapishwa" else "Official Fundi Profile Published", primaryProfile != null)
+                                FundiReadinessRow(if (isSwahili) "Utaalamu Umechaguliwa" else "Trade Specialty Selected", !primaryProfile?.sellerCategory.isNullOrBlank())
+                                FundiReadinessRow(if (isSwahili) "Simu na WhatsApp Imewekwa" else "Phone & WhatsApp Configured", !primaryProfile?.contactPhone.isNullOrBlank())
+                                FundiReadinessRow(if (isSwahili) "Ramani Imeunganishwa" else "Service Map Coordinates Pinned", primaryProfile != null && primaryProfile.latitude != 0.0 && primaryProfile.longitude != 0.0)
+                                FundiReadinessRow(if (isSwahili) "Angalau Kazi 1 Imechapishwa" else "At Least 1 Service / Rate Published", activeServices > 0)
+                            }
+                        }
+
+                        FundiRecentInquiriesSection(
+                            conversations = conversations,
+                            isSwahili = isSwahili,
+                            onOpenInbox = onOpenInbox,
+                            onOpenChat = onOpenChat
+                        )
+                    }
+                }
+            }
+
+            if (myServices.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(if (isSwahili) "Kazi Zangu Zilizochapishwa (${myServices.size})" else "Your Published Services (${myServices.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FundiNavy)
+                        TextButton(onClick = onManageServices) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(if (isSwahili) "Simamia Zote" else "Manage All", fontWeight = FontWeight.Bold, color = FundiNavy)
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = FundiNavy,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                items(myServices.take(3), key = { it.id ?: it.hashCode() }) { srv ->
+                    Surface(
+                        onClick = { onViewService(srv) },
+                        color = Color.White,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, FundiBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(FundiAmberLight),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val img = srv.firstImageUrl
+                                if (!img.isNullOrBlank()) {
+                                    org.com.ui.components.RoomifyImage(
+                                        url = img,
+                                        contentDescription = srv.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Rounded.Handyman, null, tint = FundiAmber)
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(srv.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = FundiSlate)
+                                Text(
+                                    "${CurrencyUtils.formatTzs(srv.price)} • ${srv.category}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FundiGreen
+                                )
+                            }
+                            Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFF94A3B8))
+                        }
+                    }
                 }
             }
         }
+    }
+}
 
-        item {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, FundiBorder)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (isSwahili) "Hali ya Wasifu Wako" else "Fundi Readiness Checklist", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiNavy)
-                    FundiReadinessRow(if (isSwahili) "Wasifu Rasmi Umechapishwa" else "Official Fundi Profile Published", primaryProfile != null)
-                    FundiReadinessRow(if (isSwahili) "Utaalamu Umechaguliwa" else "Trade Specialty Selected", !primaryProfile?.sellerCategory.isNullOrBlank())
-                    FundiReadinessRow(if (isSwahili) "Simu na WhatsApp Imewekwa" else "Phone & WhatsApp Configured", !primaryProfile?.contactPhone.isNullOrBlank())
-                    FundiReadinessRow(if (isSwahili) "Ramani Imeunganishwa" else "Service Map Coordinates Pinned", primaryProfile != null && primaryProfile.latitude != 0.0 && primaryProfile.longitude != 0.0)
-                    FundiReadinessRow(if (isSwahili) "Angalau Kazi 1 Imechapishwa" else "At Least 1 Service / Rate Published", activeServices > 0)
-                }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(if (isSwahili) "Maombi ya Hivi Punde (${conversations.size})" else "Client Leads (${conversations.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FundiNavy)
+@Composable
+private fun FundiRecentInquiriesSection(
+    conversations: List<Conversation>,
+    isSwahili: Boolean,
+    onOpenInbox: () -> Unit,
+    onOpenChat: (Conversation) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (isSwahili) "Maombi ya Hivi Punde (${conversations.size})" else "Recent Client Inquiries (${conversations.size})",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = FundiNavy
+            )
+            if (conversations.isNotEmpty()) {
                 TextButton(onClick = onOpenInbox) {
-                    Text(if (isSwahili) "Fungua Wateja →" else "Open Leads →", fontWeight = FontWeight.Bold, color = FundiNavy)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = if (isSwahili) "Fungua Inbox" else "Open Inbox",
+                            fontWeight = FontWeight.Bold,
+                            color = FundiNavy
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = FundiNavy,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
 
         if (conversations.isEmpty()) {
-            item {
-                Surface(
-                    color = Color.White,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, FundiBorder),
-                    modifier = Modifier.fillMaxWidth()
+            Surface(
+                color = Color.White,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, FundiBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Color.LightGray, modifier = Modifier.size(40.dp))
-                        Text(if (isSwahili) "Hakuna maombi ya wateja bado" else "No client inquiries yet", fontWeight = FontWeight.Bold, color = FundiSlate)
-                        Text(
-                            if (isSwahili) "Hakuna maombi ya wateja bado. Wanapopiga simu au kutuma WhatsApp kupitia Roomify Market, maombi yao yataonekana hapa."
-                            else "No client inquiries yet. When tenants or buyers call or WhatsApp you from Roomify Market, their inquiries will appear here.",
-                            fontSize = 12.5.sp,
-                            color = Color(0xFF64748B),
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Color.LightGray, modifier = Modifier.size(40.dp))
+                    Text(if (isSwahili) "Hakuna maombi ya wateja bado" else "No client inquiries yet", fontWeight = FontWeight.Bold, color = FundiSlate)
+                    Text(
+                        if (isSwahili) "Hakuna maombi ya wateja bado. Wanapopiga simu au kutuma WhatsApp kupitia Roomify Market, maombi yao yataonekana hapa."
+                        else "No client inquiries yet. When tenants or buyers call or WhatsApp you from Roomify Market, their inquiries will appear here.",
+                        fontSize = 12.5.sp,
+                        color = Color(0xFF64748B),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         } else {
-            items(conversations.take(4), key = { it.conversationId }) { conv ->
-                Surface(
-                    onClick = { onOpenChat(conv) },
-                    color = Color.White,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, FundiBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                conversations.take(4).forEach { conv ->
+                    Surface(
+                        onClick = { onOpenChat(conv) },
+                        color = Color.White,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, FundiBorder),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            modifier = Modifier.size(42.dp).clip(CircleShape).background(FundiNavy.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(conv.otherPartyName.take(1).uppercase(), fontWeight = FontWeight.Black, color = FundiNavy)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(conv.otherPartyName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = FundiSlate)
-                            Text(conv.roomTitle.ifBlank { "Service Inquiry" }, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = FundiAmber)
-                            Text(conv.lastMessage, fontSize = 12.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Button(
-                            onClick = { onOpenChat(conv) },
-                            colors = ButtonDefaults.buttonColors(containerColor = FundiNavy),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(if (isSwahili) "Jibu" else "Reply", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-
-        if (myServices.isNotEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(if (isSwahili) "Kazi Zangu Zilizochapishwa (${myServices.size})" else "Your Published Services (${myServices.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FundiNavy)
-                    TextButton(onClick = onManageServices) {
-                        Text(if (isSwahili) "Simamia Zote →" else "Manage All →", fontWeight = FontWeight.Bold, color = FundiNavy)
-                    }
-                }
-            }
-            items(myServices.take(3), key = { it.id ?: it.hashCode() }) { srv ->
-                Surface(
-                    onClick = { onViewService(srv) },
-                    color = Color.White,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, FundiBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(FundiAmberLight),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val img = srv.firstImageUrl
-                            if (!img.isNullOrBlank()) {
-                                org.com.ui.components.RoomifyImage(
-                                    url = img,
-                                    contentDescription = srv.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Icon(Icons.Rounded.Handyman, null, tint = FundiAmber)
+                            Box(
+                                modifier = Modifier.size(42.dp).clip(CircleShape).background(FundiNavy.copy(alpha = 0.1f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(conv.otherPartyName.take(1).uppercase(), fontWeight = FontWeight.Black, color = FundiNavy)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(conv.otherPartyName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = FundiSlate)
+                                Text(conv.roomTitle.ifBlank { "Service Inquiry" }, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = FundiAmber)
+                                Text(conv.lastMessage, fontSize = 12.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Button(
+                                onClick = { onOpenChat(conv) },
+                                colors = ButtonDefaults.buttonColors(containerColor = FundiNavy),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(if (isSwahili) "Jibu" else "Reply", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(srv.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = FundiSlate)
-                            Text(
-                                "${CurrencyUtils.formatTzs(srv.price)} • ${srv.category}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = FundiGreen
-                            )
-                        }
-                        Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFF94A3B8))
                     }
                 }
             }
@@ -2076,10 +2158,14 @@ private fun FundiRequestsTab(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(Icons.Rounded.Assignment, null, tint = Color.LightGray, modifier = Modifier.size(46.dp))
-                    Text(if (isSwahili) "Hakuna maombi ya huduma bado" else "No service requests yet", fontWeight = FontWeight.Bold, color = FundiNavy)
                     Text(
-                        if (isSwahili) "Maombi yanayotumwa na wateja kutoka kwenye saraka ya mafundi yataonekana hapa."
-                        else "Client service bookings will appear here when tenants or property managers dispatch job requests to you.",
+                        text = if (isSwahili) "Bado hakuna maombi ya kazi" else "No service requests yet",
+                        fontWeight = FontWeight.Bold,
+                        color = FundiNavy
+                    )
+                    Text(
+                        text = if (isSwahili) "Wateja watakapokuomba huduma, maombi yao yataonekana hapa."
+                        else "When clients request your services, their job inquiries will appear here.",
                         fontSize = 12.5.sp,
                         color = Color(0xFF64748B),
                         textAlign = TextAlign.Center
