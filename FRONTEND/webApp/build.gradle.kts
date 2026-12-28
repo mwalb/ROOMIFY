@@ -14,18 +14,31 @@ kotlin {
             commonWebpackConfig {
                 outputFileName = "webApp.js"
 
+                @Suppress("DEPRECATION")
                 devServer = (devServer ?: KotlinWebpackConfig.DevServer()).apply {
                     port = 8081
-
-                    static = (static ?: mutableListOf()).apply {
-                        add(project.rootDir.path)
-                        add(project.projectDir.path)
-                    }
+                    static = mutableListOf(project.rootDir.path, project.projectDir.path)
                 }
             }
         }
 
         binaries.executable()
+    }
+
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenExec>().configureEach {
+        binaryenArguments.set(
+            listOf(
+                "--enable-gc",
+                "--enable-reference-types",
+                "--enable-exception-handling",
+                "--enable-bulk-memory",
+                "--enable-nontrapping-float-to-int",
+                "--no-inline=kotlin.wasm.internal.throwValue",
+                "--no-inline=kotlin.wasm.internal.getKotlinException",
+                "--no-inline=kotlin.wasm.internal.jsToKotlinStringAdapter",
+                "-O2"
+            )
+        )
     }
 
     sourceSets {
