@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1140,6 +1141,7 @@ private fun FundiProfileManagementTab(
     var description by remember(existing?.id) { mutableStateOf(initial.description) }
     var phone by remember(existing?.id) { mutableStateOf(initial.contactPhone ?: "") }
     var whatsapp by remember(existing?.id) { mutableStateOf(initial.whatsappPhone ?: initial.contactPhone ?: "") }
+    var sameAsPhone by remember(existing?.id) { mutableStateOf(whatsapp.isNotBlank() && whatsapp == phone) }
     var email by remember(existing?.id) { mutableStateOf(initial.contactEmail ?: "") }
     var address by remember(existing?.id) { mutableStateOf(initial.address ?: "") }
     var latitude by remember(existing?.id) { mutableStateOf(if (initial.latitude != 0.0) initial.latitude.toString() else "-6.7924") }
@@ -1167,224 +1169,416 @@ private fun FundiProfileManagementTab(
         onResult = { files -> selectedImages = selectedImages + files }
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        if (existing != null) {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, FundiBorder)
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 840.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (existing != null) {
+                val totalViews = myServices.sumOf { it.viewsCount } + myProfiles.sumOf { it.viewsCount }
+                val servicesText = if (isSwahili) {
+                    if (myServices.size == 1) "Huduma 1" else "Huduma ${myServices.size}"
+                } else {
+                    if (myServices.size == 1) "1 service" else "${myServices.size} services"
+                }
+                val viewsText = if (isSwahili) "Mitazamo $totalViews" else (if (totalViews == 1L) "1 view" else "$totalViews views")
+                val categoryText = existing.sellerCategory?.takeIf { !it.equals(existing.name, ignoreCase = true) } ?: "Fundi / Service"
+
+                Surface(
+                    color = Color.White,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, FundiBorder)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(existing.name, fontWeight = FontWeight.Black, fontSize = 17.sp, color = FundiNavy)
-                        Text(
-                            "${existing.sellerCategory ?: "Fundi / Service"} • ${myServices.size} rate cards • ${existing.viewsCount} views",
-                            fontSize = 12.sp,
-                            color = Color(0xFF64748B)
-                        )
-                    }
-                    OutlinedButton(onClick = { onViewProfile(existing) }, shape = RoundedCornerShape(10.dp)) {
-                        Icon(Icons.Rounded.Visibility, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (isSwahili) "Onyesha Wasifu" else "Preview Public Profile", fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(existing.name, fontWeight = FontWeight.Black, fontSize = 17.sp, color = FundiNavy)
+                            Text(
+                                "$categoryText • $servicesText • $viewsText",
+                                fontSize = 12.sp,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                        OutlinedButton(onClick = { onViewProfile(existing) }, shape = RoundedCornerShape(10.dp)) {
+                            Icon(Icons.Rounded.Visibility, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isSwahili) "Onyesha Wasifu" else "Preview Public Profile", fontSize = 12.sp)
+                        }
                     }
                 }
             }
-        }
 
-        Surface(
-            color = Color.White,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, FundiBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = if (existing == null) (if (isSwahili) "Unda Wasifu Wako wa Fundi" else "Create Your Official Fundi Profile") else (if (isSwahili) "Sasisha Wasifu na Ramani" else "Update Fundi Profile & Map Pin"),
-                    fontWeight = FontWeight.Black,
-                    fontSize = 16.sp,
-                    color = FundiNavy
-                )
-                Text(
-                    text = if (isSwahili) "Wasifu wako utaonekana kwenye Orodha ya Mafundi na kwenye ramani." else "Your profile appears automatically in the Mafundi Directory and as an orange Fundi marker on Ramani ya Maduka.",
-                    fontSize = 12.sp,
-                    color = Color(0xFF64748B)
-                )
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(if (isSwahili) "Jina la Fundi au Biashara *" else "Fundi / Service Workshop Name *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(if (isSwahili) "Utaalamu Wako" else "Primary Trade / Specialty", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = FundiSlate)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    specialties.forEach { cat ->
-                        FilterChip(
-                            selected = specialty.equals(cat, ignoreCase = true),
-                            onClick = { specialty = cat },
-                            label = { Text(cat, fontSize = 11.5.sp) }
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text(if (isSwahili) "Uzoefu, Ujuzi na Saa za Kazi" else "Experience, Skills & Working Hours") },
-                    minLines = 3,
-                    maxLines = 5,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text(if (isSwahili) "Nambari ya Simu *" else "Phone *") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = whatsapp,
-                        onValueChange = { whatsapp = it },
-                        label = { Text("WhatsApp") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text(if (isSwahili) "Barua pepe" else "Contact Email") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = address,
-                        onValueChange = { address = it },
-                        label = { Text(if (isSwahili) "Eneo / Mtaa *" else "Base Area / Mtaa *") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedButton(
-                        onClick = { showMapPicker = true },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.height(54.dp)
-                    ) {
-                        Icon(Icons.Rounded.Map, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (isSwahili) "Weka Ramani" else "Pin Map", fontSize = 12.sp)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            Surface(
+                color = Color.White,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, FundiBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
-                        text = if (isSwahili) "Picha za Kazi Ulizofanya (${initial.images.size} zilizohifadhiwa)" else "Work Portfolio Photos (${initial.images.size} saved, ${selectedImages.size} new)",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp,
-                        color = FundiSlate
+                        text = if (existing == null) (if (isSwahili) "Unda Wasifu Wako wa Fundi" else "Create Your Official Fundi Profile") else (if (isSwahili) "Sasisha Wasifu na Ramani" else "Update Fundi Profile & Map Pin"),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 16.sp,
+                        color = FundiNavy
                     )
-                    OutlinedButton(onClick = { imagePicker.launch() }) {
-                        Icon(Icons.Rounded.AddPhotoAlternate, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (isSwahili) "Ongeza Picha" else "Add Work Photos", fontSize = 12.sp)
-                    }
-                }
+                    Text(
+                        text = if (isSwahili) "Wasifu wako utaonekana kwenye Orodha ya Mafundi na kwenye ramani." else "Your profile appears automatically in the Mafundi Directory and as an orange Fundi marker on Ramani ya Maduka.",
+                        fontSize = 12.sp,
+                        color = Color(0xFF64748B)
+                    )
 
-                if (initial.fullImageUrls.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(initial.fullImageUrls) { imgUrl ->
-                            Box(
-                                modifier = Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFF1F5F9))
-                            ) {
-                                org.com.ui.components.RoomifyImage(
-                                    url = imgUrl,
-                                    contentDescription = initial.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(if (isSwahili) "Jina la Fundi au Biashara *" else "Fundi / Service Workshop Name *") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(if (isSwahili) "Utaalamu Wako" else "Primary Trade / Specialty", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = FundiSlate)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        specialties.forEach { cat ->
+                            val isSelected = specialty.equals(cat, ignoreCase = true) ||
+                                    specialty.contains(cat, ignoreCase = true) ||
+                                    cat.contains(specialty, ignoreCase = true)
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { specialty = cat },
+                                label = {
+                                    Text(
+                                        cat,
+                                        fontSize = 11.5.sp,
+                                        color = if (isSelected) Color.White else FundiSlate,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = FundiNavy,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = Color(0xFFF1F5F9),
+                                    labelColor = FundiSlate
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSelected,
+                                    selectedBorderColor = FundiNavy,
+                                    borderColor = Color(0xFFE2E8F0)
                                 )
-                            }
+                            )
                         }
                     }
-                }
 
-                Button(
-                    onClick = {
-                        scope.launch {
-                            isSaving = true
-                            try {
-                                val normalizedCategory = if (
-                                    specialty.contains("fundi", true) || specialty.contains("service", true)
-                                ) specialty.trim() else "Fundi - ${specialty.trim()}"
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(if (isSwahili) "Uzoefu, Ujuzi na Saa za Kazi" else "Experience, Skills & Working Hours") },
+                        minLines = 3,
+                        maxLines = 5,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
-                                val payload = initial.copy(
-                                    name = name.trim(),
-                                    description = description.trim(),
-                                    sellerCategory = normalizedCategory,
-                                    contactPhone = phone.trim(),
-                                    whatsappPhone = whatsapp.trim().ifBlank { phone.trim() },
-                                    contactEmail = email.trim(),
-                                    address = address.trim(),
-                                    latitude = latitude.toDoubleOrNull() ?: initial.latitude,
-                                    longitude = longitude.toDoubleOrNull() ?: initial.longitude,
-                                    deliveryAvailable = homeVisit,
-                                    storePickup = workshopVisit,
-                                    ownerId = user.id
-                                )
-                                val res = if (existing?.id != null) {
-                                    RoomifyApi.updateShop(existing.id, payload)
-                                } else {
-                                    RoomifyApi.createShop(payload)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { input ->
+                                phone = input
+                                if (sameAsPhone) {
+                                    whatsapp = input
                                 }
-                                if (res.success && res.data?.id != null) {
-                                    val profileId = res.data!!.id!!
-                                    if (selectedImages.isNotEmpty()) {
-                                        val bytes = selectedImages.map { it.readByteArray(ctx) }
-                                        RoomifyApi.uploadShopImages(profileId, bytes)
-                                        selectedImages = emptyList()
+                            },
+                            label = { Text(if (isSwahili) "Nambari ya Simu *" else "Phone *") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = whatsapp,
+                                onValueChange = { input ->
+                                    whatsapp = input
+                                    if (sameAsPhone && input != phone) {
+                                        sameAsPhone = false
                                     }
-                                    onProfileSaved(if (isSwahili) "Wasifu umehifadhiwa!" else "Fundi profile saved!")
-                                } else {
-                                    onProfileError(res.message.ifBlank { "Failed to save Fundi profile" })
-                                }
-                            } catch (e: Exception) {
-                                onProfileError(e.message ?: "Error saving Fundi profile")
-                            } finally {
-                                isSaving = false
+                                },
+                                label = { Text(if (isSwahili) "Namba ya WhatsApp" else "WhatsApp Phone") },
+                                singleLine = true,
+                                enabled = !sameAsPhone,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clickable {
+                                        sameAsPhone = !sameAsPhone
+                                        if (sameAsPhone) {
+                                            whatsapp = phone
+                                        }
+                                    }
+                                    .padding(top = 4.dp)
+                            ) {
+                                Checkbox(
+                                    checked = sameAsPhone,
+                                    onCheckedChange = { checked ->
+                                        sameAsPhone = checked
+                                        if (checked) {
+                                            whatsapp = phone
+                                        }
+                                    },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = FundiNavy,
+                                        uncheckedColor = Color(0xFF94A3B8)
+                                    ),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = if (isSwahili) "Sawa na Namba ya Simu" else "Same as Phone",
+                                    fontSize = 11.5.sp,
+                                    color = FundiSlate,
+                                    fontWeight = FontWeight.Medium
+                                )
                             }
                         }
-                    },
-                    enabled = !isSaving && name.isNotBlank() && phone.isNotBlank() && address.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = FundiNavy)
-                ) {
-                    Icon(Icons.Rounded.Save, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (existing == null) (if (isSwahili) "Chapisha Wasifu" else "Publish Official Fundi Profile") else (if (isSwahili) "Hifadhi Wasifu" else "Save Fundi Profile"), fontWeight = FontWeight.Bold)
+                    }
+
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text(if (isSwahili) "Barua pepe (Hiari)" else "Contact Email (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = address,
+                            onValueChange = { address = it },
+                            label = { Text(if (isSwahili) "Eneo / Mtaa *" else "Base Area / Mtaa *") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(
+                            onClick = { showMapPicker = true },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.height(54.dp)
+                        ) {
+                            Icon(Icons.Rounded.Map, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isSwahili) "Weka Ramani" else "Pin Map", fontSize = 12.sp)
+                        }
+                    }
+
+                    // Service Modes Offered Toggles (Dark Navy)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (isSwahili) "Aina za Huduma Unazotoa" else "Service Modes Offered",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = FundiSlate
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.clickable { homeVisit = !homeVisit }
+                            ) {
+                                Switch(
+                                    checked = homeVisit,
+                                    onCheckedChange = { homeVisit = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = FundiNavy,
+                                        uncheckedThumbColor = Color(0xFF94A3B8),
+                                        uncheckedTrackColor = Color(0xFFE2E8F0)
+                                    )
+                                )
+                                Text(
+                                    text = if (isSwahili) "Huduma Nyumbani / Saiti" else "On-Site / Home Visit",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = FundiSlate
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.clickable { workshopVisit = !workshopVisit }
+                            ) {
+                                Switch(
+                                    checked = workshopVisit,
+                                    onCheckedChange = { workshopVisit = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = FundiNavy,
+                                        uncheckedThumbColor = Color(0xFF94A3B8),
+                                        uncheckedTrackColor = Color(0xFFE2E8F0)
+                                    )
+                                )
+                                Text(
+                                    text = if (isSwahili) "Mteja Anakuja Workshopu" else "Workshop Drop-off",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = FundiSlate
+                                )
+                            }
+                        }
+                    }
+
+                    // Past Work Photos Section
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (isSwahili) "Picha za Kazi Ulizofanya" else "Past Work Photos",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = FundiSlate
+                        )
+
+                        Surface(
+                            onClick = { imagePicker.launch() },
+                            color = Color(0xFFF8FAFC),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(Color(0xFFCBD5E1), Color(0xFFCBD5E1)))),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AddPhotoAlternate,
+                                    contentDescription = null,
+                                    tint = FundiNavy,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = if (isSwahili) "Ongeza Picha za Kazi" else "Add Work Photos",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = FundiNavy
+                                )
+                            }
+                        }
+
+                        if (initial.fullImageUrls.isNotEmpty() || selectedImages.isNotEmpty()) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(initial.fullImageUrls) { imgUrl ->
+                                    Box(
+                                        modifier = Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F9))
+                                    ) {
+                                        org.com.ui.components.RoomifyImage(
+                                            url = imgUrl,
+                                            contentDescription = initial.name,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+
+                                itemsIndexed(selectedImages) { index, file ->
+                                    Box(
+                                        modifier = Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F9))
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Image,
+                                            null,
+                                            tint = Color.Gray,
+                                            modifier = Modifier.align(Alignment.Center).size(28.dp)
+                                        )
+                                        Surface(
+                                            onClick = {
+                                                selectedImages = selectedImages.toMutableList().apply { removeAt(index) }
+                                            },
+                                            shape = CircleShape,
+                                            color = Color.Black.copy(alpha = 0.6f),
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(20.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text("×", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                isSaving = true
+                                try {
+                                    val normalizedCategory = if (
+                                        specialty.contains("fundi", true) || specialty.contains("service", true)
+                                    ) specialty.trim() else "Fundi - ${specialty.trim()}"
+
+                                    val payload = initial.copy(
+                                        name = name.trim(),
+                                        description = description.trim(),
+                                        sellerCategory = normalizedCategory,
+                                        contactPhone = phone.trim(),
+                                        whatsappPhone = whatsapp.trim().ifBlank { phone.trim() },
+                                        contactEmail = email.trim(),
+                                        address = address.trim(),
+                                        latitude = latitude.toDoubleOrNull() ?: initial.latitude,
+                                        longitude = longitude.toDoubleOrNull() ?: initial.longitude,
+                                        deliveryAvailable = homeVisit,
+                                        storePickup = workshopVisit,
+                                        ownerId = user.id
+                                    )
+                                    val res = if (existing?.id != null) {
+                                        RoomifyApi.updateShop(existing.id, payload)
+                                    } else {
+                                        RoomifyApi.createShop(payload)
+                                    }
+                                    if (res.success && res.data?.id != null) {
+                                        val profileId = res.data!!.id!!
+                                        if (selectedImages.isNotEmpty()) {
+                                            val bytes = selectedImages.map { it.readByteArray(ctx) }
+                                            RoomifyApi.uploadShopImages(profileId, bytes)
+                                            selectedImages = emptyList()
+                                        }
+                                        onProfileSaved(if (isSwahili) "Wasifu umehifadhiwa!" else "Fundi profile saved!")
+                                    } else {
+                                        onProfileError(res.message.ifBlank { "Failed to save Fundi profile" })
+                                    }
+                                } catch (e: Exception) {
+                                    onProfileError(e.message ?: "Error saving Fundi profile")
+                                } finally {
+                                    isSaving = false
+                                }
+                            }
+                        },
+                        enabled = !isSaving && name.isNotBlank() && phone.isNotBlank() && address.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = FundiNavy)
+                    ) {
+                        Icon(Icons.Rounded.Save, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (existing == null) (if (isSwahili) "Chapisha Wasifu" else "Publish Official Fundi Profile") else (if (isSwahili) "Hifadhi Wasifu" else "Save Fundi Profile"), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
