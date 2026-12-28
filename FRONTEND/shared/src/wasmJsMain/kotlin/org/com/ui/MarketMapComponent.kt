@@ -43,6 +43,10 @@ private external fun marketUpdateOverlayState(
 private external fun marketSetLanguage(lang: String)
 
 @OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(currency) => { if (typeof window.marketSetCurrency === 'function') { window.marketSetCurrency(currency); } }")
+private external fun jsMarketSetCurrency(currency: String)
+
+@OptIn(ExperimentalWasmJsInterop::class)
 @JsFun("(markersJson) => { if (typeof window.marketUpdateMarkers === 'function') { window.marketUpdateMarkers(markersJson); } }")
 private external fun marketUpdateMarkers(markersJson: String)
 
@@ -104,9 +108,14 @@ actual fun MarketMapComponent(
     val currentOnClearNearby by rememberUpdatedState(onClearNearby)
     val currentOnMarkerSelected by rememberUpdatedState(onMarketMarkerSelected)
     val langCode = LocalLocalizationManager.current.currentLanguage.code
+    val activeCurrency = org.com.util.CurrencyManager.selectedCurrency
 
     LaunchedEffect(langCode) {
         marketSetLanguage(langCode)
+    }
+
+    LaunchedEffect(activeCurrency) {
+        jsMarketSetCurrency(activeCurrency.name)
     }
 
     DisposableEffect(Unit) {

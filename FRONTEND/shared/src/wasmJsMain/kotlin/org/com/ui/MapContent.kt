@@ -139,6 +139,10 @@ private external fun clearRoute()
 @JsFun("(callback) => { if (navigator.geolocation) { navigator.geolocation.getCurrentPosition(function(pos) { callback(pos.coords.latitude, pos.coords.longitude); }, function(err) { callback(-6.7924, 39.2083); }, { enableHighAccuracy: true }); } else { callback(-6.7924, 39.2083); } }")
 private external fun fetchBrowserLocation(callback: (Double, Double) -> Unit)
 
+@OptIn(ExperimentalWasmJsInterop::class)
+@JsFun("(currency) => { if (typeof window.roomifySetCurrency === 'function') { window.roomifySetCurrency(currency); } }")
+private external fun jsSetCurrency(currency: String)
+
 
 /*
  * ============================================================
@@ -455,6 +459,11 @@ actual fun MapContent(
 ) {
     val strings = LocalRoomifyStrings.current
     val localizationManager = LocalLocalizationManager.current
+    val activeCurrency = org.com.util.CurrencyManager.selectedCurrency
+
+    LaunchedEffect(activeCurrency) {
+        jsSetCurrency(activeCurrency.name)
+    }
 
     LaunchedEffect(mode) {
         if (mode == "market") {

@@ -424,12 +424,15 @@ fun MoveInKitsScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
+                                    Column {
                                         Text(
                                             text = kit.formattedPrice,
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.Black,
                                             color = DarkNavy
                                         )
+                                        org.com.util.ApproxCurrencyNote()
+                                    }
                                         val tag = if (isSwahili) kit.priceTagSw else kit.priceTagEn
                                         if (!tag.isNullOrBlank()) {
                                             Surface(
@@ -614,8 +617,9 @@ fun MoveInKitsScreen(
                                 ) {
                                     BasicTextField(
                                         value = customBudgetInput,
-                                        onValueChange = { customBudgetInput = it },
+                                        onValueChange = { customBudgetInput = it.filter { c -> c.isDigit() } },
                                         singleLine = true,
+                                        visualTransformation = org.com.util.CurrencyVisualTransformation(),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         textStyle = androidx.compose.ui.text.TextStyle(
                                             color = DarkNavy,
@@ -625,7 +629,7 @@ fun MoveInKitsScreen(
                                         decorationBox = { inner ->
                                             if (customBudgetInput.isEmpty()) {
                                                 Text(
-                                                    text = if (isSwahili) "Bajeti (e.g. 500k TZS)" else "Budget (e.g. 500k TZS)",
+                                                    text = if (isSwahili) "Bajeti (mf. 500k ${org.com.util.CurrencyManager.selectedCurrency.name})" else "Budget (e.g. 500k ${org.com.util.CurrencyManager.selectedCurrency.name})",
                                                     color = Color(0xFF94A3B8),
                                                     fontSize = 11.5.sp
                                                 )
@@ -646,11 +650,12 @@ fun MoveInKitsScreen(
                                     "SELF_CONTAINED" -> if (isSwahili) "Chumba & Choo" else "Self-Contained"
                                     else -> if (isSwahili) "Chumba & Sebule" else "1-Bedroom / Living Room"
                                 }
-                                val budgetStr = customBudgetInput.ifBlank { "400,000 TZS" }
+                                val parsedBudgetVal = customBudgetInput.toDoubleOrNull()
+                                val budgetStr = if (parsedBudgetVal != null && parsedBudgetVal > 0) org.com.util.CurrencyManager.formatPrice(parsedBudgetVal) else org.com.util.CurrencyManager.formatPrice(400000.0)
                                 val reqMsg = if (isSwahili)
-                                    "Habari Roomify Market, naomba kuagiza kifurushi cha kileo cha Kuhamia (Custom Move-In Pack) cha ${roomLabel} kwa bajeti ya TZS ${budgetStr}."
+                                    "Habari Roomify Market, naomba kuagiza kifurushi cha kileo cha Kuhamia (Custom Move-In Pack) cha ${roomLabel} kwa bajeti ya ${budgetStr}."
                                 else
-                                    "Hello Roomify Market, I would like to request a Custom Move-In Kit for ${roomLabel} with budget TZS ${budgetStr}."
+                                    "Hello Roomify Market, I would like to request a Custom Move-In Kit for ${roomLabel} with budget ${budgetStr}."
 
                                 val waUrl = "https://wa.me/255712345678?text=${encodeURIComponent(reqMsg)}"
                                 uriHandler.openUri(waUrl)

@@ -820,7 +820,7 @@ private fun SummaryCard(
             ) {
                 Text("Bei:", fontSize = 12.sp, color = Color(0xFF64748B))
                 Text(
-                    if (price.isNotBlank()) "TZS $price" else "Haijawekwa",
+                    if (price.isNotBlank()) org.com.util.CurrencyManager.formatPrice(price.toDoubleOrNull() ?: 0.0) else "Haijawekwa",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Black,
                     color = BrandNavy

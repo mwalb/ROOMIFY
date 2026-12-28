@@ -127,7 +127,7 @@ private fun RoomListItem(room: Room, onClick: () -> Unit) {
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        "TZS ${room.price.toLong()}",
+                        org.com.util.CurrencyManager.formatPrice(room.price),
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 14.sp,

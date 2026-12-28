@@ -99,7 +99,7 @@ data class BookingRequest(
     // =========================================================
 
     fun getFormattedPrice(): String =
-        "TSh ${totalPrice.toLong()}"
+        org.com.util.CurrencyManager.formatPrice(totalPrice)
 
     // =========================================================
     // BOOKING DURATION

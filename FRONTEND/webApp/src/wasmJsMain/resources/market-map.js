@@ -105,24 +105,53 @@
         return base + cleanPath;
     }
 
+    window.marketActiveCurrency = "TZS";
+    window.marketSetCurrency = function (curr) {
+        if (!curr) return;
+        var newCurr = String(curr).toUpperCase() === "USD" ? "USD" : "TZS";
+        if (window.marketActiveCurrency === newCurr) return;
+        window.marketActiveCurrency = newCurr;
+        if (typeof renderMarketMarkers === "function") {
+            renderMarketMarkers();
+        }
+    };
+
+    function formatCompactNumberJs(val) {
+        function trimZero(num) {
+            var rounded = Math.round(num * 10.0) / 10.0;
+            return (rounded % 1.0 === 0.0) ? rounded.toFixed(0) : rounded.toString();
+        }
+        var num = Number(val);
+        if (!isFinite(num) || num <= 0) return "0";
+        if (num >= 1000000.0) {
+            return trimZero(num / 1000000.0) + "M";
+        }
+        if (num >= 1000.0) {
+            return trimZero(num / 1000.0) + "k";
+        }
+        return Math.round(num).toString();
+    }
+
     function formatCompactPrice(val) {
         var n = Number(val);
         if (!isFinite(n) || n <= 0) return "Free";
-        if (n >= 1000000) {
-            var m = n / 1000000;
-            return (m % 1 === 0 ? m.toFixed(0) : m.toFixed(1)) + "M TZS";
+        var curr = window.marketActiveCurrency || "TZS";
+        if (curr === "USD") {
+            var usdVal = n / 2650.0;
+            return "$" + formatCompactNumberJs(usdVal);
         }
-        if (n >= 1000) {
-            var k = n / 1000;
-            return Math.round(k) + "k TZS";
-        }
-        return n.toFixed(0) + " TZS";
+        return formatCompactNumberJs(n);
     }
 
     function formatFullPrice(val) {
         var n = Number(val);
         if (!isFinite(n) || n <= 0) return "Free";
-        return n.toLocaleString("en-US") + " TZS";
+        var curr = window.marketActiveCurrency || "TZS";
+        if (curr === "USD") {
+            var usdVal = Math.round(n / 2650.0);
+            return "$" + usdVal.toLocaleString("en-US");
+        }
+        return "TZS " + Math.round(n).toLocaleString("en-US");
     }
 
     function ensureMarketStyles() {

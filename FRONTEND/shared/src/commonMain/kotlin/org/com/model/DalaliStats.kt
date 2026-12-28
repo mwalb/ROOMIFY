@@ -43,13 +43,11 @@ data class DalaliStats(
     // ------------------------------------------------------------
 
     fun getFormattedTotalCommission(): String {
-        val rounded = (totalCommission * 100).roundToInt() / 100.0
-        return "TSh $rounded"
+        return org.com.util.CurrencyManager.formatPrice(totalCommission)
     }
 
     fun getFormattedMonthlyCommission(): String {
-        val rounded = (monthlyCommission * 100).roundToInt() / 100.0
-        return "TSh $rounded"
+        return org.com.util.CurrencyManager.formatPrice(monthlyCommission)
     }
 
     fun getFormattedRating(): String {

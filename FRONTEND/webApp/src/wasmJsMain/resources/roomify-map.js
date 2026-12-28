@@ -5632,12 +5632,33 @@
         }
 
         return (
-            Math.round(value)
-                .toLocaleString("en-US") +
-            " TZS"
-        );
-    }
+    window.roomifyActiveCurrency = "TZS";
+    window.roomifySetCurrency = function (curr) {
+        if (!curr) return;
+        var newCurr = String(curr).toUpperCase() === "USD" ? "USD" : "TZS";
+        if (window.roomifyActiveCurrency === newCurr) return;
+        window.roomifyActiveCurrency = newCurr;
+        if (typeof refreshMarkerIcons === "function") {
+            refreshMarkerIcons();
+        }
+        if (window.roomifyInfoOverlay && window.roomifyCurrentOverlayData) {
+            var data = window.roomifyCurrentOverlayData;
+            window.roomifyInfoOverlay.setContent(buildPopupContent(data.room, data.building));
+        }
+    };
 
+    function formatFullPrice(price) {
+        var value = Number(price);
+        if (!isFinite(value) || value <= 0) {
+            return "Price on request";
+        }
+        var curr = window.roomifyActiveCurrency || "TZS";
+        if (curr === "USD") {
+            var usdVal = Math.round(value / 2650.0);
+            return "$" + usdVal.toLocaleString("en-US");
+        }
+        return "TZS " + Math.round(value).toLocaleString("en-US");
+    }
 
     /*
      * ============================================================
@@ -5645,26 +5666,41 @@
      * ============================================================
      */
 
-    function formatCompactPrice(price) {
-
-        var value =
-            Number(price);
-
-        if (
-            !isFinite(value) ||
-            value <= 0
-        ) {
-
-            return "Price on request";
+    function formatCompactNumberJs(val) {
+        function trimZero(num) {
+            var rounded = Math.round(num * 10.0) / 10.0;
+            return (rounded % 1.0 === 0.0) ? rounded.toFixed(0) : rounded.toString();
         }
-
-        return (
-            Math.round(value)
-                .toLocaleString("en-US") +
-            " TZS"
-        );
+        var num = Number(val);
+        if (!isFinite(num) || num <= 0) return "0";
+        if (num >= 1000000.0) {
+            return trimZero(num / 1000000.0) + "M";
+        }
+        if (num >= 1000.0) {
+            return trimZero(num / 1000.0) + "k";
+        }
+        return Math.round(num).toString();
     }
 
+    function formatCompactPrice(price) {
+        var value = Number(price);
+        if (!isFinite(value) || value <= 0) {
+            return "0";
+        }
+        var curr = window.roomifyActiveCurrency || "TZS";
+        if (curr === "USD") {
+            var usdVal = value / 2650.0;
+            return "$" + formatCompactNumberJs(usdVal);
+        }
+        return formatCompactNumberJs(value);
+    }
+
+    function formatCompactRange(minPrice, maxPrice) {
+        var minStr = formatCompactPrice(minPrice);
+        var maxStr = formatCompactPrice(maxPrice);
+        if (minPrice === maxPrice || minStr === maxStr) return minStr;
+        return minStr + "–" + maxStr;
+    }
 
     /*
      * ============================================================
@@ -5673,55 +5709,28 @@
      */
 
     function statusText(status) {
-
         var normalized = normalizePropertyStatus(status || "AVAILABLE") || "AVAILABLE";
-
         switch (normalized) {
-
-            case "AVAILABLE":
-                return "Available";
-
-            case "PENDING":
-                return "In Process";
-
-            case "RENTED":
-                return "Rented";
-
-            default:
-                return (
-                    normalized.charAt(0) +
-                    normalized.slice(1)
-                        .toLowerCase()
-                );
+            case "AVAILABLE": return "Available";
+            case "PENDING": return "In Process";
+            case "RENTED": return "Rented";
+            default: return normalized.charAt(0) + normalized.slice(1).toLowerCase();
         }
     }
-
 
     function statusColor(status) {
-
         var normalized = normalizePropertyStatus(status || "AVAILABLE") || "AVAILABLE";
-
         switch (normalized) {
-
-            case "AVAILABLE":
-                return "#16A34A";
-
-            case "PENDING":
-                return "#FACC15";
-
-            case "RENTED":
-                return "#DC2626";
-
-            default:
-                return "#16A34A";
+            case "AVAILABLE": return "#16A34A";
+            case "PENDING": return "#EAB308";
+            case "RENTED": return "#DC2626";
+            default: return "#16A34A";
         }
     }
-
 
     function statusAlpha(status) {
         return 1.0;
     }
-
 
     /*
      * ============================================================
@@ -5730,34 +5739,17 @@
      */
 
     function escapeHtml(value) {
-
         return String(value || "")
-            .replace(
-                /&/g,
-                "&amp;"
-            )
-            .replace(
-                /</g,
-                "&lt;"
-            )
-            .replace(
-                />/g,
-                "&gt;"
-            )
-            .replace(
-                /"/g,
-                "&quot;"
-            )
-            .replace(
-                /'/g,
-                "&#039;"
-            );
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
     }
-
 
     /*
      * ============================================================
-     * PRICE ICON
+     * PRICE ICON & PILLS
      * ============================================================
      */
 
@@ -5790,6 +5782,68 @@
         };
     }
 
+    function buildPricePillSvg(opts) {
+        var text = opts.text || "";
+        var status = opts.status || "AVAILABLE";
+        var selected = !!opts.selected;
+        var countBadge = opts.countBadge || "";
+
+        var bg = "#16A34A";
+        var textCol = "#FFFFFF";
+        var alpha = 1.0;
+
+        if (status === "PENDING") {
+            bg = "#EAB308";
+            textCol = "#0F172A";
+        } else if (status === "RENTED") {
+            bg = "#DC2626";
+            textCol = "#FFFFFF";
+            alpha = 0.82;
+        }
+
+        var scale = selected ? 1.15 : 1.0;
+        var charWidth = 7.5;
+        var textWidth = Math.max(38, text.length * charWidth);
+        var padX = 14;
+        var pillWidth = Math.round((textWidth + padX * 2) * scale);
+        var pillHeight = Math.round(28 * scale);
+        var badgeExtra = countBadge ? 12 : 0;
+        var width = pillWidth + Math.round(badgeExtra * scale) + 8;
+        var height = pillHeight + Math.round(badgeExtra * scale) + 8;
+
+        var rx = pillHeight / 2;
+        var strokeW = selected ? 3.5 : 2;
+        var strokeCol = "#FFFFFF";
+
+        var badgeSvg = countBadge ? (
+            '<g transform="translate(' + (pillWidth - 2) + ', 2)">' +
+              '<circle cx="8" cy="8" r="9" fill="#FFFFFF"/>' +
+              '<circle cx="8" cy="8" r="7.5" fill="#1E3A8A"/>' +
+              '<text x="8" y="11.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="900" fill="#FFFFFF">' + escapeHtml(countBadge) + '</text>' +
+            '</g>'
+        ) : '';
+
+        var shadowSvg = selected
+            ? '<rect x="2" y="4" width="' + pillWidth + '" height="' + pillHeight + '" rx="' + rx + '" fill="#0F172A" fill-opacity="0.38"/>'
+            : '<rect x="2" y="3" width="' + pillWidth + '" height="' + pillHeight + '" rx="' + rx + '" fill="#0F172A" fill-opacity="0.22"/>';
+
+        var svg =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
+            '<g opacity="' + alpha + '">' +
+            shadowSvg +
+            '<rect x="2" y="2" width="' + pillWidth + '" height="' + pillHeight + '" rx="' + rx + '" fill="' + bg + '" stroke="' + strokeCol + '" stroke-width="' + strokeW + '"/>' +
+            '<text x="' + (pillWidth / 2 + 2) + '" y="' + (pillHeight / 2 + 5) + '" text-anchor="middle" font-family="Arial,sans-serif" font-size="' + Math.round(11.5 * scale) + '" font-weight="800" fill="' + textCol + '">' + escapeHtml(text) + '</text>' +
+            badgeSvg +
+            '</g>' +
+            '</svg>';
+
+        return {
+            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+            scaledSize: new google.maps.Size(width, height),
+            anchor: new google.maps.Point(Math.round(width / 2), Math.round(height / 2))
+        };
+    }
+
     function buildCompactAnimatedTeardropPin(opts) {
         var isBulk = !!opts.isBulk;
         var selected = !!opts.selected;
@@ -5811,7 +5865,6 @@
         var width = Math.round(baseW * scale);
         var height = Math.round(baseH * scale);
 
-        // High-opacity pulsing beacon ring so status color pops across all zoom levels
         var auraSvg = animatePulse
             ? '<circle cx="26" cy="26" r="16" fill="' + pulseColor + '" fill-opacity="0.22" stroke="' + pulseColor + '" stroke-width="2.8" opacity="0.92">' +
                 '<animate attributeName="r" values="16;26;16" dur="' + (selected || hovered ? '1.25s' : '2.1s') + '" repeatCount="indefinite"/>' +
@@ -5905,20 +5958,32 @@
         isSaved,
         hovered
     ) {
-        var pal = getStatusPinPalette(status);
+        var zoom = (window.roomifyMap && typeof window.roomifyMap.getZoom === "function") ? window.roomifyMap.getZoom() : 15;
+        var normStatus = normalizePropertyStatus(status || "AVAILABLE") || "AVAILABLE";
 
-        return buildCompactAnimatedTeardropPin({
-            isBulk: !!isComplex,
+        if (zoom < 14) {
+            var pal = getStatusPinPalette(normStatus);
+            return buildCompactAnimatedTeardropPin({
+                isBulk: !!isComplex,
+                selected: selected,
+                hovered: hovered,
+                isSaved: isSaved,
+                primaryColor: pal.primary,
+                secondaryColor: pal.secondary,
+                innerBgColor: pal.innerBg,
+                glyphColor: pal.glyph,
+                pulseColor: pal.pulse,
+                alpha: 1.0,
+                animatePulse: true,
+                countBadge: ""
+            });
+        }
+
+        var priceText = "🏠 " + formatCompactPrice(price);
+        return buildPricePillSvg({
+            text: priceText,
+            status: normStatus,
             selected: selected,
-            hovered: hovered,
-            isSaved: isSaved,
-            primaryColor: pal.primary,
-            secondaryColor: pal.secondary,
-            innerBgColor: pal.innerBg,
-            glyphColor: pal.glyph,
-            pulseColor: pal.pulse,
-            alpha: 1.0,
-            animatePulse: true,
             countBadge: ""
         });
     }
@@ -5931,24 +5996,40 @@
         selected,
         hovered,
         isViewed,
-        isSaved
+        isSaved,
+        maxPriceVal
     ) {
+        var zoom = (window.roomifyMap && typeof window.roomifyMap.getZoom === "function") ? window.roomifyMap.getZoom() : 15;
         var bStatus = availableRooms > 0 ? "AVAILABLE" : ((inProcessRooms || 0) > 0 ? "PENDING" : "RENTED");
-        var pal = getStatusPinPalette(bStatus);
+        var countBadge = String(totalRooms > 99 ? "99+" : totalRooms);
 
-        return buildCompactAnimatedTeardropPin({
-            isBulk: true,
+        if (zoom < 14) {
+            var pal = getStatusPinPalette(bStatus);
+            return buildCompactAnimatedTeardropPin({
+                isBulk: true,
+                selected: selected,
+                hovered: hovered,
+                isSaved: isSaved,
+                primaryColor: pal.primary,
+                secondaryColor: pal.secondary,
+                innerBgColor: pal.innerBg,
+                glyphColor: pal.glyph,
+                pulseColor: pal.pulse,
+                alpha: 1.0,
+                animatePulse: true,
+                countBadge: countBadge
+            });
+        }
+
+        var minP = Number(minPrice) || 0;
+        var maxP = Number(maxPriceVal) || minP;
+        var rangeText = "🏢 " + formatCompactRange(minP, maxP);
+
+        return buildPricePillSvg({
+            text: rangeText,
+            status: bStatus,
             selected: selected,
-            hovered: hovered,
-            isSaved: isSaved,
-            primaryColor: pal.primary,
-            secondaryColor: pal.secondary,
-            innerBgColor: pal.innerBg,
-            glyphColor: pal.glyph,
-            pulseColor: pal.pulse,
-            alpha: 1.0,
-            animatePulse: true,
-            countBadge: String(totalRooms > 99 ? "99+" : totalRooms)
+            countBadge: countBadge
         });
     }
 

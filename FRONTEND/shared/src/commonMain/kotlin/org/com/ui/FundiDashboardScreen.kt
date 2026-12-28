@@ -2065,7 +2065,7 @@ private fun FundiServiceModal(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val modes = listOf(
                         "FIXED" to (if (isSwahili) "Bei Maalum" else "Fixed Price"),
-                        "STARTING_FROM" to (if (isSwahili) "Kuanzia TZS" else "Starting From"),
+                        "STARTING_FROM" to (if (isSwahili) "Kuanzia ${org.com.util.CurrencyManager.selectedCurrency.name}" else "Starting From"),
                         "INSPECTION" to (if (isSwahili) "Baada ya Kukagua" else "After Inspection")
                     )
                     modes.forEach { (mode, label) ->

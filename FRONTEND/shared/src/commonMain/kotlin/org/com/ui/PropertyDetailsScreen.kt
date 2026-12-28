@@ -1183,6 +1183,7 @@ private fun RentAndAvailabilityCard(room: Room) {
                         fontWeight = FontWeight.Black,
                         color = PrimaryColor
                     )
+                    org.com.util.ApproxCurrencyNote()
                     val isSwahili = org.com.i18n.LocalLocalizationManager.current.currentLanguage == org.com.i18n.Language.SWAHILI
                     Text(
                         text = if (isSwahili) "Kodi ya Mbele: ${room.getFormattedAdvanceRent(true)}" else "Upfront Rent: ${room.getFormattedAdvanceRent(false)}",

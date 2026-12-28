@@ -218,7 +218,7 @@ private fun formatFullPrice(price: Double): String {
     if (!price.isFinite() || price <= 0.0) {
         return "Price on request"
     }
-    return "${price.roundToInt().toStringWithCommas()} TZS"
+    return CurrencyManager.formatPrice(price)
 }
 
 /*
@@ -231,7 +231,7 @@ private fun formatCompactPrice(price: Double): String {
     if (!price.isFinite() || price <= 0.0) {
         return "Price on request"
     }
-    return "${price.roundToInt().toStringWithCommas()} TZS"
+    return CurrencyManager.formatCompactMapPrice(price)
 }
 
 /*
@@ -1539,6 +1539,8 @@ fun parseSearchQuery(query: String): Triple<String?, Double?, String?> {
         }
 
         val cleanPart = part.replace("TZS", "", ignoreCase = true)
+            .replace("USD", "", ignoreCase = true)
+            .replace("$", "")
             .replace(",", "")
             .trim()
 

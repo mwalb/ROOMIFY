@@ -912,7 +912,7 @@ private fun AnimatedRevenueChart(topRooms: List<TopRoomAnalytics>) {
                     }
 
                     Text(
-                        text = "TZS ${(room.revenue / 1000.0).toInt()}K",
+                        text = org.com.util.CurrencyManager.formatPrice(room.revenue),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0F172A),
@@ -1112,7 +1112,7 @@ private fun AnalyticsRevenueList(topRooms: List<TopRoomAnalytics>) {
                             }
                         }
                         Text(
-                            text = "TZS ${room.revenue.toLong()}",
+                            text = org.com.util.CurrencyManager.formatPrice(room.revenue),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Black,
                             color = SuccessColor
@@ -1203,7 +1203,7 @@ private fun KeyMetricsGrid(totalRevenue: Double, totalBookings: Long, isExpanded
     }
 
     val metrics = listOf(
-        "Total Revenue" to "TZS $revenueText",
+        "Total Revenue" to org.com.util.CurrencyManager.formatPrice(totalRevenue),
         "Total Bookings" to "$totalBookings",
         "Database Sync" to "Live Active",
         "System Reliability" to "99.9%"

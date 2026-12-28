@@ -289,7 +289,7 @@ fun OwnerDashboardScreen(
                                 Icon(Icons.Default.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    "TZS ${revenue.toString().reversed().chunked(3).joinToString(",").reversed()}",
+                                    org.com.util.CurrencyManager.formatPrice(revenue),
                                     color = Color.White,
                                     fontSize = if (isCompact) 12.sp else 13.sp,
                                     fontWeight = FontWeight.Bold,
@@ -734,7 +734,7 @@ private fun RevenuePerformanceCard(propertiesCount: Int) {
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            "TZS (Millions)",
+                            "${org.com.util.CurrencyManager.selectedCurrency.name} (Millions)",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = PrimaryColor,
@@ -1245,7 +1245,7 @@ private fun BookingRequestCardItem(booking: Booking, onAccept: () -> Unit, onRej
                     }
                 }
                 val rentVal = if (booking.rentAmount > 0) booking.rentAmount else booking.totalPrice
-                Text(if ("VIEWING".equals(booking.bookingType, ignoreCase = true)) "FREE" else "TZS ${rentVal.toLong()}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = PrimaryColor)
+                Text(if ("VIEWING".equals(booking.bookingType, ignoreCase = true)) "FREE" else org.com.util.CurrencyManager.formatPrice(rentVal), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = PrimaryColor)
             }
             if (booking.status == "PENDING") {
                 Spacer(Modifier.height(14.dp))

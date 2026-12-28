@@ -1472,7 +1472,7 @@ private fun AdminPerformanceCard(propertiesCount: Int) {
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            "TZS (Millions)",
+                            "${org.com.util.CurrencyManager.selectedCurrency.name} (Millions)",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = NavySidebarBg,
@@ -2909,7 +2909,7 @@ fun BookingsManagementContent(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text("Total Price", fontSize = 12.sp, color = MutedTextGray)
-                                    Text("TZS ${b.totalPrice.toInt()}", fontWeight = FontWeight.Black, color = NavySidebarBg, fontSize = 14.sp)
+                                    Text(org.com.util.CurrencyManager.formatPrice(b.totalPrice), fontWeight = FontWeight.Black, color = NavySidebarBg, fontSize = 14.sp)
                                 }
                             }
                         }
@@ -2941,7 +2941,7 @@ fun BookingsManagementContent(
                                     Text("#${b.id}", Modifier.weight(0.9f), fontWeight = FontWeight.Bold, color = PrimaryTextDark)
                                     Text(b.roomTitle ?: "Room #${b.roomId}", Modifier.weight(1.6f), fontSize = 13.sp)
                                     Text(b.userName ?: "User #${b.userId}", Modifier.weight(1.3f), fontSize = 13.sp)
-                                    Text("TZS ${b.totalPrice.toInt()}", Modifier.weight(1.1f), fontWeight = FontWeight.Bold, color = NavySidebarBg, fontSize = 13.sp)
+                                    Text(org.com.util.CurrencyManager.formatPrice(b.totalPrice), Modifier.weight(1.1f), fontWeight = FontWeight.Bold, color = NavySidebarBg, fontSize = 13.sp)
 
                                     val bColor = when (b.status) {
                                         "CONFIRMED" -> SuccessGreen
@@ -3038,15 +3038,15 @@ fun ReportsAndLogsContent(
             // 4 Live Metric Cards (No hardcoded figures)
             if (screenWidth >= 1024.dp) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    OverviewKpiCard("Monthly Revenue", if (totalRevenue > 0) "TZS ${totalRevenue.toInt()}" else "TZS 0", Icons.Default.Payments, SuccessGreen, Modifier.weight(1f)) {}
-                    OverviewKpiCard("Total Commissions", if (totalCommissions > 0) "TZS ${totalCommissions.toInt()}" else "TZS 0", Icons.Default.Handshake, NavySidebarBg, Modifier.weight(1f)) {}
+                    OverviewKpiCard("Monthly Revenue", org.com.util.CurrencyManager.formatPrice(totalRevenue), Icons.Default.Payments, SuccessGreen, Modifier.weight(1f)) {}
+                    OverviewKpiCard("Total Commissions", org.com.util.CurrencyManager.formatPrice(totalCommissions), Icons.Default.Handshake, NavySidebarBg, Modifier.weight(1f)) {}
                     OverviewKpiCard("Active Listings", activeListingsCount.toString(), Icons.Default.Home, WarningAmber, Modifier.weight(1f)) {}
                     OverviewKpiCard("Conversion Rate", "$conversionRate%", Icons.Default.TrendingUp, Color(0xFF8E24AA), Modifier.weight(1f)) {}
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OverviewKpiCard("Monthly Revenue", if (totalRevenue > 0) "TZS ${totalRevenue.toInt()}" else "TZS 0", Icons.Default.Payments, SuccessGreen, Modifier.fillMaxWidth()) {}
-                    OverviewKpiCard("Total Commissions", if (totalCommissions > 0) "TZS ${totalCommissions.toInt()}" else "TZS 0", Icons.Default.Handshake, NavySidebarBg, Modifier.fillMaxWidth()) {}
+                    OverviewKpiCard("Monthly Revenue", org.com.util.CurrencyManager.formatPrice(totalRevenue), Icons.Default.Payments, SuccessGreen, Modifier.fillMaxWidth()) {}
+                    OverviewKpiCard("Total Commissions", org.com.util.CurrencyManager.formatPrice(totalCommissions), Icons.Default.Handshake, NavySidebarBg, Modifier.fillMaxWidth()) {}
                     OverviewKpiCard("Active Listings", activeListingsCount.toString(), Icons.Default.Home, WarningAmber, Modifier.fillMaxWidth()) {}
                     OverviewKpiCard("Conversion Rate", "$conversionRate%", Icons.Default.TrendingUp, Color(0xFF8E24AA), Modifier.fillMaxWidth()) {}
                 }

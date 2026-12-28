@@ -142,7 +142,7 @@ fun FinancesContent(
                                             Spacer(Modifier.height(4.dp))
                                             val totalRev = finances?.totalRevenue ?: 0.0
                                             Text(
-                                                "TZS ${totalRev.toLong()}",
+                                                org.com.util.CurrencyManager.formatPrice(totalRev),
                                                 color = Color.White,
                                                 fontSize = 24.sp,
                                                 fontWeight = FontWeight.Black
@@ -175,7 +175,7 @@ fun FinancesContent(
                                         Button(
                                             onClick = {
                                                 if (balance <= 0.0) {
-                                                    errorMessage = "Withdrawal unavailable: Wallet balance is TZS 0."
+                                                    errorMessage = "Withdrawal unavailable: Wallet balance is ${org.com.util.CurrencyManager.formatPrice(0.0)}."
                                                 } else {
                                                     showWithdrawDialog = true
                                                 }
@@ -199,7 +199,7 @@ fun FinancesContent(
                                         Spacer(Modifier.height(4.dp))
                                         val totalRev = finances?.totalRevenue ?: 0.0
                                         Text(
-                                            "TZS ${totalRev.toLong()}",
+                                            org.com.util.CurrencyManager.formatPrice(totalRev),
                                             color = Color.White,
                                             fontSize = 30.sp,
                                             fontWeight = FontWeight.Black
@@ -226,7 +226,7 @@ fun FinancesContent(
                                         Button(
                                             onClick = {
                                                 if (balance <= 0.0) {
-                                                    errorMessage = "Withdrawal unavailable: Wallet balance is TZS 0."
+                                                    errorMessage = "Withdrawal unavailable: Wallet balance is ${org.com.util.CurrencyManager.formatPrice(0.0)}."
                                                 } else {
                                                     showWithdrawDialog = true
                                                 }
@@ -395,9 +395,10 @@ fun FinancesContent(
 
                     OutlinedTextField(
                         value = withdrawAmount,
-                        onValueChange = { withdrawAmount = it },
-                        label = { Text("Amount (TZS)") },
+                        onValueChange = { withdrawAmount = it.filter { c -> c.isDigit() } },
+                        label = { Text("Amount (${org.com.util.CurrencyManager.selectedCurrency.name})") },
                         placeholder = { Text("e.g. 150000") },
+                        visualTransformation = org.com.util.CurrencyVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -416,7 +417,7 @@ fun FinancesContent(
                 Button(
                     onClick = {
                         val amountVal = withdrawAmount.toDoubleOrNull() ?: 0.0
-                        withdrawalSuccessMsg = "Withdrawal request of TZS ${amountVal.toLong()} via $selectedMethod ($withdrawPhone) submitted for review."
+                        withdrawalSuccessMsg = "Withdrawal request of ${org.com.util.CurrencyManager.formatPrice(amountVal)} via $selectedMethod ($withdrawPhone) submitted for review."
                         showWithdrawDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
@@ -487,7 +488,7 @@ private fun TransactionItem(
 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        "+ TZS ${payment.amount.toLong()}",
+                        "+ ${org.com.util.CurrencyManager.formatPrice(payment.amount)}",
                         fontWeight = FontWeight.Black,
                         fontSize = 14.sp,
                         color = if (isPendingCash) Color(0xFFD97706) else SuccessColor

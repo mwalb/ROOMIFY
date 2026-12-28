@@ -321,6 +321,7 @@ fun ServiceRequestModal(
                     onValueChange = { budgetText = it.filter { c -> c.isDigit() } },
                     label = { Text(strings.optionalBudgetLabel) },
                     singleLine = true,
+                    visualTransformation = org.com.util.CurrencyVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),

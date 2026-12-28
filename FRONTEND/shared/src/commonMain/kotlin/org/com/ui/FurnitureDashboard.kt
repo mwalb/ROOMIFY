@@ -2474,9 +2474,9 @@ private fun BoostPromotionModal(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(strings.boostListingSubtitle, fontSize = 12.5.sp, color = Color(0xFF475569))
                 val packages = listOf(
-                    7 to "7d — TZS 10,000",
-                    14 to "14d — TZS 18,000",
-                    30 to "30d — TZS 35,000"
+                    7 to "7d — ${org.com.util.CurrencyManager.formatPrice(10000.0)}",
+                    14 to "14d — ${org.com.util.CurrencyManager.formatPrice(18000.0)}",
+                    30 to "30d — ${org.com.util.CurrencyManager.formatPrice(35000.0)}"
                 )
                 packages.forEach { (days, label) ->
                     Surface(

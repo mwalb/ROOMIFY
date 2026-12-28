@@ -265,7 +265,7 @@ fun DalaliDashboardScreen(
                                 Icon(Icons.Default.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    "TZS ${totalComm.toString().reversed().chunked(3).joinToString(",").reversed().ifEmpty { "0" }}",
+                                    org.com.util.CurrencyManager.formatPrice(totalComm),
                                     color = Color.White,
                                     fontSize = if (isCompact) 12.sp else 13.sp,
                                     fontWeight = FontWeight.Bold,
@@ -576,10 +576,10 @@ private fun DalaliDashboardTabView(
                     icon = Icons.Default.Business,
                     modifier = Modifier.weight(1f)
                 )
-                val totalCommK = (dalaliStats?.totalCommission ?: 0.0) / 1000.0
+                val totalCommVal = dalaliStats?.totalCommission ?: 0.0
                 DalaliKPICard(
                     title = "Commission",
-                    value = "TZS ${totalCommK.toLong()}K",
+                    value = org.com.util.CurrencyManager.formatPrice(totalCommVal),
                     icon = Icons.Default.Payments,
                     modifier = Modifier.weight(1f)
                 )
@@ -593,8 +593,8 @@ private fun DalaliDashboardTabView(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DalaliKPICard(title = "Properties", value = properties.size.toString(), icon = Icons.Default.Business, modifier = Modifier.fillMaxWidth())
-                val totalCommK = (dalaliStats?.totalCommission ?: 0.0) / 1000.0
-                DalaliKPICard(title = "Commission", value = "TZS ${totalCommK.toLong()}K", icon = Icons.Default.Payments, modifier = Modifier.fillMaxWidth())
+                val totalCommVal = dalaliStats?.totalCommission ?: 0.0
+                DalaliKPICard(title = "Commission", value = org.com.util.CurrencyManager.formatPrice(totalCommVal), icon = Icons.Default.Payments, modifier = Modifier.fillMaxWidth())
                 DalaliKPICard(title = "Pending Requests", value = bookings.count { it.status == "PENDING" }.toString(), icon = Icons.Default.BookmarkBorder, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -695,7 +695,7 @@ private fun CommissionPerformanceCard(propertiesCount: Int) {
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            "TZS (Millions)",
+                            "${org.com.util.CurrencyManager.selectedCurrency.name} (Millions)",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = PrimaryColor,
@@ -1055,7 +1055,7 @@ private fun DalaliBookingRequestCard(booking: Booking, onAccept: () -> Unit, onR
                         Text("Muda: ${booking.viewingTimeSlot ?: "Asubuhi"} • Eneo: ${booking.meetingPoint ?: "Kituoni"}", fontSize = 11.sp, color = Color(0xFF1D4ED8), fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Text(if ("VIEWING".equals(booking.bookingType, ignoreCase = true)) "FREE" else "TZS ${booking.totalPrice.toInt()}", fontWeight = FontWeight.Black, fontSize = 14.sp, color = PrimaryColor)
+                Text(if ("VIEWING".equals(booking.bookingType, ignoreCase = true)) "FREE" else org.com.util.CurrencyManager.formatPrice(booking.totalPrice), fontWeight = FontWeight.Black, fontSize = 14.sp, color = PrimaryColor)
             }
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

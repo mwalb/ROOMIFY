@@ -2263,9 +2263,9 @@ private fun SellerBoostModal(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Promote this product to the top of Market Overview & Market Map.", fontSize = 12.5.sp, color = Color(0xFF475569))
                 listOf(
-                    7 to "7 Days — TZS 10,000",
-                    14 to "14 Days — TZS 18,000",
-                    30 to "30 Days — TZS 35,000"
+                    7 to "7 Days — ${org.com.util.CurrencyManager.formatPrice(10000.0)}",
+                    14 to "14 Days — ${org.com.util.CurrencyManager.formatPrice(18000.0)}",
+                    30 to "30 Days — ${org.com.util.CurrencyManager.formatPrice(35000.0)}"
                 ).forEach { (days, label) ->
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { selectedDays = days },

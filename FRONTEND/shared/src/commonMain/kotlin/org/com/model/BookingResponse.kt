@@ -74,8 +74,7 @@ data class BookingResponse(
     // ------------------------------------------------------------
 
     fun getFormattedPrice(): String {
-        val rounded = (totalPrice * 100).roundToInt() / 100.0
-        return "TSh $rounded"
+        return org.com.util.CurrencyManager.formatPrice(totalPrice)
     }
 
     fun getBookingPeriod(): String {

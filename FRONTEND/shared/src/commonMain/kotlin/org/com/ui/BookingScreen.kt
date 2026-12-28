@@ -188,13 +188,7 @@ fun normalizeTanzanianPhoneNumber(rawInput: String): String? {
 }
 
 fun formatTzs(amount: Double): String {
-    val longVal = amount.toLong()
-    val formatted = longVal.toString()
-        .reversed()
-        .chunked(3)
-        .joinToString(",")
-        .reversed()
-    return "$formatted TZS"
+    return org.com.util.CurrencyManager.formatPrice(amount)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -567,7 +561,7 @@ fun BookingScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Text("Broker Fee", fontSize = 13.sp, color = Color(0xFF059669))
-                                            Text("0 TZS (FREE)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF059669))
+                                            Text("${org.com.util.CurrencyManager.formatPrice(0.0)} (FREE)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF059669))
                                         }
                                     }
 

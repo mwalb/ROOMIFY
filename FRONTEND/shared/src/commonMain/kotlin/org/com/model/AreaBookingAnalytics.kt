@@ -22,8 +22,7 @@ data class AreaBookingAnalytics(
 
     // Pure Kotlin formatting for KMP commonMain
     fun getFormattedAveragePrice(): String {
-        val rounded = (averagePrice * 100).roundToInt() / 100.0
-        return "TSh $rounded"
+        return org.com.util.CurrencyManager.formatPrice(averagePrice)
     }
 
     fun getFormattedOccupancyRate(): String {
