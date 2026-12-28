@@ -908,6 +908,90 @@ actual fun MapContent(
     }
 
     val context = LocalContext.current
+    var locationPermissionGranted by remember(context) {
+        mutableStateOf(
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.ACCESS_FINE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var locationMessage by remember { mutableStateOf<String?>(null) }
+    val myLocationScope = rememberCoroutineScope()
+    val fusedLocationClient = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
+
+    fun fetchAndAnimateToUserLocation() {
+        if (!locationPermissionGranted) return
+        myLocationScope.launch {
+            try {
+                @Suppress("MissingPermission")
+                fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
+                    if (loc != null) {
+                        myLocationScope.launch {
+                            cameraPositionState.animate(
+                                CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 15.5f),
+                                800
+                            )
+                        }
+                    } else {
+                        @Suppress("MissingPermission")
+                        fusedLocationClient.getCurrentLocation(
+                            com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                            null
+                        ).addOnSuccessListener { freshLoc ->
+                            if (freshLoc != null) {
+                                myLocationScope.launch {
+                                    cameraPositionState.animate(
+                                        CameraUpdateFactory.newLatLngZoom(LatLng(freshLoc.latitude, freshLoc.longitude), 15.5f),
+                                        800
+                                    )
+                                }
+                            } else {
+                                locationMessage = "Unable to fetch current location."
+                            }
+                        }.addOnFailureListener {
+                            locationMessage = "Location request failed."
+                        }
+                    }
+                }.addOnFailureListener {
+                    locationMessage = "Location error: ${it.message}"
+                }
+            } catch (e: Exception) {
+                locationMessage = "Location error: ${e.message}"
+            }
+        }
+    }
+
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val isGranted = permissions[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        locationPermissionGranted = isGranted
+        if (isGranted) {
+            fetchAndAnimateToUserLocation()
+        } else {
+            locationMessage = "Location permission denied."
+        }
+    }
+
+    fun requestLocationOrAnimate() {
+        if (locationPermissionGranted) {
+            fetchAndAnimateToUserLocation()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
     var isSatelliteMode by remember { mutableStateOf(false) }
     var localRouteOverride by remember(routingDestination?.id) { mutableStateOf<Room?>(null) }
     val activeRoutingDest = localRouteOverride ?: routingDestination
@@ -1054,7 +1138,8 @@ actual fun MapContent(
                 isBuildingEnabled = true,
                 isIndoorEnabled = true,
                 isTrafficEnabled = false,
-                isMyLocationEnabled = false,
+                isMyLocationEnabled = locationPermissionGranted,
+                minZoomPreference = 10f,
                 mapStyleOptions = null
             ),
             uiSettings = MapUiSettings(
@@ -1278,29 +1363,9 @@ actual fun MapContent(
         }
 
         // My Location Button
-        val myLocationScope = rememberCoroutineScope()
         FloatingActionButton(
             onClick = {
-                myLocationScope.launch {
-                    try {
-                        val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-                        @Suppress("MissingPermission")
-                        fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
-                            if (loc != null) {
-                                myLocationScope.launch {
-                                    cameraPositionState.animate(
-                                        CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 15.5f),
-                                        800
-                                    )
-                                }
-                            }
-                        }.addOnFailureListener {
-                            println("Location request failed: ${it.message}")
-                        }
-                    } catch (e: Exception) {
-                        println("Location error: ${e.message}")
-                    }
-                }
+                requestLocationOrAnimate()
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)

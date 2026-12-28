@@ -14,6 +14,14 @@ class IosLocalizationPersistence : LocalizationPersistence {
     override fun getLanguage(): String? {
         return defaults.stringForKey("language")
     }
+
+    override fun saveCurrency(code: String) {
+        defaults.setObject(code, "currency")
+    }
+
+    override fun getCurrency(): String? {
+        return defaults.stringForKey("currency")
+    }
 }
 
 @Composable

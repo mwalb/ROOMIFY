@@ -12,6 +12,14 @@ class WasmLocalizationPersistence : LocalizationPersistence {
     override fun getLanguage(): String? {
         return window.localStorage.getItem("language")
     }
+
+    override fun saveCurrency(code: String) {
+        window.localStorage.setItem("currency", code)
+    }
+
+    override fun getCurrency(): String? {
+        return window.localStorage.getItem("currency")
+    }
 }
 
 @Composable

@@ -218,6 +218,7 @@ kotlin {
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:3.2.3")
             implementation(libs.play.services.auth)
+            implementation(libs.androidx.activity.compose)
 
             // Google Maps
             implementation("com.google.maps.android:maps-compose:4.4.1")

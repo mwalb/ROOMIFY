@@ -32,6 +32,11 @@ object CurrencyManager {
     val currentCurrency: Currency get() = selectedCurrency
     var tzsPerUsd: Double = 2650.0
 
+    fun setCurrency(currency: Currency, persistence: org.com.i18n.LocalizationPersistence? = null) {
+        selectedCurrency = currency
+        persistence?.saveCurrency(currency.name)
+    }
+
     fun formatPrice(amountTzs: Double, currency: Currency = selectedCurrency): String =
         formatPrice(amountTzs.roundToLong(), currency)
 
@@ -152,6 +157,14 @@ class CurrencyVisualTransformation : VisualTransformation {
 fun CurrencySwitcherPill(
     modifier: Modifier = Modifier
 ) {
+    val persistence = org.com.i18n.rememberLocalizationPersistence()
+    androidx.compose.runtime.LaunchedEffect(persistence) {
+        val saved = persistence.getCurrency()
+        if (!saved.isNullOrBlank()) {
+            CurrencyManager.selectedCurrency = if (saved.equals("USD", ignoreCase = true)) Currency.USD else Currency.TZS
+        }
+    }
+
     val currentCurrency = CurrencyManager.selectedCurrency
     Surface(
         modifier = modifier,
@@ -166,12 +179,12 @@ fun CurrencySwitcherPill(
             CurrencyOptionButton(
                 text = "TZS",
                 isSelected = currentCurrency == Currency.TZS,
-                onClick = { CurrencyManager.selectedCurrency = Currency.TZS }
+                onClick = { CurrencyManager.setCurrency(Currency.TZS, persistence) }
             )
             CurrencyOptionButton(
                 text = "USD",
                 isSelected = currentCurrency == Currency.USD,
-                onClick = { CurrencyManager.selectedCurrency = Currency.USD }
+                onClick = { CurrencyManager.setCurrency(Currency.USD, persistence) }
             )
         }
     }

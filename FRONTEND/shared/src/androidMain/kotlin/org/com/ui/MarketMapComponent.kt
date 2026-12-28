@@ -195,35 +195,64 @@ actual fun MarketMapComponent(
     val cameraPositionState = rememberCameraPositionState {
         position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(defaultPos, 12f)
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val hasLocationPermission = remember(context) {
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
     var previewMarker by remember(marketMarkers) { mutableStateOf(selectedMarketMarker) }
     var isSatelliteMode by remember { mutableStateOf(false) }
 
     LaunchedEffect(marketMarkers, userLocationLat, userLocationLng) {
-        if (marketMarkers.isNotEmpty()) {
-            val boundsBuilder = LatLngBounds.builder()
-            var hasValid = false
-            marketMarkers.forEach { mm ->
-                if (mm.latitude != 0.0 && mm.longitude != 0.0) {
-                    boundsBuilder.include(LatLng(mm.latitude, mm.longitude))
-                    hasValid = true
+        val validMarkers = marketMarkers.filter { it.latitude != 0.0 && it.longitude != 0.0 }
+        when {
+            validMarkers.isEmpty() -> {
+                val targetPos = if (userLocationLat != null && userLocationLng != null) {
+                    LatLng(userLocationLat, userLocationLng)
+                } else {
+                    LatLng(-6.7924, 39.2083)
                 }
+                val targetZoom = if (userLocationLat != null && userLocationLng != null) 13f else 12f
+                try {
+                    cameraPositionState.animate(
+                        update = CameraUpdateFactory.newLatLngZoom(targetPos, targetZoom),
+                        durationMs = 600
+                    )
+                } catch (_: Exception) {}
             }
-            if (hasValid) {
+            validMarkers.size == 1 -> {
+                val targetPos = LatLng(validMarkers.first().latitude, validMarkers.first().longitude)
+                try {
+                    cameraPositionState.animate(
+                        update = CameraUpdateFactory.newLatLngZoom(targetPos, 14f),
+                        durationMs = 600
+                    )
+                } catch (_: Exception) {}
+            }
+            else -> {
+                val boundsBuilder = LatLngBounds.builder()
+                validMarkers.forEach { mm ->
+                    boundsBuilder.include(LatLng(mm.latitude, mm.longitude))
+                }
                 try {
                     val bounds = boundsBuilder.build()
                     cameraPositionState.animate(
                         update = CameraUpdateFactory.newLatLngBounds(bounds, 150),
                         durationMs = 800
                     )
+                    if (cameraPositionState.position.zoom > 14f) {
+                        cameraPositionState.move(
+                            update = CameraUpdateFactory.newLatLngZoom(bounds.center, 14f)
+                        )
+                    }
                 } catch (_: Exception) {}
             }
-        } else if (userLocationLat != null && userLocationLng != null) {
-            try {
-                cameraPositionState.animate(
-                    update = CameraUpdateFactory.newLatLngZoom(LatLng(userLocationLat, userLocationLng), 13f),
-                    durationMs = 600
-                )
-            } catch (_: Exception) {}
         }
     }
 
@@ -232,7 +261,9 @@ actual fun MarketMapComponent(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
             properties = MapProperties(
-                mapType = if (isSatelliteMode) MapType.HYBRID else MapType.NORMAL
+                mapType = if (isSatelliteMode) MapType.HYBRID else MapType.NORMAL,
+                isMyLocationEnabled = hasLocationPermission,
+                minZoomPreference = 10f
             ),
             uiSettings = MapUiSettings(
                 zoomControlsEnabled = false,

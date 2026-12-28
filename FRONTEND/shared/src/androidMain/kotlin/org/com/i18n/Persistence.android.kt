@@ -15,6 +15,14 @@ class AndroidLocalizationPersistence(private val context: Context) : Localizatio
     override fun getLanguage(): String? {
         return prefs.getString("language", "en")
     }
+
+    override fun saveCurrency(code: String) {
+        prefs.edit().putString("currency", code).apply()
+    }
+
+    override fun getCurrency(): String? {
+        return prefs.getString("currency", "TZS")
+    }
 }
 
 @Composable

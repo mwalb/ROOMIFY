@@ -14,6 +14,14 @@ class JvmLocalizationPersistence : LocalizationPersistence {
     override fun getLanguage(): String? {
         return prefs.get("language", "en")
     }
+
+    override fun saveCurrency(code: String) {
+        prefs.put("currency", code)
+    }
+
+    override fun getCurrency(): String? {
+        return prefs.get("currency", "TZS")
+    }
 }
 
 @Composable
