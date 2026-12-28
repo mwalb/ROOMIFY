@@ -38,10 +38,10 @@ import com.mohamedrejeb.calf.io.readByteArray
 import com.mohamedrejeb.calf.picker.FilePickerFileType
 import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
 import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
-import io.kamel.image.KamelImage
-import io.kamel.image.asyncPainterResource
 import androidx.compose.ui.platform.LocalUriHandler
 import kotlinx.coroutines.launch
+import org.com.i18n.Language
+import org.com.i18n.LocalLocalizationManager
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.*
 import org.com.network.RoomifyApi
@@ -66,12 +66,20 @@ private val FundiSurface = Color(0xFFF8FAFC)
 private val FundiBorder = Color(0xFFE2E8F0)
 private val FundiSlate = Color(0xFF0F172A)
 
-enum class FundiSection(val title: String, val icon: ImageVector) {
-    OVERVIEW("Fundi Overview", Icons.Rounded.Dashboard),
-    REQUESTS("Service Requests", Icons.Rounded.Assignment),
-    PROFILE("Service Profile & Map", Icons.Rounded.Build),
-    SERVICES("Services & Rate Cards", Icons.Rounded.Handyman),
-    MESSAGES("Client Inbox", Icons.Rounded.Chat)
+enum class FundiSection(val icon: ImageVector) {
+    OVERVIEW(Icons.Rounded.Dashboard),
+    REQUESTS(Icons.Rounded.Assignment),
+    PROFILE(Icons.Rounded.Build),
+    SERVICES(Icons.Rounded.Handyman),
+    MESSAGES(Icons.Rounded.Chat);
+
+    fun localizedTitle(isSwahili: Boolean): String = when (this) {
+        OVERVIEW -> if (isSwahili) "Dashibodi ya Fundi" else "Fundi Dashboard"
+        REQUESTS -> if (isSwahili) "Maombi ya Huduma" else "Service Requests"
+        PROFILE -> if (isSwahili) "Wasifu wa Fundi" else "Fundi Profile"
+        SERVICES -> if (isSwahili) "Kazi Zangu na Picha" else "My Services & Past Work"
+        MESSAGES -> if (isSwahili) "Wateja & Simu" else "Client Leads"
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,9 +100,14 @@ fun FundiDashboardScreen(
     onRefreshConversations: () -> Unit,
     onMarketplaceDataUpdated: (List<Furniture>, List<Shop>) -> Unit
 ) {
+    val localizationManager = LocalLocalizationManager.current
+    val currentLang = localizationManager.currentLanguage
+    val isSwahili = currentLang == Language.SWAHILI
+
     if (!user.canManageFundiWorkspace()) {
         FundiAccountRequiredGate(
             user = user,
+            isSwahili = isSwahili,
             onBrowseMafundi = { onNavigate("furniture_dashboard") },
             onRegisterFundi = {
                 onLogout()
@@ -125,11 +138,7 @@ fun FundiDashboardScreen(
 
     var isRefreshing by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-
     var showAddServiceModal by remember { mutableStateOf(false) }
-    var editingService by remember { mutableStateOf<Furniture?>(null) }
-    var deletingService by remember { mutableStateOf<Furniture?>(null) }
-    var boostingService by remember { mutableStateOf<Furniture?>(null) }
 
     fun refreshFundiData(feedback: Pair<Boolean, String>? = null) {
         scope.launch {
@@ -188,14 +197,20 @@ fun FundiDashboardScreen(
         requestsState.incomingRequests.count { it.parsedStatus == ServiceRequestStatus.REQUESTED }
     }
 
+    val primaryProfile = myProfiles.firstOrNull()
+    var isAvailableToday by remember(primaryProfile?.id, primaryProfile?.deliveryAvailable) {
+        mutableStateOf(primaryProfile?.deliveryAvailable ?: true)
+    }
+
     val sidebarContent: @Composable () -> Unit = {
         FundiSidebarContent(
             user = user,
-            primaryProfile = myProfiles.firstOrNull(),
+            primaryProfile = primaryProfile,
             servicesCount = myServices.size,
             conversationsCount = conversations.size,
             pendingRequestsCount = pendingRequestsCount,
             activeSection = activeSection,
+            isSwahili = isSwahili,
             onSelectSection = { section ->
                 activeSection = section
                 if (section == FundiSection.MESSAGES) {
@@ -205,19 +220,7 @@ fun FundiDashboardScreen(
                 }
                 scope.launch { drawerState.close() }
             },
-            onAddService = {
-                scope.launch { drawerState.close() }
-                showAddServiceModal = true
-            },
-            onViewMarketMap = {
-                scope.launch { drawerState.close() }
-                onNavigate("market_map")
-            },
-            onBrowseMafundi = {
-                scope.launch { drawerState.close() }
-                onNavigate("furniture_dashboard")
-            },
-            onBackToMap = {
+            onBackToMarket = {
                 scope.launch { drawerState.close() }
                 onBack()
             },
@@ -263,25 +266,49 @@ fun FundiDashboardScreen(
                             }
 
                             Column(modifier = Modifier.weight(1f)) {
-                                if (!isPhone) {
-                                    Text(
-                                        text = "OFFICIAL FUNDI & SERVICE WORKSPACE",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = FundiAmber,
-                                        letterSpacing = 1.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                                 Text(
-                                    text = activeSection.title,
+                                    text = if (isSwahili) "Dashibodi ya Fundi" else "Fundi Dashboard",
                                     fontSize = if (isPhone) 16.sp else 18.sp,
                                     fontWeight = FontWeight.Black,
                                     color = FundiSlate,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+
+                            // Availability Toggle in Top Header
+                            Surface(
+                                onClick = {
+                                    isAvailableToday = !isAvailableToday
+                                    primaryProfile?.let { shop ->
+                                        scope.launch {
+                                            try {
+                                                val updated = shop.copy(deliveryAvailable = isAvailableToday)
+                                                RoomifyApi.updateShop(shop.id ?: 0L, updated)
+                                            } catch (_: Exception) {}
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isAvailableToday) FundiGreenLight else Color(0xFFF1F5F9),
+                                border = BorderStroke(1.dp, if (isAvailableToday) FundiGreen else Color(0xFFCBD5E1))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(8.dp).clip(CircleShape).background(if (isAvailableToday) FundiGreen else Color(0xFF64748B))
+                                    )
+                                    Text(
+                                        text = if (isAvailableToday) (if (isSwahili) "Napatikana Leo" else "Available Today")
+                                        else (if (isSwahili) "Nina Kazi" else "Busy"),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isAvailableToday) FundiGreen else Color(0xFF475569)
+                                    )
+                                }
                             }
 
                             IconButton(
@@ -313,7 +340,7 @@ fun FundiDashboardScreen(
                                 Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = if (isPhone) "Add" else "Add Service",
+                                    text = if (isPhone) (if (isSwahili) "Weka" else "Add") else (if (isSwahili) "Weka Kazi" else "+ Add Service"),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
                                     maxLines = 1,
@@ -331,184 +358,121 @@ fun FundiDashboardScreen(
                         ) {
                             FundiSection.entries.forEach { section ->
                                 val selected = activeSection == section
-                                val shortLabel = when (section) {
-                                    FundiSection.OVERVIEW -> "Home"
-                                    FundiSection.REQUESTS -> "Requests"
-                                    FundiSection.PROFILE -> "Profile"
-                                    FundiSection.SERVICES -> "Services"
-                                    FundiSection.MESSAGES -> "Inbox"
-                                }
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { activeSection = section },
                                     icon = {
                                         Icon(
                                             section.icon,
-                                            contentDescription = section.title,
+                                            contentDescription = section.localizedTitle(isSwahili),
                                             modifier = Modifier.size(20.dp)
                                         )
                                     },
                                     label = {
                                         Text(
-                                            text = shortLabel,
+                                            section.localizedTitle(isSwahili),
                                             fontSize = 10.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = FundiNavy,
-                                        selectedTextColor = FundiNavy,
-                                        indicatorColor = FundiNavy.copy(alpha = 0.12f),
-                                        unselectedIconColor = Color(0xFF64748B),
-                                        unselectedTextColor = Color(0xFF64748B)
-                                    )
+                                    }
                                 )
                             }
                         }
                     }
                 }
             ) { padding ->
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
+                        .padding(if (isPhone) 12.dp else 20.dp)
                 ) {
-                    statusBanner?.let { (isSuccess, msg) ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            color = if (isSuccess) FundiGreenLight else FundiRedLight,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSuccess) FundiGreen.copy(alpha = 0.4f) else FundiRed.copy(alpha = 0.4f)
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    if (isSuccess) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
-                                    contentDescription = null,
-                                    tint = if (isSuccess) FundiGreen else FundiRed,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = msg,
-                                    color = if (isSuccess) Color(0xFF166534) else FundiRed,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(
-                                    onClick = { statusBanner = null },
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Close, null, modifier = Modifier.size(16.dp))
+                    when (activeSection) {
+                        FundiSection.OVERVIEW -> FundiOverviewTab(
+                            user = user,
+                            myProfiles = myProfiles,
+                            myServices = myServices,
+                            conversations = conversations,
+                            isSwahili = isSwahili,
+                            onAddService = { showAddServiceModal = true },
+                            onManageProfile = { activeSection = FundiSection.PROFILE },
+                            onManageServices = { activeSection = FundiSection.SERVICES },
+                            onOpenInbox = { activeSection = FundiSection.MESSAGES },
+                            onOpenMarketMap = { onNavigate("market_map") },
+                            onViewService = onViewService,
+                            onOpenChat = onOpenChat
+                        )
+                        FundiSection.REQUESTS -> FundiRequestsTab(
+                            viewModel = requestsVm,
+                            isSwahili = isSwahili,
+                            onOpenClientChat = { req ->
+                                activeSection = FundiSection.MESSAGES
+                            }
+                        )
+                        FundiSection.PROFILE -> FundiProfileManagementTab(
+                            user = user,
+                            myProfiles = myProfiles,
+                            myServices = myServices,
+                            isSwahili = isSwahili,
+                            onViewProfile = onViewProfile,
+                            onProfileSaved = { msg -> refreshFundiData(true to msg) },
+                            onProfileError = { err -> statusBanner = false to err }
+                        )
+                        FundiSection.SERVICES -> FundiServicesTab(
+                            myProfiles = myProfiles,
+                            myServices = myServices,
+                            isSwahili = isSwahili,
+                            onAddService = { showAddServiceModal = true },
+                            onViewService = onViewService,
+                            onEditService = { srv -> showAddServiceModal = true },
+                            onDeleteService = { srv ->
+                                scope.launch {
+                                    try {
+                                        srv.id?.let { RoomifyApi.deleteFurniture(it) }
+                                        refreshFundiData(true to "Service removed successfully")
+                                    } catch (e: Exception) {
+                                        statusBanner = false to (e.message ?: "Failed to remove service")
+                                    }
+                                }
+                            },
+                            onBoostService = { srv -> },
+                            onToggleStatus = { srv ->
+                                scope.launch {
+                                    try {
+                                        val newStatus = if (srv.status.equals("AVAILABLE", true)) "SOLD" else "AVAILABLE"
+                                        srv.id?.let { RoomifyApi.updateFurniture(it, srv.copy(status = newStatus)) }
+                                        refreshFundiData(true to "Service status updated")
+                                    } catch (e: Exception) {
+                                        statusBanner = false to (e.message ?: "Failed to update status")
+                                    }
                                 }
                             }
-                        }
+                        )
+                        FundiSection.MESSAGES -> FundiMessagesTab(
+                            user = user,
+                            conversations = conversations,
+                            isExpanded = !isCompact,
+                            isSwahili = isSwahili,
+                            onRefresh = { onRefreshConversations() },
+                            onOpenChat = onOpenChat
+                        )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        when (activeSection) {
-                            FundiSection.OVERVIEW -> {
-                                FundiOverviewTab(
-                                    user = user,
-                                    myProfiles = myProfiles,
-                                    myServices = myServices,
-                                    conversations = conversations,
-                                    onAddService = { showAddServiceModal = true },
-                                    onManageProfile = { activeSection = FundiSection.PROFILE },
-                                    onManageServices = { activeSection = FundiSection.SERVICES },
-                                    onOpenInbox = {
-                                        onRefreshConversations()
-                                        activeSection = FundiSection.MESSAGES
-                                    },
-                                    onOpenMarketMap = { onNavigate("market_map") },
-                                    onViewService = onViewService,
-                                    onOpenChat = onOpenChat
-                                )
+                    statusBanner?.let { (success, msg) ->
+                        Snackbar(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(16.dp),
+                            containerColor = if (success) FundiGreen else FundiRed,
+                            contentColor = Color.White,
+                            action = {
+                                TextButton(onClick = { statusBanner = null }) {
+                                    Text(if (isSwahili) "Funga" else "Dismiss", color = Color.White)
+                                }
                             }
-
-                            FundiSection.REQUESTS -> {
-                                FundiRequestsTab(
-                                    viewModel = requestsVm,
-                                    onOpenClientChat = { req ->
-                                        onOpenChat(
-                                            Conversation(
-                                                conversationId = req.id,
-                                                otherPartyId = req.clientUserId,
-                                                otherPartyName = req.clientName ?: "Client",
-                                                otherPartyRole = "TENANT",
-                                                lastMessage = req.description,
-                                                lastMessageTime = req.createdAt ?: "",
-                                                roomId = 0L,
-                                                roomTitle = "${req.serviceCategory}: ${req.description.take(40)}"
-                                            )
-                                        )
-                                    }
-                                )
-                            }
-
-                            FundiSection.PROFILE -> {
-                                FundiProfileManagementTab(
-                                    user = user,
-                                    myProfiles = myProfiles,
-                                    myServices = myServices,
-                                    onViewProfile = onViewProfile,
-                                    onProfileSaved = { msg -> refreshFundiData(true to msg) },
-                                    onProfileError = { err -> statusBanner = false to err }
-                                )
-                            }
-
-                            FundiSection.SERVICES -> {
-                                FundiServicesTab(
-                                    myProfiles = myProfiles,
-                                    myServices = myServices,
-                                    onAddService = { showAddServiceModal = true },
-                                    onViewService = onViewService,
-                                    onEditService = { editingService = it },
-                                    onDeleteService = { deletingService = it },
-                                    onBoostService = { boostingService = it },
-                                    onToggleStatus = { item ->
-                                        scope.launch {
-                                            val id = item.id ?: return@launch
-                                            val nextStatus = if (item.status.equals("SOLD", true)) "AVAILABLE" else "SOLD"
-                                            val res = RoomifyApi.updateFurniture(
-                                                id,
-                                                item.copy(status = nextStatus, stockQuantity = if (nextStatus == "AVAILABLE") 5 else 0)
-                                            )
-                                            if (res.success) {
-                                                refreshFundiData(
-                                                    true to if (nextStatus == "AVAILABLE") "Service activated" else "Service paused"
-                                                )
-                                            } else {
-                                                statusBanner = false to (res.message.ifBlank { "Failed to update service" })
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-
-                            FundiSection.MESSAGES -> {
-                                FundiMessagesTab(
-                                    user = user,
-                                    conversations = conversations,
-                                    isExpanded = !isCompact,
-                                    onRefresh = onRefreshConversations,
-                                    onOpenChat = onOpenChat
-                                )
-                            }
+                        ) {
+                            Text(msg)
                         }
                     }
                 }
@@ -519,25 +483,23 @@ fun FundiDashboardScreen(
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 drawerContent = {
-                    ModalDrawerSheet(
-                        drawerContainerColor = FundiNavy,
-                        drawerContentColor = Color.White,
-                        modifier = Modifier.width(280.dp)
-                    ) {
-                        sidebarContent()
+                    ModalDrawerSheet(drawerContainerColor = FundiNavy) {
+                        Box(modifier = Modifier.fillMaxHeight().width(280.dp).padding(16.dp)) {
+                            sidebarContent()
+                        }
                     }
-                }
-            ) {
-                mainContent()
-            }
+                },
+                content = mainContent
+            )
         } else {
             Row(modifier = Modifier.fillMaxSize()) {
                 Surface(
-                    modifier = Modifier.width(265.dp).fillMaxHeight(),
-                    color = FundiNavy,
-                    shadowElevation = 4.dp
+                    modifier = Modifier.width(280.dp).fillMaxHeight(),
+                    color = FundiNavy
                 ) {
-                    sidebarContent()
+                    Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                        sidebarContent()
+                    }
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     mainContent()
@@ -549,178 +511,31 @@ fun FundiDashboardScreen(
     if (showAddServiceModal) {
         FundiServiceModal(
             user = user,
-            primaryProfile = myProfiles.firstOrNull(),
+            primaryProfile = primaryProfile,
             existing = null,
+            isSwahili = isSwahili,
             onDismiss = { showAddServiceModal = false },
-            onSaveWithImages = { draft, imageBytes ->
+            onSaveWithImages = { draft, bytes ->
                 scope.launch {
-                    val res = RoomifyApi.createFurniture(draft)
-                    if (res.success && res.data?.id != null) {
-                        val id = res.data!!.id!!
-                        if (imageBytes.isNotEmpty()) {
-                            RoomifyApi.uploadFurnitureImages(id, imageBytes)
-                        }
-                        showAddServiceModal = false
-                        refreshFundiData(true to "Service '${draft.title}' published!")
-                    } else {
-                        statusBanner = false to (res.message.ifBlank { "Failed to publish service" })
-                    }
-                }
-            }
-        )
-    }
-
-    editingService?.let { item ->
-        FundiServiceModal(
-            user = user,
-            primaryProfile = myProfiles.firstOrNull(),
-            existing = item,
-            onDismiss = { editingService = null },
-            onSaveWithImages = { updated, imageBytes ->
-                scope.launch {
-                    val id = updated.id ?: return@launch
-                    val res = RoomifyApi.updateFurniture(id, updated)
-                    if (res.success) {
-                        if (imageBytes.isNotEmpty()) {
-                            RoomifyApi.uploadFurnitureImages(id, imageBytes)
-                        }
-                        editingService = null
-                        refreshFundiData(true to "Service '${updated.title}' updated!")
-                    } else {
-                        statusBanner = false to (res.message.ifBlank { "Failed to update service" })
-                    }
-                }
-            }
-        )
-    }
-
-    deletingService?.let { item ->
-        AlertDialog(
-            onDismissRequest = { deletingService = null },
-            title = { Text("Remove Service Offering?", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to remove '${item.title}' from your Fundi services?") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        scope.launch {
-                            val id = item.id ?: return@launch
-                            val res = RoomifyApi.deleteFurniture(id)
-                            deletingService = null
-                            if (res.success) {
-                                refreshFundiData(true to "Service removed")
-                            } else {
-                                statusBanner = false to (res.message.ifBlank { "Failed to remove service" })
+                    try {
+                        val res = RoomifyApi.createFurniture(draft)
+                        if (res.success && res.data?.id != null) {
+                            val newId = res.data!!.id!!
+                            if (bytes.isNotEmpty()) {
+                                RoomifyApi.uploadFurnitureImages(newId, bytes)
                             }
+                            refreshFundiData(true to "Service published successfully!")
+                        } else {
+                            statusBanner = false to res.message.ifBlank { "Failed to publish service" }
                         }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = FundiRed)
-                ) {
-                    Text("Remove", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { deletingService = null }) { Text("Cancel") }
-            }
-        )
-    }
-
-    boostingService?.let { item ->
-        FundiBoostModal(
-            item = item,
-            onDismiss = { boostingService = null },
-            onConfirmBoost = { days, payRef ->
-                scope.launch {
-                    val id = item.id ?: return@launch
-                    val res = RoomifyApi.boostFurnitureItem(id, days, payRef)
-                    boostingService = null
-                    if (res.success) {
-                        refreshFundiData(true to "Boost activated for '${item.title}' ($days days)")
-                    } else {
-                        statusBanner = false to (res.message.ifBlank { "Boost failed" })
+                    } catch (e: Exception) {
+                        statusBanner = false to (e.message ?: "Error publishing service")
+                    } finally {
+                        showAddServiceModal = false
                     }
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun FundiAccountRequiredGate(
-    user: User,
-    onBrowseMafundi: () -> Unit,
-    onRegisterFundi: () -> Unit,
-    onBack: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FundiSurface)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Card(
-            modifier = Modifier.widthIn(max = 520.dp),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.dp, FundiBorder),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .background(FundiAmberLight, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Build, null, tint = FundiAmber, modifier = Modifier.size(34.dp))
-                }
-
-                Text(
-                    text = "Official Fundi / Service Account Required",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Black,
-                    color = FundiNavy,
-                    textAlign = TextAlign.Center
-                )
-
-                Text(
-                    text = "Your account (${user.name}, role: ${user.role.uppercase()}) is not registered as a Fundi or Service Assistant. Register a Fundi account to manage your official service profile, rate cards, and client inquiries.",
-                    fontSize = 13.sp,
-                    color = Color(0xFF475569),
-                    textAlign = TextAlign.Center,
-                    lineHeight = 19.sp
-                )
-
-                Button(
-                    onClick = onRegisterFundi,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = FundiNavy)
-                ) {
-                    Icon(Icons.Rounded.PersonAdd, null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Register as Fundi / Service Assistant", fontWeight = FontWeight.Bold)
-                }
-
-                OutlinedButton(
-                    onClick = onBrowseMafundi,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Rounded.Handyman, null, modifier = Modifier.size(18.dp), tint = FundiNavy)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Browse Mafundi Directory", fontWeight = FontWeight.Bold, color = FundiNavy)
-                }
-
-                TextButton(onClick = onBack) {
-                    Text("Go Back", color = Color(0xFF64748B))
-                }
-            }
-        }
     }
 }
 
@@ -730,22 +545,19 @@ private fun FundiSidebarContent(
     primaryProfile: Shop?,
     servicesCount: Int,
     conversationsCount: Int,
-    pendingRequestsCount: Int = 0,
+    pendingRequestsCount: Int,
     activeSection: FundiSection,
+    isSwahili: Boolean,
     onSelectSection: (FundiSection) -> Unit,
-    onAddService: () -> Unit,
-    onViewMarketMap: () -> Unit,
-    onBrowseMafundi: () -> Unit,
-    onBackToMap: () -> Unit,
+    onBackToMarket: () -> Unit,
     onLogout: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Spacer(Modifier.height(8.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -780,25 +592,14 @@ private fun FundiSidebarContent(
         HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
         Spacer(Modifier.height(4.dp))
 
-        Button(
-            onClick = onAddService,
-            modifier = Modifier.fillMaxWidth().height(44.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300), contentColor = FundiNavy),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Rounded.AddCircle, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Add Service / Rate", fontWeight = FontWeight.Black, fontSize = 13.sp)
-        }
-
-        Spacer(Modifier.height(6.dp))
+        // Note: Duplicate Add Service button removed from sidebar. Only top-right header button remains.
 
         FundiSection.entries.forEach { section ->
             val selected = activeSection == section
             val badge = when (section) {
                 FundiSection.REQUESTS -> if (pendingRequestsCount > 0) "$pendingRequestsCount" else null
-                FundiSection.SERVICES -> "$servicesCount"
-                FundiSection.MESSAGES -> "$conversationsCount"
+                FundiSection.SERVICES -> if (servicesCount > 0) "$servicesCount" else null
+                FundiSection.MESSAGES -> if (conversationsCount > 0) "$conversationsCount" else null
                 else -> null
             }
             Surface(
@@ -819,7 +620,7 @@ private fun FundiSidebarContent(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = section.title,
+                        text = section.localizedTitle(isSwahili),
                         color = if (selected) Color.White else Color.White.copy(alpha = 0.85f),
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         fontSize = 13.sp,
@@ -846,40 +647,9 @@ private fun FundiSidebarContent(
         Spacer(Modifier.weight(1f))
         HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
 
+        // Single clean borderless Back to Market link directly above Sign Out
         Surface(
-            onClick = onViewMarketMap,
-            color = Color.White.copy(alpha = 0.08f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.Map, null, tint = Color(0xFFFFB300), modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Ramani ya Maduka", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        Surface(
-            onClick = onBrowseMafundi,
-            color = Color.White.copy(alpha = 0.08f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Rounded.Public, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Mafundi Directory", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        Surface(
-            onClick = onBackToMap,
+            onClick = onBackToMarket,
             color = Color.Transparent,
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.fillMaxWidth()
@@ -890,7 +660,12 @@ private fun FundiSidebarContent(
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Back to Roomify Map", color = Color.White.copy(alpha = 0.9f), fontSize = 12.5.sp)
+                Text(
+                    text = if (isSwahili) "← Rudi Sokoni" else "← Back to Market",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
 
@@ -906,7 +681,12 @@ private fun FundiSidebarContent(
             ) {
                 Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Sign Out", color = Color(0xFFFECACA), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isSwahili) "Ondoka" else "Sign Out",
+                    color = Color(0xFFFECACA),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
@@ -918,6 +698,7 @@ private fun FundiOverviewTab(
     myProfiles: List<Shop>,
     myServices: List<Furniture>,
     conversations: List<Conversation>,
+    isSwahili: Boolean,
     onAddService: () -> Unit,
     onManageProfile: () -> Unit,
     onManageServices: () -> Unit,
@@ -964,7 +745,7 @@ private fun FundiOverviewTab(
                                 Text(
                                     text = primaryProfile?.let {
                                         "${it.sellerCategory ?: "Fundi / Service"} • ${it.address ?: "Dar es Salaam"}"
-                                    } ?: "Complete your Fundi Service Profile so nearby clients can discover & message you.",
+                                    } ?: (if (isSwahili) "Kamilisha wasifu wako wa fundi ili wateja wa karibu wakutafute." else "Complete your Fundi Service Profile so nearby clients can discover & message you."),
                                     color = Color.White.copy(alpha = 0.85f),
                                     fontSize = 12.5.sp
                                 )
@@ -997,7 +778,7 @@ private fun FundiOverviewTab(
                             ) {
                                 Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Add Service / Rate", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                Text(if (isSwahili) "Weka Kazi" else "Add Service", fontWeight = FontWeight.Black, fontSize = 12.sp)
                             }
                             OutlinedButton(
                                 onClick = onManageProfile,
@@ -1017,17 +798,7 @@ private fun FundiOverviewTab(
                             ) {
                                 Icon(Icons.Rounded.Chat, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Inbox (${conversations.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = onOpenMarketMap,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Icon(Icons.Rounded.Map, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Market Map", fontSize = 12.sp)
+                                Text("Leads (${conversations.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1041,15 +812,15 @@ private fun FundiOverviewTab(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FundiKpiCard("Active Services", "$activeServices", Icons.Rounded.Handyman, FundiNavy, Modifier.weight(1f), onManageServices)
-                    FundiKpiCard("Client Chats", "${conversations.size}", Icons.Rounded.Chat, Color(0xFF059669), Modifier.weight(1f), onOpenInbox)
+                    FundiKpiCard(if (isSwahili) "Kazi Hai" else "Active Services", "$activeServices", Icons.Rounded.Handyman, FundiNavy, Modifier.weight(1f), onManageServices)
+                    FundiKpiCard(if (isSwahili) "Mazungumzo" else "Client Chats", "${conversations.size}", Icons.Rounded.Chat, Color(0xFF059669), Modifier.weight(1f), onOpenInbox)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FundiKpiCard("Profile Views", "$totalViews", Icons.Rounded.Visibility, Color(0xFF2563EB), Modifier.weight(1f), onManageProfile)
-                    FundiKpiCard("Direct Leads", "$totalLeads", Icons.Rounded.Call, FundiAmber, Modifier.weight(1f), onManageProfile)
+                    FundiKpiCard(if (isSwahili) "Mitazamo" else "Profile Views", "$totalViews", Icons.Rounded.Visibility, Color(0xFF2563EB), Modifier.weight(1f), onManageProfile)
+                    FundiKpiCard(if (isSwahili) "Wateja Wanaovutiwa" else "Direct Leads", "$totalLeads", Icons.Rounded.Call, FundiAmber, Modifier.weight(1f), onManageProfile)
                 }
             }
         }
@@ -1061,13 +832,12 @@ private fun FundiOverviewTab(
                 border = BorderStroke(1.dp, FundiBorder)
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Fundi Readiness Checklist", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiNavy)
-                    FundiReadinessRow("Official Fundi Profile Published", primaryProfile != null)
-                    FundiReadinessRow("Trade Specialty Selected", !primaryProfile?.sellerCategory.isNullOrBlank())
-                    FundiReadinessRow("Phone & WhatsApp Configured", !primaryProfile?.contactPhone.isNullOrBlank())
-                    FundiReadinessRow("Service Map Coordinates Pinned", primaryProfile != null && primaryProfile.latitude != 0.0 && primaryProfile.longitude != 0.0)
-                    FundiReadinessRow("At Least 1 Service / Rate Published", activeServices > 0)
-                    FundiReadinessRow("Verified by Roomify Admin", primaryProfile?.verified == true)
+                    Text(if (isSwahili) "Hali ya Wasifu Wako" else "Fundi Readiness Checklist", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiNavy)
+                    FundiReadinessRow(if (isSwahili) "Wasifu Rasmi Umechapishwa" else "Official Fundi Profile Published", primaryProfile != null)
+                    FundiReadinessRow(if (isSwahili) "Utaalamu Umechaguliwa" else "Trade Specialty Selected", !primaryProfile?.sellerCategory.isNullOrBlank())
+                    FundiReadinessRow(if (isSwahili) "Simu na WhatsApp Imewekwa" else "Phone & WhatsApp Configured", !primaryProfile?.contactPhone.isNullOrBlank())
+                    FundiReadinessRow(if (isSwahili) "Ramani Imeunganishwa" else "Service Map Coordinates Pinned", primaryProfile != null && primaryProfile.latitude != 0.0 && primaryProfile.longitude != 0.0)
+                    FundiReadinessRow(if (isSwahili) "Angalau Kazi 1 Imechapishwa" else "At Least 1 Service / Rate Published", activeServices > 0)
                 }
             }
         }
@@ -1078,9 +848,9 @@ private fun FundiOverviewTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Recent Client Inquiries (${conversations.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FundiNavy)
+                Text(if (isSwahili) "Maombi ya Hivi Punde (${conversations.size})" else "Client Leads (${conversations.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FundiNavy)
                 TextButton(onClick = onOpenInbox) {
-                    Text("Open Inbox →", fontWeight = FontWeight.Bold, color = FundiNavy)
+                    Text(if (isSwahili) "Fungua Wateja →" else "Open Leads →", fontWeight = FontWeight.Bold, color = FundiNavy)
                 }
             }
         }
@@ -1099,9 +869,10 @@ private fun FundiOverviewTab(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(Icons.Rounded.ChatBubbleOutline, null, tint = Color.LightGray, modifier = Modifier.size(40.dp))
-                        Text("No client messages yet", fontWeight = FontWeight.Bold, color = FundiSlate)
+                        Text(if (isSwahili) "Hakuna maombi ya wateja bado" else "No client inquiries yet", fontWeight = FontWeight.Bold, color = FundiSlate)
                         Text(
-                            "Tenants and property owners can message you directly from the Mafundi Directory and Market Map.",
+                            if (isSwahili) "Hakuna maombi ya wateja bado. Wanapopiga simu au kutuma WhatsApp kupitia Roomify Market, maombi yao yataonekana hapa."
+                            else "No client inquiries yet. When tenants or buyers call or WhatsApp you from Roomify Market, their inquiries will appear here.",
                             fontSize = 12.5.sp,
                             color = Color(0xFF64748B),
                             textAlign = TextAlign.Center
@@ -1140,7 +911,7 @@ private fun FundiOverviewTab(
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text("Reply", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text(if (isSwahili) "Jibu" else "Reply", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1154,9 +925,9 @@ private fun FundiOverviewTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Your Published Services (${myServices.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FundiNavy)
+                    Text(if (isSwahili) "Kazi Zangu Zilizochapishwa (${myServices.size})" else "Your Published Services (${myServices.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = FundiNavy)
                     TextButton(onClick = onManageServices) {
-                        Text("Manage All →", fontWeight = FontWeight.Bold, color = FundiNavy)
+                        Text(if (isSwahili) "Simamia Zote →" else "Manage All →", fontWeight = FontWeight.Bold, color = FundiNavy)
                     }
                 }
             }
@@ -1259,6 +1030,7 @@ private fun FundiProfileManagementTab(
     user: User,
     myProfiles: List<Shop>,
     myServices: List<Furniture>,
+    isSwahili: Boolean,
     onViewProfile: (Shop) -> Unit,
     onProfileSaved: (String) -> Unit,
     onProfileError: (String) -> Unit
@@ -1341,7 +1113,7 @@ private fun FundiProfileManagementTab(
                     OutlinedButton(onClick = { onViewProfile(existing) }, shape = RoundedCornerShape(10.dp)) {
                         Icon(Icons.Rounded.Visibility, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Preview Public Profile", fontSize = 12.sp)
+                        Text(if (isSwahili) "Onyesha Wasifu" else "Preview Public Profile", fontSize = 12.sp)
                     }
                 }
             }
@@ -1355,13 +1127,13 @@ private fun FundiProfileManagementTab(
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = if (existing == null) "Create Your Official Fundi Profile" else "Update Fundi Profile & Map Pin",
+                    text = if (existing == null) (if (isSwahili) "Unda Wasifu Wako wa Fundi" else "Create Your Official Fundi Profile") else (if (isSwahili) "Sasisha Wasifu na Ramani" else "Update Fundi Profile & Map Pin"),
                     fontWeight = FontWeight.Black,
                     fontSize = 16.sp,
                     color = FundiNavy
                 )
                 Text(
-                    text = "Your profile appears automatically in the Mafundi Directory and as an orange Fundi marker on Ramani ya Maduka.",
+                    text = if (isSwahili) "Wasifu wako utaonekana kwenye Orodha ya Mafundi na kwenye ramani." else "Your profile appears automatically in the Mafundi Directory and as an orange Fundi marker on Ramani ya Maduka.",
                     fontSize = 12.sp,
                     color = Color(0xFF64748B)
                 )
@@ -1369,12 +1141,12 @@ private fun FundiProfileManagementTab(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Fundi / Service Workshop Name *") },
+                    label = { Text(if (isSwahili) "Jina la Fundi au Biashara *" else "Fundi / Service Workshop Name *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Primary Trade / Specialty", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = FundiSlate)
+                Text(if (isSwahili) "Utaalamu Wako" else "Primary Trade / Specialty", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = FundiSlate)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     specialties.forEach { cat ->
                         FilterChip(
@@ -1388,7 +1160,7 @@ private fun FundiProfileManagementTab(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Experience, Skills & Working Hours") },
+                    label = { Text(if (isSwahili) "Uzoefu, Ujuzi na Saa za Kazi" else "Experience, Skills & Working Hours") },
                     minLines = 3,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth()
@@ -1398,14 +1170,14 @@ private fun FundiProfileManagementTab(
                     OutlinedTextField(
                         value = phone,
                         onValueChange = { phone = it },
-                        label = { Text("Phone *") },
+                        label = { Text(if (isSwahili) "Nambari ya Simu *" else "Phone *") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = whatsapp,
                         onValueChange = { whatsapp = it },
-                        label = { Text("WhatsApp Phone") },
+                        label = { Text("WhatsApp") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -1414,7 +1186,7 @@ private fun FundiProfileManagementTab(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Contact Email") },
+                    label = { Text(if (isSwahili) "Barua pepe" else "Contact Email") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1427,7 +1199,7 @@ private fun FundiProfileManagementTab(
                     OutlinedTextField(
                         value = address,
                         onValueChange = { address = it },
-                        label = { Text("Base Area / Mtaa *") },
+                        label = { Text(if (isSwahili) "Eneo / Mtaa *" else "Base Area / Mtaa *") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -1438,20 +1210,7 @@ private fun FundiProfileManagementTab(
                     ) {
                         Icon(Icons.Rounded.Map, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Pin Map", fontSize = 12.sp)
-                    }
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Switch(checked = homeVisit, onCheckedChange = { homeVisit = it })
-                        Spacer(Modifier.width(8.dp))
-                        Text("On-Site / Home Visit", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Switch(checked = workshopVisit, onCheckedChange = { workshopVisit = it })
-                        Spacer(Modifier.width(8.dp))
-                        Text("Workshop Drop-off", fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                        Text(if (isSwahili) "Weka Ramani" else "Pin Map", fontSize = 12.sp)
                     }
                 }
 
@@ -1461,7 +1220,7 @@ private fun FundiProfileManagementTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Work Portfolio Photos (${initial.images.size} saved, ${selectedImages.size} new)",
+                        text = if (isSwahili) "Picha za Kazi Ulizofanya (${initial.images.size} zilizohifadhiwa)" else "Work Portfolio Photos (${initial.images.size} saved, ${selectedImages.size} new)",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.5.sp,
                         color = FundiSlate
@@ -1469,7 +1228,7 @@ private fun FundiProfileManagementTab(
                     OutlinedButton(onClick = { imagePicker.launch() }) {
                         Icon(Icons.Rounded.AddPhotoAlternate, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Add Work Photos", fontSize = 12.sp)
+                        Text(if (isSwahili) "Ongeza Picha" else "Add Work Photos", fontSize = 12.sp)
                     }
                 }
 
@@ -1525,7 +1284,7 @@ private fun FundiProfileManagementTab(
                                         RoomifyApi.uploadShopImages(profileId, bytes)
                                         selectedImages = emptyList()
                                     }
-                                    onProfileSaved("Fundi profile '${res.data!!.name}' saved!")
+                                    onProfileSaved(if (isSwahili) "Wasifu umehifadhiwa!" else "Fundi profile saved!")
                                 } else {
                                     onProfileError(res.message.ifBlank { "Failed to save Fundi profile" })
                                 }
@@ -1543,7 +1302,7 @@ private fun FundiProfileManagementTab(
                 ) {
                     Icon(Icons.Rounded.Save, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (existing == null) "Publish Official Fundi Profile" else "Save Fundi Profile", fontWeight = FontWeight.Bold)
+                    Text(if (existing == null) (if (isSwahili) "Chapisha Wasifu" else "Publish Official Fundi Profile") else (if (isSwahili) "Hifadhi Wasifu" else "Save Fundi Profile"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1554,7 +1313,7 @@ private fun FundiProfileManagementTab(
             currentLat = latitude,
             currentLng = longitude,
             initialSearch = address,
-            title = "Select Shop / Workshop Location",
+            title = if (isSwahili) "Chagua Eneo la Kazi" else "Select Shop / Workshop Location",
             onConfirmed = { res ->
                 latitude = res.latitude.toString()
                 longitude = res.longitude.toString()
@@ -1570,6 +1329,7 @@ private fun FundiProfileManagementTab(
 private fun FundiServicesTab(
     myProfiles: List<Shop>,
     myServices: List<Furniture>,
+    isSwahili: Boolean,
     onAddService: () -> Unit,
     onViewService: (Furniture) -> Unit,
     onEditService: (Furniture) -> Unit,
@@ -1595,7 +1355,7 @@ private fun FundiServicesTab(
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                placeholder = { Text("Search your services & rates...") },
+                placeholder = { Text(if (isSwahili) "Tafuta kazi na rate zao..." else "Search your services & rates...") },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
@@ -1609,7 +1369,7 @@ private fun FundiServicesTab(
             ) {
                 Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Add Service", fontWeight = FontWeight.Bold)
+                Text(if (isSwahili) "Weka Kazi" else "Add Service", fontWeight = FontWeight.Bold)
             }
         }
 
@@ -1626,15 +1386,16 @@ private fun FundiServicesTab(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(Icons.Rounded.Handyman, null, tint = Color.LightGray, modifier = Modifier.size(46.dp))
-                    Text("No services or rate cards added yet", fontWeight = FontWeight.Bold, color = FundiNavy)
+                    Text(if (isSwahili) "Hakuna kazi au rate zilizowekwa bado" else "No services or rate cards added yet", fontWeight = FontWeight.Bold, color = FundiNavy)
                     Text(
-                        "Publish clear service packages (e.g., Electrical Inspection, Plumbing Repair, Custom Wardrobe) so clients know your starting rates.",
+                        if (isSwahili) "Chapisha huduma zako wazi (mf. Uunganishaji Umeme, Ukarabati wa Mabomba) ili wateja wajue bei zako."
+                        else "Publish clear service packages (e.g., Electrical Inspection, Plumbing Repair, Custom Wardrobe) so clients know your starting rates.",
                         fontSize = 12.5.sp,
                         color = Color(0xFF64748B),
                         textAlign = TextAlign.Center
                     )
                     Button(onClick = onAddService, colors = ButtonDefaults.buttonColors(containerColor = FundiNavy)) {
-                        Text("+ Add First Service", fontWeight = FontWeight.Bold)
+                        Text(if (isSwahili) "+ Weka Kazi ya Kwanza" else "+ Add First Service", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1681,7 +1442,7 @@ private fun FundiServicesTab(
                                             shape = RoundedCornerShape(6.dp)
                                         ) {
                                             Text(
-                                                text = if (isAvailable) "Active" else "Paused",
+                                                text = if (isAvailable) (if (isSwahili) "Hai" else "Active") else (if (isSwahili) "Imesitishwa" else "Paused"),
                                                 color = if (isAvailable) FundiGreen else Color(0xFF64748B),
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -1691,7 +1452,7 @@ private fun FundiServicesTab(
                                     }
                                     Text(CurrencyUtils.formatTzs(item.price), fontWeight = FontWeight.Black, fontSize = 14.sp, color = FundiNavy)
                                     Text(
-                                        "${item.category} • Views: ${item.viewsCount}",
+                                        "${item.category} • ${if (isSwahili) "Mitazamo" else "Views"}: ${item.viewsCount}",
                                         fontSize = 11.5.sp,
                                         color = Color(0xFF64748B)
                                     )
@@ -1705,20 +1466,15 @@ private fun FundiServicesTab(
                                 OutlinedButton(onClick = { onEditService(item) }, shape = RoundedCornerShape(8.dp)) {
                                     Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Edit", fontSize = 12.sp)
+                                    Text(if (isSwahili) "Hariri" else "Edit", fontSize = 12.sp)
                                 }
                                 OutlinedButton(onClick = { onToggleStatus(item) }, shape = RoundedCornerShape(8.dp)) {
-                                    Text(if (isAvailable) "Pause" else "Activate", fontSize = 12.sp)
-                                }
-                                OutlinedButton(onClick = { onBoostService(item) }, shape = RoundedCornerShape(8.dp)) {
-                                    Icon(Icons.Rounded.RocketLaunch, null, tint = FundiAmber, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Boost", fontSize = 12.sp, color = FundiAmber)
+                                    Text(if (isAvailable) (if (isSwahili) "Sitisha" else "Pause") else (if (isSwahili) "Washa" else "Activate"), fontSize = 12.sp)
                                 }
                                 OutlinedButton(onClick = { onDeleteService(item) }, shape = RoundedCornerShape(8.dp)) {
                                     Icon(Icons.Rounded.DeleteOutline, null, tint = FundiRed, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Remove", fontSize = 12.sp, color = FundiRed)
+                                    Text(if (isSwahili) "Ondoa" else "Remove", fontSize = 12.sp, color = FundiRed)
                                 }
                             }
                         }
@@ -1734,9 +1490,11 @@ private fun FundiMessagesTab(
     user: User,
     conversations: List<Conversation>,
     isExpanded: Boolean,
+    isSwahili: Boolean,
     onRefresh: () -> Unit,
     onOpenChat: (Conversation) -> Unit
 ) {
+    val uriHandler = LocalUriHandler.current
     var selectedConversation by remember(conversations) { mutableStateOf(conversations.firstOrNull()) }
 
     if (conversations.isEmpty()) {
@@ -1758,18 +1516,19 @@ private fun FundiMessagesTab(
                     ) {
                         Icon(Icons.Rounded.Chat, null, tint = FundiNavy, modifier = Modifier.size(26.dp))
                     }
-                    Text("No client messages yet", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = FundiSlate)
                     Text(
-                        "When tenants, owners, or buyers contact you from the Mafundi Directory or Market Map, their messages appear here.",
+                        if (isSwahili) "Hakuna maombi ya wateja bado" else "No client inquiries yet",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = FundiSlate
+                    )
+                    Text(
+                        if (isSwahili) "Hakuna maombi ya wateja bado. Wanapopiga simu au kutuma WhatsApp kupitia Roomify Market, maombi yao yataonekana hapa."
+                        else "No client inquiries yet. When tenants or buyers call or WhatsApp you from Roomify Market, their inquiries will appear here.",
                         fontSize = 13.sp,
                         color = Color(0xFF64748B),
                         textAlign = TextAlign.Center
                     )
-                    OutlinedButton(onClick = onRefresh, shape = RoundedCornerShape(10.dp)) {
-                        Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Check for New Messages", fontWeight = FontWeight.Bold)
-                    }
                 }
             }
         }
@@ -1784,7 +1543,7 @@ private fun FundiMessagesTab(
                 LazyColumn(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
                         Text(
-                            "Client Conversations (${conversations.size})",
+                            if (isSwahili) "Mazungumzo ya Wateja (${conversations.size})" else "Client Leads (${conversations.size})",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = FundiSlate,
@@ -1825,17 +1584,53 @@ private fun FundiMessagesTab(
             ) {
                 val activeConv = selectedConversation
                 if (activeConv != null) {
-                    ChatScreen(
-                        currentUser = user,
-                        otherUserName = activeConv.otherPartyName,
-                        otherUserId = activeConv.otherPartyId,
-                        roomId = activeConv.roomId,
-                        roomTitle = activeConv.roomTitle,
-                        onBack = {}
-                    )
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().background(FundiNavy).padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(activeConv.otherPartyName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Button(
+                                onClick = {
+                                    val phone = user.phone ?: "+255700000000"
+                                    uriHandler.openUri("https://wa.me/${cleanPhoneForWhatsApp(phone)}?text=Hello%20${activeConv.otherPartyName}")
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = FundiGreen),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Message, null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("WhatsApp", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Button(
+                                onClick = {
+                                    uriHandler.openUri("tel:${user.phone ?: ""}")
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = FundiAmber),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Rounded.Call, null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (isSwahili) "Simu" else "Call", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Box(modifier = Modifier.weight(1f)) {
+                            ChatScreen(
+                                currentUser = user,
+                                otherUserName = activeConv.otherPartyName,
+                                otherUserId = activeConv.otherPartyId,
+                                roomId = activeConv.roomId,
+                                roomTitle = activeConv.roomTitle,
+                                onBack = {}
+                            )
+                        }
+                    }
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Select a conversation to reply", color = Color(0xFF64748B))
+                        Text(if (isSwahili) "Chagua mazungumzo" else "Select a conversation to reply", color = Color(0xFF64748B))
                     }
                 }
             }
@@ -1844,26 +1639,55 @@ private fun FundiMessagesTab(
         LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(conversations, key = { it.conversationId }) { conv ->
                 Surface(
-                    onClick = { onOpenChat(conv) },
                     shape = RoundedCornerShape(14.dp),
                     color = Color.White,
                     border = BorderStroke(1.dp, FundiBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(44.dp).clip(CircleShape).background(FundiNavy.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.Chat, null, tint = FundiNavy, modifier = Modifier.size(20.dp))
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(44.dp).clip(CircleShape).background(FundiNavy.copy(alpha = 0.1f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Chat, null, tint = FundiNavy, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(conv.otherPartyName.ifBlank { "Client" }, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiSlate)
+                                Text(conv.roomTitle.ifBlank { "Service Inquiry" }, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = FundiAmber)
+                                Text(conv.lastMessage.ifBlank { "Tap to chat" }, fontSize = 12.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(conv.otherPartyName.ifBlank { "Client" }, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiSlate)
-                            Text(conv.roomTitle.ifBlank { "Service Inquiry" }, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = FundiAmber)
-                            Text(conv.lastMessage.ifBlank { "Tap to chat" }, fontSize = 12.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { onOpenChat(conv) },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = FundiNavy),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(if (isSwahili) "Fungua Chat" else "Open Chat", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val phone = user.phone ?: "+255700000000"
+                                    uriHandler.openUri("https://wa.me/${cleanPhoneForWhatsApp(phone)}?text=Hello%20${conv.otherPartyName}")
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(if (isSwahili) "WhatsApp" else "WhatsApp", fontSize = 11.5.sp, color = FundiGreen, fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    uriHandler.openUri("tel:${user.phone ?: ""}")
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(if (isSwahili) "Piga Simu" else "Call", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
-                        Icon(Icons.Rounded.ChevronRight, null, tint = Color(0xFF94A3B8))
                     }
                 }
             }
@@ -1876,6 +1700,7 @@ private fun FundiServiceModal(
     user: User,
     primaryProfile: Shop?,
     existing: Furniture?,
+    isSwahili: Boolean,
     onDismiss: () -> Unit,
     onSaveWithImages: (Furniture, List<ByteArray>) -> Unit
 ) {
@@ -1883,6 +1708,7 @@ private fun FundiServiceModal(
     val ctx = LocalPlatformContext.current
     var title by remember { mutableStateOf(existing?.title ?: "") }
     var description by remember { mutableStateOf(existing?.description ?: "") }
+    var pricingMode by remember { mutableStateOf("FIXED") } // FIXED, STARTING_FROM, INSPECTION
     var priceText by remember { mutableStateOf(if ((existing?.price ?: 0.0) > 0.0) existing!!.price.toLong().toString() else "") }
     var category by remember { mutableStateOf(existing?.category?.ifBlank { null } ?: primaryProfile?.sellerCategory ?: "Fundi & Huduma") }
     var selectedFiles by remember { mutableStateOf<List<KmpFile>>(emptyList()) }
@@ -1898,7 +1724,8 @@ private fun FundiServiceModal(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (existing == null) "Publish Service / Rate Card" else "Edit Service Offering",
+                if (existing == null) (if (isSwahili) "Weka Kazi au Bei" else "Publish Service / Rate Card")
+                else (if (isSwahili) "Hariri Kazi" else "Edit Service Offering"),
                 fontWeight = FontWeight.Bold
             )
         },
@@ -1910,40 +1737,63 @@ private fun FundiServiceModal(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Service Title (e.g. Full House Wiring) *") },
+                    label = { Text(if (isSwahili) "Jina la Huduma (mf. Wiring ya Nyumba) *" else "Service Title (e.g. Full House Wiring) *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = priceText,
-                    onValueChange = { priceText = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Starting Rate / Price (TZS) *") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+
+                Text(if (isSwahili) "Aina ya Bei" else "Pricing Option", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val modes = listOf(
+                        "FIXED" to (if (isSwahili) "Bei Maalum" else "Fixed Price"),
+                        "STARTING_FROM" to (if (isSwahili) "Kuanzia TZS" else "Starting From"),
+                        "INSPECTION" to (if (isSwahili) "Baada ya Kukagua" else "After Inspection")
+                    )
+                    modes.forEach { (mode, label) ->
+                        FilterChip(
+                            selected = pricingMode == mode,
+                            onClick = { pricingMode = mode },
+                            label = { Text(label, fontSize = 11.sp) }
+                        )
+                    }
+                }
+
+                if (pricingMode != "INSPECTION") {
+                    OutlinedTextField(
+                        value = priceText,
+                        onValueChange = { priceText = it.filter { ch -> ch.isDigit() } },
+                        label = { Text(if (isSwahili) "Bei (TZS) *" else "Price / Rate (TZS) *") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it },
-                    label = { Text("Service Category") },
+                    label = { Text(if (isSwahili) "Aina ya Huduma" else "Service Category") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("What is included in this service?") },
+                    label = { Text(if (isSwahili) "Maelezo ya kazi na kinachojumuishwa" else "What is included in this service?") },
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Text(if (isSwahili) "Picha za Kazi Ulizofanya (Past Work Photos)" else "Past Work Photos (Picha za Kazi)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                 OutlinedButton(onClick = { picker.launch() }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.AddPhotoAlternate, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (selectedFiles.isEmpty()) "Attach Sample Work Photos (Optional)"
+                        if (selectedFiles.isEmpty()) (if (isSwahili) "Pakia Picha za Kazi Ulizofanya *" else "Upload Past Work Photos *")
                         else "${selectedFiles.size} photo(s) selected",
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -1954,11 +1804,17 @@ private fun FundiServiceModal(
                     scope.launch {
                         isSaving = true
                         try {
-                            val price = priceText.toDoubleOrNull() ?: 0.0
+                            val basePrice = priceText.toDoubleOrNull() ?: 0.0
+                            val finalPrice = if (pricingMode == "INSPECTION") 0.0 else basePrice
+                            val priceLabelPrefix = when (pricingMode) {
+                                "STARTING_FROM" -> "Starting from: "
+                                "INSPECTION" -> "Price after inspection"
+                                else -> ""
+                            }
                             val draft = (existing ?: Furniture()).copy(
                                 title = title.trim(),
-                                description = description.trim(),
-                                price = price,
+                                description = "$priceLabelPrefix${description.trim()}".trim(),
+                                price = finalPrice,
                                 category = category.trim().ifBlank { "Fundi & Huduma" },
                                 condition = "SERVICE",
                                 status = existing?.status ?: "AVAILABLE",
@@ -1978,69 +1834,100 @@ private fun FundiServiceModal(
                         }
                     }
                 },
-                enabled = !isSaving && title.isNotBlank() && (priceText.toDoubleOrNull() ?: 0.0) > 0.0,
+                enabled = !isSaving && title.isNotBlank() && (pricingMode == "INSPECTION" || (priceText.toDoubleOrNull() ?: 0.0) > 0.0),
                 colors = ButtonDefaults.buttonColors(containerColor = FundiNavy)
             ) {
-                Text(if (existing == null) "Publish Service" else "Save Changes", fontWeight = FontWeight.Bold)
+                Text(if (existing == null) (if (isSwahili) "Chapisha" else "Publish Service") else (if (isSwahili) "Hifadhi" else "Save Changes"), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+            OutlinedButton(onClick = onDismiss) { Text(if (isSwahili) "Ghairi" else "Cancel") }
         }
     )
 }
 
 @Composable
-private fun FundiBoostModal(
-    item: Furniture,
-    onDismiss: () -> Unit,
-    onConfirmBoost: (Int, String) -> Unit
+private fun FundiAccountRequiredGate(
+    user: User,
+    isSwahili: Boolean,
+    onBrowseMafundi: () -> Unit,
+    onRegisterFundi: () -> Unit,
+    onBack: () -> Unit
 ) {
-    var selectedDays by remember { mutableStateOf(7) }
-    var payRef by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Boost Fundi Service", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Feature '${item.title}' at the top of the Market & Mafundi Directory.", fontSize = 13.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(7, 14, 30).forEach { days ->
-                        FilterChip(
-                            selected = selectedDays == days,
-                            onClick = { selectedDays = days },
-                            label = { Text("$days Days") }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = payRef,
-                    onValueChange = { payRef = it },
-                    label = { Text("Payment Reference (M-Pesa / TigoPesa) *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirmBoost(selectedDays, payRef.trim()) },
-                enabled = payRef.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = FundiAmber)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(FundiSurface)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier.widthIn(max = 520.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, FundiBorder),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("Activate Boost", fontWeight = FontWeight.Bold)
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(FundiAmberLight, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Build, null, tint = FundiAmber, modifier = Modifier.size(34.dp))
+                }
+
+                Text(
+                    text = if (isSwahili) "Akaunti ya Fundi Inahitajika" else "Official Fundi / Service Account Required",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    color = FundiNavy,
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = if (isSwahili) "Akaunti yako (${user.name}, jukumu: ${user.role.uppercase()}) haijasajiliwa kama Fundi. Jisajili kama fundi ili kudhibiti wasifu wako na maombi ya wateja."
+                    else "Your account (${user.name}, role: ${user.role.uppercase()}) is not registered as a Fundi or Service Assistant. Register a Fundi account to manage your official service profile, rate cards, and client inquiries.",
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569),
+                    textAlign = TextAlign.Center,
+                    lineHeight = 19.sp
+                )
+
+                Button(
+                    onClick = onRegisterFundi,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = FundiNavy)
+                ) {
+                    Icon(Icons.Rounded.PersonAdd, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (isSwahili) "Jisajili kama Fundi" else "Register as Fundi / Service Assistant", fontWeight = FontWeight.Bold)
+                }
+
+                OutlinedButton(
+                    onClick = onBrowseMafundi,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Rounded.Handyman, null, modifier = Modifier.size(18.dp), tint = FundiNavy)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (isSwahili) "Rudi Kwenye Soko" else "Browse Market", fontWeight = FontWeight.Bold, color = FundiNavy)
+                }
             }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("Cancel") }
         }
-    )
+    }
 }
 
 @Composable
 private fun FundiRequestsTab(
     viewModel: ServiceRequestViewModel,
+    isSwahili: Boolean,
     onOpenClientChat: (ServiceRequest) -> Unit
 ) {
     val strings = LocalRoomifyStrings.current
@@ -2101,13 +1988,11 @@ private fun FundiRequestsTab(
                         counterTarget = null
                     }
                 ) {
-                    Text(strings.send, fontWeight = FontWeight.Bold)
+                    Text(strings.saveLabel, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { counterTarget = null }) {
-                    Text(strings.cancel, color = RoomifyColors.TextSecondary)
-                }
+                OutlinedButton(onClick = { counterTarget = null }) { Text(strings.cancel) }
             }
         )
     }
@@ -2124,23 +2009,25 @@ private fun FundiRequestsTab(
                 )
             },
             text = {
-                OutlinedTextField(
-                    value = declineReasonInput,
-                    onValueChange = { declineReasonInput = it },
-                    label = { Text(strings.cancel) },
-                    maxLines = 3,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = declineReasonInput,
+                        onValueChange = { declineReasonInput = it },
+                        label = { Text(if (isSwahili) "Sababu" else "Reason") },
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 Button(
-                    enabled = !state.isSubmitting,
+                    enabled = declineReasonInput.isNotBlank() && !state.isSubmitting,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = RoomifyColors.Error,
                         contentColor = RoomifyColors.Surface
                     ),
                     onClick = {
-                        viewModel.declineRequest(target.id, declineReasonInput.trim().ifBlank { null })
+                        viewModel.declineRequest(target.id, declineReasonInput.trim())
                         declineTarget = null
                     }
                 ) {
@@ -2148,286 +2035,186 @@ private fun FundiRequestsTab(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { declineTarget = null }) {
-                    Text(strings.cancel, color = RoomifyColors.TextSecondary)
-                }
+                OutlinedButton(onClick = { declineTarget = null }) { Text(strings.cancel) }
             }
         )
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (!state.successMessage.isNullOrBlank()) {
-            Surface(
-                color = RoomifyColors.Success.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = state.successMessage!!,
-                    color = RoomifyColors.Success,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(12.dp)
-                )
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (isSwahili) "Maombi ya Huduma (${state.incomingRequests.size})" else "Service Requests (${state.incomingRequests.size})",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                color = FundiNavy
+            )
+            TextButton(onClick = { viewModel.loadIncomingRequests() }) {
+                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (isSwahili) "Onyesha upya" else "Refresh", fontWeight = FontWeight.Bold, color = FundiNavy)
             }
         }
 
-        if (!state.errorMessage.isNullOrBlank()) {
+        if (state.isLoadingIncoming) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = FundiNavy)
+            }
+        } else if (state.incomingRequests.isEmpty()) {
             Surface(
-                color = RoomifyColors.Error.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(10.dp),
+                color = Color.White,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, FundiBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = state.errorMessage!!,
-                    color = RoomifyColors.Error,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
-        }
-
-        when {
-            state.isLoadingIncoming -> {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    repeat(3) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = RoomifyColors.Surface),
-                            border = BorderStroke(1.dp, RoomifyColors.CardBorder)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                SkeletonBox(Modifier.fillMaxWidth(0.45f).height(16.dp), 6)
-                                SkeletonBox(Modifier.fillMaxWidth(0.85f).height(13.dp), 6)
-                                SkeletonBox(Modifier.fillMaxWidth(0.5f).height(13.dp), 6)
-                            }
-                        }
-                    }
-                }
-            }
-
-            state.incomingRequests.isEmpty() -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EmptyState(
-                        icon = Icons.Rounded.Assignment,
-                        title = strings.noRequestsFoundTitle,
-                        subtitle = strings.noRequestsFoundSubtitle
+                Column(
+                    modifier = Modifier.padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Assignment, null, tint = Color.LightGray, modifier = Modifier.size(46.dp))
+                    Text(if (isSwahili) "Hakuna maombi ya huduma bado" else "No service requests yet", fontWeight = FontWeight.Bold, color = FundiNavy)
+                    Text(
+                        if (isSwahili) "Maombi yanayotumwa na wateja kutoka kwenye saraka ya mafundi yataonekana hapa."
+                        else "Client service bookings will appear here when tenants or property managers dispatch job requests to you.",
+                        fontSize = 12.5.sp,
+                        color = Color(0xFF64748B),
+                        textAlign = TextAlign.Center
                     )
                 }
             }
-
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(state.incomingRequests, key = { it.id }) { req ->
-                        val status = req.parsedStatus
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = RoomifyColors.Surface),
-                            border = BorderStroke(1.dp, RoomifyColors.CardBorder),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
+                items(state.incomingRequests, key = { it.id }) { req ->
+                    Surface(
+                        color = Color.White,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, FundiBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = serviceCategoryLabel(req.serviceCategory, strings),
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = RoomifyColors.TextStrong
-                                        )
-                                        Text(
-                                            text = req.clientName ?: "Client",
-                                            fontSize = 12.5.sp,
-                                            color = RoomifyColors.TextSecondary,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                    ServiceRequestStatusBadge(status)
-                                }
-
                                 Text(
-                                    text = req.description,
-                                    fontSize = 13.sp,
-                                    color = RoomifyColors.TextPrimary
+                                    text = req.serviceCategory.ifBlank { "General Service" },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = FundiNavy
                                 )
+                                ServiceRequestStatusBadge(req.parsedStatus)
+                            }
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Rounded.LocationOn, null, tint = RoomifyColors.Primary, modifier = Modifier.size(15.dp))
-                                    Text(
-                                        text = req.address + (if (!req.preferredDate.isNullOrBlank()) " • ${req.preferredDate}" else ""),
-                                        fontSize = 12.sp,
-                                        color = RoomifyColors.TextMuted
-                                    )
+                            Text(req.description, fontSize = 13.sp, color = FundiSlate)
+
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.LocationOn, null, tint = Color(0xFF64748B), modifier = Modifier.size(14.dp))
+                                Text(req.address, fontSize = 12.sp, color = Color(0xFF64748B))
+                            }
+
+                            if (!req.clientName.isNullOrBlank()) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Rounded.Person, null, tint = Color(0xFF64748B), modifier = Modifier.size(14.dp))
+                                    Text("Client: ${req.clientName}" + (if (!req.clientPhone.isNullOrBlank()) " (${req.clientPhone})" else ""), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = FundiSlate)
                                 }
+                            }
 
-                                if (req.agreedPrice != null || req.quotedPrice != null) {
-                                    val priceLabel = if (req.agreedPrice != null) {
-                                        "${strings.agreedPriceLabel}: ${CurrencyUtils.formatTzs(req.agreedPrice)}"
-                                    } else {
-                                        "${strings.quotedPriceLabel}: ${CurrencyUtils.formatTzs(req.quotedPrice ?: 0.0)}"
-                                    }
-                                    Text(
-                                        text = priceLabel,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = RoomifyColors.Primary
-                                    )
-                                }
+                            val qp = req.quotedPrice
+                            if (qp != null && qp > 0.0) {
+                                Text(
+                                    text = "Quoted Budget: ${CurrencyUtils.formatTzs(qp)}",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = FundiAmber
+                                )
+                            }
 
-                                if (status == ServiceRequestStatus.ACCEPTED || status == ServiceRequestStatus.IN_PROGRESS) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
-                                            onClick = { onOpenClientChat(req) },
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                when (req.parsedStatus) {
+                                    ServiceRequestStatus.REQUESTED -> {
+                                        Button(
+                                            enabled = !state.isSubmitting,
+                                            onClick = { viewModel.acceptRequest(req.id, req.quotedPrice) },
                                             modifier = Modifier.weight(1f),
                                             shape = RoundedCornerShape(10.dp),
-                                            border = BorderStroke(1.dp, RoomifyColors.Primary)
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = FundiGreen,
+                                                contentColor = Color.White
+                                            )
                                         ) {
-                                            Icon(Icons.Rounded.Chat, null, modifier = Modifier.size(15.dp), tint = RoomifyColors.Primary)
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(strings.chatWithFundi, color = RoomifyColors.Primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text(strings.acceptRequest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
-                                        if (!req.clientPhone.isNullOrBlank()) {
-                                            OutlinedButton(
-                                                onClick = { uriHandler.openUri("tel:${req.clientPhone}") },
-                                                modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(10.dp),
-                                                border = BorderStroke(1.dp, RoomifyColors.Primary)
-                                            ) {
-                                                Icon(Icons.Rounded.Call, null, modifier = Modifier.size(15.dp), tint = RoomifyColors.Primary)
-                                                Spacer(Modifier.width(4.dp))
-                                                Text("Call", color = RoomifyColors.Primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                            }
+                                        OutlinedButton(
+                                            enabled = !state.isSubmitting,
+                                            onClick = {
+                                                counterPriceInput = req.quotedPrice?.toLong()?.toString() ?: ""
+                                                counterNoteInput = ""
+                                                counterTarget = req
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, FundiNavy)
+                                        ) {
+                                            Text(strings.counterOfferLabel, color = FundiNavy, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                        }
+                                        OutlinedButton(
+                                            enabled = !state.isSubmitting,
+                                            onClick = {
+                                                declineReasonInput = ""
+                                                declineTarget = req
+                                            },
+                                            modifier = Modifier.weight(0.9f),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, FundiRed)
+                                        ) {
+                                            Text(strings.declineRequest, color = FundiRed, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         }
                                     }
-                                }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    when (status) {
-                                        ServiceRequestStatus.REQUESTED -> {
-                                            Button(
-                                                enabled = !state.isSubmitting,
-                                                onClick = { viewModel.acceptRequest(req.id, req.agreedPrice ?: req.quotedPrice) },
-                                                modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(10.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = RoomifyColors.Success,
-                                                    contentColor = RoomifyColors.Surface
-                                                )
-                                            ) {
-                                                Text(strings.acceptRequest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                            }
-                                            OutlinedButton(
-                                                enabled = !state.isSubmitting,
-                                                onClick = {
-                                                    counterPriceInput = ((req.agreedPrice ?: req.quotedPrice)?.toLong()?.toString()) ?: ""
-                                                    counterNoteInput = ""
-                                                    counterTarget = req
-                                                },
-                                                modifier = Modifier.weight(1f),
-                                                shape = RoundedCornerShape(10.dp),
-                                                border = BorderStroke(1.dp, RoomifyColors.Primary)
-                                            ) {
-                                                Text(strings.counterOfferLabel, color = RoomifyColors.Primary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                                            }
-                                            OutlinedButton(
-                                                enabled = !state.isSubmitting,
-                                                onClick = {
-                                                    declineReasonInput = ""
-                                                    declineTarget = req
-                                                },
-                                                modifier = Modifier.weight(0.9f),
-                                                shape = RoundedCornerShape(10.dp),
-                                                border = BorderStroke(1.dp, RoomifyColors.Error)
-                                            ) {
-                                                Text(strings.declineRequest, color = RoomifyColors.Error, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                            }
+                                    ServiceRequestStatus.ACCEPTED -> {
+                                        Button(
+                                            enabled = !state.isSubmitting,
+                                            onClick = { viewModel.startRequest(req.id) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = FundiNavy,
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(strings.startJobLabel, fontWeight = FontWeight.Bold)
                                         }
-
-                                        ServiceRequestStatus.ACCEPTED -> {
-                                            Button(
-                                                enabled = !state.isSubmitting,
-                                                onClick = { viewModel.startRequest(req.id) },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                shape = RoundedCornerShape(10.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = RoomifyColors.Primary,
-                                                    contentColor = RoomifyColors.Surface
-                                                )
-                                            ) {
-                                                Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(strings.startJobLabel, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-
-                                        ServiceRequestStatus.IN_PROGRESS -> {
-                                            Button(
-                                                enabled = !state.isSubmitting,
-                                                onClick = { viewModel.completeRequest(req.id, req.agreedPrice) },
-                                                modifier = Modifier.fillMaxWidth(),
-                                                shape = RoundedCornerShape(10.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = RoomifyColors.Success,
-                                                    contentColor = RoomifyColors.Surface
-                                                )
-                                            ) {
-                                                Icon(Icons.Rounded.CheckCircle, null, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(strings.completeJobLabel, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-
-                                        ServiceRequestStatus.COMPLETED -> {
-                                            if (req.rating != null) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Icon(Icons.Rounded.Star, null, tint = RoomifyColors.Warning, modifier = Modifier.size(16.dp))
-                                                    Text(
-                                                        text = "${req.rating}/5" + (if (!req.ratingComment.isNullOrBlank()) " — ${req.ratingComment}" else ""),
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = RoomifyColors.TextSecondary
-                                                    )
-                                                }
-                                            } else if (req.clientConfirmed) {
-                                                Text(
-                                                    text = strings.verifiedConfirmed,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = RoomifyColors.Success
-                                                )
-                                            }
-                                        }
-
-                                        else -> {}
                                     }
+
+                                    ServiceRequestStatus.IN_PROGRESS -> {
+                                        Button(
+                                            enabled = !state.isSubmitting,
+                                            onClick = { viewModel.completeRequest(req.id, req.agreedPrice) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = FundiGreen,
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Icon(Icons.Rounded.CheckCircle, null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(strings.completeJobLabel, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+
+                                    else -> {}
                                 }
                             }
                         }
