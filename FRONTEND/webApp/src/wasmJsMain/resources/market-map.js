@@ -619,13 +619,20 @@
             existingBackBtn.parentNode.removeChild(existingBackBtn);
         }
 
+        var existingFsBtn = document.getElementById("market-fullscreen-control");
+        if (existingFsBtn && existingFsBtn.parentNode) {
+            existingFsBtn.parentNode.removeChild(existingFsBtn);
+        }
+
         var topControls = document.getElementById("market-top-right-controls");
         if (!topControls) {
             topControls = document.createElement("div");
             topControls.id = "market-top-right-controls";
-            topControls.style.cssText = "position:absolute;top:14px;right:14px;z-index:35;display:flex;align-items:center;gap:8px;pointer-events:auto;";
             parts.container.appendChild(topControls);
         }
+        var topPos = isSmall ? "12px" : "16px";
+        var rightPos = isSmall ? "12px" : "16px";
+        topControls.style.cssText = "position:absolute;top:" + topPos + ";right:" + rightPos + ";z-index:35;display:flex;align-items:center;gap:8px;pointer-events:auto;";
 
         if (!document.getElementById("market-layers-control")) {
             var lBtn = document.createElement("button");
@@ -637,24 +644,6 @@
             };
             renderMarketLayersBtn(lBtn);
             topControls.appendChild(lBtn);
-        }
-
-        if (!document.getElementById("market-fullscreen-control")) {
-            var fsBtn = document.createElement("button");
-            fsBtn.id = "market-fullscreen-control";
-            fsBtn.type = "button";
-            fsBtn.title = "Toggle Fullscreen";
-            fsBtn.style.cssText = "height:38px;width:38px;border-radius:50%;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;box-shadow:0 4px 14px rgba(15,23,42,0.14);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#0F172A;outline:none;";
-            fsBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>';
-            fsBtn.onclick = function(e) {
-                if (e) e.stopPropagation();
-                if (!document.fullscreenElement) {
-                    parts.container.requestFullscreen().catch(function(){});
-                } else {
-                    document.exitFullscreen().catch(function(){});
-                }
-            };
-            topControls.appendChild(fsBtn);
         }
 
         // Bottom-Right Circular Near Me Button (small screens < 840px only)
@@ -816,16 +805,7 @@
                 "</div></div>";
         }
 
-        // Desktop-only floating legend (>= 840px). On small screens it renders inside the slide-in drawer.
-        if (!isSmall && !isEmpty && !isLoading) {
-            html +=
-                '<div style="position:absolute;top:60px;right:14px;pointer-events:none;">' +
-                '<div style="display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;border-radius:999px;padding:6px 12px;box-shadow:0 6px 18px rgba(15,23,42,0.12);font-size:11px;font-weight:700;color:#0F172A;">' +
-                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#F59E0B;display:inline-block;"></span>' + escapeHtml(mt("legendShopsItems")) + '</span>' +
-                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#D97706;display:inline-block;"></span>' + escapeHtml(mt("legendSponsored")) + '</span>' +
-                '<span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:#16A34A;display:inline-block;"></span>' + escapeHtml(mt("legendVerified")) + '</span>' +
-                "</div></div>";
-        }
+
 
         if (cardVisible) {
             var titleText = hasError ? mt("connectionIssue") : (emptyTitle || mt("noResults"));
@@ -886,58 +866,67 @@
     function createMarketPriceIcon(markerData, selected, hovered) {
         var isItem = markerData.type === "ITEM";
         var isFundi = markerData.type === "FUNDI";
-        var primary = selected ? "#B45309" : (markerData.boosted ? "#D97706" : "#F59E0B");
-        var secondary = selected ? "#D97706" : (markerData.boosted ? "#F59E0B" : "#FBBF24");
+        var scale = selected ? 1.2 : (hovered ? 1.12 : 1.0);
+        var primaryColor = isFundi ? "#3949AB" : "#1E296B";
+        var strokeColor = "#FFFFFF";
 
-        var scale = selected ? 1.28 : (hovered ? 1.18 : 1.0);
-        var width = Math.round(40 * scale);
-        var height = Math.round(48 * scale);
-        var uid = "mkt_" + String(markerData.type || "I") + "_" + (selected ? "1" : "0") + (hovered ? "1" : "0") + (markerData.boosted ? "1" : "0") + (markerData.verified ? "1" : "0");
+        var count = markerData.productCount || markerData.itemCount || 0;
+        var priceTxt = isItem && markerData.price > 0 ? formatCompactPrice(markerData.price) : "";
 
-        var iconSvg = isItem
-            ? '<g transform="translate(16.5, 14.5)"><path d="M2 12V6a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v6H2zm2-4h7v1.5H4V8z" fill="#FFFFFF"/></g>'
-            : isFundi
-            ? '<g transform="translate(16, 14)"><path d="M12.7 11.3l-2.1-2.1 1.2-1.2 2.1 2.1c.4.4.4 1 0 1.4l-1.2 1.2c-.4.4-1 .4-1.4 0zM3.5 14.5l5.8-5.8 1.8 1.8-5.8 5.8c-.4.4-1 .4-1.4 0l-.4-.4c-.4-.4-.4-1 0-1.4z" fill="#FFFFFF"/></g>'
-            : '<g transform="translate(16, 14)"><path d="M14.5 15H1.5V7l1.8-4h9.4l1.8 4v8zM3.2 7v6.2h9.6V7H3.2zm1.5-2.4L3.8 6.8h8.4l-.9-2.2H4.7z" fill="#FFFFFF"/></g>';
+        if (isItem && priceTxt) {
+            var tagWidth = Math.round((priceTxt.length > 4 ? 64 : 54) * scale);
+            var tagHeight = Math.round(32 * scale);
+            var pinHeight = tagHeight + Math.round(10 * scale);
 
-        var cornerDot = markerData.boosted
-            ? '<circle cx="35" cy="9" r="5.8" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.6"/>'
-            : (markerData.verified
-                ? '<circle cx="35" cy="9" r="5.2" fill="#16A34A" stroke="#FFFFFF" stroke-width="1.6"/>'
-                : '');
+            var svg =
+                '<svg xmlns="http://www.w3.org/2000/svg" width="' + tagWidth + '" height="' + pinHeight + '" viewBox="0 0 ' + tagWidth + ' ' + pinHeight + '">' +
+                '<defs>' +
+                    '<filter id="tagSh" x="-20%" y="-20%" width="140%" height="140%">' +
+                        '<feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.3"/>' +
+                    '</filter>' +
+                '</defs>' +
+                '<g filter="url(#tagSh)">' +
+                    '<rect x="2" y="2" width="' + (tagWidth - 4) + '" height="' + (tagHeight - 4) + '" rx="8" fill="' + primaryColor + '" stroke="' + strokeColor + '" stroke-width="2"/>' +
+                    '<polygon points="' + (tagWidth/2 - 5) + ',' + (tagHeight - 3) + ' ' + (tagWidth/2 + 5) + ',' + (tagHeight - 3) + ' ' + (tagWidth/2) + ',' + (pinHeight - 2) + '" fill="' + primaryColor + '" stroke="' + strokeColor + '" stroke-width="1.5"/>' +
+                    '<text x="' + (tagWidth/2) + '" y="' + (tagHeight/2 + 4) + '" fill="#FFFFFF" font-size="11" font-weight="800" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif">' + escapeHtml(priceTxt) + '</text>' +
+                '</g>' +
+                '</svg>';
 
-        var svg =
-            '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 48 56">' +
-            '<defs>' +
-                '<linearGradient id="mg_' + uid + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
-                    '<stop offset="0%" stop-color="' + primary + '"/>' +
-                    '<stop offset="100%" stop-color="' + secondary + '"/>' +
-                '</linearGradient>' +
-                '<clipPath id="mc_' + uid + '"><circle cx="24" cy="22" r="11.8"/></clipPath>' +
-                '<filter id="msh_' + uid + '" x="-35%" y="-35%" width="170%" height="170%">' +
-                    '<feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0F172A" flood-opacity="0.3"/>' +
-                '</filter>' +
-            '</defs>' +
-            '<circle cx="24" cy="22" r="14" fill="none" stroke="' + primary + '" stroke-width="2" opacity="0.55">' +
-                '<animate attributeName="r" values="13;21;13" dur="' + (hovered || selected ? '1.35s' : '2.3s') + '" repeatCount="indefinite"/>' +
-                '<animate attributeName="opacity" values="0.65;0;0.65" dur="' + (hovered || selected ? '1.35s' : '2.3s') + '" repeatCount="indefinite"/>' +
-            '</circle>' +
-            '<path d="M24 5C14.61 5 7 12.61 7 22c0 10.9 14.3 25.4 16.15 27.25a1.2 1.2 0 0 0 1.7 0C26.7 47.4 41 32.9 41 22 41 12.61 33.39 5 24 5z" fill="#FFFFFF" filter="url(#msh_' + uid + ')"/>' +
-            '<circle cx="24" cy="22" r="12.2" fill="url(#mg_' + uid + ')"/>' +
-            '<g clip-path="url(#mc_' + uid + ')">' +
-                '<rect x="-14" y="8" width="9" height="30" fill="rgba(255,255,255,0.28)" transform="rotate(24 24 22)">' +
-                    '<animateTransform attributeName="transform" type="translate" values="-10 0; 44 0; 44 0" keyTimes="0;0.45;1" dur="3.2s" repeatCount="indefinite"/>' +
-                '</rect>' +
-            '</g>' +
-            iconSvg +
-            cornerDot +
-            "</svg>";
+            return {
+                url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+                scaledSize: new google.maps.Size(tagWidth, pinHeight),
+                anchor: new google.maps.Point(tagWidth / 2, pinHeight)
+            };
+        } else {
+            var width = Math.round(44 * scale);
+            var height = Math.round(52 * scale);
 
-        return {
-            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
-            scaledSize: new google.maps.Size(width, height),
-            anchor: new google.maps.Point(width / 2, height - 4)
-        };
+            var iconSvg = isFundi
+                ? '<g transform="translate(14, 12)"><path d="M12.7 11.3l-2.1-2.1 1.2-1.2 2.1 2.1c.4.4.4 1 0 1.4l-1.2 1.2c-.4.4-1 .4-1.4 0zM3.5 14.5l5.8-5.8 1.8 1.8-5.8 5.8c-.4.4-.4-1 0-1.4z" fill="#FFFFFF"/></g>'
+                : '<g transform="translate(14, 12)"><path d="M14.5 15H1.5V7l1.8-4h9.4l1.8 4v8zM3.2 7v6.2h9.6V7H3.2zm1.5-2.4L3.8 6.8h8.4l-.9-2.2H4.7z" fill="#FFFFFF"/></g>';
+
+            var badgeSvg = count > 0
+                ? '<g transform="translate(30, 2)"><circle cx="8" cy="8" r="8.5" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.5"/><text x="8" y="11.5" fill="#FFFFFF" font-size="9" font-weight="900" text-anchor="middle" font-family="system-ui, sans-serif">' + (count > 99 ? '99+' : count) + '</text></g>'
+                : '';
+
+            var svg =
+                '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 48 56">' +
+                '<defs>' +
+                    '<filter id="msh_' + (isFundi ? 'f' : 's') + '" x="-30%" y="-30%" width="160%" height="160%">' +
+                        '<feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#0F172A" flood-opacity="0.32"/>' +
+                    '</filter>' +
+                '</defs>' +
+                '<path d="M24 5C14.61 5 7 12.61 7 22c0 10.9 14.3 25.4 16.15 27.25a1.2 1.2 0 0 0 1.7 0C26.7 47.4 41 32.9 41 22 41 12.61 33.39 5 24 5z" fill="' + primaryColor + '" stroke="' + strokeColor + '" stroke-width="2" filter="url(#msh_' + (isFundi ? 'f' : 's') + ')"/>' +
+                iconSvg +
+                badgeSvg +
+                '</svg>';
+
+            return {
+                url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+                scaledSize: new google.maps.Size(width, height),
+                anchor: new google.maps.Point(width / 2, height - 2)
+            };
+        }
     }
 
     function buildMarketPopupContent(markerData) {
@@ -948,6 +937,14 @@
             rawPrice = mt("fromPrefix") + rawPrice;
         }
         var priceStr = escapeHtml(rawPrice);
+
+        var badgesHtml = '';
+        if (markerData.boosted) {
+            badgesHtml += '<span style="background:#FEF3C7;color:#B45309;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:4px;margin-right:4px;">' + escapeHtml(mt("legendSponsored")) + '</span>';
+        }
+        if (markerData.verified) {
+            badgesHtml += '<span style="background:#DCFCE7;color:#16A34A;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:4px;">' + escapeHtml(mt("legendVerified")) + '</span>';
+        }
 
         var photos = [];
         if (Array.isArray(markerData.fullImageUrls) && markerData.fullImageUrls.length > 0) {
@@ -980,7 +977,8 @@
             imgHtml +
             '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
             '<div style="font-size:13px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="' + name + '">' + name + '</div>' +
-            (priceStr ? '<div style="font-size:13px;font-weight:800;color:#142170;">' + priceStr + '</div>' : '') +
+            (badgesHtml ? '<div style="margin-top:1px;margin-bottom:1px;">' + badgesHtml + '</div>' : '') +
+            (priceStr ? '<div style="font-size:13px;font-weight:800;color:#1E296B;">' + priceStr + '</div>' : '') +
             '<div style="font-size:11px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📍 ' + area + ' • <span style="color:#2563EB;font-weight:600;">' + escapeHtml(clickCue) + '</span></div>' +
             '</div>' +
             '</div>' +

@@ -571,6 +571,8 @@ interface RoomifyStrings {
     val backToRoomsTitle: String
     val backToRoomsSubtitle: String
     val backToDashboard: String
+    val marketSidebarEyebrow: String
+    val backToOverview: String
     val sellOrRegisterFundiCta: String
     val customerPanel: String
     val dalaliDashboard: String
@@ -633,11 +635,14 @@ interface RoomifyStrings {
     val marketPackBrowseItems: String
 
     // Products & Filters
+    val marketSearchBarPlaceholder: String
+    val clearSearch: String
     val marketSearchProductsPlaceholder: String
     val marketAllAreas: String
     val marketAreaLabel: String
     val marketMinPricePlaceholder: String
     val marketMaxPricePlaceholder: String
+    val marketMaxBudgetPlaceholder: String
     val marketSupplyFilterLabel: String
     val marketNoProductsTitle: String
     val marketNoProductsListedYet: String
@@ -1461,6 +1466,8 @@ object EnStrings : RoomifyStrings {
     override val backToRoomsTitle = "Back to Rooms"
     override val backToRoomsSubtitle = "Find Your Living Space"
     override val backToDashboard = "Back to Dashboard"
+    override val marketSidebarEyebrow = "ROOMIFY MARKET"
+    override val backToOverview = "Back to Overview"
     override val sellOrRegisterFundiCta = "Sell Item / Register as Fundi"
     override val customerPanel = "Customer Panel"
     override val dalaliDashboard = "Dalali Dashboard"
@@ -1523,11 +1530,14 @@ object EnStrings : RoomifyStrings {
     override val marketPackBrowseItems = "Browse Pack Items"
 
     // Products & Filters
+    override val marketSearchBarPlaceholder = "Search beds, sofas, tables, shops..."
+    override val clearSearch = "Clear Search"
     override val marketSearchProductsPlaceholder = "Search furniture, decor, items..."
     override val marketAllAreas = "All Areas"
     override val marketAreaLabel = "Area"
     override val marketMinPricePlaceholder: String get() = if (org.com.util.CurrencyManager.selectedCurrency == org.com.util.Currency.USD) "Min USD" else "Min TZS"
     override val marketMaxPricePlaceholder: String get() = if (org.com.util.CurrencyManager.selectedCurrency == org.com.util.Currency.USD) "Max USD" else "Max TZS"
+    override val marketMaxBudgetPlaceholder: String get() = if (org.com.util.CurrencyManager.selectedCurrency == org.com.util.Currency.USD) "e.g. 100" else "e.g. 200,000"
     override val marketSupplyFilterLabel = "Supply Type"
     override val marketNoProductsTitle = "No Products Found"
     override val marketNoProductsListedYet = "No Products Listed Yet"
@@ -2353,6 +2363,8 @@ object SwStrings : RoomifyStrings {
     override val backToRoomsTitle = "Rudi kwenye Vyumba"
     override val backToRoomsSubtitle = "Tafuta Chumba au Nyumba"
     override val backToDashboard = "Rudi Kwenye Dashibodi"
+    override val marketSidebarEyebrow = "SOKO LA ROOMIFY"
+    override val backToOverview = "Rudi Kwenye Muhtasari"
     override val sellOrRegisterFundiCta = "Uza Bidhaa / Jisajili kama Fundi"
     override val customerPanel = "Paneli ya Mteja"
     override val dalaliDashboard = "Dashibodi ya Dalali"
@@ -2415,11 +2427,14 @@ object SwStrings : RoomifyStrings {
     override val marketPackBrowseItems = "Angalia Bidhaa za Kifurushi"
 
     // Products & Filters
+    override val marketSearchBarPlaceholder = "Tafuta vitanda, sofa, meza, maduka..."
+    override val clearSearch = "Futa Utafutaji"
     override val marketSearchProductsPlaceholder = "Tafuta samani, mapambo, bidhaa..."
     override val marketAllAreas = "Maeneo Yote"
     override val marketAreaLabel = "Eneo"
     override val marketMinPricePlaceholder: String get() = if (org.com.util.CurrencyManager.selectedCurrency == org.com.util.Currency.USD) "Kuanzia USD" else "Kuanzia TZS"
     override val marketMaxPricePlaceholder: String get() = if (org.com.util.CurrencyManager.selectedCurrency == org.com.util.Currency.USD) "Hadi USD" else "Hadi TZS"
+    override val marketMaxBudgetPlaceholder: String get() = if (org.com.util.CurrencyManager.selectedCurrency == org.com.util.Currency.USD) "mf. 100" else "mf. 200,000"
     override val marketSupplyFilterLabel = "Aina ya Bidhaa"
     override val marketNoProductsTitle = "Hakuna Bidhaa Zilizopatikana"
     override val marketNoProductsListedYet = "Hakuna Bidhaa Zilizowekwa Bado"

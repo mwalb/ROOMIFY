@@ -15,6 +15,7 @@ public class MarketMapMarkerDTO {
     private double latitude;
     private double longitude;
     private double price;
+    private int productCount;
     private boolean verified;
     private boolean boosted;
     private String imageUrl;

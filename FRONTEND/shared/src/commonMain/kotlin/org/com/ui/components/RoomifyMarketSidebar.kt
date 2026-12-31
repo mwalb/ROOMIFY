@@ -588,68 +588,9 @@ private fun MarketMapSidebar(
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Compact 1-line color-key legend inside mobile slide-in drawer (< 840.dp)
-                if (showCloseButton) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFD5E0F0))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFF59E0B)))
-                                Text(
-                                    strings.marketMapLegendShopsItems,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MarketPrimaryNavy,
-                                    maxLines = 1
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF7C3AED)))
-                                Text(
-                                    strings.marketMapLegendSponsored,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MarketPrimaryNavy,
-                                    maxLines = 1
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF16A34A)))
-                                Text(
-                                    strings.marketMapLegendVerified,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MarketPrimaryNavy,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-
                 // 1. Nearby Me Outlined Button (Matching Rooms sidebar: 48.dp height, 14.dp corners, 1.5.dp border)
                 OutlinedButton(
                     onClick = {
@@ -692,8 +633,8 @@ private fun MarketMapSidebar(
                     border = BorderStroke(1.dp, Color(0xFFCBD5E1))
                 ) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -809,7 +750,7 @@ private fun MarketMapSidebar(
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             categoryChips.forEach { (key, label) ->
                                 val isSelected = if (key == "SHOPS" || key == "MAFUNDI") {
@@ -859,7 +800,12 @@ private fun MarketMapSidebar(
                                     textStyle = TextStyle(color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                     decorationBox = { inner ->
                                         if (draft.maxBudgetInput.isEmpty()) {
-                                            val ph = if (CurrencyManager.selectedCurrency == Currency.USD) "Max USD (e.g. 100)" else strings.marketMaxPricePlaceholder
+                                            val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
+                                            val ph = if (CurrencyManager.selectedCurrency == Currency.USD) {
+                                                if (isSwahili) "mf. 100" else "e.g. 100"
+                                            } else {
+                                                if (isSwahili) "mf. 200,000" else "e.g. 200,000"
+                                            }
                                             Text(ph, color = Color(0xFF9CA3AF), fontSize = 13.sp)
                                         }
                                         inner()
@@ -891,7 +837,7 @@ private fun MarketMapSidebar(
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             typeOptions.forEach { (key, label) ->
                                 MarketFilterChip(
@@ -905,6 +851,7 @@ private fun MarketMapSidebar(
                 }
 
                 // Switcher Card: Back to Dashboard
+                val isSwahiliSidebar = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
                 Surface(
                     onClick = {
                         onSelectSection(MarketSection.OVERVIEW)
@@ -936,14 +883,14 @@ private fun MarketMapSidebar(
                         Spacer(Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "MARKET DASHBOARD",
+                                if (isSwahiliSidebar) "SOKO LA ROOMIFY" else "ROOMIFY MARKET",
                                 fontWeight = FontWeight.Black,
                                 fontSize = 10.sp,
                                 color = Color(0xFF3949AB),
                                 letterSpacing = 0.6.sp
                             )
                             Text(
-                                strings.backToDashboard,
+                                if (isSwahiliSidebar) "Rudi Kwenye Muhtasari" else "Back to Overview",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 color = MarketPrimaryNavy

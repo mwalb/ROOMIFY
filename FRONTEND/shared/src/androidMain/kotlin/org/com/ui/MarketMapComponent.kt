@@ -51,115 +51,161 @@ private fun createAndroidMarketMarkerIcon(
     selected: Boolean
 ): BitmapDescriptor? {
     return try {
-    val width = if (selected) 124 else 104
-    val height = if (selected) 144 else 122
-    val bitmap = createSafeArgbBitmap(width, height)
-    val canvas = Canvas(bitmap)
+        val activeCurrency = CurrencyManager.selectedCurrency
+        val isItem = marker.type.equals("ITEM", ignoreCase = true)
+        val isFundi = marker.type.equals("FUNDI", ignoreCase = true)
+        val primaryColor = if (isFundi) 0xFF3949AB.toInt() else 0xFF1E296B.toInt()
+        val whiteColor = 0xFFFFFFFF.toInt()
 
-    val badgeColor = when {
-        selected -> 0xFFB45309.toInt()
-        marker.boosted -> 0xFFD97706.toInt()
-        else -> 0xFFF59E0B.toInt()
-    }
+        if (isItem && marker.price > 0) {
+            val priceTxt = CurrencyManager.formatCompactMapPrice(marker.price, activeCurrency)
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = whiteColor
+                textSize = if (selected) 34f else 28f
+                isFakeBoldText = true
+                textAlign = Paint.Align.CENTER
+            }
+            val textWidth = textPaint.measureText(priceTxt)
+            val paddingH = 32f
+            val tagW = (textWidth + paddingH).coerceAtLeast(100f).toInt()
+            val tagH = if (selected) 68 else 58
+            val arrowH = 14
+            val bitmap = createSafeArgbBitmap(tagW, tagH + arrowH)
+            val canvas = Canvas(bitmap)
 
-    val cx = width / 2f
-    val headCy = width * 0.44f
-    val outerR = width * 0.36f
-    val tipY = height - 8f
+            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x380F172A
+                style = Paint.Style.FILL
+            }
+            val tagRect = RectF(4f, 4f, tagW - 4f, tagH - 4f)
+            canvas.drawRoundRect(RectF(6f, 6f, tagW - 2f, tagH - 2f), 16f, 16f, shadowPaint)
 
-    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x380F172A
-        style = Paint.Style.FILL
-    }
-    val teardropShadow = Path().apply {
-        addCircle(cx, headCy + 4f, outerR, Path.Direction.CW)
-        moveTo(cx - outerR * 0.88f, headCy + outerR * 0.38f)
-        lineTo(cx, tipY + 3f)
-        lineTo(cx + outerR * 0.88f, headCy + outerR * 0.38f)
-        close()
-    }
-    canvas.drawPath(teardropShadow, shadowPaint)
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = primaryColor
+                style = Paint.Style.FILL
+            }
+            canvas.drawRoundRect(tagRect, 14f, 14f, bgPaint)
 
-    val shellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
-        style = Paint.Style.FILL
-    }
-    val teardrop = Path().apply {
-        addCircle(cx, headCy, outerR, Path.Direction.CW)
-        moveTo(cx - outerR * 0.88f, headCy + outerR * 0.38f)
-        lineTo(cx, tipY)
-        lineTo(cx + outerR * 0.88f, headCy + outerR * 0.38f)
-        close()
-    }
-    canvas.drawPath(teardrop, shellPaint)
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = whiteColor
+                style = Paint.Style.STROKE
+                strokeWidth = 4f
+            }
+            canvas.drawRoundRect(tagRect, 14f, 14f, strokePaint)
 
-    val innerR = outerR * 0.72f
-    val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = badgeColor
-        style = Paint.Style.FILL
-    }
-    canvas.drawCircle(cx, headCy, innerR, innerPaint)
-
-    // Crisp white glyph inside inner circle
-    val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
-        style = Paint.Style.FILL
-        strokeWidth = (width * 0.032f)
-        strokeCap = Paint.Cap.ROUND
-    }
-    val iconHalf = innerR * 0.44f
-    when (marker.type.uppercase()) {
-        "ITEM" -> {
-            canvas.drawRoundRect(
-                RectF(cx - iconHalf, headCy - iconHalf * 0.4f, cx + iconHalf, headCy + iconHalf * 0.55f),
-                4f, 4f, glyphPaint
-            )
-            canvas.drawRect(
-                RectF(cx - iconHalf * 0.75f, headCy - iconHalf * 0.85f, cx + iconHalf * 0.75f, headCy - iconHalf * 0.42f),
-                glyphPaint
-            )
-        }
-        "FUNDI" -> {
-            canvas.drawLine(
-                cx - iconHalf * 0.7f, headCy + iconHalf * 0.7f,
-                cx + iconHalf * 0.7f, headCy - iconHalf * 0.7f,
-                glyphPaint
-            )
-            canvas.drawCircle(cx + iconHalf * 0.65f, headCy - iconHalf * 0.65f, iconHalf * 0.35f, glyphPaint)
-        }
-        else -> {
-            val roof = Path().apply {
-                moveTo(cx - iconHalf, headCy - iconHalf * 0.1f)
-                lineTo(cx, headCy - iconHalf * 0.9f)
-                lineTo(cx + iconHalf, headCy - iconHalf * 0.1f)
+            val arrowPath = Path().apply {
+                moveTo(tagW / 2f - 12f, tagH - 4f)
+                lineTo(tagW / 2f + 12f, tagH - 4f)
+                lineTo(tagW / 2f, (tagH + arrowH - 2).toFloat())
                 close()
             }
-            canvas.drawPath(roof, glyphPaint)
-            canvas.drawRect(
-                RectF(cx - iconHalf * 0.78f, headCy - iconHalf * 0.1f, cx + iconHalf * 0.78f, headCy + iconHalf * 0.78f),
-                glyphPaint
-            )
-        }
-    }
+            canvas.drawPath(arrowPath, bgPaint)
 
-    if (marker.boosted || marker.verified) {
-        val dotR = outerR * 0.28f
-        val dotCx = cx + outerR * 0.68f
-        val dotCy = headCy - outerR * 0.68f
-        val dotBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (marker.boosted) 0xFFF59E0B.toInt() else 0xFF16A34A.toInt()
-            style = Paint.Style.FILL
-        }
-        val dotStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-        }
-        canvas.drawCircle(dotCx, dotCy, dotR, dotBg)
-        canvas.drawCircle(dotCx, dotCy, dotR, dotStroke)
-    }
+            val textY = tagH / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
+            canvas.drawText(priceTxt, tagW / 2f, textY, textPaint)
 
-    safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_ORANGE)
+            safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_AZURE)
+        } else {
+            val width = if (selected) 124 else 104
+            val height = if (selected) 144 else 122
+            val bitmap = createSafeArgbBitmap(width, height)
+            val canvas = Canvas(bitmap)
+
+            val cx = width / 2f
+            val headCy = width * 0.44f
+            val outerR = width * 0.36f
+            val tipY = height - 8f
+
+            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x380F172A
+                style = Paint.Style.FILL
+            }
+            val teardropShadow = Path().apply {
+                addCircle(cx, headCy + 4f, outerR, Path.Direction.CW)
+                moveTo(cx - outerR * 0.88f, headCy + outerR * 0.38f)
+                lineTo(cx, tipY + 3f)
+                lineTo(cx + outerR * 0.88f, headCy + outerR * 0.38f)
+                close()
+            }
+            canvas.drawPath(teardropShadow, shadowPaint)
+
+            val shellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = whiteColor
+                style = Paint.Style.FILL
+            }
+            val teardrop = Path().apply {
+                addCircle(cx, headCy, outerR, Path.Direction.CW)
+                moveTo(cx - outerR * 0.88f, headCy + outerR * 0.38f)
+                lineTo(cx, tipY)
+                lineTo(cx + outerR * 0.88f, headCy + outerR * 0.38f)
+                close()
+            }
+            canvas.drawPath(teardrop, shellPaint)
+
+            val innerR = outerR * 0.82f
+            val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = primaryColor
+                style = Paint.Style.FILL
+            }
+            canvas.drawCircle(cx, headCy, innerR, innerPaint)
+
+            val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = whiteColor
+                style = Paint.Style.FILL
+                strokeWidth = (width * 0.036f)
+                strokeCap = Paint.Cap.ROUND
+            }
+            val iconHalf = innerR * 0.48f
+
+            if (isFundi) {
+                canvas.drawLine(
+                    cx - iconHalf * 0.7f, headCy + iconHalf * 0.7f,
+                    cx + iconHalf * 0.7f, headCy - iconHalf * 0.7f,
+                    glyphPaint
+                )
+                canvas.drawCircle(cx + iconHalf * 0.65f, headCy - iconHalf * 0.65f, iconHalf * 0.35f, glyphPaint)
+            } else {
+                val roof = Path().apply {
+                    moveTo(cx - iconHalf, headCy - iconHalf * 0.1f)
+                    lineTo(cx, headCy - iconHalf * 0.9f)
+                    lineTo(cx + iconHalf, headCy - iconHalf * 0.1f)
+                    close()
+                }
+                canvas.drawPath(roof, glyphPaint)
+                canvas.drawRect(
+                    RectF(cx - iconHalf * 0.78f, headCy - iconHalf * 0.1f, cx + iconHalf * 0.78f, headCy + iconHalf * 0.78f),
+                    glyphPaint
+                )
+            }
+
+            if (marker.productCount > 0) {
+                val countR = outerR * 0.32f
+                val countCx = cx + outerR * 0.72f
+                val countCy = headCy - outerR * 0.72f
+                val countBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0xFF0F172A.toInt()
+                    style = Paint.Style.FILL
+                }
+                val countStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = whiteColor
+                    style = Paint.Style.STROKE
+                    strokeWidth = 3f
+                }
+                val countTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = whiteColor
+                    textSize = countR * 1.2f
+                    isFakeBoldText = true
+                    textAlign = Paint.Align.CENTER
+                }
+                canvas.drawCircle(countCx, countCy, countR, countBg)
+                canvas.drawCircle(countCx, countCy, countR, countStroke)
+                val cStr = if (marker.productCount > 99) "99+" else marker.productCount.toString()
+                val textY = countCy - (countTextPaint.descent() + countTextPaint.ascent()) / 2f
+                canvas.drawText(cStr, countCx, textY, countTextPaint)
+            }
+
+            safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_AZURE)
+        }
     } catch (_: Throwable) {
         null
     }
@@ -331,9 +377,9 @@ actual fun MarketMapComponent(
                         key(uniqueMarkerKey) {
                             val pos = LatLng(mm.latitude, mm.longitude)
                             val isSelected = previewMarker?.id == mm.id
-                            val priceText = CurrencyManager.formatCompactMapPrice(mm.price)
-                            val statusKey = "${mm.type.uppercase()}_${mm.boosted}_${mm.verified}"
-                            val cacheKey = "${priceText}_${statusKey}_1_${isSelected}"
+                            val activeCurr = CurrencyManager.selectedCurrency
+                            val priceText = CurrencyManager.formatCompactMapPrice(mm.price, activeCurr)
+                            val cacheKey = "${mm.type}_${mm.productCount}_${priceText}_${isSelected}_${activeCurr.name}"
                             val iconDescriptor = marketPinCache[cacheKey] ?: run {
                                 if (marketPinCache.size >= 256) marketPinCache.clear()
                                 createAndroidMarketMarkerIcon(mm, isSelected)?.also {

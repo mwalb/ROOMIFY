@@ -22,6 +22,8 @@ data class MarketMapMarker(
     val longitude: Double = 0.0,
     @SerialName("price")
     val price: Double = 0.0,
+    @SerialName("productCount")
+    val productCount: Int = 0,
     @SerialName("verified")
     val verified: Boolean = false,
     @SerialName("boosted")

@@ -484,7 +484,7 @@ fun FurnitureDashboard(
 
                 val workspacePadding = when {
                     activeSection == MarketSection.MOVE_IN_KITS -> PaddingValues(0.dp)
-                    isMobile && (activeSection == MarketSection.OVERVIEW || (activeSection == MarketSection.MY_LISTINGS && !isOfficialSeller)) -> PaddingValues(0.dp)
+                    isMobile && (activeSection == MarketSection.OVERVIEW || activeSection == MarketSection.PRODUCTS || (activeSection == MarketSection.MY_LISTINGS && !isOfficialSeller)) -> PaddingValues(0.dp)
                     isMobile -> PaddingValues(horizontal = 16.dp, vertical = 14.dp)
                     else -> PaddingValues(horizontal = 18.dp, vertical = 14.dp)
                 }
@@ -975,6 +975,81 @@ private fun MarketConnectionErrorCard(
 }
 
 @Composable
+private fun MarketSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearchSubmit: (() -> Unit)? = null,
+    placeholderText: String = LocalRoomifyStrings.current.marketSearchBarPlaceholder,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = null,
+                tint = Color(0xFF64748B),
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearchSubmit?.invoke() }),
+                textStyle = TextStyle(
+                    fontSize = 13.5.sp,
+                    color = BrandNavy,
+                    fontWeight = FontWeight.Medium
+                ),
+                cursorBrush = SolidColor(BrandNavy),
+                modifier = Modifier.weight(1f),
+                decorationBox = { innerTextField ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = placeholderText,
+                                fontSize = 13.5.sp,
+                                color = Color(0xFF94A3B8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+            )
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Clear search",
+                        tint = Color(0xFF64748B),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MarketOverviewView(
     furnitures: List<Furniture>,
     currentUser: User?,
@@ -1055,6 +1130,16 @@ private fun MarketOverviewView(
             .then(if (isMobile) Modifier.padding(vertical = 14.dp) else Modifier),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
+        // Compact Search Bar on Overview (typing switches straight to Products tab)
+        MarketSearchBar(
+            query = searchQuery,
+            onQueryChange = onSearchQueryChange,
+            onSearchSubmit = onSubmitSearch,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(sectionHorizontalMod)
+        )
+
         // Single Compact Merged Hero Banner
         Box(
             modifier = Modifier
@@ -1553,7 +1638,7 @@ private fun MarketOverviewView(
                     }
                 }
             } else if (isMobile) {
-                val columns = if (viewportWidth < 360.dp) 1 else 2
+                val columns = if (viewportWidth < 520.dp) 1 else 2
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -1637,94 +1722,152 @@ private fun MarketProductsView(
     onBuyProduct: ((Furniture) -> Unit)? = null
 ) {
     val strings = LocalRoomifyStrings.current
-    val isAllSelected = filterState.selectedCategory.equals("ALL", true) || filterState.selectedCategory.equals("Zote", true)
+    val isAllSelected = (filterState.selectedCategory.equals("ALL", true) || filterState.selectedCategory.equals("Zote", true)) && searchQuery.isBlank()
 
-    val filtered = remember(products, filterState.selectedCategory) {
+    val filtered = remember(products, filterState.selectedCategory, searchQuery) {
         products.filter { item ->
-            matchesCategoryKey(item.category, item.title, filterState.selectedCategory)
+            val catMatch = matchesCategoryKey(item.category, item.title, filterState.selectedCategory)
+            val q = searchQuery.trim()
+            val qMatch = q.isBlank() ||
+                item.title.contains(q, ignoreCase = true) ||
+                (item.description?.contains(q, ignoreCase = true) == true) ||
+                (item.ownerName?.contains(q, ignoreCase = true) == true) ||
+                (item.address?.contains(q, ignoreCase = true) == true) ||
+                (item.resolvedMtaa.contains(q, ignoreCase = true)) ||
+                (item.category.contains(q, ignoreCase = true))
+            catMatch && qMatch
         }
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Horizontal Category Pills with dedicated scroll arrow to the right (No overlap)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        // Full-width search bar below header & above category chips
+        MarketSearchBar(
+            query = searchQuery,
+            onQueryChange = onSearchQueryChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+
+        // Horizontal Category Pills with responsive scroll arrow (hidden on < 840.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isSmallScreen = maxWidth < 840.dp
             val listState = rememberLazyListState()
             val coroutineScope = rememberCoroutineScope()
 
-            LazyRow(
-                state = listState,
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(end = 8.dp)
-            ) {
-                items(categories) { cat ->
-                    val isSelected = cat.key.equals(filterState.selectedCategory, ignoreCase = true)
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onUpdateFilterState(filterState.copy(selectedCategory = cat.key)) },
-                        leadingIcon = {
-                            Icon(
-                                cat.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = if (isSelected) Color.White else BrandNavy
+            if (isSmallScreen) {
+                LazyRow(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp)
+                ) {
+                    items(categories) { cat ->
+                        val isSelected = cat.key.equals(filterState.selectedCategory, ignoreCase = true)
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onUpdateFilterState(filterState.copy(selectedCategory = cat.key)) },
+                            leadingIcon = {
+                                Icon(
+                                    cat.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (isSelected) Color.White else BrandNavy
+                                )
+                            },
+                            label = {
+                                Text(
+                                    marketCategoryLabel(cat.key, strings),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 12.sp
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = BrandNavy,
+                                selectedLabelColor = Color.White,
+                                containerColor = Color.White,
+                                labelColor = Color(0xFF334155)
                             )
-                        },
-                        label = {
-                            Text(
-                                marketCategoryLabel(cat.key, strings),
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 12.sp
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrandNavy,
-                            selectedLabelColor = Color.White,
-                            containerColor = Color.White,
-                            labelColor = Color(0xFF334155)
                         )
-                    )
+                    }
                 }
-            }
-
-            // Dedicated right space / scroll arrow button
-            Surface(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable {
-                        coroutineScope.launch {
-                            try {
-                                val nextIndex = (listState.firstVisibleItemIndex + 2).coerceAtMost(categories.size - 1)
-                                listState.animateScrollToItem(nextIndex)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {}
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LazyRow(
+                        state = listState,
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(end = 8.dp)
+                    ) {
+                        items(categories) { cat ->
+                            val isSelected = cat.key.equals(filterState.selectedCategory, ignoreCase = true)
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onUpdateFilterState(filterState.copy(selectedCategory = cat.key)) },
+                                leadingIcon = {
+                                    Icon(
+                                        cat.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = if (isSelected) Color.White else BrandNavy
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        marketCategoryLabel(cat.key, strings),
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = BrandNavy,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = Color.White,
+                                    labelColor = Color(0xFF334155)
+                                )
+                            )
                         }
-                    },
-                shape = RoundedCornerShape(10.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, BorderColor)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Default.ChevronRight,
-                        contentDescription = "More categories",
-                        tint = BrandNavy,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                coroutineScope.launch {
+                                    try {
+                                        val nextIndex = (listState.firstVisibleItemIndex + 2).coerceAtMost(categories.size - 1)
+                                        listState.animateScrollToItem(nextIndex)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {}
+                                }
+                            },
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, BorderColor)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                contentDescription = "More categories",
+                                tint = BrandNavy,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        // Count & Quick Reset Row (Only render item count label when count > 0)
+        // Count & Quick Reset Row
         if (filtered.isNotEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1734,12 +1877,15 @@ private fun MarketProductsView(
                     fontWeight = FontWeight.Bold,
                     color = BrandNavy
                 )
-                if (!isAllSelected) {
+                if (!isAllSelected || searchQuery.isNotBlank()) {
                     TextButton(
-                        onClick = onClearFilters,
+                        onClick = {
+                            onSearchQueryChange("")
+                            onClearFilters()
+                        },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text(strings.clearFilter, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
+                        Text(strings.clearSearch, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
                     }
                 }
             }
@@ -1751,7 +1897,7 @@ private fun MarketProductsView(
                     color = Color.White,
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, BorderColor),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(28.dp),
@@ -1770,14 +1916,14 @@ private fun MarketProductsView(
                     subtitle = strings.marketMapErrorSubtitle,
                     retryLabel = strings.marketMapRetryCta,
                     onRetry = onRefreshProducts,
-                    modifier = Modifier.padding(vertical = 16.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
                 )
             } else {
                 Surface(
                     color = Color.White,
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, BorderColor),
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(28.dp),
@@ -1791,11 +1937,18 @@ private fun MarketProductsView(
                             Icon(Icons.Rounded.SearchOff, contentDescription = null, tint = BrandNavy, modifier = Modifier.size(28.dp))
                         }
 
-                        if (isAllSelected) {
-                            // When All is selected and there are no products: show "No Products Listed Yet" and HIDE Clear All Filters button
+                        if (searchQuery.isNotBlank()) {
+                            Text(strings.marketNoProductsTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy, textAlign = TextAlign.Center)
+                            Text(strings.marketNoProductsSubtitle, fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
+                            OutlinedButton(
+                                onClick = { onSearchQueryChange("") },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(strings.clearSearch, fontWeight = FontWeight.Bold, color = BrandNavy)
+                            }
+                        } else if (isAllSelected) {
                             Text(strings.marketNoProductsListedYet, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy, textAlign = TextAlign.Center)
                         } else {
-                            // When specific category is selected with 0 items: show No Products Found, subtitle, and Clear Filter button
                             Text(strings.marketNoProductsTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = BrandNavy, textAlign = TextAlign.Center)
                             Text(strings.marketNoProductsSubtitle, fontSize = 12.5.sp, color = Color(0xFF64748B), textAlign = TextAlign.Center)
                             OutlinedButton(onClick = onClearFilters, shape = RoundedCornerShape(10.dp)) {
@@ -1806,13 +1959,13 @@ private fun MarketProductsView(
                 }
             }
         } else {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 val gridColumns = when {
-                    maxWidth < 360.dp -> GridCells.Fixed(1)
-                    maxWidth < 600.dp -> GridCells.Fixed(2)
+                    maxWidth < 520.dp -> GridCells.Fixed(1)
+                    maxWidth < 840.dp -> GridCells.Fixed(2)
                     else -> GridCells.Adaptive(minSize = 248.dp)
                 }
-                val isCompactGrid = maxWidth in 360.dp..480.dp
+                val isCompactGrid = maxWidth in 520.dp..640.dp
                 LazyVerticalGrid(
                     columns = gridColumns,
                     modifier = Modifier.fillMaxSize(),
@@ -2846,7 +2999,7 @@ fun FurnitureCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
     ) {
         Column {
-            Box(modifier = Modifier.fillMaxWidth().height(if (compactGrid) 116.dp else 136.dp).background(Color(0xFFE2E8F0))) {
+            Box(modifier = Modifier.fillMaxWidth().height(if (compactGrid) 116.dp else if (fillWidth) 160.dp else 136.dp).background(Color(0xFFE2E8F0))) {
                 val imageUrl = furniture.firstImageUrl
                 if (!imageUrl.isNullOrBlank()) {
                     RoomifyImage(url = imageUrl, contentDescription = furniture.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -3005,7 +3158,7 @@ fun FurnitureCard(
                     if (waUrl != null || !phone.isNullOrBlank()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (waUrl != null) {
                                 Button(
