@@ -3,9 +3,8 @@ package org.com.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -92,67 +91,66 @@ fun MoveInKitsScreen(
     ) {
         val isDesktop = maxWidth >= 840.dp
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(if (isDesktop) 2 else 1),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // 1. Room-Type Filter Tabs Row (Horizontally scrollable on narrow phones — zero truncation)
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = if (isSwahili) "Chagua Aina ya Chumba:" else "Select Room Type:",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkNavy
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        data class FilterTab(val key: String, val labelEn: String, val labelSw: String)
-                        val tabs = listOf(
-                            FilterTab("ALL", "All", "Vyote"),
-                            FilterTab("SINGLE", "Single Room", "Chumba Kimoja"),
-                            FilterTab("SELF_CONTAINED", "Self-Contained", "Chumba & Choo"),
-                            FilterTab("LIVING_ROOM", "1-Bedroom / Living", "Chumba & Sebule")
-                        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            // 1. Edge-to-Edge Room-Type Filter Tabs Row
+            Text(
+                text = if (isSwahili) "Chagua Aina ya Chumba:" else "Select Room Type:",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkNavy,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)
+            )
 
-                        tabs.forEach { tab ->
-                            val isSelected = selectedRoomType == tab.key
-                            Surface(
-                                onClick = { selectedRoomType = tab.key },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) DarkNavy else Color.White,
-                                border = BorderStroke(1.dp, if (isSelected) DarkNavy else CardBorder),
-                                modifier = Modifier.heightIn(min = 44.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 14.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (isSwahili) tab.labelSw else tab.labelEn,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else Color(0xFF334155),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
+            val tabs = listOf(
+                Triple("ALL", "All", "Vyote"),
+                Triple("SINGLE", "Single Room", "Chumba Kimoja"),
+                Triple("SELF_CONTAINED", "Self-Contained", "Chumba & Choo"),
+                Triple("LIVING_ROOM", "1-Bedroom / Living", "Chumba & Sebule")
+            )
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(tabs.size) { index ->
+                    val (key, labelEn, labelSw) = tabs[index]
+                    val isSelected = selectedRoomType == key
+                    Surface(
+                        onClick = { selectedRoomType = key },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) DarkNavy else Color.White,
+                        border = BorderStroke(1.dp, if (isSelected) DarkNavy else CardBorder),
+                        modifier = Modifier.heightIn(min = 44.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (isSwahili) labelSw else labelEn,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else Color(0xFF334155),
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
             }
 
-            // 2. Kits List (2-Column Grid on Desktop, 1-Column on Mobile)
-            items(filteredKits) { kit ->
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(if (isDesktop) 2 else 1),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // 2. Kits List (2-Column Grid on Desktop, 1-Column on Mobile)
+                items(filteredKits) { kit ->
+                    val formattedBundlePrice = org.com.util.CurrencyManager.formatPrice(kit.priceTzs)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
@@ -257,69 +255,75 @@ fun MoveInKitsScreen(
                             }
                         }
 
-                        // Price & Delivery Row
+                        // Price & Delivery Box
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             color = Color(0xFFF8FAFC),
                             border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Column {
+                                Text(
+                                    text = if (isSwahili) "BEI YA KIFURUSHI" else "TOTAL BUNDLE PRICE",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF64748B)
+                                )
+                                // Row 1: Formatted bundle price + Negotiable / priceTag pill
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Text(
-                                        text = if (isSwahili) "BEI YA KIFURUSHI" else "TOTAL BUNDLE PRICE",
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF64748B)
+                                        text = formattedBundlePrice,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = DarkNavy,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                    Column {
-                                        Text(
-                                            text = kit.formattedPrice,
-                                            fontSize = 17.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = DarkNavy
-                                        )
-                                        org.com.util.ApproxCurrencyNote()
-                                    }
-                                        val tag = if (isSwahili) kit.priceTagSw else kit.priceTagEn
-                                        if (!tag.isNullOrBlank()) {
-                                            Surface(
-                                                color = Color(0xFFFEF3C7),
-                                                shape = RoundedCornerShape(999.dp)
-                                            ) {
-                                                Text(
-                                                    text = tag,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MarketAmber,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                )
-                                            }
+                                    val tag = if (isSwahili) kit.priceTagSw else kit.priceTagEn
+                                    if (!tag.isNullOrBlank()) {
+                                        Surface(
+                                            color = Color(0xFFFEF3C7),
+                                            shape = RoundedCornerShape(999.dp)
+                                        ) {
+                                            Text(
+                                                text = tag,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MarketAmber,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
+                                            )
                                         }
                                     }
                                 }
-
-                                Surface(
-                                    color = Color(0xFFEFF6FF),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        text = if (isSwahili) kit.deliveryInfoSw else kit.deliveryInfoEn,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1D4ED8),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
+                                org.com.util.ApproxCurrencyNote()
+                                // Row 2: Free Transport & Assembly / delivery badge on its own row beneath Row 1
+                                val deliveryLabel = if (isSwahili) kit.deliveryInfoSw else kit.deliveryInfoEn
+                                if (deliveryLabel.isNotBlank()) {
+                                    Surface(
+                                        color = Color(0xFFEFF6FF),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = deliveryLabel,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF1D4ED8),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -351,9 +355,9 @@ fun MoveInKitsScreen(
                             ) {
                                 val kitTitle = if (isSwahili) kit.titleSw else kit.titleEn
                                 val msg = if (isSwahili)
-                                    "Habari ${kit.supplierName}, nimeona kifurushi cha '${kitTitle}' (${kit.formattedPrice}) kwenye Roomify Market. Naomba maelezo ya kununua."
+                                    "Habari ${kit.supplierName}, nimeona kifurushi cha '${kitTitle}' (${formattedBundlePrice}) kwenye Roomify Market. Naomba maelezo ya kununua."
                                 else
-                                    "Hello ${kit.supplierName}, I saw your '${kitTitle}' bundle (${kit.formattedPrice}) on Roomify Market. Please share purchase details."
+                                    "Hello ${kit.supplierName}, I saw your '${kitTitle}' bundle (${formattedBundlePrice}) on Roomify Market. Please share purchase details."
 
                                 Button(
                                     onClick = {
@@ -554,6 +558,7 @@ fun MoveInKitsScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

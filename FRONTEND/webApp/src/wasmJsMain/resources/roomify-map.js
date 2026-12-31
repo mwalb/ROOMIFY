@@ -209,16 +209,159 @@
     window.roomifyIsMapPage = false;
 
     function isMobileViewport() {
-        return window.innerWidth <= 840;
+        return window.innerWidth < 840;
+    }
+
+    function ensureRoomifyOverlayContainers() {
+        var container = document.getElementById("google-map-container");
+        if (!container) return null;
+
+        var mobileHeader = document.getElementById("roomify-mobile-header");
+        var row1 = document.getElementById("roomify-mobile-header-row1");
+        var row2 = document.getElementById("roomify-mobile-header-row2");
+        if (!mobileHeader) {
+            mobileHeader = document.createElement("div");
+            mobileHeader.id = "roomify-mobile-header";
+            mobileHeader.style.cssText =
+                "position:fixed;top:0;left:0;right:0;z-index:10002;display:none;flex-direction:column;pointer-events:none;";
+
+            row1 = document.createElement("div");
+            row1.id = "roomify-mobile-header-row1";
+            row1.style.cssText =
+                "position:relative;z-index:2;display:flex;align-items:center;gap:8px;" +
+                "padding:max(12px, env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 0 calc(12px + env(safe-area-inset-left, 0px));" +
+                "width:100%;box-sizing:border-box;pointer-events:none;";
+
+            row2 = document.createElement("div");
+            row2.id = "roomify-mobile-header-row2";
+            row2.style.cssText =
+                "position:relative;z-index:1;margin-top:8px;" +
+                "padding-right:calc(12px + env(safe-area-inset-right, 0px));" +
+                "padding-left:calc(12px + env(safe-area-inset-left, 0px));" +
+                "display:flex;justify-content:flex-end;width:100%;box-sizing:border-box;pointer-events:none;";
+
+            mobileHeader.appendChild(row1);
+            mobileHeader.appendChild(row2);
+            container.appendChild(mobileHeader);
+        } else {
+            row1 = document.getElementById("roomify-mobile-header-row1");
+            row2 = document.getElementById("roomify-mobile-header-row2");
+        }
+
+        var desktopSearchSlot = document.getElementById("roomify-desktop-search-slot");
+        if (!desktopSearchSlot) {
+            desktopSearchSlot = document.createElement("div");
+            desktopSearchSlot.id = "roomify-desktop-search-slot";
+            desktopSearchSlot.style.cssText =
+                "position:absolute;top:14px;left:14px;right:196px;z-index:10001;" +
+                "display:none;justify-content:center;pointer-events:none;";
+            container.appendChild(desktopSearchSlot);
+        }
+
+        return {
+            container: container,
+            mobileHeader: mobileHeader,
+            row1: row1,
+            row2: row2,
+            desktopSearchSlot: desktopSearchSlot
+        };
+    }
+
+    function syncRoomifyResponsiveControls() {
+        var isSmall = isMobileViewport();
+        var onMap = !!window.roomifyIsMapPage;
+        var slots = ensureRoomifyOverlayContainers();
+        var menuControl = document.getElementById("roomify-menu-button");
+        var searchControl = window.roomifySearchControlEl || document.getElementById("roomify-search-control");
+        var searchCount = document.getElementById("roomify-search-count");
+        var topRightControls = document.getElementById("roomify-top-right-controls");
+        var layersBtn = document.getElementById("roomify-layers-control");
+        var fsBtn = document.getElementById("roomify-fullscreen-control");
+        var nearBtn = document.getElementById("roomify-mobile-near-me-btn");
+        var hasRoutePanel = !!document.getElementById("roomify-native-route-card");
+
+        if (window.roomifyMap && window.google && window.google.maps && window._roomifyLastIsSmall !== isSmall) {
+            window._roomifyLastIsSmall = isSmall;
+            window.roomifyMap.setOptions({
+                zoomControl: !isSmall,
+                fullscreenControl: !isSmall,
+                streetViewControl: false,
+                mapTypeControl: false,
+                keyboardShortcuts: !isSmall
+            });
+        }
+
+        if (!onMap) {
+            if (slots) {
+                slots.mobileHeader.style.display = "none";
+                slots.desktopSearchSlot.style.display = "none";
+            }
+            if (menuControl) {
+                menuControl.style.display = "none";
+                menuControl.classList.remove("visible");
+            }
+            if (searchControl) searchControl.style.display = "none";
+            if (searchCount) searchCount.style.display = "none";
+            if (topRightControls) topRightControls.style.display = "none";
+            if (nearBtn) nearBtn.style.display = "none";
+            return;
+        }
+
+        if (isSmall) {
+            if (slots && slots.row1) {
+                if (menuControl && menuControl.parentNode !== slots.row1) {
+                    slots.row1.insertBefore(menuControl, slots.row1.firstChild);
+                }
+                if (searchControl && searchControl.parentNode !== slots.row1) {
+                    slots.row1.appendChild(searchControl);
+                }
+            }
+            if (slots && slots.row2 && layersBtn && layersBtn.parentNode !== slots.row2) {
+                slots.row2.appendChild(layersBtn);
+            }
+            if (slots) {
+                slots.mobileHeader.style.display = "flex";
+                slots.desktopSearchSlot.style.display = "none";
+            }
+            if (menuControl) {
+                menuControl.style.display = "flex";
+                menuControl.classList.add("visible");
+            }
+            if (searchControl) searchControl.style.display = "flex";
+            if (searchCount) searchCount.style.display = "none";
+            if (topRightControls) topRightControls.style.display = "none";
+            if (fsBtn) fsBtn.style.display = "none";
+            if (nearBtn) nearBtn.style.display = hasRoutePanel ? "none" : "flex";
+        } else {
+            if (slots && slots.desktopSearchSlot && searchControl && searchControl.parentNode !== slots.desktopSearchSlot) {
+                slots.desktopSearchSlot.appendChild(searchControl);
+            }
+            if (topRightControls && layersBtn && layersBtn.parentNode !== topRightControls) {
+                if (fsBtn && fsBtn.parentNode === topRightControls) {
+                    topRightControls.insertBefore(layersBtn, fsBtn);
+                } else {
+                    topRightControls.appendChild(layersBtn);
+                }
+            }
+            if (slots) {
+                slots.mobileHeader.style.display = "none";
+                slots.desktopSearchSlot.style.display = "flex";
+            }
+            if (menuControl) {
+                menuControl.style.display = "none";
+                menuControl.classList.remove("visible");
+            }
+            if (searchControl) searchControl.style.display = "flex";
+            if (searchCount) searchCount.style.display = "block";
+            if (topRightControls) topRightControls.style.display = "flex";
+            if (fsBtn) fsBtn.style.display = "flex";
+            if (nearBtn) nearBtn.style.display = "none";
+        }
     }
 
     function updateSidebarVisibility() {
         var sidebar = document.getElementById("roomify-sidebar");
         var backdrop = document.getElementById("roomify-sidebar-backdrop");
-        var menuControl = document.getElementById("roomify-menu-button");
-        var searchControl = document.getElementById("roomify-search-control");
-        var searchCount = document.getElementById("roomify-search-count");
-        var topRightControls = document.getElementById("roomify-top-right-controls");
         var isSmall = isMobileViewport();
 
         if (!window.roomifyIsMapPage) {
@@ -233,13 +376,7 @@
             if (backdrop) {
                 backdrop.classList.remove("open");
             }
-            if (menuControl) {
-                menuControl.style.display = "none";
-                menuControl.classList.remove("visible");
-            }
-            if (searchControl) searchControl.style.display = "none";
-            if (searchCount) searchCount.style.display = "none";
-            if (topRightControls) topRightControls.style.display = "none";
+            syncRoomifyResponsiveControls();
             return;
         }
 
@@ -268,18 +405,7 @@
             }
         }
 
-        if (menuControl) {
-            if (isSmall) {
-                menuControl.style.display = "flex";
-                menuControl.classList.add("visible");
-            } else {
-                menuControl.style.display = "none";
-                menuControl.classList.remove("visible");
-            }
-        }
-        if (searchControl) searchControl.style.display = "flex";
-        if (searchCount) searchCount.style.display = isSmall ? "none" : "block";
-        if (topRightControls) topRightControls.style.display = "flex";
+        syncRoomifyResponsiveControls();
     }
 
     function registerMapResizeListenerOnce() {
@@ -507,14 +633,16 @@
             .roomify-search-control {
                 display: flex;
                 align-items: center;
-                width: min(520px, calc(100vw - 110px));
+                width: 100%;
+                max-width: 520px;
                 height: 48px;
-                margin-top: 14px;
+                margin-top: 0;
                 background: rgba(255, 255, 255, 0.96);
                 border-radius: 18px;
                 box-shadow: 0 3px 12px rgba(0,0,0,0.15);
                 border: 1px solid #BDBDBD;
                 position: relative;
+                pointer-events: auto;
             }
 
             .pac-container {
@@ -697,6 +825,9 @@
                 color: #1A237E;
                 background: transparent;
                 font-weight: 600;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
 
             .roomify-search-input::placeholder {
@@ -708,7 +839,9 @@
             .roomify-search-clear {
                 width: 38px;
                 height: 38px;
+                flex-shrink: 0;
                 margin-right: 5px;
+                padding: 0;
                 border: 0;
                 border-radius: 50%;
                 background: transparent;
@@ -731,6 +864,7 @@
                 left: calc(12px + env(safe-area-inset-left, 0px)) !important;
                 width: 44px;
                 height: 44px;
+                flex-shrink: 0;
                 border: 1px solid #E2E8F0;
                 border-radius: 12px;
                 background: #FFFFFF;
@@ -741,7 +875,18 @@
                 align-items: center;
                 justify-content: center;
                 z-index: 10002 !important;
+                pointer-events: auto;
                 transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+            }
+
+            #roomify-mobile-header-row1 .roomify-menu-button {
+                position: static !important;
+                top: auto !important;
+                left: auto !important;
+                flex-shrink: 0;
+                width: 44px;
+                height: 44px;
+                pointer-events: auto;
             }
 
             .roomify-menu-button:hover {
@@ -1278,7 +1423,7 @@
                 display: none !important;
             }
 
-            @media (max-width: 840px) {
+            @media (max-width: 839.98px) {
                 .roomify-collapsed-bar {
                     display: none !important;
                 }
@@ -1287,7 +1432,7 @@
                     display: flex !important;
                 }
 
-                /* Left Slide-In Drawer on Mobile & Narrow Tablets (<= 840px) */
+                /* Left Slide-In Drawer on Mobile & Narrow Tablets (< 840px) */
                 .roomify-sidebar {
                     position: fixed !important;
                     top: 0 !important;
@@ -2153,12 +2298,16 @@
              * ====================================================
              */
 
-            @media (max-width: 840px) {
+            @media (max-width: 839.98px) {
                 .roomify-search-control {
-                    width: min(440px, calc(100vw - 132px));
+                    flex: 1 1 0%;
+                    min-width: 0;
+                    width: auto !important;
+                    max-width: none !important;
                     height: 44px;
-                    margin-top: calc(12px + env(safe-area-inset-top, 0px));
-                    border-radius: 14px;
+                    margin-top: 0 !important;
+                    border-radius: 12px;
+                    pointer-events: auto;
                 }
                 .roomify-status-control {
                     height: 44px;
@@ -2168,10 +2317,14 @@
 
             @media (max-width: 600px) {
                 .roomify-search-control {
-                    width: min(280px, calc(100vw - 132px));
+                    flex: 1 1 0%;
+                    min-width: 0;
+                    width: auto !important;
+                    max-width: none !important;
                     height: 44px;
-                    margin-top: calc(12px + env(safe-area-inset-top, 0px));
+                    margin-top: 0 !important;
                     border-radius: 12px;
+                    pointer-events: auto;
                 }
                 .roomify-search-icon {
                     width: 17px;
@@ -3339,6 +3492,16 @@
             if (searchInput) {
                 searchInput.placeholder = window.roomifyLocalization.searchPlaceholder;
             }
+            var layersBtn = document.getElementById("roomify-layers-control");
+            if (layersBtn && typeof renderLayersControlButton === "function") {
+                renderLayersControlButton(layersBtn);
+            }
+            var nearMeBtn = document.getElementById("roomify-mobile-near-me-btn");
+            if (nearMeBtn) {
+                var nearLabel = loc.nearbyMe || (isSw ? "Karibu nami" : "Near me");
+                nearMeBtn.title = nearLabel;
+                nearMeBtn.setAttribute("aria-label", nearLabel);
+            }
         } catch (e) {
             console.error("Roomify: Failed to update localization", e);
         }
@@ -4277,32 +4440,15 @@
 
 
         /*
-         * TOP CENTER
-         *
-         * Search is owned by Google Maps.
+         * TWO-ROW MOBILE HEADER (< 840px) & DESKTOP OVERLAY (>= 840px)
          */
-        if (
-            searchControl &&
-            !window.roomifySearchControlInstalled
-        ) {
-
-            window.roomifyMap.controls[
-                google.maps.ControlPosition.TOP_CENTER
-                ].push(
-                searchControl
-            );
-
-            window.roomifySearchControlInstalled =
-                true;
+        if (searchControl) {
+            window.roomifySearchControlEl = searchControl;
+            window.roomifySearchControlInstalled = true;
         }
 
-
-        /*
-         * FLOATING TOP-LEFT HAMBURGER BUTTON (Mounted to document.body for clean safe-area fixed positioning)
-         */
         if (menuControl && !window.roomifyMenuControlInstalled) {
             window.roomifyMenuControlInstalled = true;
-            updateSidebarVisibility();
         }
 
         /*
@@ -4328,6 +4474,7 @@
         if (typeof window.roomifyInstallLayersControl === "function") {
             window.roomifyInstallLayersControl();
         }
+        syncRoomifyResponsiveControls();
     }
 
 
@@ -5300,10 +5447,10 @@
                                 false,
 
                             zoomControl:
-                                true,
+                                !isMobileViewport(),
 
                             fullscreenControl:
-                                true,
+                                !isMobileViewport(),
 
                             streetViewControl:
                                 false,
@@ -5313,6 +5460,9 @@
 
                             rotateControl:
                                 false,
+
+                            keyboardShortcuts:
+                                !isMobileViewport(),
 
                             clickableIcons:
                                 false,
@@ -5324,6 +5474,7 @@
                                 savedMapType === "hybrid" ? null : MAP_STYLE_DETAILED
                         }
                     );
+                window._roomifyLastIsSmall = isMobileViewport();
 
                 if (!window.roomifyZoomListenerRegistered && window.roomifyMap) {
                     window.roomifyMap.addListener("zoom_changed", function() {
@@ -7179,35 +7330,26 @@
     window.roomifyCurrentMapType = window.roomifyCurrentMapType || "roadmap";
 
     function updateLayersControlLayout() {
-        var btn = document.getElementById("roomify-layers-control");
-        if (!btn) return;
-        var hasRoutePanel = !!document.getElementById("roomify-native-route-card");
-        var isSmall = window.innerWidth < 768;
-        if (isSmall) {
-            btn.style.left = "12px";
-            btn.style.bottom = hasRoutePanel ? "auto" : "76px";
-            btn.style.top = hasRoutePanel ? "72px" : "auto";
-        } else {
-            btn.style.top = "auto";
-            btn.style.bottom = "24px";
-            btn.style.left = hasRoutePanel ? "404px" : "18px";
-        }
+        syncRoomifyResponsiveControls();
     }
 
     function renderLayersControlButton(btn) {
         var isSat = window.roomifyCurrentMapType === "hybrid";
-        var label = isSat ? "Map View" : "Satellite";
+        var isSw = !!(window.roomifyLocalization && window.roomifyLocalization.languageCode === "sw");
+        var label = isSat ? (isSw ? "Ramani" : "Map View") : (isSw ? "Setilaiti" : "Satellite");
         var bg = isSat ? "#0F172A" : "#142170";
         var border = isSat ? "1.5px solid #38BDF8" : "none";
         var iconColor = isSat ? "#38BDF8" : "#FFFFFF";
-        btn.title = isSat ? "Switch to Default Map View" : "Switch to Satellite View";
+        btn.title = isSat
+            ? (isSw ? "Badili kwenda Ramani ya Kawaida" : "Switch to Default Map View")
+            : (isSw ? "Badili kwenda Setilaiti" : "Switch to Satellite View");
         btn.setAttribute("aria-pressed", isSat ? "true" : "false");
         btn.style.cssText =
             "height:38px;padding:0 14px;border-radius:12px;background:" + bg + ";border:" + border + ";" +
             "box-shadow:0 3px 8px rgba(15,23,42,0.22),0 1px 3px rgba(15,23,42,0.14);" +
-            "display:inline-flex;align-items:center;justify-content:center;gap:6px;" +
+            "display:inline-flex;align-items:center;justify-content:center;gap:6px;pointer-events:auto;" +
             "font-family:system-ui,-apple-system,Roboto,sans-serif;font-size:13px;font-weight:700;" +
-            "letter-spacing:0.01em;color:#FFFFFF;cursor:pointer;outline:none;" +
+            "letter-spacing:0.01em;color:#FFFFFF;cursor:pointer;outline:none;white-space:nowrap;" +
             "transition:background-color 150ms ease,box-shadow 150ms ease,transform 100ms ease;";
         btn.innerHTML =
             '<svg width="17" height="17" viewBox="0 0 24 24" fill="' + iconColor + '" aria-hidden="true">' +
@@ -7277,6 +7419,39 @@
             };
             topControls.appendChild(fsBtn);
         }
+
+        if (!document.getElementById("roomify-mobile-near-me-btn")) {
+            var isSw = !!(window.roomifyLocalization && window.roomifyLocalization.languageCode === "sw");
+            var nearLabel = (window.roomifyLocalization && window.roomifyLocalization.nearbyMe) || (isSw ? "Karibu nami" : "Near me");
+            var nearBtn = document.createElement("button");
+            nearBtn.id = "roomify-mobile-near-me-btn";
+            nearBtn.type = "button";
+            nearBtn.setAttribute("aria-label", nearLabel);
+            nearBtn.title = nearLabel;
+            nearBtn.style.cssText =
+                "position:fixed;right:calc(12px + env(safe-area-inset-right, 0px));bottom:calc(24px + env(safe-area-inset-bottom, 0px));z-index:10001;" +
+                "width:44px;height:44px;border-radius:50%;background:#FFFFFF;border:1px solid #D5E0F0;" +
+                "box-shadow:0 4px 14px rgba(15,23,42,0.18);display:none;align-items:center;justify-content:center;" +
+                "cursor:pointer;color:#1E296B;padding:0;outline:none;pointer-events:auto;";
+            nearBtn.innerHTML =
+                '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                    '<circle cx="12" cy="12" r="4"></circle>' +
+                    '<line x1="12" y1="2" x2="12" y2="5"></line>' +
+                    '<line x1="12" y1="19" x2="12" y2="22"></line>' +
+                    '<line x1="2" y1="12" x2="5" y2="12"></line>' +
+                    '<line x1="19" y1="12" x2="22" y2="12"></line>' +
+                    '<circle cx="12" cy="12" r="8" stroke-opacity="0.5"></circle>' +
+                '</svg>';
+            nearBtn.onclick = function(e) {
+                if (e) e.stopPropagation();
+                if (typeof window.roomifyHandleNearMeClick === "function") {
+                    window.roomifyHandleNearMeClick();
+                }
+            };
+            container.appendChild(nearBtn);
+        }
+
+        syncRoomifyResponsiveControls();
     };
 
     function haversineKm(lat1, lng1, lat2, lng2) {

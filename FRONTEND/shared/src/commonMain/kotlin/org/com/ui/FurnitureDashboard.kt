@@ -2748,7 +2748,7 @@ private fun MyListingCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(item.title, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = BrandNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(item.formatLocalizedPrice(strings), fontWeight = FontWeight.Black, fontSize = 13.sp, color = BrandGreen)
+                    Text(item.formatLocalizedPrice(strings), fontWeight = FontWeight.Black, fontSize = 13.sp, color = MarketDarkNavy)
                 }
                 if (!item.isBoosted) {
                     Button(
@@ -2904,7 +2904,7 @@ fun FurnitureCard(
                         furniture.formatLocalizedPrice(strings),
                         fontWeight = FontWeight.Black,
                         fontSize = 14.5.sp,
-                        color = BrandGreen,
+                        color = MarketDarkNavy,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

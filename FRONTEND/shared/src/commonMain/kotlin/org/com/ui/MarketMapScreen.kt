@@ -329,43 +329,39 @@ fun MarketMapScreen(
 
                     // 1. Floating Top-Left Bar (Mobile non-Wasm) vs. Desktop Floating Search Bar
                     if (isMobile && !isWasmWeb) {
-                        Row(
+                        Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .statusBarsPadding()
                                 .padding(top = 12.dp, start = 12.dp)
-                                .zIndex(20f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .zIndex(20f)
                         ) {
-                            Box {
-                                Surface(
-                                    onClick = { isMobileDrawerOpen = true },
-                                    modifier = Modifier.size(44.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color.White,
-                                    shadowElevation = 6.dp,
-                                    border = BorderStroke(1.dp, BorderColor)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            Icons.Rounded.Menu,
-                                            contentDescription = strings.filters,
-                                            tint = Color(0xFF1E296B),
-                                            modifier = Modifier.size(21.dp)
-                                        )
-                                    }
-                                }
-                                if (hasActiveFilter) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(4.dp)
-                                            .size(9.dp)
-                                            .clip(CircleShape)
-                                            .background(MarketAmber)
+                            Surface(
+                                onClick = { isMobileDrawerOpen = true },
+                                modifier = Modifier.size(44.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White,
+                                shadowElevation = 6.dp,
+                                border = BorderStroke(1.dp, BorderColor)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Rounded.Menu,
+                                        contentDescription = strings.filters,
+                                        tint = Color(0xFF1E296B),
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
+                            }
+                            if (hasActiveFilter) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(9.dp)
+                                        .clip(CircleShape)
+                                        .background(MarketAmber)
+                                )
                             }
                         }
                     } else if (!isMobile) {

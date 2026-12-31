@@ -1488,7 +1488,7 @@ object EnStrings : RoomifyStrings {
     override val marketKitBuyCta = "Buy Kit"
     override val marketQuickMap = "Market Map"
     override val marketQuickShops = "Shops"
-    override val marketQuickMafundi = "Mafundi"
+    override val marketQuickMafundi = "Craftsmen"
     override val marketQuickAiVisualizer = "AI Visualizer"
     override val marketMapBackPill = "← Market"
     override val marketMapErrorTitle = "Connection Issue"

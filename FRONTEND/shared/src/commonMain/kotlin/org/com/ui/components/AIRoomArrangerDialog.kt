@@ -607,11 +607,15 @@ fun AIRoomArrangerDialog(
                                             onClose = onDismiss
                                         )
                                     } else {
+                                        val desktopStepScrollState = rememberScrollState()
+                                        LaunchedEffect(currentStep) {
+                                            desktopStepScrollState.scrollTo(0)
+                                        }
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .verticalScroll(rememberScrollState())
-                                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                                .verticalScroll(desktopStepScrollState)
+                                                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
                                             verticalArrangement = Arrangement.spacedBy(16.dp)
                                         ) {
                                             when (currentStep) {
@@ -836,11 +840,15 @@ fun AIRoomArrangerDialog(
                                         onClose = onDismiss
                                     )
                                 } else {
+                                    val mobileStepScrollState = rememberScrollState()
+                                    LaunchedEffect(currentStep) {
+                                        mobileStepScrollState.scrollTo(0)
+                                    }
                                     Column(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .verticalScroll(rememberScrollState())
-                                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                                            .verticalScroll(mobileStepScrollState)
+                                            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
                                         verticalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
                                         when (currentStep) {
@@ -1253,19 +1261,19 @@ private fun Step2FurnitureSelection(
         // Bed Type Selection
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (isSwahili) "Aina ya Kitanda:" else "Bed Type:", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 bedOptions.forEach { bed ->
                     val isSelected = selectedBedType == bed
-                    FilterChip(
+                    ArrangerOptionChip(
+                        label = bed,
                         selected = isSelected,
-                        onClick = { onSelectBedType(bed) },
-                        label = { Text(bed, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, fontSize = 12.5.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrandNavy,
-                            selectedLabelColor = Color.White,
-                            containerColor = SurfaceBg,
-                            labelColor = Color(0xFF334155)
-                        )
+                        showCheckWhenSelected = false,
+                        fontSizeSp = 12.5f,
+                        onClick = { onSelectBedType(bed) }
                     )
                 }
             }
@@ -1274,22 +1282,19 @@ private fun Step2FurnitureSelection(
         // Additional Furniture Options
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (isSwahili) "Samani Nyingine:" else "Additional Furniture & Decor:", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 otherFurnitureOptions.forEach { item ->
                     val isSelected = item in selectedFurniture
-                    FilterChip(
+                    ArrangerOptionChip(
+                        label = item,
                         selected = isSelected,
-                        onClick = { onToggleFurniture(item) },
-                        leadingIcon = {
-                            if (isSelected) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                        },
-                        label = { Text(item, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BrandNavy,
-                            selectedLabelColor = Color.White,
-                            containerColor = SurfaceBg,
-                            labelColor = Color(0xFF334155)
-                        )
+                        showCheckWhenSelected = true,
+                        fontSizeSp = 12f,
+                        onClick = { onToggleFurniture(item) }
                     )
                 }
             }
@@ -1298,28 +1303,46 @@ private fun Step2FurnitureSelection(
         HorizontalDivider(color = BorderGray)
 
         // Upload Item Photos (Optional)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Column {
-                    Text(if (isSwahili) "Weka Picha za Samani Zako (Sio Lazima)" else "Upload Photos of Your Own Furniture (Optional)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = BrandNavy)
-                    Text(if (isSwahili) "Picha hadi 5 za vitu vyako AI ivipange" else "Upload up to 5 photos so AI places your exact pieces", fontSize = 11.5.sp, color = Color(0xFF64748B))
-                }
+                Text(
+                    text = if (isSwahili) "Weka Picha za Samani Zako (Sio Lazima)" else "Upload Photos of Your Own Furniture (Optional)",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BrandNavy
+                )
+                Text(
+                    text = if (isSwahili) "Picha hadi 5 za vitu vyako AI ivipange" else "Upload up to 5 photos so AI places your exact pieces",
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF64748B)
+                )
+            }
 
-                if (uploadedItemPhotos.size < 5) {
-                    OutlinedButton(
-                        onClick = { itemPhotoPicker.launch() },
-                        enabled = !isUploadingItems,
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(Icons.Default.AddAPhoto, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (isSwahili) "Ongeza Picha" else "Add Item", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+            if (uploadedItemPhotos.size < 5) {
+                OutlinedButton(
+                    onClick = { itemPhotoPicker.launch() },
+                    enabled = !isUploadingItems,
+                    modifier = Modifier.height(38.dp).widthIn(min = 120.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.2.dp, BrandNavy),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandNavy),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.AddAPhoto, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (isSwahili) "+ Ongeza" else "+ Add Item",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
@@ -1378,6 +1401,47 @@ private fun Step2FurnitureSelection(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ArrangerOptionChip(
+    label: String,
+    selected: Boolean,
+    showCheckWhenSelected: Boolean = false,
+    fontSizeSp: Float = 12.5f,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) BrandNavy else SurfaceBg,
+        border = BorderStroke(1.dp, if (selected) BrandNavy else BorderGray)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (selected && showCheckWhenSelected) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = label,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = fontSizeSp.sp,
+                color = if (selected) Color.White else Color(0xFF334155),
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }

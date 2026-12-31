@@ -1081,11 +1081,13 @@ actual fun MapContent(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { mapViewportSize = it }
     ) {
+        val isCompactViewport = maxWidth < 840.dp
+        val strings = LocalRoomifyStrings.current
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
@@ -1343,45 +1345,49 @@ actual fun MapContent(
             }
         }
 
-        // Satellite / Map Layers Toggle Button (Bottom-Start)
-        Button(
-            onClick = { isSatelliteMode = !isSatelliteMode },
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .navigationBarsPadding()
-                .padding(
-                    bottom = when {
-                        activeRoutingDest != null -> 405.dp
-                        selectedRoom != null -> 285.dp
-                        else -> 18.dp
-                    },
-                    start = 16.dp
+        // Satellite / Map Layers Toggle Button (Desktop/Tablet Bottom-Start; mobile uses Row 2 under Search bar)
+        if (!isCompactViewport) {
+            Button(
+                onClick = { isSatelliteMode = !isSatelliteMode },
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(
+                        bottom = when {
+                            activeRoutingDest != null -> 405.dp
+                            selectedRoom != null -> 285.dp
+                            else -> 18.dp
+                        },
+                        start = 16.dp
+                    )
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isSatelliteMode) Color(0xFF0F172A) else Color(0xFF142170),
+                    contentColor = Color.White
+                ),
+                border = if (isSatelliteMode) BorderStroke(1.5.dp, Color(0xFF38BDF8)) else null,
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = 4.dp,
+                    pressedElevation = 6.dp
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Layers,
+                    contentDescription = strings.marketMapSatelliteLabel,
+                    tint = if (isSatelliteMode) Color(0xFF38BDF8) else Color.White,
+                    modifier = Modifier.size(18.dp)
                 )
-                .height(44.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (isSatelliteMode) Color(0xFF0F172A) else Color(0xFF142170),
-                contentColor = Color.White
-            ),
-            border = if (isSatelliteMode) BorderStroke(1.5.dp, Color(0xFF38BDF8)) else null,
-            elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 4.dp,
-                pressedElevation = 6.dp
-            ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Layers,
-                contentDescription = "Toggle Satellite View",
-                tint = if (isSatelliteMode) Color(0xFF38BDF8) else Color.White,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = if (isSatelliteMode) "Map View" else "Satellite",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (isSatelliteMode) strings.marketMapViewLabel else strings.marketMapSatelliteLabel,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
 
         // My Location Button
@@ -1407,7 +1413,7 @@ actual fun MapContent(
         ) {
             Icon(
                 imageVector = Icons.Default.MyLocation,
-                contentDescription = "My Location",
+                contentDescription = strings.nearbyMe,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -1416,6 +1422,8 @@ actual fun MapContent(
             MapHeader(
                 searchQuery = searchQuery,
                 currentStatusFilter = currentStatusFilter,
+                isSatelliteMode = isSatelliteMode,
+                onToggleSatellite = { isSatelliteMode = !isSatelliteMode },
                 onStatusFilterChange = onStatusFilterChange,
                 onFiltersChange = onFiltersChange,
                 onMenuClick = onMenuClick,
@@ -1693,6 +1701,8 @@ fun parseSearchQuery(query: String): Triple<String?, Double?, String?> {
 private fun MapHeader(
     searchQuery: String,
     currentStatusFilter: String,
+    isSatelliteMode: Boolean = false,
+    onToggleSatellite: () -> Unit = {},
     onStatusFilterChange: (String) -> Unit,
     onFiltersChange: (type: String?, area: String?, maxPrice: Double?, status: String?) -> Unit,
     onMenuClick: () -> Unit,
@@ -1733,22 +1743,23 @@ private fun MapHeader(
             .padding(top = 12.dp)
     ) {
         val isCompactMap = maxWidth < 840.dp
+        val hasSuggestions = suggestionBundle.primary.isNotEmpty() || suggestionBundle.related.isNotEmpty()
         Column(modifier = Modifier.fillMaxWidth()) {
+            // Row 1 — Hamburger (44dp) + Full-width Search Bar (44dp on mobile, 48dp on tablet/desktop)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactMap) 8.dp else 10.dp)
             ) {
-                /* FLOATING TOP-LEFT HAMBURGER BUTTON (48dp touch target on compact screens) */
                 if (isCompactMap) {
                     Surface(
                         onClick = onMenuClick,
                         modifier = Modifier
-                            .size(48.dp)
-                            .shadow(elevation = 8.dp, shape = RoundedCornerShape(14.dp)),
-                        shape = RoundedCornerShape(14.dp),
+                            .size(44.dp)
+                            .shadow(elevation = 6.dp, shape = RoundedCornerShape(12.dp)),
+                        shape = RoundedCornerShape(12.dp),
                         color = Color.White,
                         border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                     ) {
@@ -1757,7 +1768,7 @@ private fun MapHeader(
                                 imageVector = Icons.Rounded.Menu,
                                 contentDescription = strings.filters,
                                 tint = RoomifyGradientStart,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -1767,90 +1778,135 @@ private fun MapHeader(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
-                        .shadow(elevation = 8.dp, shape = RoundedCornerShape(16.dp)),
-                    shape = RoundedCornerShape(16.dp),
+                        .height(if (isCompactMap) 44.dp else 48.dp)
+                        .shadow(
+                            elevation = if (isCompactMap) 6.dp else 8.dp,
+                            shape = RoundedCornerShape(if (isCompactMap) 12.dp else 16.dp)
+                        ),
+                    shape = RoundedCornerShape(if (isCompactMap) 12.dp else 16.dp),
                     color = RoomifyWhite.copy(alpha = 0.96f),
                     border = BorderStroke(1.dp, Color(0xFFBDBDBD))
                 ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp)
-                        .clickable(onClick = onSearchClick),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search",
-                        tint = RoomifyGradientStart.copy(alpha = 0.78f),
+                    Row(
                         modifier = Modifier
-                            .size(22.dp)
-                            .clickable { triggerFilter() }
-                    )
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = {
-                            onSearchChange(it)
-                            showSuggestions = it.isNotBlank()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(searchFocusRequester)
-                            .focusable(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { triggerFilter() }),
-                        textStyle = TextStyle(
-                            color = RoomifyGradientStart,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        decorationBox = { innerTextField ->
-                            Box {
-                                if (searchQuery.isEmpty()) {
-                                    Text(
-                                        text = strings.searchPlaceholder,
-                                        color = RoomifyGradientStart.copy(alpha = 0.52f),
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        }
-                    )
-
-                    if (searchQuery.isNotEmpty()) {
-                        Box(
+                            .fillMaxSize()
+                            .padding(horizontal = if (isCompactMap) 12.dp else 14.dp)
+                            .clickable(onClick = onSearchClick),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = RoomifyGradientStart.copy(alpha = 0.78f),
                             modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    showSuggestions = false
-                                    onSearchChange("")
-                                    onFiltersChange(null, null, null, currentStatusFilter)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Clear search",
-                                tint = RoomifyGradientStart.copy(alpha = 0.70f),
-                                modifier = Modifier.size(18.dp)
-                            )
+                                .size(if (isCompactMap) 20.dp else 22.dp)
+                                .clickable { triggerFilter() }
+                        )
+
+                        Spacer(modifier = Modifier.width(if (isCompactMap) 8.dp else 10.dp))
+
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = {
+                                onSearchChange(it)
+                                showSuggestions = it.isNotBlank()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(searchFocusRequester)
+                                .focusable(),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { triggerFilter() }),
+                            textStyle = TextStyle(
+                                color = RoomifyGradientStart,
+                                fontSize = if (isCompactMap) 13.5.sp else 14.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            decorationBox = { innerTextField ->
+                                Box {
+                                    if (searchQuery.isEmpty()) {
+                                        Text(
+                                            text = strings.searchPlaceholder,
+                                            color = RoomifyGradientStart.copy(alpha = 0.52f),
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            }
+                        )
+
+                        if (searchQuery.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        showSuggestions = false
+                                        onSearchChange("")
+                                        onFiltersChange(null, null, null, currentStatusFilter)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear search",
+                                    tint = RoomifyGradientStart.copy(alpha = 0.70f),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        val hasSuggestions = suggestionBundle.primary.isNotEmpty() || suggestionBundle.related.isNotEmpty()
-        if (showSuggestions && hasSuggestions) {
+            // Row 2 — Right-aligned Satellite pill cleanly below Row 1 (empty space to the left stays draggable)
+            if (isCompactMap && !(showSuggestions && hasSuggestions)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, end = 12.dp)
+                ) {
+                    Button(
+                        onClick = onToggleSatellite,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .height(38.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isSatelliteMode) Color(0xFF0F172A) else Color(0xFF142170),
+                            contentColor = Color.White
+                        ),
+                        border = if (isSatelliteMode) BorderStroke(1.5.dp, Color(0xFF38BDF8)) else null,
+                        elevation = ButtonDefaults.buttonElevation(
+                            defaultElevation = 4.dp,
+                            pressedElevation = 6.dp
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Layers,
+                            contentDescription = strings.marketMapSatelliteLabel,
+                            tint = if (isSatelliteMode) Color(0xFF38BDF8) else Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isSatelliteMode) strings.marketMapViewLabel else strings.marketMapSatelliteLabel,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+
+            if (showSuggestions && hasSuggestions) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()

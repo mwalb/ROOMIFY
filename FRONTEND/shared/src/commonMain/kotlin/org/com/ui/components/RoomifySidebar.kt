@@ -43,7 +43,7 @@ private val PrimaryColor = Color(0xFF1A237E)
 private val BackgroundGray = Color(0xFFF1F5F9)
 private val TextDarkGray = Color(0xFF374151)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RoomifySidebar(
     user: User?,
@@ -351,7 +351,7 @@ fun RoomifySidebar(
                                     textStyle = TextStyle(color = Color(0xFF111827), fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                     decorationBox = { inner ->
                                         if (budgetInput.isEmpty()) {
-                                            val ph = strings.marketMaxPricePlaceholder
+                                            val ph = strings.maxBudget
                                             Text(ph, color = Color(0xFF9CA3AF), fontSize = 13.sp)
                                         }
                                         inner()
@@ -387,25 +387,31 @@ fun RoomifySidebar(
                             "PENDING" to strings.pending,
                             "RENTED" to strings.rented
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             statusOptions.forEach { (statusKey, statusLabel) ->
                                 val isSelected = selectedStatus.equals(statusKey, ignoreCase = true)
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { selectedStatus = statusKey },
-                                    label = { Text(statusLabel, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = PrimaryColor,
-                                        selectedLabelColor = Color.White,
-                                        containerColor = Color(0xFFF1F5F9),
-                                        labelColor = TextDarkGray
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { selectedStatus = statusKey },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isSelected) PrimaryColor else Color(0xFFF1F5F9),
+                                    border = BorderStroke(1.dp, if (isSelected) PrimaryColor else Color(0xFFCBD5E1))
+                                ) {
+                                    Text(
+                                        text = statusLabel,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else TextDarkGray,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                     )
-                                )
+                                }
                             }
                         }
 
@@ -449,148 +455,7 @@ fun RoomifySidebar(
                     }
                 }
 
-                Spacer(Modifier.height(24.dp))
-
-                // 4b. Find a Verified Fundi & My Service Requests
-                Surface(
-                    onClick = { onNavigate("find_fundi"); onClose() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = org.com.ui.theme.RoomifyColors.Surface,
-                    border = BorderStroke(1.5.dp, org.com.ui.theme.RoomifyColors.Primary.copy(alpha = 0.25f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(org.com.ui.theme.RoomifyColors.Primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.Build,
-                                contentDescription = strings.findFundiTitle,
-                                tint = org.com.ui.theme.RoomifyColors.Surface,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                strings.findFundiTitle,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                color = org.com.ui.theme.RoomifyColors.Primary
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                strings.findFundiSubtitle,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 11.5.sp,
-                                color = org.com.ui.theme.RoomifyColors.TextSecondary,
-                                maxLines = 2
-                            )
-                        }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = org.com.ui.theme.RoomifyColors.Primary
-                        )
-                    }
-                }
-
-                if (user != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Surface(
-                        onClick = { onNavigate("my_service_requests"); onClose() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = org.com.ui.theme.RoomifyColors.SurfaceTint,
-                        border = BorderStroke(1.dp, org.com.ui.theme.RoomifyColors.CardBorder)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Assignment,
-                                contentDescription = strings.myServiceRequests,
-                                tint = org.com.ui.theme.RoomifyColors.Secondary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                strings.myServiceRequests,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = org.com.ui.theme.RoomifyColors.TextStrong,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = org.com.ui.theme.RoomifyColors.TextMuted
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // 5. AI Panga Chumba Banner
-                Surface(
-                    onClick = { onNavigate("ai_arranger"); onClose() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFFF3E8FF),
-                    border = BorderStroke(1.5.dp, Color(0xFF7E22CE).copy(alpha = 0.25f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF7E22CE)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Default.AutoAwesome,
-                                contentDescription = strings.aiRoomArranger,
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                strings.aiRoomArranger,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                color = Color(0xFF581C87)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                "Panga chumba na samani kwa AI",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
-                                color = Color(0xFF6B21A8)
-                            )
-                        }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = Color(0xFF7E22CE)
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(20.dp))
 
                 // 6. Furniture Hub Banner at the Bottom
                 Surface(
@@ -669,7 +534,10 @@ fun RoomifySidebar(
                             strings.applyFilter,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = 0.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
 
@@ -686,7 +554,10 @@ fun RoomifySidebar(
                             strings.clearFilter,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = 0.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -704,28 +575,29 @@ fun RoomifySidebar(
                 contentAlignment = Alignment.Center
             ) {
                 if (user == null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Button(
+                        onClick = { onNavigate("login"); onClose() },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryColor,
+                            contentColor = Color.White
+                        )
                     ) {
-                        Button(
-                            onClick = { onNavigate("login"); onClose() },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor)
-                        ) {
-                            Text(strings.login, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-
-                        OutlinedButton(
-                            onClick = { onNavigate("register"); onClose() },
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.5.dp, PrimaryColor),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PrimaryColor)
-                        ) {
-                            Text(strings.loginRegister, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.Login,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = strings.loginRegister,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
                     }
                 } else {
                     val (dashboardTitle, dashboardRoute) = when {
