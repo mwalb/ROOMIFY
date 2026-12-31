@@ -95,29 +95,45 @@ class AndroidMapController(
 
     override suspend fun getCurrentLocation(): LocationResult {
         return withContext(Dispatchers.IO) {
+            if (!hasAndroidLocationPermission(context)) {
+                return@withContext LocationResult(-6.7924, 39.2083)
+            }
             suspendCancellableCoroutine { continuation ->
                 try {
                     val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
                     @Suppress("MissingPermission")
                     val task = fusedLocationClient.lastLocation
                     task.addOnSuccessListener { location ->
-                        if (location != null) {
-                            continuation.resume(LocationResult(location.latitude, location.longitude, location.accuracy))
-                        } else {
-                            continuation.resume(LocationResult(-6.7924, 39.2083))
+                        if (continuation.isActive) {
+                            if (location != null && isValidMapCoordinate(location.latitude, location.longitude)) {
+                                continuation.resume(LocationResult(location.latitude, location.longitude, location.accuracy))
+                            } else {
+                                continuation.resume(LocationResult(-6.7924, 39.2083))
+                            }
                         }
                     }.addOnFailureListener {
+                        if (continuation.isActive) {
+                            continuation.resume(LocationResult(-6.7924, 39.2083))
+                        }
+                    }
+                } catch (_: Throwable) {
+                    if (continuation.isActive) {
                         continuation.resume(LocationResult(-6.7924, 39.2083))
                     }
-                } catch (e: SecurityException) {
-                    continuation.resume(LocationResult(-6.7924, 39.2083))
                 }
             }
         }
     }
 
     override fun setMapCenter(lat: Double, lng: Double) {
-        cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 15f))
+        if (!isValidMapCoordinate(lat, lng)) return
+        AndroidMapsInitializer.ensureInitialized(context)
+        val target = LatLng(lat, lng)
+        try {
+            cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(target, 15f))
+        } catch (_: Throwable) {
+            cameraPositionState.position = CameraPosition.fromLatLngZoom(target, 15f)
+        }
     }
 
     override fun setMarker(lat: Double, lng: Double, title: String?) {
@@ -221,6 +237,9 @@ actual fun PlatformLocationMap(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    remember(context) {
+        AndroidMapsInitializer.ensureInitialized(context)
+    }
     val lat = latitude?.toDoubleOrNull() ?: -6.7924
     val lng = longitude?.toDoubleOrNull() ?: 39.2083
 
@@ -253,7 +272,11 @@ actual fun PlatformLocationMap(
                     val name = addr.featureName ?: formatted.split(",").firstOrNull()?.trim() ?: trimmed
                     withContext(Dispatchers.Main) {
                         markerState.position = target
-                        cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(target, 16f))
+                        try {
+                            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(target, 16f))
+                        } catch (_: Throwable) {
+                            cameraPositionState.position = CameraPosition.fromLatLngZoom(target, 16f)
+                        }
                         searchStatus = null
                         onLocationSelected(
                             AddressResult(

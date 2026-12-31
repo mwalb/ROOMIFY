@@ -47,27 +47,36 @@ class RoomApi {
      */
 
     suspend fun getAllRooms(): List<Room> {
-
-        println(
-            "RoomApi: GET /api/rooms"
-        )
-
+        val endpoint = "rooms"
+        println("RoomApi: GET ${ApiClient.fullEndpointUrl(endpoint)}")
         val token = ApiClient.getToken()
-        return client
-            .get("rooms") {
+        return try {
+            val response = client.get(endpoint) {
                 if (!token.isNullOrBlank()) {
                     header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
                 }
                 // Add cache buster to prevent stale data
                 parameter("t", currentTimeMillis())
             }
-            .body<List<Room>>()
-            .also { rooms ->
-
-                println(
-                    "RoomApi: received ${rooms.size} rooms"
-                )
+            if (response.status.value in 200..299) {
+                response.body<List<Room>>().also { rooms ->
+                    println("RoomApi: received ${rooms.size} rooms")
+                }
+            } else {
+                ApiClient.handleUnauthorizedResponse(response.status.value, endpoint)
+                val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                println("[RoomApi] GET ${ApiClient.fullEndpointUrl(endpoint)} failed (HTTP ${response.status.value}): $errorMsg")
+                throw ApiException(response.status.value, errorMsg)
             }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: Throwable) {
+            println("[RoomApi] GET ${ApiClient.fullEndpointUrl(endpoint)} failed (HTTP 0): ${e.message}")
+            throw ApiException(0, e.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
+        }
     }
 
     suspend fun getMyProperties(): List<Room> {
@@ -98,24 +107,34 @@ class RoomApi {
     suspend fun searchRooms(
         query: String
     ): List<Room> {
-
-        println(
-            "RoomApi: GET /api/rooms/search?q=$query"
-        )
-
+        val endpoint = "rooms/search"
+        println("RoomApi: GET ${ApiClient.fullEndpointUrl(endpoint)}?q=$query")
         val token = ApiClient.getToken()
-        return client
-            .get("rooms/search") {
+        return try {
+            val response = client.get(endpoint) {
                 if (!token.isNullOrBlank()) {
                     header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
                 }
-                parameter(
-                    "q",
-                    query
-                )
+                parameter("q", query)
                 parameter("t", currentTimeMillis())
             }
-            .body<List<Room>>()
+            if (response.status.value in 200..299) {
+                response.body<List<Room>>()
+            } else {
+                ApiClient.handleUnauthorizedResponse(response.status.value, endpoint)
+                val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
+                val errorMsg = ApiClient.parseErrorMessage(errorText, response.status.value)
+                println("[RoomApi] GET ${ApiClient.fullEndpointUrl(endpoint)} failed (HTTP ${response.status.value}): $errorMsg")
+                throw ApiException(response.status.value, errorMsg)
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: Throwable) {
+            println("[RoomApi] GET ${ApiClient.fullEndpointUrl(endpoint)} failed (HTTP 0): ${e.message}")
+            throw ApiException(0, e.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
+        }
     }
 
 

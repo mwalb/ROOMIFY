@@ -3,6 +3,7 @@ package org.com.viewmodel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.com.model.Room
@@ -98,6 +99,8 @@ class RoomViewModel(
                 if (rooms.isEmpty()) {
                     error = "No rooms are currently available."
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = e.message ?: "Failed to load rooms"
             } finally {

@@ -2,6 +2,7 @@ package com.ROOMIFY.Roomify.controller;
 
 import com.ROOMIFY.Roomify.dto.ApiResponse;
 import com.ROOMIFY.Roomify.dto.MarketMapMarkerDTO;
+import com.ROOMIFY.Roomify.dto.ShopResponseDTO;
 import com.ROOMIFY.Roomify.model.Furniture;
 import com.ROOMIFY.Roomify.model.Shop;
 import com.ROOMIFY.Roomify.model.User;
@@ -43,22 +44,22 @@ public class ShopController {
     private AuditService auditService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Shop>>> getAll() {
+    public ResponseEntity<ApiResponse<List<ShopResponseDTO>>> getAll() {
         List<Shop> all = repository.findAll();
-        Map<String, Shop> unique = new LinkedHashMap<>();
+        Map<String, ShopResponseDTO> unique = new LinkedHashMap<>();
         for (Shop s : all) {
-            if (s.getId() != null) {
+            if (s != null && s.getId() != null) {
                 String normName = s.getName() != null ? s.getName().trim().toLowerCase() : "";
                 String normPhone = s.getContactPhone() != null ? s.getContactPhone().trim().replaceAll("[^0-9]", "") : "";
                 String key = normName.isEmpty() ? ("id_" + s.getId()) : (normName + "_" + normPhone + "_" + s.getId());
-                unique.putIfAbsent(key, s);
+                unique.putIfAbsent(key, ShopResponseDTO.fromEntity(s));
             }
         }
         return ResponseEntity.ok(new ApiResponse<>(true, new ArrayList<>(unique.values()), "Shops retrieved"));
     }
 
     @GetMapping("/my")
-    public ResponseEntity<ApiResponse<List<Shop>>> getMyShops() {
+    public ResponseEntity<ApiResponse<List<ShopResponseDTO>>> getMyShops() {
         User currentUser = currentUserService.getCurrentUser();
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -68,21 +69,26 @@ public class ShopController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ApiResponse<>(false, null, "Official Furniture Seller or Fundi account required"));
         }
-        return ResponseEntity.ok(new ApiResponse<>(true, repository.findByOwnerId(currentUser.getId()), "Seller shops retrieved"));
+        List<ShopResponseDTO> dtos = new ArrayList<>();
+        for (Shop s : repository.findByOwnerId(currentUser.getId())) {
+            ShopResponseDTO dto = ShopResponseDTO.fromEntity(s);
+            if (dto != null) dtos.add(dto);
+        }
+        return ResponseEntity.ok(new ApiResponse<>(true, dtos, "Seller shops retrieved"));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Shop>> getById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<ShopResponseDTO>> getById(@PathVariable Long id) {
         return repository.findById(id)
-                .map(s -> ResponseEntity.ok(new ApiResponse<>(true, s, "Shop found")))
+                .map(s -> ResponseEntity.ok(new ApiResponse<>(true, ShopResponseDTO.fromEntity(s), "Shop found")))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/owner/{ownerId}")
-    public ResponseEntity<ApiResponse<Shop>> getByOwnerId(@PathVariable Long ownerId) {
+    public ResponseEntity<ApiResponse<ShopResponseDTO>> getByOwnerId(@PathVariable Long ownerId) {
         List<Shop> shops = repository.findByOwnerId(ownerId);
         if (!shops.isEmpty()) {
-            return ResponseEntity.ok(new ApiResponse<>(true, shops.get(0), "Seller profile found"));
+            return ResponseEntity.ok(new ApiResponse<>(true, ShopResponseDTO.fromEntity(shops.get(0)), "Seller profile found"));
         }
         return ResponseEntity.status(404).body(new ApiResponse<>(false, null, "Seller profile not found"));
     }
@@ -298,7 +304,7 @@ public class ShopController {
                 m.setPayOnDelivery(s.isPayOnDelivery());
                 m.setInstallmentsAccepted(s.isInstallmentsAccepted());
                 m.setBoosted("PRO_SHOP".equalsIgnoreCase(s.getSellerPlan()));
-                m.setImageUrl(!s.getImages().isEmpty() ? s.getImages().get(0) : s.getLogoUrl());
+                m.setImageUrl(s.getImages() != null && !s.getImages().isEmpty() ? s.getImages().get(0) : s.getLogoUrl());
                 m.setShopId(s.getId());
                 m.setSellerUserId(s.getOwnerId());
                 m.setSellerName(s.getName());
@@ -400,7 +406,7 @@ public class ShopController {
                 m.setPayOnDelivery(itemPayOnDelivery);
                 m.setInstallmentsAccepted(itemInstallments);
                 m.setBoosted(f.isBoosted());
-                m.setImageUrl(!f.getImages().isEmpty() ? f.getImages().get(0) : null);
+                m.setImageUrl(f.getImages() != null && !f.getImages().isEmpty() ? f.getImages().get(0) : null);
                 m.setShopId(f.getShopId());
                 m.setSellerUserId(f.getPostedBy() != null ? f.getPostedBy() : (linkedShop != null ? linkedShop.getOwnerId() : null));
                 m.setSellerName(f.getOwnerName() != null ? f.getOwnerName() : (linkedShop != null ? linkedShop.getName() : null));
@@ -441,7 +447,7 @@ public class ShopController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<Shop>> create(@RequestBody Shop shop) {
+    public ResponseEntity<ApiResponse<ShopResponseDTO>> create(@RequestBody Shop shop) {
         User currentUser = currentUserService.getCurrentUser();
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -473,15 +479,21 @@ public class ShopController {
         if (shop.getWhatsappPhone() == null || shop.getWhatsappPhone().isBlank()) {
             shop.setWhatsappPhone(shop.getContactPhone());
         }
+        if (shop.getImages() == null) {
+            shop.setImages(new ArrayList<>());
+        }
+        if (shop.getPortfolioImages() == null) {
+            shop.setPortfolioImages(new ArrayList<>());
+        }
         shop.setCreatedAt(LocalDateTime.now());
         shop.setUpdatedAt(LocalDateTime.now());
 
         Shop saved = repository.save(shop);
-        return ResponseEntity.ok(new ApiResponse<>(true, saved, "Shop created"));
+        return ResponseEntity.ok(new ApiResponse<>(true, ShopResponseDTO.fromEntity(saved), "Shop created"));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<Shop>> update(@PathVariable Long id, @RequestBody Shop updated) {
+    public ResponseEntity<ApiResponse<ShopResponseDTO>> update(@PathVariable Long id, @RequestBody Shop updated) {
         User currentUser = currentUserService.getCurrentUser();
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -514,6 +526,12 @@ public class ShopController {
         if (updated.getImages() != null) existing.setImages(new ArrayList<>(updated.getImages()));
         if (updated.getMtaa() != null) existing.setMtaa(updated.getMtaa());
         if (updated.getPortfolioImages() != null) existing.setPortfolioImages(new ArrayList<>(updated.getPortfolioImages()));
+        if (updated.getDeliveryTerms() != null) existing.setDeliveryTerms(updated.getDeliveryTerms());
+        if (updated.getOpeningHours() != null) existing.setOpeningHours(updated.getOpeningHours());
+        if (updated.getPayoutProvider() != null) existing.setPayoutProvider(updated.getPayoutProvider());
+        if (updated.getPayoutPhone() != null) existing.setPayoutPhone(updated.getPayoutPhone());
+        if (updated.getPayoutName() != null) existing.setPayoutName(updated.getPayoutName());
+        if (updated.getTinNumber() != null) existing.setTinNumber(updated.getTinNumber());
         existing.setDeliveryAvailable(updated.isDeliveryAvailable());
         existing.setStorePickup(updated.isStorePickup());
         existing.setFreeDelivery(updated.isFreeDelivery());
@@ -523,7 +541,7 @@ public class ShopController {
         existing.setUpdatedAt(LocalDateTime.now());
 
         Shop saved = repository.save(existing);
-        return ResponseEntity.ok(new ApiResponse<>(true, saved, "Shop updated"));
+        return ResponseEntity.ok(new ApiResponse<>(true, ShopResponseDTO.fromEntity(saved), "Shop updated"));
     }
 
     @DeleteMapping("/{id}")
@@ -560,7 +578,7 @@ public class ShopController {
     }
 
     @PutMapping("/{id}/verify")
-    public ResponseEntity<ApiResponse<Shop>> verifyShop(
+    public ResponseEntity<ApiResponse<ShopResponseDTO>> verifyShop(
             @PathVariable Long id,
             @RequestParam(required = false) Boolean verified,
             @RequestBody(required = false) Map<String, Object> body) {
@@ -591,7 +609,7 @@ public class ShopController {
         auditService.log(targetVerified ? "VERIFY_SHOP" : "UNVERIFY_SHOP",
                 "Shop", id.toString(), "Shop " + existing.getName() + " verified=" + targetVerified);
 
-        return ResponseEntity.ok(new ApiResponse<>(true, saved,
+        return ResponseEntity.ok(new ApiResponse<>(true, ShopResponseDTO.fromEntity(saved),
                 targetVerified ? "Shop verified successfully" : "Shop verification revoked"));
     }
 
@@ -627,6 +645,9 @@ public class ShopController {
                 imageUrls.add(fileUrl);
             }
 
+            if (shop.getImages() == null) {
+                shop.setImages(new ArrayList<>());
+            }
             shop.getImages().addAll(imageUrls);
             shop.setUpdatedAt(LocalDateTime.now());
             repository.save(shop);
@@ -670,6 +691,9 @@ public class ShopController {
                 imageUrls.add(fileUrl);
             }
 
+            if (shop.getPortfolioImages() == null) {
+                shop.setPortfolioImages(new ArrayList<>());
+            }
             shop.getPortfolioImages().addAll(imageUrls);
             shop.setUpdatedAt(LocalDateTime.now());
             repository.save(shop);

@@ -299,7 +299,8 @@
             } else {
                 if (compose) {
                     compose.style.left = "0px";
-                    compose.style.width = "100vw";
+                    compose.style.right = "0px";
+                    compose.style.width = "100%";
                 }
             }
             updateSidebarVisibility();
@@ -459,7 +460,8 @@
         if (compose) {
             compose.classList.remove("map-mode");
             compose.style.left = "0";
-            compose.style.width = "100vw";
+            compose.style.right = "0";
+            compose.style.width = "100%";
             compose.style.visibility = "visible";
             compose.style.opacity = "1";
             compose.style.pointerEvents = "auto";
@@ -1384,7 +1386,8 @@
                 }
                 #ComposeTarget, #ComposeTarget.map-mode {
                     left: 0 !important;
-                    width: 100vw !important;
+                    right: 0 !important;
+                    width: 100% !important;
                 }
             }
 

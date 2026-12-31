@@ -21,18 +21,23 @@ class ServiceRequestApi {
         verifiedOnly: Boolean = false
     ): ApiResponse<List<FundiListing>> {
         val params = mutableListOf<String>()
-        if (!category.isNullOrBlank()) params.add("category=${category.encodeURLParameter()}")
-        if (lat != null && lng != null) {
+        val ignoredTokens = setOf("all", "zote", "null", "nan")
+        val cleanCategory = category?.trim()?.takeIf { it.isNotEmpty() && it.lowercase() !in ignoredTokens }
+        if (cleanCategory != null) params.add("category=${cleanCategory.encodeURLParameter()}")
+        if (lat != null && lat.isFinite() && lng != null && lng.isFinite()) {
             params.add("lat=$lat")
             params.add("lng=$lng")
         }
         if (verifiedOnly) params.add("verifiedOnly=true")
         val query = if (params.isEmpty()) "" else "?${params.joinToString("&")}"
+        val endpoint = "service-requests/fundis$query"
         return try {
-            ApiClient.get("service-requests/fundis$query")
+            ApiClient.get(endpoint)
         } catch (c: CancellationException) {
             throw c
         } catch (e: Throwable) {
+            val status = (e as? ApiException)?.statusCode ?: 0
+            println("[ServiceRequestApi] GET ${ApiClient.fullEndpointUrl(endpoint)} failed (HTTP $status): ${e.message}")
             ApiResponse.failure(e.message ?: "Failed to load Fundis")
         }
     }

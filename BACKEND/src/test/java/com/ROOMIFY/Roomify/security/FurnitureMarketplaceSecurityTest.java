@@ -330,4 +330,101 @@ public class FurnitureMarketplaceSecurityTest {
         assertTrue(markers.get(0).path("freeDelivery").asBoolean());
         assertTrue(markers.get(0).path("payOnDelivery").asBoolean());
     }
+
+    @Test
+    @DisplayName("6. Shop seller fields (V11), ShopResponseDTO serialization, map-markers, and market orders succeed")
+    void shopSellerFieldsAndMarketOrdersWork() throws Exception {
+        String tokenA = jwtUtil.generateToken(sellerA.getEmail(), UserRole.FURNITURE_SELLER.name());
+        String tenantToken = jwtUtil.generateToken(tenantUser.getEmail(), UserRole.TENANT.name());
+
+        String createShopJson = "{"
+                + "\"name\":\"Kinondoni Decor Hub\","
+                + "\"contactPhone\":\"0712345678\","
+                + "\"address\":\"Kinondoni\","
+                + "\"deliveryTerms\":\"Same-day within Dar\","
+                + "\"openingHours\":\"Mon-Sat 08:00-19:00\","
+                + "\"payoutProvider\":\"M-PESA\","
+                + "\"payoutPhone\":\"0712345678\","
+                + "\"payoutName\":\"Kinondoni Decor Ltd\","
+                + "\"tinNumber\":\"123-456-789\","
+                + "\"latitude\":-6.780,"
+                + "\"longitude\":39.260"
+                + "}";
+
+        MvcResult createdRes = mockMvc.perform(post("/api/shops")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createShopJson))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode createdData = objectMapper.readTree(createdRes.getResponse().getContentAsString()).path("data");
+        long shopId = createdData.path("id").asLong();
+        assertEquals("Same-day within Dar", createdData.path("deliveryTerms").asText());
+        assertEquals("Mon-Sat 08:00-19:00", createdData.path("openingHours").asText());
+        assertEquals("M-PESA", createdData.path("payoutProvider").asText());
+        assertEquals("0712345678", createdData.path("payoutPhone").asText());
+        assertEquals("Kinondoni Decor Ltd", createdData.path("payoutName").asText());
+        assertEquals("123-456-789", createdData.path("tinNumber").asText());
+
+        // Update seller fields via PUT /api/shops/{id}
+        String updateShopJson = "{"
+                + "\"name\":\"Kinondoni Decor Hub\","
+                + "\"deliveryTerms\":\"24h Dar + Pwani\","
+                + "\"openingHours\":\"Daily 09:00-20:00\","
+                + "\"payoutProvider\":\"AIRTEL_MONEY\","
+                + "\"payoutPhone\":\"0788000111\","
+                + "\"payoutName\":\"Decor Hub TZ\","
+                + "\"tinNumber\":\"987-654-321\""
+                + "}";
+        MvcResult updatedRes = mockMvc.perform(put("/api/shops/" + shopId)
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateShopJson))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode updatedData = objectMapper.readTree(updatedRes.getResponse().getContentAsString()).path("data");
+        assertEquals("24h Dar + Pwani", updatedData.path("deliveryTerms").asText());
+        assertEquals("Daily 09:00-20:00", updatedData.path("openingHours").asText());
+        assertEquals("AIRTEL_MONEY", updatedData.path("payoutProvider").asText());
+        assertEquals("0788000111", updatedData.path("payoutPhone").asText());
+        assertEquals("Decor Hub TZ", updatedData.path("payoutName").asText());
+        assertEquals("987-654-321", updatedData.path("tinNumber").asText());
+
+        // GET /api/shops returns DTO list cleanly
+        MvcResult listRes = mockMvc.perform(get("/api/shops"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode listData = objectMapper.readTree(listRes.getResponse().getContentAsString()).path("data");
+        assertTrue(listData.isArray() && listData.size() >= 1);
+        assertEquals("24h Dar + Pwani", listData.get(0).path("deliveryTerms").asText());
+        assertTrue(listData.get(0).path("images").isArray());
+        assertTrue(listData.get(0).path("portfolioImages").isArray());
+
+        // GET /api/shops/map-markers returns 200 OK
+        MvcResult markersRes = mockMvc.perform(get("/api/shops/map-markers"))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertTrue(objectMapper.readTree(markersRes.getResponse().getContentAsString()).path("success").asBoolean());
+
+        // POST /api/market-orders succeeds against Flyway V11 market_orders table
+        String orderJson = "{"
+                + "\"itemType\":\"PRODUCT\","
+                + "\"itemId\":\"1\","
+                + "\"itemTitle\":\"Modern Sofa\","
+                + "\"supplierName\":\"Kinondoni Decor Hub\","
+                + "\"supplierPhone\":\"0712345678\","
+                + "\"quantity\":1,"
+                + "\"unitPriceTzs\":450000,"
+                + "\"buyerName\":\"Tenant Buyer\","
+                + "\"buyerPhone\":\"0755111222\","
+                + "\"deliveryArea\":\"Mikocheni\""
+                + "}";
+        MvcResult orderRes = mockMvc.perform(post("/api/market-orders")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(orderJson))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertTrue(objectMapper.readTree(orderRes.getResponse().getContentAsString()).path("data").path("id").asLong() > 0);
+    }
 }

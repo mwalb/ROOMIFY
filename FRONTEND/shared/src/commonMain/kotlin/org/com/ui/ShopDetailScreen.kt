@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.com.model.Furniture
 import org.com.model.Shop
@@ -65,6 +66,8 @@ fun ShopDetailScreen(
             scope.launch {
                 try {
                     RoomifyApi.trackShopEvent(shop.id, event)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {}
             }
         }

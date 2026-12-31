@@ -21,8 +21,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.layout.ContentScale
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
@@ -247,14 +245,14 @@ fun RoomifySidebar(
                         if (showSuggestions && locationSuggestions.isNotEmpty()) {
                             Spacer(Modifier.height(4.dp))
                             Surface(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color.White,
                                 shadowElevation = 4.dp,
                                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                             ) {
-                                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                                    items(locationSuggestions) { suggestion ->
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    locationSuggestions.take(8).forEach { suggestion ->
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()

@@ -17,23 +17,26 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.rounded.Chair
 import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
 import com.google.maps.android.compose.*
 import org.com.i18n.Language
 import org.com.i18n.LocalLocalizationManager
@@ -46,10 +49,11 @@ private val MarketNavy = Color(0xFF142170)
 private fun createAndroidMarketMarkerIcon(
     marker: MarketMapMarker,
     selected: Boolean
-): BitmapDescriptor {
+): BitmapDescriptor? {
+    return try {
     val width = if (selected) 124 else 104
     val height = if (selected) 144 else 122
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val bitmap = createSafeArgbBitmap(width, height)
     val canvas = Canvas(bitmap)
 
     val badgeColor = when {
@@ -155,7 +159,38 @@ private fun createAndroidMarketMarkerIcon(
         canvas.drawCircle(dotCx, dotCy, dotR, dotStroke)
     }
 
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
+    safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_ORANGE)
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+private fun createBlueLocationDotIcon(): BitmapDescriptor? {
+    return try {
+        val size = 56
+        val bitmap = createSafeArgbBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val cx = size / 2f
+        val cy = size / 2f
+        val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x442563EB
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, size * 0.44f, haloPaint)
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, size * 0.24f, borderPaint)
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF2563EB.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, size * 0.17f, dotPaint)
+        safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_AZURE)
+    } catch (_: Throwable) {
+        null
+    }
 }
 
 @Composable
@@ -176,130 +211,161 @@ actual fun MarketMapComponent(
     emptySubtitle: String,
     clearFilterLabel: String,
     errorMessage: String?,
+    isMobileViewport: Boolean,
+    hasActiveFilters: Boolean,
+    retryLabel: String,
+    backToMarketLabel: String,
+    onRetry: () -> Unit,
+    onOpenMobileDrawer: () -> Unit,
+    onBackToMarket: () -> Unit,
+    onActivateNearby: (Double?, Double?) -> Unit,
     onClearFilters: () -> Unit,
     onClearNearby: () -> Unit,
     onMarketMarkerSelected: (MarketMapMarker) -> Unit,
     onNavigate: (String) -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember(context) {
+        AndroidMapsInitializer.ensureInitialized(context)
+    }
+
     val defaultPos = LatLng(-6.7924, 39.2083) // Dar es Salaam
     val cameraPositionState = rememberCameraPositionState {
         position = com.google.android.gms.maps.model.CameraPosition.fromLatLngZoom(defaultPos, 12f)
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val hasLocationPermission = remember(context) {
-        androidx.core.content.ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.ACCESS_FINE_LOCATION
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-        androidx.core.content.ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    }
+    var hasLocationPermission by rememberLocationPermissionState(context)
+    var isMapLoaded by remember { mutableStateOf(false) }
+    var mapViewportSize by remember { mutableStateOf(IntSize.Zero) }
+    val marketPinCache = remember { mutableMapOf<String, BitmapDescriptor>() }
     var previewMarker by remember(marketMarkers) { mutableStateOf(selectedMarketMarker) }
     var isSatelliteMode by remember { mutableStateOf(false) }
 
     // Enforce maxZoom = 14 on initial load and filter updates (1:1 parity with market-map.js)
-    LaunchedEffect(marketMarkers, userLocationLat, userLocationLng) {
-        val validMarkers = marketMarkers.filter { it.latitude != 0.0 && it.longitude != 0.0 }
-        when {
-            validMarkers.isEmpty() -> {
-                val targetPos = if (userLocationLat != null && userLocationLng != null) {
-                    LatLng(userLocationLat, userLocationLng)
-                } else {
-                    LatLng(-6.7924, 39.2083)
-                }
-                val targetZoom = if (userLocationLat != null && userLocationLng != null) 13f else 12f
-                try {
-                    cameraPositionState.animate(
-                        update = CameraUpdateFactory.newLatLngZoom(targetPos, targetZoom),
-                        durationMs = 600
-                    )
-                } catch (_: Exception) {}
-            }
-            validMarkers.size == 1 -> {
-                val targetPos = LatLng(validMarkers.first().latitude, validMarkers.first().longitude)
-                try {
-                    cameraPositionState.animate(
-                        update = CameraUpdateFactory.newLatLngZoom(targetPos, 14f),
-                        durationMs = 600
-                    )
-                } catch (_: Exception) {}
-            }
-            else -> {
-                val boundsBuilder = LatLngBounds.builder()
-                validMarkers.forEach { mm ->
-                    boundsBuilder.include(LatLng(mm.latitude, mm.longitude))
-                }
-                try {
-                    val bounds = boundsBuilder.build()
-                    cameraPositionState.move(
-                        update = CameraUpdateFactory.newLatLngBounds(bounds, 140)
-                    )
-                    if (cameraPositionState.position.zoom > 14f) {
-                        cameraPositionState.move(
-                            update = CameraUpdateFactory.newLatLngZoom(bounds.center, 14f)
-                        )
-                    }
-                } catch (_: Exception) {}
-            }
+    LaunchedEffect(isMapLoaded, marketMarkers, userLocationLat, userLocationLng) {
+        if (!isMapLoaded) return@LaunchedEffect
+        val validPoints = marketMarkers
+            .filter { isValidMapCoordinate(it.latitude, it.longitude) }
+            .map { LatLng(it.latitude, it.longitude) }
+        val hasValidUserLoc = userLocationLat != null && userLocationLng != null &&
+            isValidMapCoordinate(userLocationLat, userLocationLng)
+        cameraPositionState.safeFramePoints(
+            points = validPoints,
+            viewportWidthPx = mapViewportSize.width,
+            viewportHeightPx = mapViewportSize.height,
+            desiredPaddingPx = 140,
+            emptyFallbackCenter = if (hasValidUserLoc) LatLng(userLocationLat!!, userLocationLng!!) else defaultPos,
+            emptyFallbackZoom = if (hasValidUserLoc) 13f else 12f,
+            singleOrMaxZoom = 14f,
+            animate = validPoints.size <= 1
+        )
+    }
+
+    LaunchedEffect(isMapLoaded, isNearbyActive, userLocationLat, userLocationLng) {
+        if (!isMapLoaded || !isNearbyActive) return@LaunchedEffect
+        if (userLocationLat != null && userLocationLng != null &&
+            isValidMapCoordinate(userLocationLat, userLocationLng)
+        ) {
+            try {
+                cameraPositionState.animate(
+                    CameraUpdateFactory.newLatLngZoom(LatLng(userLocationLat, userLocationLng), 13.5f),
+                    durationMs = 450
+                )
+            } catch (_: Throwable) {}
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { mapViewportSize = it }
+    ) {
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
             properties = MapProperties(
                 mapType = if (isSatelliteMode) MapType.HYBRID else MapType.NORMAL,
-                isMyLocationEnabled = hasLocationPermission,
+                isMyLocationEnabled = isMapLoaded && hasLocationPermission && hasAndroidLocationPermission(context),
                 minZoomPreference = 10f
             ),
             uiSettings = MapUiSettings(
                 zoomControlsEnabled = false,
-                myLocationButtonEnabled = false
+                mapToolbarEnabled = false,
+                myLocationButtonEnabled = false,
+                zoomGesturesEnabled = true,
+                scrollGesturesEnabled = true,
+                rotationGesturesEnabled = true,
+                tiltGesturesEnabled = true
             ),
+            onMapLoaded = {
+                isMapLoaded = true
+            },
             onMapClick = {
                 previewMarker = null
             }
         ) {
-            if (userLocationLat != null && userLocationLng != null) {
-                Circle(
-                    center = LatLng(userLocationLat, userLocationLng),
-                    radius = (activeRadiusKm ?: 5.0) * 1000.0,
-                    fillColor = Color(0x222563EB),
-                    strokeColor = Color(0xFF2563EB),
-                    strokeWidth = 3f
-                )
-            }
-
-            marketMarkers.forEach { mm ->
-                if (mm.latitude != 0.0 && mm.longitude != 0.0) {
-                    val pos = LatLng(mm.latitude, mm.longitude)
-                    val isSelected = previewMarker?.id == mm.id
+            if (isMapLoaded) {
+                if (userLocationLat != null && userLocationLng != null &&
+                    isValidMapCoordinate(userLocationLat, userLocationLng)
+                ) {
+                    val userLatLng = LatLng(userLocationLat, userLocationLng)
+                    Circle(
+                        center = userLatLng,
+                        radius = (activeRadiusKm ?: 5.0) * 1000.0,
+                        fillColor = Color(0x222563EB),
+                        strokeColor = Color(0xFF2563EB),
+                        strokeWidth = 3f
+                    )
+                    val blueDotIcon = remember { createBlueLocationDotIcon() }
                     Marker(
-                        state = remember(mm.id) { MarkerState(position = pos) }.apply { position = pos },
-                        title = mm.name,
-                        snippet = mm.category,
-                        icon = createAndroidMarketMarkerIcon(mm, isSelected),
-                        onClick = {
-                            previewMarker = mm
-                            true
-                        }
+                        state = remember(userLocationLat, userLocationLng) { MarkerState(position = userLatLng) },
+                        anchor = Offset(0.5f, 0.5f),
+                        icon = blueDotIcon,
+                        zIndex = 10f
                     )
                 }
+
+                marketMarkers
+                    .filter { isValidMapCoordinate(it.latitude, it.longitude) }
+                    .forEach { mm ->
+                        val uniqueMarkerKey = mm.id.ifBlank { "${mm.type}_${mm.latitude}_${mm.longitude}_${mm.name}" }
+                        key(uniqueMarkerKey) {
+                            val pos = LatLng(mm.latitude, mm.longitude)
+                            val isSelected = previewMarker?.id == mm.id
+                            val priceText = CurrencyManager.formatCompactMapPrice(mm.price)
+                            val statusKey = "${mm.type.uppercase()}_${mm.boosted}_${mm.verified}"
+                            val cacheKey = "${priceText}_${statusKey}_1_${isSelected}"
+                            val iconDescriptor = marketPinCache[cacheKey] ?: run {
+                                if (marketPinCache.size >= 256) marketPinCache.clear()
+                                createAndroidMarketMarkerIcon(mm, isSelected)?.also {
+                                    marketPinCache[cacheKey] = it
+                                }
+                            }
+                            Marker(
+                                state = remember(uniqueMarkerKey) { MarkerState(position = pos) }.apply {
+                                    if (position != pos) position = pos
+                                },
+                                title = mm.name,
+                                snippet = mm.category,
+                                icon = iconDescriptor,
+                                onClick = {
+                                    previewMarker = mm
+                                    true
+                                }
+                            )
+                        }
+                    }
             }
         }
 
-        // Satellite / Map Layers Toggle Button (Top-Right below floating search bar)
+        // Satellite / Map Layers Toggle Button
         val strings = LocalRoomifyStrings.current
         Button(
             onClick = { isSatelliteMode = !isSatelliteMode },
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 72.dp, end = 12.dp)
-                .height(40.dp),
+                .padding(top = if (isMobileViewport) 12.dp else 72.dp, end = 12.dp)
+                .height(if (isMobileViewport) 44.dp else 40.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (isSatelliteMode) Color(0xFF0F172A) else MarketNavy,
@@ -324,6 +390,32 @@ actual fun MarketMapComponent(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
+        }
+
+        // Bottom-Right Floating Circular Near Me GPS Re-center Button (Mobile < 840.dp)
+        if (isMobileViewport) {
+            val hasBottomCard = previewMarker != null || (!isLoading && (marketMarkers.isEmpty() || errorMessage != null))
+            Surface(
+                onClick = { onActivateNearby(null, null) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 12.dp, bottom = if (hasBottomCard) 184.dp else 20.dp)
+                    .size(44.dp),
+                shape = CircleShape,
+                color = Color.White,
+                shadowElevation = 6.dp,
+                border = BorderStroke(1.dp, Color(0xFFD5E0F0))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.MyLocation,
+                        contentDescription = strings.nearbyMe,
+                        tint = if (isNearbyActive) Color(0xFF2563EB) else Color(0xFF1E296B),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
 
         // Compact Market Marker Preview Card (1:1 parity with market-map.js — zero cluttered buttons)

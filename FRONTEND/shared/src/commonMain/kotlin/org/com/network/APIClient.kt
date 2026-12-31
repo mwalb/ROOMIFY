@@ -67,6 +67,9 @@ object ApiClient {
         println("Roomify Media base URL: $MEDIA_BASE_URL")
     }
 
+    fun fullEndpointUrl(endpoint: String): String =
+        "${BASE_URL.trimEnd('/')}/${endpoint.trimStart('/')}"
+
     /**
      * Resolves a potentially relative image path or full URL into a clean, safe absolute image URL.
      * Returns null if [rawUrl] is null or blank.
@@ -253,10 +256,12 @@ object ApiClient {
     suspend inline fun <reified T> get(
         endpoint: String
     ): T {
+        val fullUrl = fullEndpointUrl(endpoint)
         println("ApiClient: GET $endpoint")
         return safeApiCatching(
             onError = { t ->
                 if (t is ApiException) throw t
+                println("[ApiClient] Network failure on GET $fullUrl: ${t.message}")
                 throw ApiException(0, t.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
             }
         ) {
@@ -269,6 +274,7 @@ object ApiClient {
                 handleUnauthorizedResponse(response.status.value, endpoint)
                 val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
                 val errorMsg = parseErrorMessage(errorText, response.status.value)
+                println("[ApiClient] HTTP ${response.status.value} on GET $fullUrl: $errorMsg")
                 throw ApiException(response.status.value, errorMsg)
             }
         }
@@ -283,10 +289,12 @@ object ApiClient {
         endpoint: String,
         body: Any?
     ): T {
+        val fullUrl = fullEndpointUrl(endpoint)
         println("ApiClient: POST $endpoint")
         return safeApiCatching(
             onError = { t ->
                 if (t is ApiException) throw t
+                println("[ApiClient] Network failure on POST $fullUrl: ${t.message}")
                 throw ApiException(0, t.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
             }
         ) {
@@ -303,6 +311,7 @@ object ApiClient {
                 handleUnauthorizedResponse(response.status.value, endpoint)
                 val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
                 val errorMsg = parseErrorMessage(errorText, response.status.value)
+                println("[ApiClient] HTTP ${response.status.value} on POST $fullUrl: $errorMsg")
                 throw ApiException(response.status.value, errorMsg)
             }
         }
@@ -317,10 +326,12 @@ object ApiClient {
         endpoint: String,
         body: Any?
     ): T {
+        val fullUrl = fullEndpointUrl(endpoint)
         println("ApiClient: PUT $endpoint")
         return safeApiCatching(
             onError = { t ->
                 if (t is ApiException) throw t
+                println("[ApiClient] Network failure on PUT $fullUrl: ${t.message}")
                 throw ApiException(0, t.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
             }
         ) {
@@ -337,6 +348,7 @@ object ApiClient {
                 handleUnauthorizedResponse(response.status.value, endpoint)
                 val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
                 val errorMsg = parseErrorMessage(errorText, response.status.value)
+                println("[ApiClient] HTTP ${response.status.value} on PUT $fullUrl: $errorMsg")
                 throw ApiException(response.status.value, errorMsg)
             }
         }
@@ -350,10 +362,12 @@ object ApiClient {
     suspend inline fun <reified T> delete(
         endpoint: String
     ): T {
+        val fullUrl = fullEndpointUrl(endpoint)
         println("ApiClient: DELETE $endpoint")
         return safeApiCatching(
             onError = { t ->
                 if (t is ApiException) throw t
+                println("[ApiClient] Network failure on DELETE $fullUrl: ${t.message}")
                 throw ApiException(0, t.message?.takeIf { it.isNotBlank() } ?: "Network error: Please check your connection.")
             }
         ) {
@@ -366,6 +380,7 @@ object ApiClient {
                 handleUnauthorizedResponse(response.status.value, endpoint)
                 val errorText = try { response.bodyAsText() } catch (_: Throwable) { "" }
                 val errorMsg = parseErrorMessage(errorText, response.status.value)
+                println("[ApiClient] HTTP ${response.status.value} on DELETE $fullUrl: $errorMsg")
                 throw ApiException(response.status.value, errorMsg)
             }
         }

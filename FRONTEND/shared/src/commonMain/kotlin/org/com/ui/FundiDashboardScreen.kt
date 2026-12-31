@@ -41,6 +41,7 @@ import com.mohamedrejeb.calf.picker.FilePickerFileType
 import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
 import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
 import androidx.compose.ui.platform.LocalUriHandler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.com.i18n.Language
 import org.com.i18n.LocalLocalizationManager
@@ -183,6 +184,8 @@ fun FundiDashboardScreen(
                 if (feedback != null) {
                     statusBanner = feedback
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 statusBanner = false to (e.message ?: "Failed to refresh Fundi workspace")
             } finally {
@@ -287,6 +290,8 @@ fun FundiDashboardScreen(
                                             try {
                                                 val updated = shop.copy(deliveryAvailable = isAvailableToday)
                                                 RoomifyApi.updateShop(shop.id ?: 0L, updated)
+                                            } catch (e: CancellationException) {
+                                                throw e
                                             } catch (_: Exception) {}
                                         }
                                     }
@@ -433,6 +438,8 @@ fun FundiDashboardScreen(
                                     try {
                                         srv.id?.let { RoomifyApi.deleteFurniture(it) }
                                         refreshFundiData(true to "Service removed successfully")
+                                    } catch (e: CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         statusBanner = false to (e.message ?: "Failed to remove service")
                                     }
@@ -445,6 +452,8 @@ fun FundiDashboardScreen(
                                         val newStatus = if (srv.status.equals("AVAILABLE", true)) "SOLD" else "AVAILABLE"
                                         srv.id?.let { RoomifyApi.updateFurniture(it, srv.copy(status = newStatus)) }
                                         refreshFundiData(true to "Service status updated")
+                                    } catch (e: CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         statusBanner = false to (e.message ?: "Failed to update status")
                                     }
@@ -530,6 +539,8 @@ fun FundiDashboardScreen(
                         } else {
                             statusBanner = false to res.message.ifBlank { "Failed to publish service" }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         statusBanner = false to (e.message ?: "Error publishing service")
                     } finally {
@@ -1563,6 +1574,8 @@ private fun FundiProfileManagementTab(
                                     } else {
                                         onProfileError(res.message.ifBlank { "Failed to save Fundi profile" })
                                     }
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     onProfileError(e.message ?: "Error saving Fundi profile")
                                 } finally {

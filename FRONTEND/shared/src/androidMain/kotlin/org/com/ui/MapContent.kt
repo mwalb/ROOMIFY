@@ -104,11 +104,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -273,230 +276,242 @@ private fun drawVerticalPricePinMarker(
     isBuilding: Boolean,
     countBadgeText: String? = null,
     alpha: Float = 1.0f
-): BitmapDescriptor {
-    val scale = if (selected) 2.45f else 2.2f
+): BitmapDescriptor? {
+    return try {
+        val scale = if (selected) 2.45f else 2.2f
 
-    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = contentColorInt
-        this.alpha = (255 * alpha).toInt()
-        textSize = 11.5f * scale
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
-    }
-
-    val padX = 10f * scale
-    val textWidth = textPaint.measureText(text)
-    val minCardW = if (isBuilding) 48f * scale else 42f * scale
-    val cardW = maxOf(minCardW, textWidth + padX * 2f)
-    val cardH = 36f * scale
-    val tipH = 7f * scale
-    val rx = 8f * scale
-    val strokeW = if (selected) 3.0f * scale else 1.8f * scale
-
-    val hasBadge = !countBadgeText.isNullOrBlank()
-    val marginX = strokeW + (if (hasBadge) 10f * scale else 5f * scale)
-    val marginTop = strokeW + (if (hasBadge) 9f * scale else 4f * scale)
-    val marginBottom = strokeW + 3f * scale
-
-    val totalW = (cardW + marginX * 2f).roundToInt().coerceAtLeast(100)
-    val totalH = (cardH + tipH + marginTop + marginBottom).roundToInt().coerceAtLeast(96)
-
-    val bitmap = Bitmap.createBitmap(totalW, totalH, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-
-    val x = (totalW - cardW) / 2f
-    val y = marginTop
-    val centerX = totalW / 2f
-    val cardRight = x + cardW
-    val cardBottom = y + cardH
-    val tipBottom = cardBottom + tipH
-
-    fun buildPinPath(dy: Float = 0f): Path = Path().apply {
-        val top = y + dy
-        val bottom = cardBottom + dy
-        val tipY = tipBottom + dy
-        moveTo(x + rx, top)
-        lineTo(cardRight - rx, top)
-        arcTo(RectF(cardRight - 2 * rx, top, cardRight, top + 2 * rx), -90f, 90f, false)
-        lineTo(cardRight, bottom - rx)
-        arcTo(RectF(cardRight - 2 * rx, bottom - 2 * rx, cardRight, bottom), 0f, 90f, false)
-        lineTo(centerX + 5f * scale, bottom)
-        lineTo(centerX, tipY)
-        lineTo(centerX - 5f * scale, bottom)
-        lineTo(x + rx, bottom)
-        arcTo(RectF(x, bottom - 2 * rx, x + 2 * rx, bottom), 90f, 90f, false)
-        lineTo(x, top + rx)
-        arcTo(RectF(x, top, x + 2 * rx, top + 2 * rx), 180f, 90f, false)
-        close()
-    }
-
-    // Drop shadow
-    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb(((if (selected) 96 else 68) * alpha).toInt(), 15, 23, 42)
-        style = Paint.Style.FILL
-    }
-    canvas.drawPath(buildPinPath(dy = 2.5f * scale), shadowPaint)
-
-    // Pin body fill
-    val bodyPath = buildPinPath(dy = 0f)
-    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = fillColorInt
-        this.alpha = (255 * alpha).toInt()
-        style = Paint.Style.FILL
-    }
-    canvas.drawPath(bodyPath, fillPaint)
-
-    // Crisp white border
-    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb((255 * alpha).toInt(), 255, 255, 255)
-        style = Paint.Style.STROKE
-        strokeWidth = strokeW
-        strokeJoin = Paint.Join.ROUND
-    }
-    canvas.drawPath(bodyPath, borderPaint)
-
-    // Top row: formatted compact price text
-    val textY = y + 14.8f * scale
-    canvas.drawText(text, centerX, textY, textPaint)
-
-    // Bottom row: crisp house or multi-unit building icon centered below price
-    val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = contentColorInt
-        this.alpha = (255 * alpha).toInt()
-        style = Paint.Style.FILL
-    }
-    val cutoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = fillColorInt
-        this.alpha = (255 * alpha).toInt()
-        style = Paint.Style.FILL
-    }
-
-    val iconTop = y + 19.2f * scale
-    if (isBuilding) {
-        val bw = 10.5f * scale
-        val bh = 12.5f * scale
-        val bLeft = centerX - bw / 2f
-        canvas.drawRoundRect(RectF(bLeft, iconTop, bLeft + bw, iconTop + bh), 1.2f * scale, 1.2f * scale, iconPaint)
-        // Base line
-        canvas.drawRect(bLeft - 1.2f * scale, iconTop + bh - 1.0f * scale, bLeft + bw + 1.2f * scale, iconTop + bh, iconPaint)
-        // Windows grid (3 rows x 2 cols)
-        val ww = 2.1f * scale
-        val wh = 2.1f * scale
-        for (row in 0..2) {
-            for (col in 0..1) {
-                val wx = bLeft + 2.0f * scale + col * 4.4f * scale
-                val wy = iconTop + 1.8f * scale + row * 3.2f * scale
-                canvas.drawRect(wx, wy, wx + ww, wy + wh, cutoutPaint)
-            }
-        }
-    } else {
-        val hw = 11.5f * scale
-        val hh = 7.2f * scale
-        val hLeft = centerX - hw / 2f
-        val hBottom = iconTop + 12.5f * scale
-        val hTop = hBottom - hh
-        val roofPath = Path().apply {
-            moveTo(centerX, iconTop)
-            lineTo(centerX - hw / 2f - 1.6f * scale, hTop + 0.8f * scale)
-            lineTo(centerX + hw / 2f + 1.6f * scale, hTop + 0.8f * scale)
-            close()
-        }
-        canvas.drawPath(roofPath, iconPaint)
-        canvas.drawRoundRect(RectF(hLeft, hTop + 0.6f * scale, hLeft + hw, hBottom), 1.2f * scale, 1.2f * scale, iconPaint)
-        // Door cutout
-        canvas.drawRect(centerX - 1.6f * scale, hBottom - 4.2f * scale, centerX + 1.6f * scale, hBottom, cutoutPaint)
-    }
-
-    // Top-right unit count badge for multi-unit buildings
-    if (hasBadge) {
-        val bx = cardRight - 2f * scale
-        val by = y + 2f * scale
-        val outerR = 9f * scale
-        val innerR = 7.5f * scale
-
-        val whiteRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            style = Paint.Style.FILL
-        }
-        canvas.drawCircle(bx, by, outerR, whiteRingPaint)
-
-        val badgeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF0F172A.toInt()
-            style = Paint.Style.FILL
-        }
-        canvas.drawCircle(bx, by, innerR, badgeFillPaint)
-
-        val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = 8.5f * scale
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = contentColorInt
+            this.alpha = (255 * alpha).toInt().coerceIn(0, 255)
+            textSize = 11.5f * scale
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val bTextY = by - ((countPaint.descent() + countPaint.ascent()) / 2f)
-        canvas.drawText(countBadgeText!!, bx, bTextY, countPaint)
-    }
 
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
+        val padX = 10f * scale
+        val rawTextWidth = textPaint.measureText(text)
+        val textWidth = if (rawTextWidth.isFinite() && rawTextWidth >= 0f) rawTextWidth else 0f
+        val minCardW = if (isBuilding) 48f * scale else 42f * scale
+        val cardW = maxOf(minCardW, textWidth + padX * 2f)
+        val cardH = 36f * scale
+        val tipH = 7f * scale
+        val rx = 8f * scale
+        val strokeW = if (selected) 3.0f * scale else 1.8f * scale
+
+        val hasBadge = !countBadgeText.isNullOrBlank()
+        val marginX = strokeW + (if (hasBadge) 10f * scale else 5f * scale)
+        val marginTop = strokeW + (if (hasBadge) 9f * scale else 4f * scale)
+        val marginBottom = strokeW + 3f * scale
+
+        val totalW = (cardW + marginX * 2f).roundToInt().coerceAtLeast(100)
+        val totalH = (cardH + tipH + marginTop + marginBottom).roundToInt().coerceAtLeast(96)
+
+        val bitmap = createSafeArgbBitmap(totalW, totalH)
+        val canvas = Canvas(bitmap)
+
+        val x = (totalW - cardW) / 2f
+        val y = marginTop
+        val centerX = totalW / 2f
+        val cardRight = x + cardW
+        val cardBottom = y + cardH
+        val tipBottom = cardBottom + tipH
+
+        fun buildPinPath(dy: Float = 0f): Path = Path().apply {
+            val top = y + dy
+            val bottom = cardBottom + dy
+            val tipY = tipBottom + dy
+            moveTo(x + rx, top)
+            lineTo(cardRight - rx, top)
+            arcTo(RectF(cardRight - 2 * rx, top, cardRight, top + 2 * rx), -90f, 90f, false)
+            lineTo(cardRight, bottom - rx)
+            arcTo(RectF(cardRight - 2 * rx, bottom - 2 * rx, cardRight, bottom), 0f, 90f, false)
+            lineTo(centerX + 5f * scale, bottom)
+            lineTo(centerX, tipY)
+            lineTo(centerX - 5f * scale, bottom)
+            lineTo(x + rx, bottom)
+            arcTo(RectF(x, bottom - 2 * rx, x + 2 * rx, bottom), 90f, 90f, false)
+            lineTo(x, top + rx)
+            arcTo(RectF(x, top, x + 2 * rx, top + 2 * rx), 180f, 90f, false)
+            close()
+        }
+
+        // Drop shadow
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(((if (selected) 96 else 68) * alpha).toInt().coerceIn(0, 255), 15, 23, 42)
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(buildPinPath(dy = 2.5f * scale), shadowPaint)
+
+        // Pin body fill
+        val bodyPath = buildPinPath(dy = 0f)
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fillColorInt
+            this.alpha = (255 * alpha).toInt().coerceIn(0, 255)
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(bodyPath, fillPaint)
+
+        // Crisp white border
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb((255 * alpha).toInt().coerceIn(0, 255), 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            strokeJoin = Paint.Join.ROUND
+        }
+        canvas.drawPath(bodyPath, borderPaint)
+
+        // Top row: formatted compact price text
+        val textY = y + 14.8f * scale
+        canvas.drawText(text, centerX, textY, textPaint)
+
+        // Bottom row: crisp house or multi-unit building icon centered below price
+        val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = contentColorInt
+            this.alpha = (255 * alpha).toInt().coerceIn(0, 255)
+            style = Paint.Style.FILL
+        }
+        val cutoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = fillColorInt
+            this.alpha = (255 * alpha).toInt().coerceIn(0, 255)
+            style = Paint.Style.FILL
+        }
+
+        val iconTop = y + 19.2f * scale
+        if (isBuilding) {
+            val bw = 10.5f * scale
+            val bh = 12.5f * scale
+            val bLeft = centerX - bw / 2f
+            canvas.drawRoundRect(RectF(bLeft, iconTop, bLeft + bw, iconTop + bh), 1.2f * scale, 1.2f * scale, iconPaint)
+            // Base line
+            canvas.drawRect(bLeft - 1.2f * scale, iconTop + bh - 1.0f * scale, bLeft + bw + 1.2f * scale, iconTop + bh, iconPaint)
+            // Windows grid (3 rows x 2 cols)
+            val ww = 2.1f * scale
+            val wh = 2.1f * scale
+            for (row in 0..2) {
+                for (col in 0..1) {
+                    val wx = bLeft + 2.0f * scale + col * 4.4f * scale
+                    val wy = iconTop + 1.8f * scale + row * 3.2f * scale
+                    canvas.drawRect(wx, wy, wx + ww, wy + wh, cutoutPaint)
+                }
+            }
+        } else {
+            val hw = 11.5f * scale
+            val hh = 7.2f * scale
+            val hLeft = centerX - hw / 2f
+            val hBottom = iconTop + 12.5f * scale
+            val hTop = hBottom - hh
+            val roofPath = Path().apply {
+                moveTo(centerX, iconTop)
+                lineTo(centerX - hw / 2f - 1.6f * scale, hTop + 0.8f * scale)
+                lineTo(centerX + hw / 2f + 1.6f * scale, hTop + 0.8f * scale)
+                close()
+            }
+            canvas.drawPath(roofPath, iconPaint)
+            canvas.drawRoundRect(RectF(hLeft, hTop + 0.6f * scale, hLeft + hw, hBottom), 1.2f * scale, 1.2f * scale, iconPaint)
+            // Door cutout
+            canvas.drawRect(centerX - 1.6f * scale, hBottom - 4.2f * scale, centerX + 1.6f * scale, hBottom, cutoutPaint)
+        }
+
+        // Top-right unit count badge for multi-unit buildings
+        if (hasBadge) {
+            val bx = cardRight - 2f * scale
+            val by = y + 2f * scale
+            val outerR = 9f * scale
+            val innerR = 7.5f * scale
+
+            val whiteRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                style = Paint.Style.FILL
+            }
+            canvas.drawCircle(bx, by, outerR, whiteRingPaint)
+
+            val badgeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF0F172A.toInt()
+                style = Paint.Style.FILL
+            }
+            canvas.drawCircle(bx, by, innerR, badgeFillPaint)
+
+            val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                textSize = 8.5f * scale
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val bTextY = by - ((countPaint.descent() + countPaint.ascent()) / 2f)
+            canvas.drawText(countBadgeText!!, bx, bTextY, countPaint)
+        }
+
+        safeBitmapDescriptorFromBitmap(bitmap)
+    } catch (_: Throwable) {
+        null
+    }
 }
 
 private fun createRouteEtaMarkerIcon(
     durationText: String,
     distanceText: String,
     pillColorInt: Int
-): BitmapDescriptor {
-    val durPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE
-        textSize = 32f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        textAlign = Paint.Align.LEFT
+): BitmapDescriptor? {
+    return try {
+        val durPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 32f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        val distPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFE2E8F0.toInt()
+            textSize = 24f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        val padX = 24f
+        val padY = 16f
+        val durWidth = durPaint.measureText(durationText).let { if (it.isFinite() && it >= 0f) it else 0f }
+        val distWidth = distPaint.measureText(distanceText).let { if (it.isFinite() && it >= 0f) it else 0f }
+        val textWidth = maxOf(durWidth, distWidth)
+        val width = (textWidth + padX * 2f).toInt().coerceAtLeast(150)
+        val height = 98
+
+        val bitmap = createSafeArgbBitmap(width, height)
+        val canvas = Canvas(bitmap)
+
+        val rect = RectF(4f, 4f, width - 4f, height - 12f)
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x440F172A
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(RectF(6f, 8f, width - 2f, height - 8f), 22f, 22f, shadowPaint)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = pillColorInt
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(rect, 22f, 22f, bgPaint)
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
+        }
+        canvas.drawRoundRect(rect, 22f, 22f, borderPaint)
+
+        canvas.drawText(durationText, padX, padY + 26f, durPaint)
+        canvas.drawText(distanceText, padX, padY + 56f, distPaint)
+
+        safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_AZURE)
+    } catch (_: Throwable) {
+        null
     }
-    val distPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFE2E8F0.toInt()
-        textSize = 24f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        textAlign = Paint.Align.LEFT
-    }
-    val padX = 24f
-    val padY = 16f
-    val textWidth = maxOf(durPaint.measureText(durationText), distPaint.measureText(distanceText))
-    val width = (textWidth + padX * 2f).toInt().coerceAtLeast(150)
-    val height = 98
-
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-
-    val rect = RectF(4f, 4f, width - 4f, height - 12f)
-    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x440F172A
-        style = Paint.Style.FILL
-    }
-    canvas.drawRoundRect(RectF(6f, 8f, width - 2f, height - 8f), 22f, 22f, shadowPaint)
-
-    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = pillColorInt
-        style = Paint.Style.FILL
-    }
-    canvas.drawRoundRect(rect, 22f, 22f, bgPaint)
-
-    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE
-        style = Paint.Style.STROKE
-        strokeWidth = 3.5f
-    }
-    canvas.drawRoundRect(rect, 22f, 22f, borderPaint)
-
-    canvas.drawText(durationText, padX, padY + 26f, durPaint)
-    canvas.drawText(distanceText, padX, padY + 56f, distPaint)
-
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
 
 private fun createPriceMarker(
     room: Room,
     selected: Boolean,
     isSaved: Boolean = false,
-    isViewed: Boolean = false
-): BitmapDescriptor {
+    isViewed: Boolean = false,
+    currency: org.com.util.Currency = CurrencyManager.selectedCurrency
+): BitmapDescriptor? {
     val normStatus = normalizeRoomMapStatus(room.status)
     val colorInt = when (normStatus) {
         "AVAILABLE" -> ROOMIFY_GREEN.toInt()
@@ -505,7 +520,7 @@ private fun createPriceMarker(
     }
     val contentColorInt = if (normStatus == "PENDING") 0xFF0F172A.toInt() else android.graphics.Color.WHITE
     val alpha = if (normStatus == "RENTED") 0.85f else 1.0f
-    val priceText = CurrencyManager.formatCompactMapPrice(room.price)
+    val priceText = CurrencyManager.formatCompactMapPrice(room.price, currency)
 
     return drawVerticalPricePinMarker(
         text = priceText,
@@ -528,8 +543,9 @@ private fun createBuildingPriceMarker(
     buildingRooms: List<Room>,
     selected: Boolean,
     isSaved: Boolean = false,
-    isViewed: Boolean = false
-): BitmapDescriptor {
+    isViewed: Boolean = false,
+    currency: org.com.util.Currency = CurrencyManager.selectedCurrency
+): BitmapDescriptor? {
     val availableRooms = buildingRooms.filter { normalizeRoomMapStatus(it.status) == "AVAILABLE" }
     val inProgressRooms = buildingRooms.filter { normalizeRoomMapStatus(it.status) == "PENDING" }
 
@@ -556,7 +572,7 @@ private fun createBuildingPriceMarker(
 
     val minPrice = relevantRooms.map { it.price }.minOrNull() ?: 0.0
     val maxPrice = relevantRooms.map { it.price }.maxOrNull() ?: 0.0
-    val rangeText = CurrencyManager.formatCompactMapRange(minPrice, maxPrice)
+    val rangeText = CurrencyManager.formatCompactMapRange(minPrice, maxPrice, currency)
 
     return drawVerticalPricePinMarker(
         text = rangeText,
@@ -575,112 +591,124 @@ private fun createBuildingPriceMarker(
  * ============================================================
  */
 
-private fun createClusterMarker(count: Int): BitmapDescriptor {
-    val size = 120
-    val color = 0xFF1A237E.toInt() // Roomify Blue
-    
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    
-    // White border
-    paint.color = android.graphics.Color.WHITE
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
-    
-    // Blue circle
-    paint.color = color
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 8f, paint)
-    
-    // Count text
-    paint.color = android.graphics.Color.WHITE
-    paint.textSize = 42f
-    paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-    paint.textAlign = Paint.Align.CENTER
-    
-    canvas.drawText(count.toString(), size / 2f, size / 2f + 15f, paint)
-    
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
+private fun createClusterMarker(count: Int): BitmapDescriptor? {
+    return try {
+        val size = 120
+        val color = 0xFF1A237E.toInt() // Roomify Blue
+
+        val bitmap = createSafeArgbBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        // White border
+        paint.color = android.graphics.Color.WHITE
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+
+        // Blue circle
+        paint.color = color
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f - 8f, paint)
+
+        // Count text
+        paint.color = android.graphics.Color.WHITE
+        paint.textSize = 42f
+        paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        paint.textAlign = Paint.Align.CENTER
+
+        canvas.drawText(count.toString(), size / 2f, size / 2f + 15f, paint)
+
+        safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_BLUE)
+    } catch (_: Throwable) {
+        null
+    }
 }
 
 private fun createMarketMarkerIcon(
     marker: MarketMapMarker,
     selected: Boolean
-): BitmapDescriptor {
-    val width = 220
-    val height = 80
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
+): BitmapDescriptor? {
+    return try {
+        val width = 220
+        val height = 80
+        val bitmap = createSafeArgbBitmap(width, height)
+        val canvas = Canvas(bitmap)
 
-    val color = if (selected) 0xFFB45309.toInt() else (if (marker.boosted) 0xFFD97706.toInt() else 0xFFF59E0B.toInt())
+        val color = if (selected) 0xFFB45309.toInt() else (if (marker.boosted) 0xFFD97706.toInt() else 0xFFF59E0B.toInt())
 
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color
-        style = Paint.Style.FILL
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.FILL
+        }
+
+        val rect = RectF(4f, 4f, (width - 4).toFloat(), (height - 18).toFloat())
+        canvas.drawRoundRect(rect, 16f, 16f, paint)
+
+        val pointerPath = Path().apply {
+            moveTo((width / 2 - 10).toFloat(), (height - 18).toFloat())
+            lineTo((width / 2).toFloat(), (height - 4).toFloat())
+            lineTo((width / 2 + 10).toFloat(), (height - 18).toFloat())
+            close()
+        }
+        canvas.drawPath(pointerPath, paint)
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = 0xFFFFFFFF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawRoundRect(rect, 16f, 16f, borderPaint)
+
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = 0xFFFFFFFF.toInt()
+            textSize = 24f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+
+        val text = if (marker.type == "ITEM") {
+            if (marker.price.isFinite() && marker.price > 0) "${marker.price.toInt()} TZS" else "Item"
+        } else if (marker.type == "FUNDI") {
+            "Fundi"
+        } else {
+            "Duka"
+        }
+
+        canvas.drawText(text, (width / 2).toFloat(), (height / 2 - 2).toFloat(), textPaint)
+
+        safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_ORANGE)
+    } catch (_: Throwable) {
+        null
     }
-
-    val rect = RectF(4f, 4f, (width - 4).toFloat(), (height - 18).toFloat())
-    canvas.drawRoundRect(rect, 16f, 16f, paint)
-
-    val pointerPath = Path().apply {
-        moveTo((width / 2 - 10).toFloat(), (height - 18).toFloat())
-        lineTo((width / 2).toFloat(), (height - 4).toFloat())
-        lineTo((width / 2 + 10).toFloat(), (height - 18).toFloat())
-        close()
-    }
-    canvas.drawPath(pointerPath, paint)
-
-    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = 0xFFFFFFFF.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
-    }
-    canvas.drawRoundRect(rect, 16f, 16f, borderPaint)
-
-    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = 0xFFFFFFFF.toInt()
-        textSize = 24f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
-    }
-
-    val text = if (marker.type == "ITEM") {
-        if (marker.price > 0) "${marker.price.toInt()} TZS" else "Item"
-    } else if (marker.type == "FUNDI") {
-        "Fundi"
-    } else {
-        "Duka"
-    }
-
-    canvas.drawText(text, (width / 2).toFloat(), (height / 2 - 2).toFloat(), textPaint)
-
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
 
-private fun createUserLocationMarkerIcon(): BitmapDescriptor {
-    val size = 56
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
+private fun createUserLocationMarkerIcon(): BitmapDescriptor? {
+    return try {
+        val size = 56
+        val bitmap = createSafeArgbBitmap(size, size)
+        val canvas = Canvas(bitmap)
 
-    val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0x332563EB.toInt()
-        style = Paint.Style.FILL
+        val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x332563EB.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, outerPaint)
+
+        val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF2563EB.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size / 4f, innerPaint)
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size / 4f, borderPaint)
+
+        safeBitmapDescriptorFromBitmap(bitmap, BitmapDescriptorFactory.HUE_AZURE)
+    } catch (_: Throwable) {
+        null
     }
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f, outerPaint)
-
-    val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF2563EB.toInt()
-        style = Paint.Style.FILL
-    }
-    canvas.drawCircle(size / 2f, size / 2f, size / 4f, innerPaint)
-
-    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
-    }
-    canvas.drawCircle(size / 2f, size / 2f, size / 4f, borderPaint)
-
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
 
 /*
@@ -717,6 +745,29 @@ actual fun MapContent(
     onViewProperty: (Room) -> Unit,
     onNavigate: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    remember(context) {
+        AndroidMapsInitializer.ensureInitialized(context)
+    }
+
+    var isMapLoaded by remember { mutableStateOf(false) }
+    var mapViewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var hasFramedInitialRooms by remember { mutableStateOf(false) }
+    val pinDescriptorCache = remember { mutableMapOf<String, BitmapDescriptor>() }
+
+    fun getCachedDescriptor(cacheKey: String, create: () -> BitmapDescriptor?): BitmapDescriptor? {
+        if (!isMapLoaded) return null
+        pinDescriptorCache[cacheKey]?.let { return it }
+        if (pinDescriptorCache.size >= 256) {
+            pinDescriptorCache.clear()
+        }
+        val created = create()
+        if (created != null) {
+            pinDescriptorCache[cacheKey] = created
+        }
+        return created
+    }
+
     val areaSuggestions = remember { mutableStateListOf<String>() }
     LaunchedEffect(Unit) {
         try {
@@ -727,89 +778,117 @@ actual fun MapContent(
     }
 
     val cameraPositionState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(LatLng(-6.7924, 39.2083), 13f)
+        position = CameraPosition.fromLatLngZoom(LatLng(-6.7924, 39.2083), 12f)
     }
     val mapScope = rememberCoroutineScope()
 
-    LaunchedEffect(rooms, shouldFitBounds) {
-        if (shouldFitBounds && rooms.isNotEmpty()) {
-            val validRooms = rooms.filter { it.latitude != 0.0 && it.longitude != 0.0 && !it.latitude.isNaN() && !it.latitude.isInfinite() && !it.longitude.isNaN() && !it.longitude.isInfinite() }
-            if (validRooms.size == 1) {
-                val room = validRooms[0]
-                cameraPositionState.animate(
-                    update = CameraUpdateFactory.newLatLngZoom(LatLng(room.latitude, room.longitude), 16f),
-                    durationMs = 1000
+    LaunchedEffect(isMapLoaded, rooms, shouldFitBounds) {
+        if (!isMapLoaded) return@LaunchedEffect
+        val validPoints = rooms
+            .filter { isValidMapCoordinate(it.latitude, it.longitude) }
+            .map { LatLng(it.latitude, it.longitude) }
+        if (shouldFitBounds) {
+            cameraPositionState.safeFramePoints(
+                points = validPoints,
+                viewportWidthPx = mapViewportSize.width,
+                viewportHeightPx = mapViewportSize.height,
+                desiredPaddingPx = 140,
+                emptyFallbackCenter = LatLng(-6.7924, 39.2083),
+                emptyFallbackZoom = 12f,
+                singleOrMaxZoom = 14f,
+                animate = true
+            )
+            if (validPoints.isNotEmpty()) hasFramedInitialRooms = true
+            onFitBoundsHandled()
+        } else if (!hasFramedInitialRooms) {
+            if (validPoints.isEmpty()) {
+                cameraPositionState.safeFramePoints(
+                    points = emptyList(),
+                    viewportWidthPx = mapViewportSize.width,
+                    viewportHeightPx = mapViewportSize.height,
+                    emptyFallbackCenter = LatLng(-6.7924, 39.2083),
+                    emptyFallbackZoom = 12f,
+                    singleOrMaxZoom = 14f,
+                    animate = false
                 )
-                onFitBoundsHandled()
-            } else if (validRooms.isNotEmpty()) {
-                val boundsBuilder = LatLngBounds.builder()
-                validRooms.forEach { room ->
-                    boundsBuilder.include(LatLng(room.latitude, room.longitude))
-                }
-                val bounds = boundsBuilder.build()
-                
-                cameraPositionState.animate(
-                    update = CameraUpdateFactory.newLatLngBounds(bounds, 150),
-                    durationMs = 1000
+            } else {
+                cameraPositionState.safeFramePoints(
+                    points = validPoints,
+                    viewportWidthPx = mapViewportSize.width,
+                    viewportHeightPx = mapViewportSize.height,
+                    desiredPaddingPx = 140,
+                    singleOrMaxZoom = 14f,
+                    animate = false
                 )
-                onFitBoundsHandled()
+                hasFramedInitialRooms = true
             }
         }
     }
 
-    val context = LocalContext.current
-    var locationPermissionGranted by remember(context) {
-        mutableStateOf(
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                android.Manifest.permission.ACCESS_FINE_LOCATION
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-            androidx.core.content.ContextCompat.checkSelfPermission(
-                context,
-                android.Manifest.permission.ACCESS_COARSE_LOCATION
-            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        )
-    }
+    var locationPermissionGranted by rememberLocationPermissionState(context)
     var locationMessage by remember { mutableStateOf<String?>(null) }
     val myLocationScope = rememberCoroutineScope()
     val fusedLocationClient = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
 
     fun fetchAndAnimateToUserLocation() {
-        if (!locationPermissionGranted) return
+        if (!hasAndroidLocationPermission(context)) {
+            locationPermissionGranted = false
+            return
+        }
         myLocationScope.launch {
             try {
+                if (!hasAndroidLocationPermission(context)) {
+                    locationPermissionGranted = false
+                    return@launch
+                }
                 @Suppress("MissingPermission")
                 fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
-                    if (loc != null) {
-                        myLocationScope.launch {
-                            cameraPositionState.animate(
-                                CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 15.5f),
-                                800
-                            )
+                    if (loc != null && isValidMapCoordinate(loc.latitude, loc.longitude)) {
+                        if (isMapLoaded) {
+                            myLocationScope.launch {
+                                cameraPositionState.safeAnimateZoom(LatLng(loc.latitude, loc.longitude), 15.5f, 800)
+                            }
                         }
                     } else {
-                        @Suppress("MissingPermission")
-                        fusedLocationClient.getCurrentLocation(
-                            com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY,
-                            null
-                        ).addOnSuccessListener { freshLoc ->
-                            if (freshLoc != null) {
-                                myLocationScope.launch {
-                                    cameraPositionState.animate(
-                                        CameraUpdateFactory.newLatLngZoom(LatLng(freshLoc.latitude, freshLoc.longitude), 15.5f),
-                                        800
-                                    )
+                        if (!hasAndroidLocationPermission(context)) {
+                            locationPermissionGranted = false
+                            return@addOnSuccessListener
+                        }
+                        try {
+                            @Suppress("MissingPermission")
+                            fusedLocationClient.getCurrentLocation(
+                                com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                                null
+                            ).addOnSuccessListener { freshLoc ->
+                                if (freshLoc != null && isValidMapCoordinate(freshLoc.latitude, freshLoc.longitude)) {
+                                    if (isMapLoaded) {
+                                        myLocationScope.launch {
+                                            cameraPositionState.safeAnimateZoom(
+                                                LatLng(freshLoc.latitude, freshLoc.longitude),
+                                                15.5f,
+                                                800
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    locationMessage = "Unable to fetch current location."
                                 }
-                            } else {
-                                locationMessage = "Unable to fetch current location."
+                            }.addOnFailureListener {
+                                locationMessage = "Location request failed."
                             }
-                        }.addOnFailureListener {
+                        } catch (_: SecurityException) {
+                            locationPermissionGranted = false
+                            locationMessage = "Location permission required."
+                        } catch (e: Exception) {
                             locationMessage = "Location request failed."
                         }
                     }
                 }.addOnFailureListener {
                     locationMessage = "Location error: ${it.message}"
                 }
+            } catch (_: SecurityException) {
+                locationPermissionGranted = false
+                locationMessage = "Location permission required."
             } catch (e: Exception) {
                 locationMessage = "Location error: ${e.message}"
             }
@@ -873,7 +952,7 @@ actual fun MapContent(
             selectedRouteIndex = 0
             return@LaunchedEffect
         }
-        if (activeRoutingDest.latitude != 0.0 && activeRoutingDest.longitude != 0.0) {
+        if (isValidMapCoordinate(activeRoutingDest.latitude, activeRoutingDest.longitude)) {
             routeDestTitle = activeRoutingDest.title ?: "Selected Property"
             routeDestAddress = activeRoutingDest.locationSummary
             routeOriginLabel = "Your location"
@@ -881,23 +960,36 @@ actual fun MapContent(
             activeTravelMode = DirectionTravelMode.BEST
             selectedRouteIndex = 0
 
-            val fallbackOrigin = if (userLocationLat != null && userLocationLng != null) {
+            val fallbackOrigin = if (userLocationLat != null && userLocationLng != null &&
+                isValidMapCoordinate(userLocationLat, userLocationLng)
+            ) {
                 LatLng(userLocationLat, userLocationLng)
             } else {
                 LatLng(-6.7924, 39.2083)
             }
-            val resolvedOrigin = try {
-                val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-                @Suppress("MissingPermission")
-                val loc = suspendCancellableCoroutine<Location?> { continuation ->
-                    fusedLocationClient.lastLocation.addOnSuccessListener { l ->
-                        continuation.resume(l)
-                    }.addOnFailureListener {
-                        continuation.resume(null)
+            val resolvedOrigin = if (hasAndroidLocationPermission(context)) {
+                try {
+                    val client = LocationServices.getFusedLocationProviderClient(context)
+                    @Suppress("MissingPermission")
+                    val loc = suspendCancellableCoroutine<Location?> { continuation ->
+                        client.lastLocation.addOnSuccessListener { l ->
+                            if (continuation.isActive) continuation.resume(l)
+                        }.addOnFailureListener {
+                            if (continuation.isActive) continuation.resume(null)
+                        }
                     }
+                    if (loc != null && isValidMapCoordinate(loc.latitude, loc.longitude)) {
+                        LatLng(loc.latitude, loc.longitude)
+                    } else {
+                        fallbackOrigin
+                    }
+                } catch (_: SecurityException) {
+                    locationPermissionGranted = false
+                    fallbackOrigin
+                } catch (_: Exception) {
+                    fallbackOrigin
                 }
-                if (loc != null) LatLng(loc.latitude, loc.longitude) else fallbackOrigin
-            } catch (_: Exception) {
+            } else {
                 fallbackOrigin
             }
             routeOriginLatLng = resolvedOrigin
@@ -957,36 +1049,43 @@ actual fun MapContent(
             }
         }
 
-        val boundsBuilder = LatLngBounds.builder()
-            .include(orig)
-            .include(dest)
-        resolvedRoutes.forEach { r ->
-            r.points.forEach { pt -> boundsBuilder.include(LatLng(pt.latitude, pt.longitude)) }
-        }
-        try {
-            cameraPositionState.animate(
-                CameraUpdateFactory.newLatLngBounds(boundsBuilder.build(), 140),
-                900
+        if (isMapLoaded) {
+            val allRoutePoints = buildList {
+                add(orig)
+                add(dest)
+                resolvedRoutes.forEach { r ->
+                    r.points.forEach { pt -> add(LatLng(pt.latitude, pt.longitude)) }
+                }
+            }
+            cameraPositionState.safeFramePoints(
+                points = allRoutePoints,
+                viewportWidthPx = mapViewportSize.width,
+                viewportHeightPx = mapViewportSize.height,
+                desiredPaddingPx = 140,
+                singleOrMaxZoom = 16f,
+                animate = true
             )
-        } catch (_: Exception) {}
+        }
     }
 
     var searchQuery by remember { mutableStateOf("") }
 
     val searchFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(selectedRoom?.id) {
+    LaunchedEffect(isMapLoaded, selectedRoom?.id) {
+        if (!isMapLoaded) return@LaunchedEffect
         selectedRoom?.let { room ->
-            if (room.latitude != 0.0 && room.longitude != 0.0) {
-                cameraPositionState.animate(
-                    CameraUpdateFactory.newLatLngZoom(LatLng(room.latitude, room.longitude), 15.5f),
-                    700
-                )
+            if (isValidMapCoordinate(room.latitude, room.longitude)) {
+                cameraPositionState.safeAnimateZoom(LatLng(room.latitude, room.longitude), 15.5f, 700)
             }
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { mapViewportSize = it }
+    ) {
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
@@ -995,7 +1094,7 @@ actual fun MapContent(
                 isBuildingEnabled = true,
                 isIndoorEnabled = true,
                 isTrafficEnabled = false,
-                isMyLocationEnabled = locationPermissionGranted,
+                isMyLocationEnabled = isMapLoaded && locationPermissionGranted && hasAndroidLocationPermission(context),
                 minZoomPreference = 10f,
                 mapStyleOptions = null
             ),
@@ -1009,174 +1108,236 @@ actual fun MapContent(
                 myLocationButtonEnabled = false,
                 mapToolbarEnabled = false
             ),
+            onMapLoaded = {
+                isMapLoaded = true
+            },
             onMapClick = {
                 if (activeRoutingDest == null) {
                     onRoomCleared()
                 }
             }
         ) {
-            // User Current Location Pulse Marker
-            if (userLocationLat != null && userLocationLng != null) {
-                Marker(
-                    state = MarkerState(position = LatLng(userLocationLat, userLocationLng)),
-                    icon = createUserLocationMarkerIcon(),
-                    title = "My Location"
-                )
-            }
-
-            // Google Maps-style Route Polylines (alternatives + active + midpoint ETA pill)
-            val currentOrig = routeOriginLatLng
-            val currentDest = routeDestLatLng
-            if (activeRoutingDest != null && currentOrig != null && currentDest != null) {
-                Marker(
-                    state = MarkerState(position = currentOrig),
-                    icon = createUserLocationMarkerIcon(),
-                    title = routeOriginLabel
-                )
-                Marker(
-                    state = MarkerState(position = currentDest),
-                    title = routeDestTitle
-                )
-
-                val safeIdx = selectedRouteIndex.coerceIn(0, (routeOptions.size - 1).coerceAtLeast(0))
-                val activeRouteColor = when (activeTravelMode) {
-                    DirectionTravelMode.WALKING -> Color(0xFF059669)
-                    DirectionTravelMode.TRANSIT -> Color(0xFF0D9488)
-                    else -> Color(0xFF1A73E8)
-                }
-                val activePillInt = when (activeTravelMode) {
-                    DirectionTravelMode.WALKING -> 0xFF059669.toInt()
-                    DirectionTravelMode.TRANSIT -> 0xFF0D9488.toInt()
-                    else -> 0xFF1A73E8.toInt()
-                }
-
-                // Draw alternative routes first
-                routeOptions.forEachIndexed { idx, route ->
-                    if (idx != safeIdx && route.points.size >= 2) {
-                        val pts = route.points.map { LatLng(it.latitude, it.longitude) }
-                        Polyline(
-                            points = pts,
-                            color = Color(0xFFCBD5E1),
-                            width = 16f,
-                            zIndex = 2f,
-                            clickable = true,
-                            onClick = { selectedRouteIndex = idx }
-                        )
-                        Polyline(
-                            points = pts,
-                            color = Color(0xFF94A3B8),
-                            width = 10f,
-                            zIndex = 3f,
-                            clickable = true,
-                            onClick = { selectedRouteIndex = idx }
-                        )
+            if (isMapLoaded) {
+                // User Current Location Pulse Marker
+                if (userLocationLat != null && userLocationLng != null &&
+                    isValidMapCoordinate(userLocationLat, userLocationLng)
+                ) {
+                    val userPos = LatLng(userLocationLat, userLocationLng)
+                    val userIcon = getCachedDescriptor("__user_loc__") {
+                        createUserLocationMarkerIcon()
                     }
-                }
-
-                // Draw active route on top + floating ETA pill
-                val selectedOption = routeOptions.getOrNull(safeIdx)
-                if (selectedOption != null && selectedOption.points.size >= 2) {
-                    val activePts = selectedOption.points.map { LatLng(it.latitude, it.longitude) }
-                    Polyline(
-                        points = activePts,
-                        color = Color.White,
-                        width = 18f,
-                        zIndex = 4f
-                    )
-                    Polyline(
-                        points = activePts,
-                        color = activeRouteColor,
-                        width = 11f,
-                        zIndex = 5f
-                    )
-                    val midPoint = activePts[activePts.size / 2]
                     Marker(
-                        state = MarkerState(position = midPoint),
-                        icon = createRouteEtaMarkerIcon(
-                            durationText = selectedOption.durationText,
-                            distanceText = selectedOption.distanceText,
-                            pillColorInt = activePillInt
-                        ),
-                        zIndex = 10f,
-                        title = "${selectedOption.durationText} • ${selectedOption.distanceText}"
-                    )
-                }
-            }
-
-            if (mode == "market") {
-                marketMarkers.filter { it.latitude != 0.0 && it.longitude != 0.0 }.forEach { mm ->
-                    val isSelected = selectedMarketMarker?.id == mm.id
-                    Marker(
-                        state = remember(mm.id) { MarkerState(position = LatLng(mm.latitude, mm.longitude)) }.apply {
-                            position = LatLng(mm.latitude, mm.longitude)
+                        state = remember { MarkerState(position = userPos) }.apply {
+                            if (position != userPos) position = userPos
                         },
-                        icon = createMarketMarkerIcon(mm, isSelected),
-                        title = mm.name,
-                        onClick = {
-                            onMarketMarkerSelected(mm)
-                            true
-                        }
+                        icon = userIcon,
+                        title = "My Location"
                     )
                 }
-            } else {
-                // Always-visible vertical compact price pin markers at ALL zoom levels (1:1 Web parity)
-                val buildingMap = rooms.filter { it.latitude != 0.0 && it.longitude != 0.0 }
-                    .groupBy { room ->
-                        if (room.propertyId != null && room.propertyId > 0L) {
-                            "prop_${room.propertyId}"
-                        } else {
-                            "room_${room.id}"
+
+                // Google Maps-style Route Polylines (alternatives + active + midpoint ETA pill)
+                val currentOrig = routeOriginLatLng
+                val currentDest = routeDestLatLng
+                if (activeRoutingDest != null && currentOrig != null && currentDest != null) {
+                    val origIcon = getCachedDescriptor("__user_loc__") {
+                        createUserLocationMarkerIcon()
+                    }
+                    Marker(
+                        state = remember { MarkerState(position = currentOrig) }.apply {
+                            if (position != currentOrig) position = currentOrig
+                        },
+                        icon = origIcon,
+                        title = routeOriginLabel
+                    )
+                    Marker(
+                        state = remember { MarkerState(position = currentDest) }.apply {
+                            if (position != currentDest) position = currentDest
+                        },
+                        title = routeDestTitle
+                    )
+
+                    val safeIdx = selectedRouteIndex.coerceIn(0, (routeOptions.size - 1).coerceAtLeast(0))
+                    val activeRouteColor = when (activeTravelMode) {
+                        DirectionTravelMode.WALKING -> Color(0xFF059669)
+                        DirectionTravelMode.TRANSIT -> Color(0xFF0D9488)
+                        else -> Color(0xFF1A73E8)
+                    }
+                    val activePillInt = when (activeTravelMode) {
+                        DirectionTravelMode.WALKING -> 0xFF059669.toInt()
+                        DirectionTravelMode.TRANSIT -> 0xFF0D9488.toInt()
+                        else -> 0xFF1A73E8.toInt()
+                    }
+
+                    // Draw alternative routes first
+                    routeOptions.forEachIndexed { idx, route ->
+                        if (idx != safeIdx && route.points.size >= 2) {
+                            val pts = route.points.map { LatLng(it.latitude, it.longitude) }
+                            Polyline(
+                                points = pts,
+                                color = Color(0xFFCBD5E1),
+                                width = 16f,
+                                zIndex = 2f,
+                                clickable = true,
+                                onClick = { selectedRouteIndex = idx }
+                            )
+                            Polyline(
+                                points = pts,
+                                color = Color(0xFF94A3B8),
+                                width = 10f,
+                                zIndex = 3f,
+                                clickable = true,
+                                onClick = { selectedRouteIndex = idx }
+                            )
                         }
                     }
 
-                val activeCurrency = CurrencyManager.selectedCurrency
+                    // Draw active route on top + floating ETA pill
+                    val selectedOption = routeOptions.getOrNull(safeIdx)
+                    if (selectedOption != null && selectedOption.points.size >= 2) {
+                        val activePts = selectedOption.points.map { LatLng(it.latitude, it.longitude) }
+                        Polyline(
+                            points = activePts,
+                            color = Color.White,
+                            width = 18f,
+                            zIndex = 4f
+                        )
+                        Polyline(
+                            points = activePts,
+                            color = activeRouteColor,
+                            width = 11f,
+                            zIndex = 5f
+                        )
+                        val midPoint = activePts[activePts.size / 2]
+                        val etaKey = "eta_${selectedOption.durationText}_${selectedOption.distanceText}_${activePillInt}"
+                        val etaIcon = getCachedDescriptor(etaKey) {
+                            createRouteEtaMarkerIcon(
+                                durationText = selectedOption.durationText,
+                                distanceText = selectedOption.distanceText,
+                                pillColorInt = activePillInt
+                            )
+                        }
+                        Marker(
+                            state = remember { MarkerState(position = midPoint) }.apply {
+                                if (position != midPoint) position = midPoint
+                            },
+                            icon = etaIcon,
+                            zIndex = 10f,
+                            title = "${selectedOption.durationText} • ${selectedOption.distanceText}"
+                        )
+                    }
+                }
 
-                buildingMap.forEach { (key, groupRooms) ->
-                    if (groupRooms.size > 1 || (groupRooms.firstOrNull()?.propertyId != null && (groupRooms.firstOrNull()?.propertyId ?: 0L) > 0L)) {
-                        val first = groupRooms.first()
-                        val isSelected = groupRooms.any { it.id == selectedRoom?.id }
-                        val isSaved = groupRooms.any { savedRoomIds.contains(it.id ?: -1L) }
-                        val isViewed = groupRooms.any { viewedRoomIds.contains(it.id ?: -1L) }
-                        val primaryRoom = groupRooms.firstOrNull { it.status.equals("AVAILABLE", ignoreCase = true) } ?: first
-
-                        val markerIcon = remember(key, isSelected, isSaved, isViewed, activeCurrency) {
-                            createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed)
+                if (mode == "market") {
+                    marketMarkers.filter { isValidMapCoordinate(it.latitude, it.longitude) }.forEach { mm ->
+                        val markerKey = mm.id.ifBlank { "${mm.type}_${mm.latitude}_${mm.longitude}_${mm.name}" }
+                        key(markerKey) {
+                            val isSelected = selectedMarketMarker?.id == mm.id
+                            val mmPos = LatLng(mm.latitude, mm.longitude)
+                            val priceKey = if (mm.price.isFinite()) mm.price.toLong() else 0L
+                            val mmIcon = getCachedDescriptor("${priceKey}_${mm.type.uppercase()}_1_${isSelected}") {
+                                createMarketMarkerIcon(mm, isSelected)
+                            }
+                            Marker(
+                                state = remember(markerKey) { MarkerState(position = mmPos) }.apply {
+                                    if (position != mmPos) position = mmPos
+                                },
+                                icon = mmIcon,
+                                title = mm.name,
+                                onClick = {
+                                    onMarketMarkerSelected(mm)
+                                    true
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    // Always-visible vertical compact price pin markers at ALL zoom levels (1:1 Web parity)
+                    val buildingMap = rooms.filter { isValidMapCoordinate(it.latitude, it.longitude) }
+                        .groupBy { room ->
+                            if (room.propertyId != null && room.propertyId > 0L) {
+                                "prop_${room.propertyId}"
+                            } else {
+                                "room_${room.id}"
+                            }
                         }
 
-                        Marker(
-                            state = remember(key) { MarkerState(position = LatLng(first.latitude, first.longitude)) }.apply {
-                                position = LatLng(first.latitude, first.longitude)
-                            },
-                            icon = markerIcon,
-                            anchor = Offset(0.5f, 1.0f),
-                            title = first.title ?: "Building",
-                            onClick = {
-                                onRoomSelected(primaryRoom)
-                                true
-                            }
-                        )
-                    } else {
-                        val room = groupRooms.first()
-                        val isSelected = selectedRoom?.id == room.id
-                        val isSaved = savedRoomIds.contains(room.id ?: -1L)
-                        val isViewed = viewedRoomIds.contains(room.id ?: -1L)
+                    val activeCurrency = CurrencyManager.selectedCurrency
 
-                        val markerIcon = remember(room.id, isSelected, isSaved, isViewed, activeCurrency) {
-                            createPriceMarker(room, isSelected, isSaved, isViewed)
+                    buildingMap.forEach { (buildingKey, groupRooms) ->
+                        if (groupRooms.size > 1 || (groupRooms.firstOrNull()?.propertyId != null && (groupRooms.firstOrNull()?.propertyId ?: 0L) > 0L)) {
+                            key(buildingKey) {
+                                val first = groupRooms.first()
+                                val pos = LatLng(first.latitude, first.longitude)
+                                val isSelected = groupRooms.any { it.id == selectedRoom?.id }
+                                val isSaved = groupRooms.any { savedRoomIds.contains(it.id ?: -1L) }
+                                val isViewed = groupRooms.any { viewedRoomIds.contains(it.id ?: -1L) }
+                                val primaryRoom = groupRooms.firstOrNull { it.status.equals("AVAILABLE", ignoreCase = true) } ?: first
+
+                                val availableRooms = groupRooms.filter { normalizeRoomMapStatus(it.status) == "AVAILABLE" }
+                                val inProgressRooms = groupRooms.filter { normalizeRoomMapStatus(it.status) == "PENDING" }
+                                val buildingStatus = when {
+                                    availableRooms.isNotEmpty() -> "AVAILABLE"
+                                    inProgressRooms.isNotEmpty() -> "PENDING"
+                                    else -> "RENTED"
+                                }
+                                val relevantRooms = when {
+                                    availableRooms.isNotEmpty() -> availableRooms
+                                    inProgressRooms.isNotEmpty() -> inProgressRooms
+                                    else -> groupRooms
+                                }
+                                val minPrice = relevantRooms.map { it.price }.minOrNull() ?: 0.0
+                                val maxPrice = relevantRooms.map { it.price }.maxOrNull() ?: 0.0
+                                val rangeText = CurrencyManager.formatCompactMapRange(minPrice, maxPrice, activeCurrency)
+                                val unitCount = groupRooms.size
+                                val cacheKey = "${rangeText}_${buildingStatus}_${unitCount}_${isSelected}_${activeCurrency.name}"
+
+                                val markerIcon = getCachedDescriptor(cacheKey) {
+                                    createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed, activeCurrency)
+                                }
+
+                                Marker(
+                                    state = remember(buildingKey) { MarkerState(position = pos) }.apply {
+                                        if (position != pos) position = pos
+                                    },
+                                    icon = markerIcon,
+                                    anchor = Offset(0.5f, 1.0f),
+                                    title = first.title ?: "Building",
+                                    onClick = {
+                                        onRoomSelected(primaryRoom)
+                                        true
+                                    }
+                                )
+                            }
+                        } else {
+                            val room = groupRooms.first()
+                            val singleKey = "single_${room.id ?: "${room.latitude}_${room.longitude}"}"
+                            key(singleKey) {
+                                val pos = LatLng(room.latitude, room.longitude)
+                                val isSelected = selectedRoom?.id == room.id
+                                val isSaved = savedRoomIds.contains(room.id ?: -1L)
+                                val isViewed = viewedRoomIds.contains(room.id ?: -1L)
+                                val normStatus = normalizeRoomMapStatus(room.status)
+                                val priceText = CurrencyManager.formatCompactMapPrice(room.price, activeCurrency)
+                                val cacheKey = "${priceText}_${normStatus}_1_${isSelected}_${activeCurrency.name}"
+
+                                val markerIcon = getCachedDescriptor(cacheKey) {
+                                    createPriceMarker(room, isSelected, isSaved, isViewed, activeCurrency)
+                                }
+
+                                Marker(
+                                    state = remember(singleKey) { MarkerState(position = pos) }.apply {
+                                        if (position != pos) position = pos
+                                    },
+                                    icon = markerIcon,
+                                    anchor = Offset(0.5f, 1.0f),
+                                    title = room.title ?: "Room",
+                                    onClick = {
+                                        onRoomSelected(room)
+                                        true
+                                    }
+                                )
+                            }
                         }
-
-                        Marker(
-                            state = remember(room.id) { MarkerState(position = LatLng(room.latitude, room.longitude)) }.apply {
-                                position = LatLng(room.latitude, room.longitude)
-                            },
-                            icon = markerIcon,
-                            anchor = Offset(0.5f, 1.0f),
-                            title = room.title ?: "Room",
-                            onClick = {
-                                onRoomSelected(room)
-                                true
-                            }
-                        )
                     }
                 }
             }
@@ -1272,10 +1433,9 @@ actual fun MapContent(
                                 if (!results.isNullOrEmpty()) {
                                     val target = LatLng(results[0].latitude, results[0].longitude)
                                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                        cameraPositionState.animate(
-                                            update = CameraUpdateFactory.newLatLngZoom(target, 15.5f),
-                                            durationMs = 900
-                                        )
+                                        if (isMapLoaded) {
+                                            cameraPositionState.safeAnimateZoom(target, 15.5f, 900)
+                                        }
                                     }
                                 }
                             } catch (_: Exception) {
@@ -1285,10 +1445,9 @@ actual fun MapContent(
                 },
                 onZoomToCoordinates = { targetLat, targetLng ->
                     mapScope.launch {
-                        cameraPositionState.animate(
-                            update = CameraUpdateFactory.newLatLngZoom(LatLng(targetLat, targetLng), 15.5f),
-                            durationMs = 850
-                        )
+                        if (isMapLoaded) {
+                            cameraPositionState.safeAnimateZoom(LatLng(targetLat, targetLng), 15.5f, 850)
+                        }
                     }
                 },
                 searchFocusRequester = searchFocusRequester
@@ -1377,17 +1536,26 @@ actual fun MapContent(
                     },
                     onUseGpsOrigin = {
                         mapScope.launch {
+                            if (!hasAndroidLocationPermission(context)) {
+                                locationPermissionGranted = false
+                                return@launch
+                            }
                             try {
-                                val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
+                                val client = LocationServices.getFusedLocationProviderClient(context)
                                 @Suppress("MissingPermission")
                                 val loc = suspendCancellableCoroutine<Location?> { cont ->
-                                    fusedLocationClient.lastLocation.addOnSuccessListener { l -> cont.resume(l) }
-                                        .addOnFailureListener { cont.resume(null) }
+                                    client.lastLocation.addOnSuccessListener { l ->
+                                        if (cont.isActive) cont.resume(l)
+                                    }.addOnFailureListener {
+                                        if (cont.isActive) cont.resume(null)
+                                    }
                                 }
-                                if (loc != null) {
+                                if (loc != null && isValidMapCoordinate(loc.latitude, loc.longitude)) {
                                     routeOriginLabel = "Your location"
                                     routeOriginLatLng = LatLng(loc.latitude, loc.longitude)
                                 }
+                            } catch (_: SecurityException) {
+                                locationPermissionGranted = false
                             } catch (_: Exception) {}
                         }
                     },
@@ -1405,22 +1573,44 @@ actual fun MapContent(
                         }
                     },
                     onPreviewRoute = { idx ->
-                        val chosen = routeOptions.getOrNull(idx)
-                        val b = LatLngBounds.builder().include(LatLng(origLat, origLng)).include(LatLng(destLat, destLng))
-                        chosen?.points?.forEach { p -> b.include(LatLng(p.latitude, p.longitude)) }
-                        mapScope.launch {
-                            try {
-                                cameraPositionState.animate(CameraUpdateFactory.newLatLngBounds(b.build(), 120), 700)
-                            } catch (_: Exception) {}
+                        if (isMapLoaded) {
+                            val chosen = routeOptions.getOrNull(idx)
+                            val pts = buildList {
+                                add(LatLng(origLat, origLng))
+                                add(LatLng(destLat, destLng))
+                                chosen?.points?.forEach { p -> add(LatLng(p.latitude, p.longitude)) }
+                            }
+                            mapScope.launch {
+                                cameraPositionState.safeFramePoints(
+                                    points = pts,
+                                    viewportWidthPx = mapViewportSize.width,
+                                    viewportHeightPx = mapViewportSize.height,
+                                    desiredPaddingPx = 120,
+                                    singleOrMaxZoom = 16f,
+                                    animate = true
+                                )
+                            }
                         }
                     },
                     onRecenter = {
-                        val b = LatLngBounds.builder().include(LatLng(origLat, origLng)).include(LatLng(destLat, destLng))
-                        routeOptions.forEach { r -> r.points.forEach { p -> b.include(LatLng(p.latitude, p.longitude)) } }
-                        mapScope.launch {
-                            try {
-                                cameraPositionState.animate(CameraUpdateFactory.newLatLngBounds(b.build(), 120), 800)
-                            } catch (_: Exception) {}
+                        if (isMapLoaded) {
+                            val pts = buildList {
+                                add(LatLng(origLat, origLng))
+                                add(LatLng(destLat, destLng))
+                                routeOptions.forEach { r ->
+                                    r.points.forEach { p -> add(LatLng(p.latitude, p.longitude)) }
+                                }
+                            }
+                            mapScope.launch {
+                                cameraPositionState.safeFramePoints(
+                                    points = pts,
+                                    viewportWidthPx = mapViewportSize.width,
+                                    viewportHeightPx = mapViewportSize.height,
+                                    desiredPaddingPx = 120,
+                                    singleOrMaxZoom = 16f,
+                                    animate = true
+                                )
+                            }
                         }
                     },
                     onEndRoute = {

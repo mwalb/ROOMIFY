@@ -38,6 +38,12 @@ data class PhoneOtpRequestResponse(
 
 object RoomifyApi {
 
+    private fun logApiFailure(method: String, endpoint: String, error: Throwable) {
+        val fullUrl = ApiClient.fullEndpointUrl(endpoint)
+        val status = (error as? ApiException)?.statusCode ?: 0
+        println("[RoomifyApi] $method $fullUrl failed (HTTP $status): ${error.message}")
+    }
+
     // ============================================================
     // AUTH - FIXED: Removed "/api/" prefix (already in ApiClient)
     // ============================================================
@@ -184,15 +190,39 @@ object RoomifyApi {
     // ============================================================
 
     suspend fun getUserBookings(userId: Long): ApiResponse<List<BookingResponse>> {
-        return ApiClient.get("bookings/user/$userId")  // ✅ Fixed
+        val endpoint = "bookings/user/$userId"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load bookings")
+        }
     }
 
     suspend fun getOwnerBookings(ownerId: Long): ApiResponse<List<BookingResponse>> {
-        return ApiClient.get("bookings/owner/$ownerId")  // ✅ Fixed
+        val endpoint = "bookings/owner/$ownerId"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load owner bookings")
+        }
     }
 
     suspend fun createBooking(booking: BookingRequest): ApiResponse<BookingResponse> {
-        return ApiClient.post("bookings", booking)  // ✅ Fixed
+        val endpoint = "bookings"
+        return try {
+            ApiClient.post(endpoint, booking)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("POST", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to create booking")
+        }
     }
 
     // ============================================================
@@ -200,15 +230,39 @@ object RoomifyApi {
     // ============================================================
 
     suspend fun isFavorite(userId: Long, roomId: Long): ApiResponse<Boolean> {
-        return ApiClient.get("favorites/$userId/$roomId")  // ✅ Fixed
+        val endpoint = "favorites/$userId/$roomId"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to check favorite")
+        }
     }
 
     suspend fun toggleFavorite(userId: Long, roomId: Long): ApiResponse<Boolean> {
-        return ApiClient.post("favorites/$userId/$roomId/toggle", Unit)  // ✅ Fixed
+        val endpoint = "favorites/$userId/$roomId/toggle"
+        return try {
+            ApiClient.post(endpoint, Unit)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("POST", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to update favorite")
+        }
     }
 
     suspend fun getUserFavorites(userId: Long): ApiResponse<List<Room>> {
-        return ApiClient.get("favorites/$userId")  // ✅ Fixed
+        val endpoint = "favorites/$userId"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load favorites")
+        }
     }
 
     // ============================================================
@@ -216,15 +270,39 @@ object RoomifyApi {
     // ============================================================
 
     suspend fun getUserProfile(): ApiResponse<User> {
-        return ApiClient.get("users/profile")  // ✅ Fixed
+        val endpoint = "users/profile"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load profile")
+        }
     }
 
     suspend fun updateUserProfile(user: User): ApiResponse<User> {
-        return ApiClient.put("users/profile", user)  // ✅ Fixed
+        val endpoint = "users/profile"
+        return try {
+            ApiClient.put(endpoint, user)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("PUT", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to update profile")
+        }
     }
 
     suspend fun getUserById(id: Long): ApiResponse<User> {
-        return ApiClient.get("users/$id")  // ✅ Fixed
+        val endpoint = "users/$id"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load user")
+        }
     }
 
     // ============================================================
@@ -262,15 +340,39 @@ object RoomifyApi {
     }
 
     suspend fun getOwnerProperties(ownerId: Long): ApiResponse<List<Property>> {
-        return ApiClient.get("properties/owner/$ownerId")
+        val endpoint = "properties/owner/$ownerId"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load properties")
+        }
     }
 
     suspend fun getPropertyById(id: Long): ApiResponse<Property> {
-        return ApiClient.get("properties/$id")
+        val endpoint = "properties/$id"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load property")
+        }
     }
 
     suspend fun getRoomsByProperty(propertyId: Long): ApiResponse<List<Room>> {
-        return ApiClient.get("rooms/property/$propertyId")
+        val endpoint = "rooms/property/$propertyId"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load rooms")
+        }
     }
 
     // ============================================================
@@ -278,19 +380,51 @@ object RoomifyApi {
     // ============================================================
 
     suspend fun getAllShops(): ApiResponse<List<Shop>> {
-        return ApiClient.get("shops")
+        val endpoint = "shops"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load shops")
+        }
     }
 
     suspend fun getMyShops(): ApiResponse<List<Shop>> {
-        return ApiClient.get("shops/my")
+        val endpoint = "shops/my"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load your shops")
+        }
     }
 
     suspend fun getShopById(id: Long): ApiResponse<Shop> {
-        return ApiClient.get("shops/$id")
+        val endpoint = "shops/$id"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load shop")
+        }
     }
 
     suspend fun getShopByOwner(ownerId: Long): ApiResponse<Shop> {
-        return ApiClient.get("shops/owner/$ownerId")
+        val endpoint = "shops/owner/$ownerId"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load seller shop")
+        }
     }
 
     suspend fun getMarketMapMarkers(
@@ -315,31 +449,52 @@ object RoomifyApi {
     ): ApiResponse<List<org.com.model.MarketMapMarker>> {
         return try {
             val params = mutableListOf<String>()
-            if (minLat != null) params.add("minLat=$minLat")
-            if (maxLat != null) params.add("maxLat=$maxLat")
-            if (minLng != null) params.add("minLng=$minLng")
-            if (maxLng != null) params.add("maxLng=$maxLng")
-            if (!listingType.isNullOrBlank()) params.add("listingType=${listingType.encodeURLParameter()}")
-            if (!supplyType.isNullOrBlank() && !"ALL".equals(supplyType, ignoreCase = true)) params.add("supplyType=${supplyType.encodeURLParameter()}")
-            if (!category.isNullOrBlank()) params.add("category=${category.encodeURLParameter()}")
-            if (minBudget != null && minBudget > 0) params.add("minBudget=$minBudget")
-            if (maxBudget != null && maxBudget > 0) params.add("maxBudget=$maxBudget")
+            val ignoredTokens = setOf("all", "zote", "null", "all areas", "maeneo yote", "nan")
+            fun cleanParam(raw: String?): String? {
+                val trimmed = raw?.trim().orEmpty()
+                if (trimmed.isEmpty() || trimmed.lowercase() in ignoredTokens) return null
+                return trimmed
+            }
+
+            if (minLat != null && minLat.isFinite()) params.add("minLat=$minLat")
+            if (maxLat != null && maxLat.isFinite()) params.add("maxLat=$maxLat")
+            if (minLng != null && minLng.isFinite()) params.add("minLng=$minLng")
+            if (maxLng != null && maxLng.isFinite()) params.add("maxLng=$maxLng")
+            cleanParam(listingType)?.let { params.add("listingType=${it.encodeURLParameter()}") }
+            cleanParam(supplyType)?.let { params.add("supplyType=${it.encodeURLParameter()}") }
+            cleanParam(category)?.let { params.add("category=${it.encodeURLParameter()}") }
+            if (minBudget != null && minBudget.isFinite() && minBudget > 0.0) params.add("minBudget=$minBudget")
+            if (maxBudget != null && maxBudget.isFinite() && maxBudget > 0.0) params.add("maxBudget=$maxBudget")
             if (verifiedOnly) params.add("verifiedOnly=true")
             if (boostedOnly) params.add("boostedOnly=true")
             if (freeDelivery) params.add("freeDelivery=true")
             if (payOnDelivery) params.add("payOnDelivery=true")
             if (installments) params.add("installments=true")
-            if (!area.isNullOrBlank()) params.add("area=${area.encodeURLParameter()}")
-            if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
+            cleanParam(area)?.let { params.add("area=${it.encodeURLParameter()}") }
+            if (latitude != null && latitude.isFinite() &&
+                longitude != null && longitude.isFinite() &&
+                radiusKm != null && radiusKm.isFinite() && radiusKm > 0.0
+            ) {
                 params.add("latitude=$latitude")
                 params.add("longitude=$longitude")
                 params.add("radiusKm=$radiusKm")
             }
 
             val query = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
-            ApiClient.get("shops/map-markers$query")
-        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
-            ApiResponse(success = false, message = e.message ?: "Failed to fetch market map markers")
+            val endpoint = "shops/map-markers$query"
+            try {
+                ApiClient.get(endpoint)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: Throwable) {
+                logApiFailure("GET", endpoint, e)
+                ApiResponse(success = false, data = null, message = e.message ?: "Failed to fetch market map markers")
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", "shops/map-markers", e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to fetch market map markers")
         }
     }
 
@@ -356,58 +511,81 @@ object RoomifyApi {
         longitude: Double? = null,
         radiusKm: Double? = null
     ): ApiResponse<List<org.com.model.RoomMapMarker>> {
+        var endpoint = "rooms/map"
         return try {
             val params = mutableListOf<String>()
-            if (minLat != null) params.add("minLat=$minLat")
-            if (maxLat != null) params.add("maxLat=$maxLat")
-            if (minLng != null) params.add("minLng=$minLng")
-            if (maxLng != null) params.add("maxLng=$maxLng")
+            val ignoredTokens = setOf("all", "zote", "null", "all areas", "maeneo yote", "nan")
+            fun cleanParam(raw: String?): String? {
+                val trimmed = raw?.trim().orEmpty()
+                if (trimmed.isEmpty() || trimmed.lowercase() in ignoredTokens) return null
+                return trimmed
+            }
+
+            if (minLat != null && minLat.isFinite()) params.add("minLat=$minLat")
+            if (maxLat != null && maxLat.isFinite()) params.add("maxLat=$maxLat")
+            if (minLng != null && minLng.isFinite()) params.add("minLng=$minLng")
+            if (maxLng != null && maxLng.isFinite()) params.add("maxLng=$maxLng")
             if (zoom != null) params.add("zoom=$zoom")
-            if (!category.isNullOrBlank() && !"ALL".equals(category, ignoreCase = true)) params.add("category=$category")
-            if (maxBudget != null && maxBudget > 0) params.add("maxBudget=$maxBudget")
-            if (!status.isNullOrBlank() && !"ALL".equals(status, ignoreCase = true)) params.add("status=$status")
-            if (latitude != null && longitude != null && radiusKm != null && radiusKm > 0) {
+            cleanParam(category)?.let { params.add("category=${it.encodeURLParameter()}") }
+            if (maxBudget != null && maxBudget.isFinite() && maxBudget > 0.0) params.add("maxBudget=$maxBudget")
+            cleanParam(status)?.let { params.add("status=${it.encodeURLParameter()}") }
+            if (latitude != null && latitude.isFinite() &&
+                longitude != null && longitude.isFinite() &&
+                radiusKm != null && radiusKm.isFinite() && radiusKm > 0.0
+            ) {
                 params.add("latitude=$latitude")
                 params.add("longitude=$longitude")
                 params.add("radiusKm=$radiusKm")
             }
 
             val query = if (params.isNotEmpty()) "?" + params.joinToString("&") else ""
-            ApiClient.get("rooms/map$query")
-        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
-            ApiResponse(success = false, message = e.message ?: "Failed to fetch room map markers")
+            endpoint = "rooms/map$query"
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to fetch room map markers")
         }
     }
 
     suspend fun createShop(shop: Shop): ApiResponse<Shop> {
+        val endpoint = "shops"
         return try {
-            ApiClient.post("shops", shop)
+            ApiClient.post(endpoint, shop)
         } catch (c: CancellationException) { throw c } catch (e: Throwable) {
-            ApiResponse(success = false, message = e.message ?: "Failed to create shop")
+            logApiFailure("POST", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to create shop")
         }
     }
 
     suspend fun updateShop(id: Long, shop: Shop): ApiResponse<Shop> {
+        val endpoint = "shops/$id"
         return try {
-            ApiClient.put("shops/$id", shop)
+            ApiClient.put(endpoint, shop)
         } catch (c: CancellationException) { throw c } catch (e: Throwable) {
-            ApiResponse(success = false, message = e.message ?: "Failed to update shop")
+            logApiFailure("PUT", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to update shop")
         }
     }
 
     suspend fun deleteShop(id: Long): ApiResponse<Unit> {
+        val endpoint = "shops/$id"
         return try {
-            ApiClient.delete("shops/$id")
+            ApiClient.delete(endpoint)
         } catch (c: CancellationException) { throw c } catch (e: Throwable) {
-            ApiResponse(success = false, message = e.message ?: "Failed to delete shop")
+            logApiFailure("DELETE", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to delete shop")
         }
     }
 
     suspend fun verifyShop(id: Long, verified: Boolean = true): ApiResponse<Shop> {
+        val endpoint = "shops/$id/verify?verified=$verified"
         return try {
-            ApiClient.put("shops/$id/verify?verified=$verified", null)
+            ApiClient.put(endpoint, null)
         } catch (c: CancellationException) { throw c } catch (e: Throwable) {
-            ApiResponse(success = false, message = e.message ?: "Failed to verify shop")
+            logApiFailure("PUT", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to verify shop")
         }
     }
 
@@ -508,19 +686,51 @@ object RoomifyApi {
     // ============================================================
 
     suspend fun getAllFurniture(): ApiResponse<List<Furniture>> {
-        return ApiClient.get("furniture")
+        val endpoint = "furniture"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load market listings")
+        }
     }
 
     suspend fun getMyFurniture(): ApiResponse<List<Furniture>> {
-        return ApiClient.get("furniture/my")
+        val endpoint = "furniture/my"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load your listings")
+        }
     }
 
     suspend fun getFurnitureById(id: Long): ApiResponse<Furniture> {
-        return ApiClient.get("furniture/$id")
+        val endpoint = "furniture/$id"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load listing")
+        }
     }
 
     suspend fun createFurniture(furniture: Furniture): ApiResponse<Furniture> {
-        return ApiClient.post("furniture", furniture)
+        val endpoint = "furniture"
+        return try {
+            ApiClient.post(endpoint, furniture)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("POST", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to create listing")
+        }
     }
 
     suspend fun uploadFurnitureImages(furnitureId: Long, imageBytes: List<ByteArray>): ApiResponse<List<String>> {
@@ -590,33 +800,58 @@ object RoomifyApi {
     }
 
     suspend fun updateFurniture(id: Long, furniture: Furniture): ApiResponse<Furniture> {
-        return ApiClient.put("furniture/$id", furniture)
+        val endpoint = "furniture/$id"
+        return try {
+            ApiClient.put(endpoint, furniture)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("PUT", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to update listing")
+        }
     }
 
     suspend fun deleteFurniture(id: Long): ApiResponse<Unit> {
-        return ApiClient.delete("furniture/$id")
+        val endpoint = "furniture/$id"
+        return try {
+            ApiClient.delete(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("DELETE", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to delete listing")
+        }
     }
 
     suspend fun trackFurnitureEvent(id: Long, event: String): ApiResponse<Unit> {
+        val endpoint = "furniture/$id/track?event=${event.encodeURLParameter()}"
         return try {
-            ApiClient.post("furniture/$id/track?event=$event", null)
-        } catch (_: Exception) {
+            ApiClient.post(endpoint, null)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Throwable) {
             ApiResponse(success = true)
         }
     }
 
     suspend fun trackShopEvent(id: Long, event: String): ApiResponse<Unit> {
+        val endpoint = "shops/$id/track?event=${event.encodeURLParameter()}"
         return try {
-            ApiClient.post("shops/$id/track?event=$event", null)
-        } catch (_: Exception) {
+            ApiClient.post(endpoint, null)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Throwable) {
             ApiResponse(success = true)
         }
     }
 
     suspend fun trackRoomEvent(id: Long, event: String): ApiResponse<Unit> {
+        val endpoint = "rooms/$id/track?event=${event.encodeURLParameter()}"
         return try {
-            ApiClient.post("rooms/$id/track?event=$event", null)
-        } catch (_: Exception) {
+            ApiClient.post(endpoint, null)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Throwable) {
             ApiResponse(success = true)
         }
     }
@@ -729,16 +964,40 @@ object RoomifyApi {
     // ============================================================
 
     suspend fun getConversations(userId: Long): ApiResponse<List<Conversation>> {
-        return ApiClient.get("chat/conversations/$userId")
+        val endpoint = "chat/conversations/$userId"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load conversations")
+        }
     }
 
     suspend fun getChatHistory(user1: Long, user2: Long, roomId: Long? = null): ApiResponse<List<ChatMessage>> {
         val query = if (roomId != null) "?user1=$user1&user2=$user2&roomId=$roomId" else "?user1=$user1&user2=$user2"
-        return ApiClient.get("chat/history$query")
+        val endpoint = "chat/history$query"
+        return try {
+            ApiClient.get(endpoint)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("GET", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to load chat history")
+        }
     }
 
     suspend fun sendMessage(message: ChatMessage): ApiResponse<ChatMessage> {
-        return ApiClient.post("chat/send", message)
+        val endpoint = "chat/send"
+        return try {
+            ApiClient.post(endpoint, message)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            logApiFailure("POST", endpoint, e)
+            ApiResponse(success = false, data = null, message = e.message ?: "Failed to send message")
+        }
     }
 
     // ============================================================

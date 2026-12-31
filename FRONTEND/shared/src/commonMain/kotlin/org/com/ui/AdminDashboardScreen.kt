@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -3811,6 +3812,8 @@ fun AdminMarketplaceContent() {
                 if (sRes.success && sRes.data != null) shops = sRes.data!!
                 val fRes = RoomifyApi.getAllFurniture()
                 if (fRes.success && fRes.data != null) furnitures = fRes.data!!
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
             } finally {
                 isLoading = false

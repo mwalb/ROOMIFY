@@ -32,13 +32,15 @@ object CurrencyManager {
     val currentCurrency: Currency get() = selectedCurrency
     var tzsPerUsd: Double = 2650.0
 
+    private fun safeRate(): Double = if (tzsPerUsd.isFinite() && tzsPerUsd > 0.0) tzsPerUsd else 2650.0
+
     fun setCurrency(currency: Currency, persistence: org.com.i18n.LocalizationPersistence? = null) {
         selectedCurrency = currency
         persistence?.saveCurrency(currency.name)
     }
 
     fun formatPrice(amountTzs: Double, currency: Currency = selectedCurrency): String =
-        formatPrice(amountTzs.roundToLong(), currency)
+        formatPrice(if (!amountTzs.isFinite() || amountTzs <= 0.0) 0L else amountTzs.roundToLong(), currency)
 
     fun formatPrice(amountTzs: Long, currency: Currency = selectedCurrency): String {
         if (amountTzs <= 0) {
@@ -47,14 +49,17 @@ object CurrencyManager {
         return when (currency) {
             Currency.TZS -> "TZS ${formatWithCommas(amountTzs)}"
             Currency.USD -> {
-                val usdVal = (amountTzs / tzsPerUsd).roundToLong()
+                val rawUsd = amountTzs / safeRate()
+                val usdVal = if (!rawUsd.isFinite() || rawUsd <= 0.0) 0L else rawUsd.roundToLong()
                 "$${formatWithCommas(usdVal)}"
             }
         }
     }
 
     fun formatCompactNumber(value: Double): String {
+        if (!value.isFinite() || value <= 0.0) return "0"
         fun trimZero(num: Double): String {
+            if (!num.isFinite()) return "0"
             val rounded = kotlin.math.round(num * 10.0) / 10.0
             return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
         }
@@ -66,7 +71,7 @@ object CurrencyManager {
     }
 
     fun formatCompactMapPrice(amountTzs: Double, currency: Currency = selectedCurrency): String =
-        formatCompactMapPrice(amountTzs.roundToLong(), currency)
+        formatCompactMapPrice(if (!amountTzs.isFinite() || amountTzs <= 0.0) 0L else amountTzs.roundToLong(), currency)
 
     fun formatCompactMapPrice(amountTzs: Long, currency: Currency = selectedCurrency): String {
         if (amountTzs <= 0) {
@@ -74,12 +79,16 @@ object CurrencyManager {
         }
         return when (currency) {
             Currency.TZS -> formatCompactNumber(amountTzs.toDouble())
-            Currency.USD -> "$${formatCompactNumber(amountTzs / tzsPerUsd)}"
+            Currency.USD -> "$${formatCompactNumber(amountTzs / safeRate())}"
         }
     }
 
     fun formatCompactMapRange(minTzs: Double, maxTzs: Double, currency: Currency = selectedCurrency): String =
-        formatCompactMapRange(minTzs.roundToLong(), maxTzs.roundToLong(), currency)
+        formatCompactMapRange(
+            if (!minTzs.isFinite() || minTzs <= 0.0) 0L else minTzs.roundToLong(),
+            if (!maxTzs.isFinite() || maxTzs <= 0.0) 0L else maxTzs.roundToLong(),
+            currency
+        )
 
     fun formatCompactMapRange(minTzs: Long, maxTzs: Long, currency: Currency = selectedCurrency): String {
         val minStr = formatCompactMapPrice(minTzs, currency)
@@ -88,16 +97,18 @@ object CurrencyManager {
     }
 
     fun convertTzsToActive(amountTzs: Double, currency: Currency = selectedCurrency): Double {
+        if (!amountTzs.isFinite()) return 0.0
         return when (currency) {
             Currency.TZS -> amountTzs
-            Currency.USD -> amountTzs / tzsPerUsd
+            Currency.USD -> amountTzs / safeRate()
         }
     }
 
     fun convertActiveToTzs(amountActive: Double, currency: Currency = selectedCurrency): Double {
+        if (!amountActive.isFinite()) return 0.0
         return when (currency) {
             Currency.TZS -> amountActive
-            Currency.USD -> amountActive * tzsPerUsd
+            Currency.USD -> amountActive * safeRate()
         }
     }
 

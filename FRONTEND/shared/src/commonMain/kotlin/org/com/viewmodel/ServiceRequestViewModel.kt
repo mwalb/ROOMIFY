@@ -1,5 +1,6 @@
 package org.com.viewmodel
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,15 +55,23 @@ class ServiceRequestViewModel(
     ) {
         scope.launch {
             _uiState.update { it.copy(isLoadingFundis = true, errorMessage = null) }
-            val res = api.findFundis(category = category, lat = lat, lng = lng, verifiedOnly = verifiedOnly)
-            _uiState.update { state ->
-                if (res.success && res.data != null) {
-                    state.copy(fundis = res.data, isLoadingFundis = false)
-                } else {
-                    state.copy(
-                        isLoadingFundis = false,
-                        errorMessage = res.message.ifBlank { "Failed to load Fundis" }
-                    )
+            try {
+                val res = api.findFundis(category = category, lat = lat, lng = lng, verifiedOnly = verifiedOnly)
+                _uiState.update { state ->
+                    if (res.success && res.data != null) {
+                        state.copy(fundis = res.data, isLoadingFundis = false)
+                    } else {
+                        state.copy(
+                            isLoadingFundis = false,
+                            errorMessage = res.message.ifBlank { "Failed to load Fundis" }
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoadingFundis = false, errorMessage = e.message ?: "Failed to load Fundis")
                 }
             }
         }
@@ -71,15 +80,23 @@ class ServiceRequestViewModel(
     fun loadMyRequests() {
         scope.launch {
             _uiState.update { it.copy(isLoadingMyRequests = true, errorMessage = null) }
-            val res = api.getMine()
-            _uiState.update { state ->
-                if (res.success && res.data != null) {
-                    state.copy(myRequests = res.data, isLoadingMyRequests = false)
-                } else {
-                    state.copy(
-                        isLoadingMyRequests = false,
-                        errorMessage = res.message.ifBlank { "Failed to load your requests" }
-                    )
+            try {
+                val res = api.getMine()
+                _uiState.update { state ->
+                    if (res.success && res.data != null) {
+                        state.copy(myRequests = res.data, isLoadingMyRequests = false)
+                    } else {
+                        state.copy(
+                            isLoadingMyRequests = false,
+                            errorMessage = res.message.ifBlank { "Failed to load your requests" }
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoadingMyRequests = false, errorMessage = e.message ?: "Failed to load your requests")
                 }
             }
         }
@@ -88,15 +105,23 @@ class ServiceRequestViewModel(
     fun loadIncomingRequests() {
         scope.launch {
             _uiState.update { it.copy(isLoadingIncoming = true, errorMessage = null) }
-            val res = api.getIncoming()
-            _uiState.update { state ->
-                if (res.success && res.data != null) {
-                    state.copy(incomingRequests = res.data, isLoadingIncoming = false)
-                } else {
-                    state.copy(
-                        isLoadingIncoming = false,
-                        errorMessage = res.message.ifBlank { "Failed to load incoming requests" }
-                    )
+            try {
+                val res = api.getIncoming()
+                _uiState.update { state ->
+                    if (res.success && res.data != null) {
+                        state.copy(incomingRequests = res.data, isLoadingIncoming = false)
+                    } else {
+                        state.copy(
+                            isLoadingIncoming = false,
+                            errorMessage = res.message.ifBlank { "Failed to load incoming requests" }
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoadingIncoming = false, errorMessage = e.message ?: "Failed to load incoming requests")
                 }
             }
         }
@@ -108,38 +133,46 @@ class ServiceRequestViewModel(
     ) {
         scope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
-            if (payload.quickRequest) {
-                val res = api.createQuick(payload)
-                if (res.success && res.data != null) {
-                    _uiState.update { state ->
-                        state.copy(
-                            isSubmitting = false,
-                            myRequests = res.data + state.myRequests,
-                            successMessage = res.message.ifBlank { "Quick request sent to nearest Fundis" }
-                        )
+            try {
+                if (payload.quickRequest) {
+                    val res = api.createQuick(payload)
+                    if (res.success && res.data != null) {
+                        _uiState.update { state ->
+                            state.copy(
+                                isSubmitting = false,
+                                myRequests = res.data + state.myRequests,
+                                successMessage = res.message.ifBlank { "Quick request sent to nearest Fundis" }
+                            )
+                        }
+                        onSuccess(res.data)
+                    } else {
+                        _uiState.update {
+                            it.copy(isSubmitting = false, errorMessage = res.message.ifBlank { "Failed to send quick request" })
+                        }
                     }
-                    onSuccess(res.data)
                 } else {
-                    _uiState.update {
-                        it.copy(isSubmitting = false, errorMessage = res.message.ifBlank { "Failed to send quick request" })
+                    val res = api.create(payload)
+                    if (res.success && res.data != null) {
+                        val created = res.data
+                        _uiState.update { state ->
+                            state.copy(
+                                isSubmitting = false,
+                                myRequests = listOf(created) + state.myRequests,
+                                successMessage = res.message.ifBlank { "Service request sent" }
+                            )
+                        }
+                        onSuccess(listOf(created))
+                    } else {
+                        _uiState.update {
+                            it.copy(isSubmitting = false, errorMessage = res.message.ifBlank { "Failed to send request" })
+                        }
                     }
                 }
-            } else {
-                val res = api.create(payload)
-                if (res.success && res.data != null) {
-                    val created = res.data
-                    _uiState.update { state ->
-                        state.copy(
-                            isSubmitting = false,
-                            myRequests = listOf(created) + state.myRequests,
-                            successMessage = res.message.ifBlank { "Service request sent" }
-                        )
-                    }
-                    onSuccess(listOf(created))
-                } else {
-                    _uiState.update {
-                        it.copy(isSubmitting = false, errorMessage = res.message.ifBlank { "Failed to send request" })
-                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = e.message ?: "Failed to send request")
                 }
             }
         }
@@ -216,34 +249,42 @@ class ServiceRequestViewModel(
     ) {
         scope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
-            val res = call()
-            _uiState.update { state ->
-                if (res.success && res.data != null) {
-                    val updated = res.data
-                    val nextIncoming = if (isFundiSide) {
-                        state.incomingRequests.map { if (it.id == updated.id) updated else it }
-                    } else state.incomingRequests
-                    val nextMine = if (!isFundiSide) {
-                        state.myRequests.map { if (it.id == updated.id) updated else it }
-                    } else state.myRequests
-                    state.copy(
-                        isSubmitting = false,
-                        incomingRequests = nextIncoming,
-                        myRequests = nextMine,
-                        successMessage = res.message.ifBlank { "Updated" }
-                    )
-                } else {
-                    state.copy(
-                        isSubmitting = false,
-                        errorMessage = res.message.ifBlank { fallbackError }
-                    )
+            try {
+                val res = call()
+                _uiState.update { state ->
+                    if (res.success && res.data != null) {
+                        val updated = res.data
+                        val nextIncoming = if (isFundiSide) {
+                            state.incomingRequests.map { if (it.id == updated.id) updated else it }
+                        } else state.incomingRequests
+                        val nextMine = if (!isFundiSide) {
+                            state.myRequests.map { if (it.id == updated.id) updated else it }
+                        } else state.myRequests
+                        state.copy(
+                            isSubmitting = false,
+                            incomingRequests = nextIncoming,
+                            myRequests = nextMine,
+                            successMessage = res.message.ifBlank { "Updated" }
+                        )
+                    } else {
+                        state.copy(
+                            isSubmitting = false,
+                            errorMessage = res.message.ifBlank { fallbackError }
+                        )
+                    }
                 }
-            }
-            // Refresh incoming list if a quick request was accepted (siblings may have closed)
-            if (res.success && isFundiSide) {
-                val refreshed = api.getIncoming()
-                if (refreshed.success && refreshed.data != null) {
-                    _uiState.update { it.copy(incomingRequests = refreshed.data) }
+                // Refresh incoming list if a quick request was accepted (siblings may have closed)
+                if (res.success && isFundiSide) {
+                    val refreshed = api.getIncoming()
+                    if (refreshed.success && refreshed.data != null) {
+                        _uiState.update { it.copy(incomingRequests = refreshed.data) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = e.message ?: fallbackError)
                 }
             }
         }

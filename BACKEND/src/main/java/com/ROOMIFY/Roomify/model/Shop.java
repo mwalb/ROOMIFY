@@ -45,7 +45,9 @@ public class Shop {
 
     private boolean deliveryAvailable = true;
     private boolean storePickup = true;
+    @Column(length = 1000)
     private String deliveryTerms;
+    @Column(length = 500)
     private String openingHours;
     private String payoutProvider;
     private String payoutPhone;

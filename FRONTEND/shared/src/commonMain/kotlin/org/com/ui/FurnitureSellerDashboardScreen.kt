@@ -45,6 +45,7 @@ import com.mohamedrejeb.calf.io.readByteArray
 import com.mohamedrejeb.calf.picker.FilePickerFileType
 import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
 import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.com.i18n.Language
 import org.com.i18n.LocalLocalizationManager
@@ -181,6 +182,8 @@ fun FurnitureSellerDashboardScreen(
                 if (feedback != null) {
                     statusBanner = feedback
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 statusBanner = false to (e.message ?: "Failed to refresh seller data")
             } finally {

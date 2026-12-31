@@ -590,6 +590,22 @@ interface RoomifyStrings {
     val marketResultsSuffix: String
     val marketAvailableSuffix: String
     val marketConnectionIssue: String
+    val marketSellShortCta: String
+    val marketRefreshCta: String
+    val marketPostItemShortCta: String
+    val marketEmptyOverviewSubtitle: String
+    val marketKitViewItemsCta: String
+    val marketKitBuyCta: String
+    val marketQuickMap: String
+    val marketQuickShops: String
+    val marketQuickMafundi: String
+    val marketQuickAiVisualizer: String
+    val marketMapBackPill: String
+    val marketMapErrorTitle: String
+    val marketMapErrorSubtitle: String
+    val marketMapRetryCta: String
+    val marketMapEmptyTitle: String
+    val marketMapClearFilterCta: String
 
     // Market Overview
     val marketHeroBadge: String
@@ -1464,11 +1480,27 @@ object EnStrings : RoomifyStrings {
     override val marketResultsSuffix = "results"
     override val marketAvailableSuffix = "Available"
     override val marketConnectionIssue = "Connection Issue"
+    override val marketSellShortCta = "+ Sell"
+    override val marketRefreshCta = "Refresh"
+    override val marketPostItemShortCta = "+ Post Item"
+    override val marketEmptyOverviewSubtitle = "Unable to find recent listings right now. Refresh to reload or post an item for sale."
+    override val marketKitViewItemsCta = "View Items"
+    override val marketKitBuyCta = "Buy Kit"
+    override val marketQuickMap = "Market Map"
+    override val marketQuickShops = "Shops"
+    override val marketQuickMafundi = "Mafundi"
+    override val marketQuickAiVisualizer = "AI Visualizer"
+    override val marketMapBackPill = "← Market"
+    override val marketMapErrorTitle = "Connection Issue"
+    override val marketMapErrorSubtitle = "Unable to load market listings right now."
+    override val marketMapRetryCta = "Retry"
+    override val marketMapEmptyTitle = "No Listings Found"
+    override val marketMapClearFilterCta = "Clear Filter"
 
     // Market Overview
     override val marketHeroBadge = "ROOMIFY MARKETPLACE"
     override val marketHeroTitle = "Furnish Your Space"
-    override val marketHeroSubtitle = "Explore verified furniture shops, verified craftsmen, and ready-to-move-in setups."
+    override val marketHeroSubtitle = "Explore verified furniture shops, skilled craftsmen, and ready-to-move-in setups."
     override val marketHeroSearchPlaceholder = "Search beds, sofas, shops, or fundi..."
     override val marketSellerSummaryTitle = "Seller Summary"
     override val marketFeaturedTitle = "Featured & Sponsored"
@@ -2340,11 +2372,27 @@ object SwStrings : RoomifyStrings {
     override val marketResultsSuffix = "matokeo"
     override val marketAvailableSuffix = "Zinapatikana"
     override val marketConnectionIssue = "Tatizo la Mtandao"
+    override val marketSellShortCta = "+ Uza"
+    override val marketRefreshCta = "Onyesha Upya"
+    override val marketPostItemShortCta = "+ Weka Bidhaa"
+    override val marketEmptyOverviewSubtitle = "Hakuna bidhaa za hivi karibuni kwa sasa. Onyesha upya kupakia tena au weka bidhaa sokoni."
+    override val marketKitViewItemsCta = "Ona Bidhaa"
+    override val marketKitBuyCta = "Nunua Kifurushi"
+    override val marketQuickMap = "Ramani ya Maduka"
+    override val marketQuickShops = "Maduka"
+    override val marketQuickMafundi = "Mafundi"
+    override val marketQuickAiVisualizer = "Panga Chumba AI"
+    override val marketMapBackPill = "← Soko"
+    override val marketMapErrorTitle = "Tatizo la Muunganisho"
+    override val marketMapErrorSubtitle = "Imeshindikana kupakia bidhaa kwa sasa."
+    override val marketMapRetryCta = "Jaribu Tena"
+    override val marketMapEmptyTitle = "Hakuna Bidhaa Zilizopatikana"
+    override val marketMapClearFilterCta = "Futa Chujio"
 
     // Market Overview
     override val marketHeroBadge = "SOKO LA ROOMIFY"
     override val marketHeroTitle = "Pamba Nyumba Yako"
-    override val marketHeroSubtitle = "Gundua maduka ya samani yaliyothibitishwa, mafundi stadi, na vifurushi vya kuhamia vilivyo tayari."
+    override val marketHeroSubtitle = "Gundua maduka ya samani yaliyothibitishwa, mafundi hodari, na vifurushi vya kuhamia."
     override val marketHeroSearchPlaceholder = "Tafuta vitanda, sofa, maduka au mafundi..."
     override val marketSellerSummaryTitle = "Muhtasari wa Muuzaji"
     override val marketFeaturedTitle = "Bidhaa Zilizoangaziwa"

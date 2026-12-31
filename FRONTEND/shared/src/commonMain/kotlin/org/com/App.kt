@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -252,10 +254,14 @@ fun App() {
     var tenantFavorites by remember { mutableStateOf<List<Room>>(emptyList()) }
     
     var furnitureList by remember { mutableStateOf(emptyList<Furniture>()) }
+    var isFurnitureLoading by remember { mutableStateOf(false) }
+    var furnitureLoadError by remember { mutableStateOf<String?>(null) }
     var pendingFurniture by remember { mutableStateOf<Furniture?>(null) }
     var checkoutProduct by remember { mutableStateOf<Furniture?>(null) }
     var checkoutKit by remember { mutableStateOf<org.com.model.MoveInKit?>(null) }
     var shopList by remember { mutableStateOf(emptyList<Shop>()) }
+    var isShopsLoading by remember { mutableStateOf(false) }
+    var shopsLoadError by remember { mutableStateOf<String?>(null) }
     var pendingShop by remember { mutableStateOf<Shop?>(null) }
     var showFurnitureDialog by remember { mutableStateOf(false) }
     var marketAreaFilter by remember { mutableStateOf<String?>(null) }
@@ -287,7 +293,13 @@ fun App() {
         val user = (authState as? AuthState.Authenticated)?.user
         if (user != null && (user.role.equals("OWNER", ignoreCase = true) || user.role.equals("DALALI", ignoreCase = true))) {
             scope.launch {
-                ownerBookings = bookingApi.getOwnerBookings(user.id)
+                try {
+                    ownerBookings = bookingApi.getOwnerBookings(user.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println("[BOOKINGS] Exception loading owner bookings: ${e.message}")
+                }
             }
         }
     }
@@ -296,10 +308,16 @@ fun App() {
         val user = (authState as? AuthState.Authenticated)?.user
         if (user != null && user.role.equals("TENANT", ignoreCase = true)) {
             scope.launch {
-                tenantBookings = bookingApi.getUserBookings(user.id)
-                val favResponse = RoomifyApi.getUserFavorites(user.id)
-                if (favResponse.success) {
-                    tenantFavorites = favResponse.data ?: emptyList()
+                try {
+                    tenantBookings = bookingApi.getUserBookings(user.id)
+                    val favResponse = RoomifyApi.getUserFavorites(user.id)
+                    if (favResponse.success) {
+                        tenantFavorites = favResponse.data ?: emptyList()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println("[BOOKINGS] Exception loading tenant bookings/favorites: ${e.message}")
                 }
             }
         }
@@ -309,9 +327,15 @@ fun App() {
         val user = (authState as? AuthState.Authenticated)?.user
         if (user != null) {
             scope.launch {
-                val response = RoomifyApi.getConversations(user.id)
-                if (response.success) {
-                    ownerConversations = response.data ?: emptyList()
+                try {
+                    val response = RoomifyApi.getConversations(user.id)
+                    if (response.success) {
+                        ownerConversations = response.data ?: emptyList()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println("[CHAT] Exception loading owner conversations: ${e.message}")
                 }
             }
         }
@@ -321,9 +345,15 @@ fun App() {
         val user = (authState as? AuthState.Authenticated)?.user
         if (user != null) {
             scope.launch {
-                val response = RoomifyApi.getConversations(user.id)
-                if (response.success) {
-                    tenantConversations = response.data ?: emptyList()
+                try {
+                    val response = RoomifyApi.getConversations(user.id)
+                    if (response.success) {
+                        tenantConversations = response.data ?: emptyList()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println("[CHAT] Exception loading tenant conversations: ${e.message}")
                 }
             }
         }
@@ -364,22 +394,55 @@ fun App() {
         }
     }
 
-    LaunchedEffect(Unit) {
-        // Load real furniture data
-        scope.launch {
-            val response = RoomifyApi.getAllFurniture()
-            if (response.success && response.data != null) {
-                furnitureList = response.data!!
+    fun refreshMarketListings() {
+        if (!isFurnitureLoading) {
+            scope.launch {
+                isFurnitureLoading = true
+                try {
+                    val furnRes = RoomifyApi.getAllFurniture()
+                    if (furnRes.success && furnRes.data != null) {
+                        furnitureList = furnRes.data
+                        furnitureLoadError = null
+                    } else {
+                        furnitureLoadError = furnRes.message.ifBlank { "Failed to load market listings" }
+                        println("[MARKET] Failed loading furniture: ${furnRes.message}")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    furnitureLoadError = e.message ?: "Failed to load market listings"
+                    println("[MARKET] Exception loading furniture: ${e.message}")
+                } finally {
+                    isFurnitureLoading = false
+                }
             }
         }
+        if (!isShopsLoading) {
+            scope.launch {
+                isShopsLoading = true
+                try {
+                    val shopRes = RoomifyApi.getAllShops()
+                    if (shopRes.success && shopRes.data != null) {
+                        shopList = shopRes.data.distinctBy { it.id }
+                        shopsLoadError = null
+                    } else {
+                        shopsLoadError = shopRes.message.ifBlank { "Failed to load shops" }
+                        println("[MARKET] Failed loading shops: ${shopRes.message}")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    shopsLoadError = e.message ?: "Failed to load shops"
+                    println("[MARKET] Exception loading shops: ${e.message}")
+                } finally {
+                    isShopsLoading = false
+                }
+            }
+        }
+    }
 
-        // Load shops
-        scope.launch {
-            val response = RoomifyApi.getAllShops()
-            if (response.success && response.data != null) {
-                shopList = response.data!!.distinctBy { it.id }
-            }
-        }
+    LaunchedEffect(Unit) {
+        refreshMarketListings()
     }
 
     // ============================================================
@@ -614,6 +677,8 @@ fun App() {
                     clearPersistedActiveRoute()
                     currentRoute = "map"
                 }
+            } catch (c: CancellationException) {
+                throw c
             } catch (_: Throwable) {
                 clearPersistedActiveRoute()
                 currentRoute = "map"
@@ -645,6 +710,8 @@ fun App() {
                     clearPersistedActiveRoute()
                     currentRoute = "map"
                 }
+            } catch (c: CancellationException) {
+                throw c
             } catch (_: Throwable) {
                 clearPersistedActiveRoute()
                 currentRoute = "map"
@@ -671,13 +738,19 @@ fun App() {
                     try {
                         val furnRes = RoomifyApi.getAllFurniture()
                         if (furnRes.success && furnRes.data != null) {
-                            furnitureList = furnRes.data!!
+                            furnitureList = furnRes.data
+                            furnitureLoadError = null
                         }
                         val shopRes = RoomifyApi.getAllShops()
                         if (shopRes.success && shopRes.data != null) {
-                            shopList = shopRes.data!!.distinctBy { it.id }
+                            shopList = shopRes.data.distinctBy { it.id }
+                            shopsLoadError = null
                         }
-                    } catch (_: Exception) {}
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        println("[FUNDI] Exception refreshing market listings: ${e.message}")
+                    }
                 }
             }
             "tenant", "bookings", "messages" -> {
@@ -1137,7 +1210,7 @@ fun App() {
                     syncWebMapLayer(isWebMapActive)
                 }
 
-                val rootInsetModifier = if (activeRoute == "map" || activeRoute == "explore") {
+                val rootInsetModifier = if (activeRoute == "map" || activeRoute == "explore" || activeRoute == "market_map") {
                     Modifier.fillMaxSize()
                 } else {
                     Modifier
@@ -1272,6 +1345,11 @@ fun App() {
 
                     activeRoute == "furniture_dashboard" -> {
                         val authUser = (authState as? AuthState.Authenticated)?.user
+                        LaunchedEffect(activeRoute) {
+                            if ((furnitureList.isEmpty() && !isFurnitureLoading) || (shopList.isEmpty() && !isShopsLoading)) {
+                                refreshMarketListings()
+                            }
+                        }
                         org.com.ui.FurnitureDashboard(
                             furnitures = furnitureList,
                             shops = shopList,
@@ -1279,6 +1357,12 @@ fun App() {
                             currentUser = authUser,
                             initialSection = marketDashboardSection,
                             initialAreaFilter = marketAreaFilter,
+                            isLoadingProducts = isFurnitureLoading,
+                            productsError = furnitureLoadError,
+                            isLoadingShops = isShopsLoading,
+                            shopsError = shopsLoadError,
+                            onRefreshProducts = { refreshMarketListings() },
+                            onRefreshShops = { refreshMarketListings() },
                             onBack = {
                                 marketAreaFilter = null
                                 navigateBack()
@@ -1300,9 +1384,11 @@ fun App() {
                                             RoomifyApi.updateFurniture(updatedItem.id, updatedItem)
                                             val refresh = RoomifyApi.getAllFurniture()
                                             if (refresh.success && refresh.data != null) {
-                                                furnitureList = refresh.data!!
+                                                furnitureList = refresh.data
                                             }
                                         }
+                                    } catch (e: CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         println("App: Edit furniture failed: ${e.message}")
                                     }
@@ -1315,6 +1401,8 @@ fun App() {
                                             RoomifyApi.deleteFurniture(item.id)
                                             furnitureList = furnitureList.filter { it.id != item.id }
                                         }
+                                    } catch (e: CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         println("App: Delete furniture failed: ${e.message}")
                                     }
@@ -1329,6 +1417,8 @@ fun App() {
                                             RoomifyApi.updateFurniture(item.id, updated)
                                             furnitureList = furnitureList.map { if (it.id == item.id) updated else it }
                                         }
+                                    } catch (e: CancellationException) {
+                                        throw e
                                     } catch (e: Exception) {
                                         println("App: Toggle status failed: ${e.message}")
                                     }
@@ -1373,6 +1463,8 @@ fun App() {
                             currentUser = authUser,
                             initialSection = org.com.ui.MarketSection.MOVE_IN_KITS,
                             initialAreaFilter = marketAreaFilter,
+                            isLoadingProducts = isFurnitureLoading,
+                            onRefreshProducts = { refreshMarketListings() },
                             onBack = {
                                 marketAreaFilter = null
                                 navigateBack()
@@ -1429,7 +1521,11 @@ fun App() {
                                                 pendingShop = res.data
                                                 currentRoute = "shop_detail"
                                             }
-                                        } catch (_: Exception) {}
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            println("[MARKET MAP] Exception loading shop $shopId: ${e.message}")
+                                        }
                                     }
                                 }
                             },
@@ -1447,7 +1543,11 @@ fun App() {
                                                 pendingFurniture = res.data
                                                 currentRoute = "furniture_detail"
                                             }
-                                        } catch (_: Exception) {}
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            println("[MARKET MAP] Exception loading furniture $furnitureId: ${e.message}")
+                                        }
                                     }
                                 }
                             },
@@ -1541,7 +1641,11 @@ fun App() {
                                                 pendingShop = res.data
                                                 currentRoute = "shop_detail"
                                             }
-                                        } catch (_: Exception) {}
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            println("[FUNDI] Exception loading shop ${fundi.shopId}: ${e.message}")
+                                        }
                                     }
                                 }
                             }
@@ -1680,6 +1784,8 @@ fun App() {
                                                 } else {
                                                     postError = createResponse.message.ifBlank { "Failed to publish listing" }
                                                 }
+                                            } catch (e: CancellationException) {
+                                                throw e
                                             } catch (e: Exception) {
                                                 postError = e.message ?: "Furniture posting failed"
                                                 println("App: Resale posting failed: ${e.message}")
@@ -1760,6 +1866,8 @@ fun App() {
                                                 } else {
                                                     postError = createResponse.message.ifBlank { "Failed to publish product" }
                                                 }
+                                            } catch (e: CancellationException) {
+                                                throw e
                                             } catch (e: Exception) {
                                                 postError = e.message ?: "Furniture posting failed"
                                                 println("App: Furniture posting failed: ${e.message}")
@@ -1808,6 +1916,8 @@ fun App() {
                                                 }
                                                 currentRoute = returnRoute
                                             }
+                                        } catch (e: CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             println("App: Shop posting failed: ${e.message}")
                                         } finally {
@@ -1951,6 +2061,8 @@ fun App() {
                                             } else {
                                                 ownerProperties = roomApi.getRoomsByOwner(user.id)
                                             }
+                                        } catch (e: CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             ownerProperties = viewModel.rooms.filter { it.postedBy == user.id }
                                         }
@@ -2025,6 +2137,8 @@ fun App() {
                                             } else {
                                                 dalaliProperties = viewModel.rooms.filter { it.dalaliId == user.id || it.postedBy == user.id }
                                             }
+                                        } catch (e: CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             dalaliProperties = viewModel.rooms.filter { it.dalaliId == user.id || it.postedBy == user.id }
                                         }
@@ -2756,8 +2870,14 @@ fun RoomifyMapDrawerShell(
                     visible = isMapRoute && isDrawerOpen,
                     enter = fadeIn() + slideInHorizontally(initialOffsetX = { -it }),
                     exit = fadeOut() + slideOutHorizontally(targetOffsetX = { -it }),
-                    modifier = Modifier.zIndex(40f)
+                    modifier = Modifier.fillMaxSize().zIndex(40f)
                 ) {
+                    val safeDrawerWidth = if (maxWidthDp.value.isFinite() && maxWidthDp > 0.dp) {
+                        (maxWidthDp * 0.82f).coerceIn(240.dp, 320.dp)
+                    } else {
+                        300.dp
+                    }
+                    val drawerInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -2766,10 +2886,14 @@ fun RoomifyMapDrawerShell(
                     ) {
                         Surface(
                             modifier = Modifier
-                                .width(minOf(320.dp, maxWidthDp * 0.82f))
+                                .widthIn(max = 320.dp)
+                                .width(safeDrawerWidth)
                                 .fillMaxHeight()
                                 .align(Alignment.CenterStart)
-                                .clickable(enabled = false) {},
+                                .clickable(
+                                    interactionSource = drawerInteractionSource,
+                                    indication = null
+                                ) {},
                             color = Color.White,
                             shadowElevation = 16.dp
                         ) {

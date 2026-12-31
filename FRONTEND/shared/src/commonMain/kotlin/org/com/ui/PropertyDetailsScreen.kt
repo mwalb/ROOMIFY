@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.com.i18n.LocalRoomifyStrings
 import org.com.i18n.RoomifyStrings
@@ -147,6 +148,8 @@ fun PropertyDetailsScreen(
             if (res.success && res.data != null) {
                 reviews = res.data!!
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             println("PropertyDetails: Error loading reviews: ${e.message}")
         }
@@ -159,6 +162,8 @@ fun PropertyDetailsScreen(
                 if (favRes.success) {
                     isSaved = favRes.data == true
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Ignore
             }
@@ -176,6 +181,8 @@ fun PropertyDetailsScreen(
                 if (subRes.success) {
                     isSubscribedToAlert = subRes.data == true
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Ignore
             }
@@ -196,6 +203,8 @@ fun PropertyDetailsScreen(
                     } else {
                         subscriptionAlertMsg = res.message ?: "Haikufanikiwa kujiunga na taarifa"
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     subscriptionAlertMsg = "Kosa: ${e.message}"
                 } finally {
@@ -219,6 +228,8 @@ fun PropertyDetailsScreen(
                 } else if (propResponse.success && !propResponse.data?.units.isNullOrEmpty()) {
                     otherUnitsInComplex = propResponse.data!!.units.filter { it.id != room.id }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 println("PropertyDetails: Error loading complex info: ${e.message}")
             }
@@ -395,6 +406,8 @@ fun PropertyDetailsScreen(
                                                 if (res.success && res.data != null) {
                                                     isSaved = res.data!!
                                                 }
+                                            } catch (e: CancellationException) {
+                                                throw e
                                             } catch (e: Exception) {
                                                 println("Favorite error: ${e.message}")
                                             }
@@ -448,6 +461,8 @@ fun PropertyDetailsScreen(
                                                 if (res.success && res.data != null) {
                                                     isSaved = res.data!!
                                                 }
+                                            } catch (e: CancellationException) {
+                                                throw e
                                             } catch (e: Exception) {
                                                 println("Favorite error: ${e.message}")
                                             }
@@ -616,6 +631,8 @@ fun PropertyDetailsScreen(
                                             if (res.success && res.data != null) {
                                                 isSaved = res.data!!
                                             }
+                                        } catch (e: CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             println("Favorite error: ${e.message}")
                                         }
@@ -794,7 +811,7 @@ fun PropertyDetailsScreen(
                                                 onSubscribeToAlert()
                                                 if (room.id != null) {
                                                     scope.launch {
-                                                        try { RoomifyApi.trackRoomEvent(room.id, "notify_when_open") } catch (_: Exception) {}
+                                                        try { RoomifyApi.trackRoomEvent(room.id, "notify_when_open") } catch (e: CancellationException) { throw e } catch (_: Exception) {}
                                                     }
                                                 }
                                             },
@@ -878,7 +895,7 @@ fun PropertyDetailsScreen(
                                                     onSubscribeToAlert()
                                                     if (room.id != null) {
                                                         scope.launch {
-                                                            try { RoomifyApi.trackRoomEvent(room.id, "notify_when_open") } catch (_: Exception) {}
+                                                            try { RoomifyApi.trackRoomEvent(room.id, "notify_when_open") } catch (e: CancellationException) { throw e } catch (_: Exception) {}
                                                         }
                                                     }
                                                 },
@@ -1440,6 +1457,8 @@ private fun TenantActionButtons(
             scope.launch {
                 try {
                     RoomifyApi.trackRoomEvent(roomId, event)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {}
             }
         }
@@ -2226,6 +2245,8 @@ private fun BuildingInventoryList(
                                                         scope.launch {
                                                             try {
                                                                 RoomifyApi.subscribeToNotification(unit.id!!)
+                                                            } catch (e: CancellationException) {
+                                                                throw e
                                                             } catch (_: Exception) {}
                                                         }
                                                     }

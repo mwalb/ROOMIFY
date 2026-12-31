@@ -40,6 +40,7 @@ import com.mohamedrejeb.calf.io.KmpFile
 import com.mohamedrejeb.calf.picker.FilePickerFileType
 import com.mohamedrejeb.calf.picker.FilePickerSelectionMode
 import com.mohamedrejeb.calf.picker.rememberFilePickerLauncher
+import kotlinx.coroutines.CancellationException
 import org.com.model.Furniture
 import org.com.model.Shop
 import org.com.network.RoomifyApi
@@ -111,7 +112,11 @@ fun PostFurniture(
 
     var areaSuggestions by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(Unit) {
-        try { areaSuggestions = RoomifyApi.getAreaSuggestions() } catch (_: Exception) {}
+        try {
+            areaSuggestions = RoomifyApi.getAreaSuggestions()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {}
     }
 
     val imagesPicker = rememberFilePickerLauncher(

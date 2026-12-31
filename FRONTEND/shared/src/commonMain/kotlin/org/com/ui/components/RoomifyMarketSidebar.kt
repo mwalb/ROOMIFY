@@ -5,9 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -587,6 +586,65 @@ private fun MarketMapSidebar(
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // Compact 1-line color-key legend inside mobile slide-in drawer (< 840.dp)
+                if (showCloseButton) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFD5E0F0))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFF59E0B)))
+                                Text(
+                                    strings.marketMapLegendShopsItems,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MarketPrimaryNavy,
+                                    maxLines = 1
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFD97706)))
+                                Text(
+                                    strings.marketMapLegendSponsored,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MarketPrimaryNavy,
+                                    maxLines = 1
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF16A34A)))
+                                Text(
+                                    strings.marketMapLegendVerified,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MarketPrimaryNavy,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // 1. Nearby Me Outlined Button (Matching Rooms sidebar: 48.dp height, 14.dp corners, 1.5.dp border)
                 OutlinedButton(
                     onClick = {
@@ -701,14 +759,14 @@ private fun MarketMapSidebar(
 
                         if (showSuggestions && locationSuggestions.isNotEmpty()) {
                             Surface(
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 150.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color.White,
                                 shadowElevation = 4.dp,
                                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                             ) {
-                                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                                    items(locationSuggestions) { suggestion ->
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    locationSuggestions.take(8).forEach { suggestion ->
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()

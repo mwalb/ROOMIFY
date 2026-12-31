@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.Furniture
@@ -63,6 +64,8 @@ fun FurnitureDetailScreen(
         if (fid != null) {
             try {
                 RoomifyApi.trackFurnitureEvent(fid, "view")
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {}
         }
     }

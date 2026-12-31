@@ -25,7 +25,7 @@ private external fun marketIsMapReady(): Boolean
 private external fun marketSetViewport(left: Double, top: Double, width: Double, height: Double, visible: Boolean)
 
 @OptIn(ExperimentalWasmJsInterop::class)
-@JsFun("(isLoading, isEmpty, isNearbyActive, radiusKm, count, emptyTitle, emptySubtitle, clearLabel, errorMessage) => { if (typeof window.marketUpdateOverlayState === 'function') { window.marketUpdateOverlayState(isLoading, isEmpty, isNearbyActive, radiusKm, count, emptyTitle, emptySubtitle, clearLabel, errorMessage); } }")
+@JsFun("(isLoading, isEmpty, isNearbyActive, radiusKm, count, emptyTitle, emptySubtitle, clearLabel, errorMessage, hasActiveFilters, retryLabel, backToMarketLabel) => { if (typeof window.marketUpdateOverlayState === 'function') { window.marketUpdateOverlayState(isLoading, isEmpty, isNearbyActive, radiusKm, count, emptyTitle, emptySubtitle, clearLabel, errorMessage, hasActiveFilters, retryLabel, backToMarketLabel); } }")
 private external fun marketUpdateOverlayState(
     isLoading: Boolean,
     isEmpty: Boolean,
@@ -35,7 +35,10 @@ private external fun marketUpdateOverlayState(
     emptyTitle: String,
     emptySubtitle: String,
     clearLabel: String,
-    errorMessage: String
+    errorMessage: String,
+    hasActiveFilters: Boolean,
+    retryLabel: String,
+    backToMarketLabel: String
 )
 
 @OptIn(ExperimentalWasmJsInterop::class)
@@ -99,6 +102,14 @@ actual fun MarketMapComponent(
     emptySubtitle: String,
     clearFilterLabel: String,
     errorMessage: String?,
+    isMobileViewport: Boolean,
+    hasActiveFilters: Boolean,
+    retryLabel: String,
+    backToMarketLabel: String,
+    onRetry: () -> Unit,
+    onOpenMobileDrawer: () -> Unit,
+    onBackToMarket: () -> Unit,
+    onActivateNearby: (Double?, Double?) -> Unit,
     onClearFilters: () -> Unit,
     onClearNearby: () -> Unit,
     onMarketMarkerSelected: (MarketMapMarker) -> Unit,
@@ -107,6 +118,10 @@ actual fun MarketMapComponent(
     val currentOnClearFilters by rememberUpdatedState(onClearFilters)
     val currentOnClearNearby by rememberUpdatedState(onClearNearby)
     val currentOnMarkerSelected by rememberUpdatedState(onMarketMarkerSelected)
+    val currentOnRetry by rememberUpdatedState(onRetry)
+    val currentOnOpenMobileDrawer by rememberUpdatedState(onOpenMobileDrawer)
+    val currentOnBackToMarket by rememberUpdatedState(onBackToMarket)
+    val currentOnActivateNearby by rememberUpdatedState(onActivateNearby)
     val langCode = LocalLocalizationManager.current.currentLanguage.code
     val activeCurrency = org.com.util.CurrencyManager.selectedCurrency
 
@@ -135,6 +150,16 @@ actual fun MarketMapComponent(
         )
     }
 
+    LaunchedEffect(viewportLeftDp, viewportTopDp, viewportWidthDp, viewportHeightDp, isViewportVisible) {
+        marketSetViewport(
+            left = viewportLeftDp.toDouble(),
+            top = viewportTopDp.toDouble(),
+            width = viewportWidthDp.toDouble(),
+            height = viewportHeightDp.toDouble(),
+            visible = isViewportVisible
+        )
+    }
+
     LaunchedEffect(
         isLoading,
         marketMarkers.size,
@@ -143,7 +168,10 @@ actual fun MarketMapComponent(
         emptyTitle,
         emptySubtitle,
         clearFilterLabel,
-        errorMessage
+        errorMessage,
+        hasActiveFilters,
+        retryLabel,
+        backToMarketLabel
     ) {
         marketUpdateOverlayState(
             isLoading = isLoading,
@@ -154,7 +182,10 @@ actual fun MarketMapComponent(
             emptyTitle = emptyTitle,
             emptySubtitle = emptySubtitle,
             clearLabel = clearFilterLabel,
-            errorMessage = errorMessage ?: ""
+            errorMessage = errorMessage ?: "",
+            hasActiveFilters = hasActiveFilters,
+            retryLabel = retryLabel,
+            backToMarketLabel = backToMarketLabel
         )
     }
 
@@ -199,13 +230,37 @@ actual fun MarketMapComponent(
         val clearNearbyListener: (Event) -> Unit = { _ ->
             currentOnClearNearby()
         }
+        val retryListener: (Event) -> Unit = { _ ->
+            currentOnRetry()
+        }
+        val openDrawerListener: (Event) -> Unit = { _ ->
+            currentOnOpenMobileDrawer()
+        }
+        val backToOverviewListener: (Event) -> Unit = { _ ->
+            currentOnBackToMarket()
+        }
+        val nearMeListener: (Event) -> Unit = { event ->
+            val detail = getMarketEventDetail(event)?.trim().orEmpty()
+            val parts = detail.split(",")
+            val lat = parts.getOrNull(0)?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            val lng = parts.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            currentOnActivateNearby(lat, lng)
+        }
         document.addEventListener("marketMarkerClicked", markerListener)
         document.addEventListener("marketClearFilters", clearFiltersListener)
         document.addEventListener("marketClearNearby", clearNearbyListener)
+        document.addEventListener("marketRetry", retryListener)
+        document.addEventListener("marketOpenDrawer", openDrawerListener)
+        document.addEventListener("marketBackToOverview", backToOverviewListener)
+        document.addEventListener("marketNearMeRequested", nearMeListener)
         onDispose {
             document.removeEventListener("marketMarkerClicked", markerListener)
             document.removeEventListener("marketClearFilters", clearFiltersListener)
             document.removeEventListener("marketClearNearby", clearNearbyListener)
+            document.removeEventListener("marketRetry", retryListener)
+            document.removeEventListener("marketOpenDrawer", openDrawerListener)
+            document.removeEventListener("marketBackToOverview", backToOverviewListener)
+            document.removeEventListener("marketNearMeRequested", nearMeListener)
         }
     }
 }

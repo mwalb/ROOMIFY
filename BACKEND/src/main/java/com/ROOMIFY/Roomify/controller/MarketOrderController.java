@@ -261,7 +261,7 @@ public class MarketOrderController {
         for (MarketOrder o : allOrders) {
             if (currentUserService.isAdmin(currentUser) ||
                 (o.getSupplierPhone() != null && !userPhone.isBlank() && o.getSupplierPhone().contains(userPhone)) ||
-                o.getUserId().equals(currentUser.getId())) {
+                Objects.equals(o.getUserId(), currentUser.getId())) {
                 sellerOrders.add(o);
             }
         }

@@ -274,17 +274,59 @@ fun FindFundiScreen(
 
             if (!state.errorMessage.isNullOrBlank()) {
                 Surface(
-                    color = RoomifyColors.Error.copy(alpha = 0.1f),
+                    color = RoomifyColors.Surface,
+                    border = BorderStroke(1.dp, RoomifyColors.CardBorder),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text(
-                        text = state.errorMessage!!,
-                        color = RoomifyColors.Error,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.WifiOff,
+                            contentDescription = null,
+                            tint = RoomifyColors.Error,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = strings.marketConnectionIssue,
+                                color = RoomifyColors.Primary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = state.errorMessage!!,
+                                color = RoomifyColors.TextMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                viewModel.loadFundis(
+                                    category = state.selectedCategory,
+                                    lat = clientLat,
+                                    lng = clientLng,
+                                    verifiedOnly = state.verifiedOnly
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = RoomifyColors.Primary,
+                                contentColor = RoomifyColors.Surface
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = strings.marketMapRetryCta,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
 
