@@ -1325,7 +1325,8 @@ actual fun MapContent(
         }
 
         // Satellite / Map Layers Toggle Button (Bottom-Start)
-        Surface(
+        Button(
+            onClick = { isSatelliteMode = !isSatelliteMode },
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(
@@ -1336,30 +1337,31 @@ actual fun MapContent(
                     },
                     start = 16.dp
                 )
-                .clickable { isSatelliteMode = !isSatelliteMode },
-            shape = RoundedCornerShape(14.dp),
-            color = if (isSatelliteMode) Color(0xFF0F172A) else Color.White,
-            border = BorderStroke(1.5.dp, if (isSatelliteMode) Color(0xFF38BDF8) else Color(0xFFCBD5E1)),
-            shadowElevation = 6.dp
+                .height(40.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isSatelliteMode) Color(0xFF0F172A) else Color(0xFF142170),
+                contentColor = Color.White
+            ),
+            border = if (isSatelliteMode) BorderStroke(1.5.dp, Color(0xFF38BDF8)) else null,
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 4.dp,
+                pressedElevation = 6.dp
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Layers,
-                    contentDescription = "Toggle Satellite View",
-                    tint = if (isSatelliteMode) Color(0xFF38BDF8) else Color(0xFF142170),
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = if (isSatelliteMode) "Map View" else "Satellite",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isSatelliteMode) Color.White else Color(0xFF0F172A)
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Layers,
+                contentDescription = "Toggle Satellite View",
+                tint = if (isSatelliteMode) Color(0xFF38BDF8) else Color.White,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (isSatelliteMode) "Map View" else "Satellite",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         // My Location Button

@@ -303,34 +303,36 @@ actual fun MarketMapComponent(
 
         // Satellite / Map Layers Toggle Button (Top-Right)
         val strings = LocalRoomifyStrings.current
-        Surface(
+        Button(
+            onClick = { isSatelliteMode = !isSatelliteMode },
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = 14.dp, end = 14.dp)
-                .clickable { isSatelliteMode = !isSatelliteMode },
-            shape = RoundedCornerShape(999.dp),
-            color = if (isSatelliteMode) Color(0xFF0F172A) else Color.White,
-            border = BorderStroke(1.5.dp, if (isSatelliteMode) Color(0xFF38BDF8) else RoomifyColors.CardBorder),
-            shadowElevation = 6.dp
+                .height(38.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (isSatelliteMode) Color(0xFF0F172A) else MarketNavy,
+                contentColor = Color.White
+            ),
+            border = if (isSatelliteMode) BorderStroke(1.5.dp, Color(0xFF38BDF8)) else null,
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 4.dp,
+                pressedElevation = 6.dp
+            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Layers,
-                    contentDescription = strings.marketMapSatelliteLabel,
-                    tint = if (isSatelliteMode) Color(0xFF38BDF8) else MarketNavy,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = if (isSatelliteMode) strings.marketMapViewLabel else strings.marketMapSatelliteLabel,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isSatelliteMode) Color.White else Color(0xFF0F172A)
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Layers,
+                contentDescription = strings.marketMapSatelliteLabel,
+                tint = if (isSatelliteMode) Color(0xFF38BDF8) else Color.White,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (isSatelliteMode) strings.marketMapViewLabel else strings.marketMapSatelliteLabel,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
 
         // Map Legend Pill positioned at Top-Right below Satellite Toggle

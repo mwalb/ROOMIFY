@@ -7383,12 +7383,24 @@
 
     function renderLayersControlButton(btn) {
         var isSat = window.roomifyCurrentMapType === "hybrid";
-        var label = isSat ? "Map" : "Satellite";
+        var label = isSat ? "Map View" : "Satellite";
+        var bg = isSat ? "#0F172A" : "#142170";
+        var border = isSat ? "1.5px solid #38BDF8" : "none";
+        var iconColor = isSat ? "#38BDF8" : "#FFFFFF";
         btn.title = isSat ? "Switch to Default Map View" : "Switch to Satellite View";
+        btn.setAttribute("aria-pressed", isSat ? "true" : "false");
+        btn.style.cssText =
+            "height:38px;padding:0 14px;border-radius:12px;background:" + bg + ";border:" + border + ";" +
+            "box-shadow:0 3px 8px rgba(15,23,42,0.22),0 1px 3px rgba(15,23,42,0.14);" +
+            "display:inline-flex;align-items:center;justify-content:center;gap:6px;" +
+            "font-family:system-ui,-apple-system,Roboto,sans-serif;font-size:13px;font-weight:700;" +
+            "letter-spacing:0.01em;color:#FFFFFF;cursor:pointer;outline:none;" +
+            "transition:background-color 150ms ease,box-shadow 150ms ease,transform 100ms ease;";
         btn.innerHTML =
-            '<div style="height:38px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,0.95);backdrop-filter:blur(8px);border:1px solid #D5E0F0;box-shadow:0 4px 14px rgba(15,23,42,0.14);display:flex;align-items:center;gap:6px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:800;color:#0F172A;cursor:pointer;">' +
-                '<span style="font-size:14px;">' + (isSat ? "🗺" : "🛰") + '</span><span>' + label + '</span>' +
-            '</div>';
+            '<svg width="17" height="17" viewBox="0 0 24 24" fill="' + iconColor + '" aria-hidden="true">' +
+                '<path d="M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z"/>' +
+            '</svg>' +
+            '<span>' + label + '</span>';
     }
 
     window.roomifyToggleSatellite = function(forceMode) {
@@ -7427,7 +7439,6 @@
             btn = document.createElement("button");
             btn.id = "roomify-layers-control";
             btn.type = "button";
-            btn.style.cssText = "padding:0;border:none;background:transparent;cursor:pointer;outline:none;";
             btn.onclick = function(e) {
                 if (e) e.stopPropagation();
                 window.roomifyToggleSatellite();
