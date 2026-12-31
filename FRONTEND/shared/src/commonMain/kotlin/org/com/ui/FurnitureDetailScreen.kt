@@ -173,7 +173,7 @@ fun FurnitureDetailScreen(
                                 uriHandler.openUri("tel:${furniture.contactPhone}")
                             },
                             enabled = isAvailable || isServiceListing,
-                            modifier = Modifier.weight(1f).height(40.dp),
+                            modifier = Modifier.weight(1f).height(44.dp),
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, BrandNavy),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandNavy)
@@ -187,7 +187,7 @@ fun FurnitureDetailScreen(
                     if (onChatWithSeller != null && furniture.postedBy != null && furniture.postedBy > 0) {
                         OutlinedButton(
                             onClick = { onChatWithSeller(furniture) },
-                            modifier = Modifier.weight(1f).height(40.dp),
+                            modifier = Modifier.weight(1f).height(44.dp),
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, BrandNavy),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandNavy)
@@ -259,13 +259,13 @@ fun FurnitureDetailScreen(
                 ) {
                     // Top Navigation Bar with Back Button
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().statusBarsPadding(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
                             onClick = onBack,
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .background(Color.White, CircleShape)
                                 .border(1.dp, BorderColor, CircleShape)
                         ) {

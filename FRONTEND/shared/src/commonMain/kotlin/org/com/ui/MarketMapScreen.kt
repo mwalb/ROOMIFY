@@ -200,7 +200,11 @@ fun MarketMapScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().roomifyAmbientBackground()) {
         val width = maxWidth
-        val isMobile = width < 720.dp
+        val isMobile = width < 840.dp
+
+        org.com.ui.components.PlatformBackHandler(enabled = isMobile && isMobileDrawerOpen) {
+            isMobileDrawerOpen = false
+        }
 
         // Main Split: Full Height Left Sidebar + Simple Right Map Workspace (Exact Clone of Rooms Map)
         Box(modifier = Modifier.fillMaxSize()) {
@@ -288,18 +292,55 @@ fun MarketMapScreen(
                         onNavigate = onNavigate
                     )
 
-                    // 1. Single Floating Search Input Centered at the Top of Map
-                    Box(
+                    // 1. Floating Top-Left Hamburger Button + Search Bar (Unified across Mobile Web & Android)
+                    Row(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .statusBarsPadding()
-                            .padding(top = 16.dp, start = 16.dp, end = 16.dp)
-                            .widthIn(max = 500.dp)
+                            .padding(top = 12.dp, start = 12.dp, end = 12.dp)
+                            .widthIn(max = 560.dp)
                             .fillMaxWidth()
-                            .zIndex(10f)
+                            .zIndex(10f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        if (isMobile || !isDesktopSidebarOpen) {
+                            Box {
+                                Surface(
+                                    onClick = {
+                                        if (isMobile) isMobileDrawerOpen = true
+                                        else isDesktopSidebarOpen = true
+                                    },
+                                    modifier = Modifier.size(48.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color.White,
+                                    shadowElevation = 6.dp,
+                                    border = BorderStroke(1.dp, BorderColor)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Rounded.Menu,
+                                            contentDescription = strings.filters,
+                                            tint = DeepNavyDark,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                if (hasActiveFilter) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(4.dp)
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(MarketAmber)
+                                    )
+                                }
+                            }
+                        }
+
                         Surface(
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            modifier = Modifier.weight(1f).height(48.dp),
                             shape = RoundedCornerShape(16.dp),
                             color = Color.White,
                             shadowElevation = 6.dp,
@@ -309,23 +350,20 @@ fun MarketMapScreen(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Toggle Sidebar Button
-                                IconButton(
-                                    onClick = {
-                                        if (isMobile) isMobileDrawerOpen = !isMobileDrawerOpen
-                                        else isDesktopSidebarOpen = !isDesktopSidebarOpen
-                                    },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        if (isMobileDrawerOpen || isDesktopSidebarOpen) Icons.Default.MenuOpen else Icons.Default.Menu,
-                                        contentDescription = strings.filters,
-                                        tint = DeepNavyDark,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                if (!isMobile && isDesktopSidebarOpen) {
+                                    IconButton(
+                                        onClick = { isDesktopSidebarOpen = false },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.MenuOpen,
+                                            contentDescription = strings.filters,
+                                            tint = DeepNavyDark,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(4.dp))
                                 }
-
-                                Spacer(Modifier.width(6.dp))
 
                                 Icon(
                                     Icons.Default.Search,
@@ -365,7 +403,7 @@ fun MarketMapScreen(
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(
                                         onClick = { searchQuery = "" },
-                                        modifier = Modifier.size(26.dp)
+                                        modifier = Modifier.size(28.dp)
                                     ) {
                                         Icon(
                                             Icons.Default.Close,
@@ -374,15 +412,6 @@ fun MarketMapScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
-                                }
-
-                                if (hasActiveFilter) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(MarketAmber)
-                                    )
                                 }
                             }
                         }
@@ -526,12 +555,12 @@ fun MarketMapScreen(
                 ) {
                     Surface(
                         modifier = Modifier
-                            .width(minOf(400.dp, width * 0.88f))
+                            .width(minOf(320.dp, width * 0.82f))
                             .fillMaxHeight()
                             .align(Alignment.CenterStart)
                             .clickable(enabled = false) {},
                         color = Color.White,
-                        shadowElevation = 12.dp
+                        shadowElevation = 16.dp
                     ) {
                         RoomifyMarketSidebar(
                             activeSection = MarketSection.MARKET_MAP,

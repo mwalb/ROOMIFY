@@ -1,11 +1,14 @@
 package org.com
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,8 +47,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -132,6 +134,16 @@ fun App() {
     remember(platformContext) {
         initSessionStorage(platformContext)
         true
+    }
+
+    val startupPersistence = org.com.i18n.rememberLocalizationPersistence()
+    LaunchedEffect(startupPersistence) {
+        val savedCurrency = startupPersistence.getCurrency()
+        if (!savedCurrency.isNullOrBlank()) {
+            org.com.util.CurrencyManager.selectedCurrency =
+                if (savedCurrency.equals("USD", ignoreCase = true)) org.com.util.Currency.USD
+                else org.com.util.Currency.TZS
+        }
     }
 
     val initialRestoredRoute = remember {
@@ -2686,181 +2698,99 @@ fun App() {
 }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RoomifyBottomPanelShell(
+fun RoomifyMapDrawerShell(
     user: User?,
     currentRoute: String,
     onNavigate: (String) -> Unit,
     onLogout: () -> Unit,
     onSearch: (type: String?, area: String?, maxPrice: Double?, status: String?) -> Boolean,
     onMyLocationClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit
+    content: @Composable (onOpenDrawer: () -> Unit) -> Unit
 ) {
     val isMapRoute = currentRoute == "map"
-    val density = LocalDensity.current
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val maxHeight = this.maxHeight
-        val isCompactScreen = this.maxWidth < 600.dp
-        val collapsedHeight = 62.dp
-        val maxAllowedHeight = maxHeight * 0.80f
+        val maxWidthDp = this.maxWidth
+        val isCompactScreen = maxWidthDp < 840.dp
+        var isDrawerOpen by remember { mutableStateOf(false) }
 
-        var panelHeight by remember { mutableStateOf(maxHeight * 0.55f) }
-        // Start collapsed on small phone screens so the map & markers are immediately visible
-        var isExpanded by remember { mutableStateOf(!isCompactScreen) }
-
-        // Always collapse when navigating away from the map route
-        LaunchedEffect(currentRoute) {
-            if (!isMapRoute) {
-                isExpanded = false
+        LaunchedEffect(currentRoute, isCompactScreen) {
+            if (!isMapRoute || !isCompactScreen) {
+                isDrawerOpen = false
             }
         }
 
-        val currentHeight = if (isExpanded) panelHeight.coerceIn(collapsedHeight, maxAllowedHeight) else collapsedHeight
+        org.com.ui.components.PlatformBackHandler(enabled = isCompactScreen && isDrawerOpen) {
+            isDrawerOpen = false
+        }
 
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = if (isMapRoute && !isExpanded) collapsedHeight else 0.dp)
-            ) {
-                content()
-            }
-
-            if (isMapRoute) {
+        if (!isCompactScreen && isMapRoute) {
+            Row(modifier = Modifier.fillMaxSize()) {
                 Surface(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .height(currentHeight)
-                        .shadow(elevation = 16.dp, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                        .width(360.dp)
+                        .fillMaxHeight(),
                     color = Color.White,
-                    tonalElevation = 8.dp
+                    shadowElevation = 6.dp
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize()
+                    org.com.ui.components.RoomifySidebar(
+                        user = user,
+                        onNavigate = onNavigate,
+                        onLogout = onLogout,
+                        onSearch = onSearch,
+                        onClose = {},
+                        onMyLocationClick = onMyLocationClick,
+                        showCloseButton = false
+                    )
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    content {}
+                }
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                content { isDrawerOpen = true }
+
+                AnimatedVisibility(
+                    visible = isMapRoute && isDrawerOpen,
+                    enter = fadeIn() + slideInHorizontally(initialOffsetX = { -it }),
+                    exit = fadeOut() + slideOutHorizontally(targetOffsetX = { -it }),
+                    modifier = Modifier.zIndex(40f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.5f))
+                            .clickable { isDrawerOpen = false }
                     ) {
-                        if (!isExpanded) {
-                            // Persistent Collapsed Bottom Bar
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(collapsedHeight)
-                                    .clickable {
-                                        isExpanded = true
-                                        if (panelHeight <= collapsedHeight) {
-                                            panelHeight = maxHeight * 0.55f
-                                        }
-                                    }
-                                    .pointerInput(Unit) {
-                                        detectVerticalDragGestures { _, dragAmount ->
-                                            if (dragAmount < -15f) {
-                                                isExpanded = true
-                                                if (panelHeight <= collapsedHeight) {
-                                                    panelHeight = maxHeight * 0.55f
-                                                }
-                                            }
-                                        }
-                                    },
-                                color = Color(0xFF3F4494)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween,
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(40.dp)
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(Color.White.copy(alpha = 0.5f))
-                                    )
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .weight(1f),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.FilterList,
-                                                contentDescription = "Preferences",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Text(
-                                                text = LocalRoomifyStrings.current.preferences,
-                                                color = Color.White,
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-
-                                        Icon(
-                                            Icons.Default.KeyboardArrowUp,
-                                            contentDescription = "Expand Preferences",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            // Expanded Preferences Sheet
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(28.dp)
-                                    .pointerInput(Unit) {
-                                        detectVerticalDragGestures { _, dragAmount ->
-                                            val deltaDp = with(density) { dragAmount.toDp() }
-                                            val newHeight = panelHeight - deltaDp
-                                            if (newHeight < 100.dp) {
-                                                isExpanded = false
-                                            } else {
-                                                panelHeight = newHeight.coerceIn(collapsedHeight, maxAllowedHeight)
-                                            }
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                BottomSheetDefaults.DragHandle()
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                            ) {
-                                org.com.ui.components.RoomifySidebar(
-                                    user = user,
-                                    onNavigate = { route ->
-                                        isExpanded = false
-                                        onNavigate(route)
-                                    },
-                                    onLogout = {
-                                        isExpanded = false
-                                        onLogout()
-                                    },
-                                    onSearch = onSearch,
-                                    onClose = {
-                                        isExpanded = false
-                                    },
-                                    onMyLocationClick = onMyLocationClick
-                                )
-                            }
+                        Surface(
+                            modifier = Modifier
+                                .width(minOf(320.dp, maxWidthDp * 0.82f))
+                                .fillMaxHeight()
+                                .align(Alignment.CenterStart)
+                                .clickable(enabled = false) {},
+                            color = Color.White,
+                            shadowElevation = 16.dp
+                        ) {
+                            org.com.ui.components.RoomifySidebar(
+                                user = user,
+                                onNavigate = { route ->
+                                    isDrawerOpen = false
+                                    onNavigate(route)
+                                },
+                                onLogout = {
+                                    isDrawerOpen = false
+                                    onLogout()
+                                },
+                                onSearch = onSearch,
+                                onClose = { isDrawerOpen = false },
+                                onMyLocationClick = {
+                                    isDrawerOpen = false
+                                    onMyLocationClick?.invoke()
+                                },
+                                showCloseButton = true
+                            )
                         }
                     }
                 }
@@ -2882,7 +2812,6 @@ private fun AppMapContainer(
 ) {
     val user = (authState as? AuthState.Authenticated)?.user
     val platformName = getPlatform().name
-    val isAndroid = platformName.contains("Android", ignoreCase = true)
     val isWasmWeb = platformName.contains("Wasm", ignoreCase = true)
     val strings = LocalRoomifyStrings.current
     val feedbackKey = viewModel.filterFeedbackKey
@@ -2905,7 +2834,8 @@ private fun AppMapContainer(
         }
     }
 
-    val mapContent = @Composable {
+    @Composable
+    fun RenderMapContent(onMenuClick: () -> Unit) {
         if (isWasmWeb) {
             // Pure headless bridge to native Google Maps JS — zero Compose UI nodes / overlays rendered on Web
             MapContent(
@@ -2924,7 +2854,7 @@ private fun AppMapContainer(
                 },
                 onFitBoundsHandled = { viewModel.clearFitBounds() },
                 onClearRoute = onClearRoute,
-                onMenuClick = { },
+                onMenuClick = onMenuClick,
                 onRoomSelected = { room ->
                     viewModel.selectRoom(room)
                 },
@@ -2952,7 +2882,7 @@ private fun AppMapContainer(
                     },
                     onFitBoundsHandled = { viewModel.clearFitBounds() },
                     onClearRoute = onClearRoute,
-                    onMenuClick = { },
+                    onMenuClick = onMenuClick,
                     onRoomSelected = { room ->
                         viewModel.selectRoom(room)
                     },
@@ -3009,18 +2939,21 @@ private fun AppMapContainer(
     }
 
     if (!isWasmWeb) {
-        RoomifyBottomPanelShell(
+        RoomifyMapDrawerShell(
             user = user,
             currentRoute = "map",
             onNavigate = onNavigate,
             onLogout = onLogout,
             onSearch = { type, area, price, status ->
                 viewModel.setFilters(type, area, price, status)
+            },
+            onMyLocationClick = {
+                org.com.ui.MapLocationTrigger.requestNearMe()
             }
-        ) {
-            mapContent()
+        ) { onOpenDrawer ->
+            RenderMapContent(onMenuClick = onOpenDrawer)
         }
     } else {
-        mapContent()
+        RenderMapContent(onMenuClick = {})
     }
 }

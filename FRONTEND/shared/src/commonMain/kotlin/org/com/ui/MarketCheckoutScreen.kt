@@ -105,7 +105,10 @@ fun MarketCheckoutScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(PrimaryColor, PrimaryLight))),
+            .background(Brush.verticalGradient(listOf(PrimaryColor, PrimaryLight)))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
         contentAlignment = Alignment.Center
     ) {
         val width = maxWidth

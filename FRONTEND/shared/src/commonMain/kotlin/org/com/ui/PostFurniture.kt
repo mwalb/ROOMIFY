@@ -1236,7 +1236,7 @@ private fun FormFieldsSection(
                         value = sellerName,
                         onValueChange = onSellerNameChange,
                         label = { Text("Jina Kamili la Muuzaji *") },
-                        placeholder = { Text("Mfano: Nestory Karani") },
+                        placeholder = { Text("Mfano: Juma Hassan") },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         leadingIcon = { Icon(Icons.Rounded.Person, null, tint = BrandNavy) },

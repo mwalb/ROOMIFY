@@ -227,6 +227,10 @@ fun FurnitureSellerDashboardScreen(
         val isCompact = maxWidth < 840.dp
         val isPhone = maxWidth < 600.dp
 
+        org.com.ui.components.PlatformBackHandler(enabled = isCompact && drawerState.isOpen) {
+            scope.launch { drawerState.close() }
+        }
+
         val mainContent: @Composable () -> Unit = {
             Scaffold(
                 containerColor = SellerSurface,
@@ -242,7 +246,7 @@ fun FurnitureSellerDashboardScreen(
                                 .fillMaxWidth()
                                 .padding(
                                     horizontal = if (isPhone) 12.dp else 16.dp,
-                                    vertical = if (isPhone) 10.dp else 12.dp
+                                    vertical = if (isPhone) 8.dp else 10.dp
                                 ),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(if (isPhone) 8.dp else 12.dp)
@@ -250,7 +254,7 @@ fun FurnitureSellerDashboardScreen(
                             if (isCompact) {
                                 IconButton(
                                     onClick = { scope.launch { drawerState.open() } },
-                                    modifier = Modifier.size(if (isPhone) 38.dp else 44.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(Icons.Rounded.Menu, contentDescription = "Menu", tint = SellerNavy)
                                 }
@@ -485,9 +489,27 @@ fun FurnitureSellerDashboardScreen(
                     ModalDrawerSheet(
                         drawerContainerColor = SellerNavy,
                         drawerContentColor = Color.White,
-                        modifier = Modifier.width(280.dp)
+                        modifier = Modifier.width(minOf(320.dp, maxWidth * 0.82f))
                     ) {
-                        sidebarContent()
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            sidebarContent()
+                            IconButton(
+                                onClick = { scope.launch { drawerState.close() } },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .statusBarsPadding()
+                                    .padding(top = 10.dp, end = 10.dp)
+                                    .size(36.dp)
+                                    .background(Color.White.copy(alpha = 0.18f), CircleShape)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Close drawer",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
             ) {
@@ -730,17 +752,19 @@ private fun SellerSidebarContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
 
-        // 1. Language Selector Toggle Pill
+        // 1. Language Selector Toggle Pill (leaves right clearance for mobile X close button)
         Surface(
             color = Color.White.copy(alpha = 0.18f),
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().padding(end = 42.dp)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -863,59 +887,66 @@ private fun SellerSidebarContent(
         HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
         Spacer(Modifier.height(4.dp))
 
-        // 3. Navigation Sections
-        SellerSection.entries.forEach { section ->
-            val selected = activeSection == section
-            // Count badges: permanently remove from MY_SHOP, hide when count is 0
-            val badgeCount = when (section) {
-                SellerSection.ORDERS -> ordersCount.takeIf { it > 0 }
-                SellerSection.MY_PRODUCTS -> myListingsCount.takeIf { it > 0 }
-                else -> null
-            }
+        // 3. Independently Scrollable Navigation Sections
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SellerSection.entries.forEach { section ->
+                val selected = activeSection == section
+                // Count badges: permanently remove from MY_SHOP, hide when count is 0
+                val badgeCount = when (section) {
+                    SellerSection.ORDERS -> ordersCount.takeIf { it > 0 }
+                    SellerSection.MY_PRODUCTS -> myListingsCount.takeIf { it > 0 }
+                    else -> null
+                }
 
-            Surface(
-                onClick = { onSelectSection(section) },
-                color = if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    onClick = { onSelectSection(section) },
+                    color = if (selected) Color.White.copy(alpha = 0.16f) else Color.Transparent,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        section.icon,
-                        contentDescription = null,
-                        tint = if (selected) Color(0xFFFFB300) else Color.White.copy(alpha = 0.78f),
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = section.getTitle(strings),
-                        color = if (selected) Color.White else Color.White.copy(alpha = 0.85f),
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = 13.5.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (badgeCount != null) {
-                        Surface(
-                            color = if (selected) Color(0xFFFFB300).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "$badgeCount",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            section.icon,
+                            contentDescription = null,
+                            tint = if (selected) Color(0xFFFFB300) else Color.White.copy(alpha = 0.78f),
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = section.getTitle(strings),
+                            color = if (selected) Color.White else Color.White.copy(alpha = 0.85f),
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (badgeCount != null) {
+                            Surface(
+                                color = if (selected) Color(0xFFFFB300).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "$badgeCount",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        Spacer(Modifier.weight(1f))
         HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
 
         Surface(

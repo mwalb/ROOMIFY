@@ -771,6 +771,7 @@ fun AIRoomArrangerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(BrandNavy)
+                                    .statusBarsPadding()
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -939,7 +940,10 @@ fun AIRoomArrangerDialog(
                             Surface(
                                 color = Color.White,
                                 border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .imePadding()
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),

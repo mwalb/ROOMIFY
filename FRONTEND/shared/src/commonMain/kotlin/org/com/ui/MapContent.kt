@@ -1,8 +1,20 @@
 package org.com.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.com.model.Room
 import org.com.model.MarketMapMarker
+
+object MapLocationTrigger {
+    var requestCount by mutableStateOf(0)
+        private set
+
+    fun requestNearMe() {
+        requestCount += 1
+    }
+}
 
 @Composable
 expect fun MapContent(

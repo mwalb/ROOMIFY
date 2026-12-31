@@ -260,7 +260,11 @@ fun FurnitureDashboard(
             .background(Color(0xFFF1F5F9))
     ) {
         val width = maxWidth
-        val isMobile = width < 720.dp
+        val isMobile = width < 840.dp
+
+        org.com.ui.components.PlatformBackHandler(enabled = isMobile && isMobileDrawerOpen) {
+            isMobileDrawerOpen = false
+        }
 
         Row(modifier = Modifier.fillMaxSize()) {
             // Unified Collapsible Sidebar (Desktop / Tablet)
@@ -311,14 +315,14 @@ fun FurnitureDashboard(
             ) {
                 // Top Global Market Toolbar
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding(),
                     color = Color.White,
                     shadowElevation = 2.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = if (isMobile) 12.dp else 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -334,14 +338,14 @@ fun FurnitureDashboard(
                                             else isDesktopSidebarOpen = true
                                         },
                                         modifier = Modifier
-                                            .size(38.dp)
-                                            .background(BrandNavy.copy(alpha = 0.08f), CircleShape)
+                                            .size(48.dp)
+                                            .background(BrandNavy.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                                     ) {
                                         Icon(
-                                            Icons.Default.Menu,
+                                            Icons.Rounded.Menu,
                                             contentDescription = strings.filters,
                                             tint = BrandNavy,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
                                     if (filterState.hasActiveFilters) {
@@ -574,12 +578,12 @@ fun FurnitureDashboard(
             ) {
                 Surface(
                     modifier = Modifier
-                        .width(minOf(315.dp, width * 0.88f))
+                        .width(minOf(320.dp, width * 0.82f))
                         .fillMaxHeight()
                         .align(Alignment.CenterStart)
                         .clickable(enabled = false) {},
                     color = Color.White,
-                    shadowElevation = 12.dp
+                    shadowElevation = 16.dp
                 ) {
                     RoomifyMarketSidebar(
                         activeSection = activeSection,
@@ -1048,7 +1052,7 @@ private fun MarketOverviewView(
             }
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val isWide = maxWidth >= 768.dp
+                val isWide = maxWidth >= 840.dp
                 val isSwahili = LocalLocalizationManager.current.currentLanguage == Language.SWAHILI
 
                 if (isWide) {
@@ -2536,16 +2540,16 @@ fun FurnitureCard(
                     if (!isServiceListing) {
                         Button(
                             onClick = { onBuyNow?.invoke(furniture) },
-                            modifier = Modifier.fillMaxWidth().height(34.dp),
-                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = BrandNavy),
-                            contentPadding = PaddingValues(horizontal = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
-                            Icon(Icons.Default.ShoppingCart, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Default.ShoppingCart, null, tint = Color.White, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 if (isSwahili) "Nunua Sasa" else "Buy Now",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                                 maxLines = 1

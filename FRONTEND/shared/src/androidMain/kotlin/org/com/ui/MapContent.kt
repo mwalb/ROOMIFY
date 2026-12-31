@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -69,6 +70,8 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SquareFoot
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -258,176 +261,179 @@ private fun Double.removeTrailingZeros(): String {
 
 /*
  * ============================================================
- * PRICE MARKER
+ * ALWAYS-VISIBLE VERTICAL COMPACT PRICE PIN MARKER (1:1 WEB PARITY)
  * ============================================================
  */
 
-private fun drawCompactTeardropPin(
-    colorInt: Int,
+private fun drawVerticalPricePinMarker(
+    text: String,
+    fillColorInt: Int,
+    contentColorInt: Int,
     selected: Boolean,
     isBuilding: Boolean,
-    isSaved: Boolean = false,
-    countBadgeText: String? = null
+    countBadgeText: String? = null,
+    alpha: Float = 1.0f
 ): BitmapDescriptor {
-    val scale = if (selected) 1.25f else 1.0f
-    val width = (122 * scale).toInt()
-    val height = (134 * scale).toInt()
+    val scale = if (selected) 2.45f else 2.2f
 
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = contentColorInt
+        this.alpha = (255 * alpha).toInt()
+        textSize = 11.5f * scale
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+
+    val padX = 10f * scale
+    val textWidth = textPaint.measureText(text)
+    val minCardW = if (isBuilding) 48f * scale else 42f * scale
+    val cardW = maxOf(minCardW, textWidth + padX * 2f)
+    val cardH = 36f * scale
+    val tipH = 7f * scale
+    val rx = 8f * scale
+    val strokeW = if (selected) 3.0f * scale else 1.8f * scale
+
+    val hasBadge = !countBadgeText.isNullOrBlank()
+    val marginX = strokeW + (if (hasBadge) 10f * scale else 5f * scale)
+    val marginTop = strokeW + (if (hasBadge) 9f * scale else 4f * scale)
+    val marginBottom = strokeW + 3f * scale
+
+    val totalW = (cardW + marginX * 2f).roundToInt().coerceAtLeast(100)
+    val totalH = (cardH + tipH + marginTop + marginBottom).roundToInt().coerceAtLeast(96)
+
+    val bitmap = Bitmap.createBitmap(totalW, totalH, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    val cx = width / 2f - (4f * scale)
-    val headCy = 54f * scale
-    val outerRadius = 35f * scale
-    val tipY = height - (10f * scale)
-    val isYellow = colorInt == ROOMIFY_YELLOW.toInt()
-    val glyphColor = if (isYellow) 0xFF422006.toInt() else android.graphics.Color.WHITE
+    val x = (totalW - cardW) / 2f
+    val y = marginTop
+    val centerX = totalW / 2f
+    val cardRight = x + cardW
+    val cardBottom = y + cardH
+    val tipBottom = cardBottom + tipH
 
-    // High-opacity pulsing/beacon outer halo so Green / Yellow / Red pops immediately
-    paint.color = android.graphics.Color.argb(
-        if (selected) 128 else 92,
-        android.graphics.Color.red(colorInt),
-        android.graphics.Color.green(colorInt),
-        android.graphics.Color.blue(colorInt)
-    )
-    canvas.drawCircle(cx, headCy, outerRadius + ((if (selected) 12f else 9f) * scale), paint)
-
-    if (selected) {
-        val selPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF1E293B.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = 5f * scale
-        }
-        canvas.drawCircle(cx, headCy, outerRadius + (4f * scale), selPaint)
+    fun buildPinPath(dy: Float = 0f): Path = Path().apply {
+        val top = y + dy
+        val bottom = cardBottom + dy
+        val tipY = tipBottom + dy
+        moveTo(x + rx, top)
+        lineTo(cardRight - rx, top)
+        arcTo(RectF(cardRight - 2 * rx, top, cardRight, top + 2 * rx), -90f, 90f, false)
+        lineTo(cardRight, bottom - rx)
+        arcTo(RectF(cardRight - 2 * rx, bottom - 2 * rx, cardRight, bottom), 0f, 90f, false)
+        lineTo(centerX + 5f * scale, bottom)
+        lineTo(centerX, tipY)
+        lineTo(centerX - 5f * scale, bottom)
+        lineTo(x + rx, bottom)
+        arcTo(RectF(x, bottom - 2 * rx, x + 2 * rx, bottom), 90f, 90f, false)
+        lineTo(x, top + rx)
+        arcTo(RectF(x, top, x + 2 * rx, top + 2 * rx), 180f, 90f, false)
+        close()
     }
 
-    // Teardrop shadow
+    // Drop shadow
     val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb(72, 15, 23, 42)
+        color = android.graphics.Color.argb(((if (selected) 96 else 68) * alpha).toInt(), 15, 23, 42)
+        style = Paint.Style.FILL
     }
-    val shadowPath = Path().apply {
-        val dy = 4f * scale
-        addArc(
-            RectF(cx - outerRadius, headCy - outerRadius + dy, cx + outerRadius, headCy + outerRadius + dy),
-            150f,
-            240f
-        )
-        quadTo(cx + outerRadius * 0.85f, headCy + outerRadius * 0.8f + dy, cx, tipY + dy)
-        quadTo(cx - outerRadius * 0.85f, headCy + outerRadius * 0.8f + dy, cx - outerRadius * 0.866f, headCy + outerRadius * 0.5f + dy)
-        close()
-    }
-    canvas.drawPath(shadowPath, shadowPaint)
+    canvas.drawPath(buildPinPath(dy = 2.5f * scale), shadowPaint)
 
-    // Full 100%-opacity vivid status color filling the entire teardrop body
-    val teardropPath = Path().apply {
-        addArc(
-            RectF(cx - outerRadius, headCy - outerRadius, cx + outerRadius, headCy + outerRadius),
-            150f,
-            240f
-        )
-        quadTo(cx + outerRadius * 0.85f, headCy + outerRadius * 0.8f, cx, tipY)
-        quadTo(cx - outerRadius * 0.85f, headCy + outerRadius * 0.8f, cx - outerRadius * 0.866f, headCy + outerRadius * 0.5f)
-        close()
+    // Pin body fill
+    val bodyPath = buildPinPath(dy = 0f)
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = fillColorInt
+        this.alpha = (255 * alpha).toInt()
+        style = Paint.Style.FILL
     }
-    paint.style = Paint.Style.FILL
-    paint.color = colorInt
-    canvas.drawPath(teardropPath, paint)
+    canvas.drawPath(bodyPath, fillPaint)
 
-    // Crisp white border around the full teardrop
+    // Crisp white border
     val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE
+        color = android.graphics.Color.argb((255 * alpha).toInt(), 255, 255, 255)
         style = Paint.Style.STROKE
-        strokeWidth = 4.5f * scale
+        strokeWidth = strokeW
         strokeJoin = Paint.Join.ROUND
     }
-    canvas.drawPath(teardropPath, borderPaint)
+    canvas.drawPath(bodyPath, borderPaint)
 
-    // Subtle gloss highlight
-    paint.color = android.graphics.Color.argb(42, 255, 255, 255)
-    canvas.drawCircle(cx - 5f * scale, headCy - 7f * scale, 18f * scale, paint)
+    // Top row: formatted compact price text
+    val textY = y + 14.8f * scale
+    canvas.drawText(text, centerX, textY, textPaint)
 
-    // Inner icon (white on green/red, dark contrast amber on yellow)
-    paint.color = glyphColor
-    paint.style = Paint.Style.FILL
+    // Bottom row: crisp house or multi-unit building icon centered below price
+    val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = contentColorInt
+        this.alpha = (255 * alpha).toInt()
+        style = Paint.Style.FILL
+    }
+    val cutoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = fillColorInt
+        this.alpha = (255 * alpha).toInt()
+        style = Paint.Style.FILL
+    }
+
+    val iconTop = y + 19.2f * scale
     if (isBuilding) {
-        val bWidth = 19f * scale
-        val bHeight = 25f * scale
-        val bLeft = cx - bWidth / 2f
-        val bTop = headCy - bHeight / 2f + (1f * scale)
-        canvas.drawRoundRect(RectF(bLeft, bTop, bLeft + bWidth, bTop + bHeight), 2.5f * scale, 2.5f * scale, paint)
-
-        val windowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colorInt
-            style = Paint.Style.FILL
-        }
-        val wWidth = 3.6f * scale
-        val wHeight = 3.9f * scale
-        val wGapX = 3.6f * scale
-        val wGapY = 2.8f * scale
-        val wStartLeft = bLeft + 4.0f * scale
-        val wStartTop = bTop + 3.6f * scale
+        val bw = 10.5f * scale
+        val bh = 12.5f * scale
+        val bLeft = centerX - bw / 2f
+        canvas.drawRoundRect(RectF(bLeft, iconTop, bLeft + bw, iconTop + bh), 1.2f * scale, 1.2f * scale, iconPaint)
+        // Base line
+        canvas.drawRect(bLeft - 1.2f * scale, iconTop + bh - 1.0f * scale, bLeft + bw + 1.2f * scale, iconTop + bh, iconPaint)
+        // Windows grid (3 rows x 2 cols)
+        val ww = 2.1f * scale
+        val wh = 2.1f * scale
         for (row in 0..2) {
             for (col in 0..1) {
-                val wx = wStartLeft + col * (wWidth + wGapX)
-                val wy = wStartTop + row * (wHeight + wGapY)
-                canvas.drawRect(wx, wy, wx + wWidth, wy + wHeight, windowPaint)
+                val wx = bLeft + 2.0f * scale + col * 4.4f * scale
+                val wy = iconTop + 1.8f * scale + row * 3.2f * scale
+                canvas.drawRect(wx, wy, wx + ww, wy + wh, cutoutPaint)
             }
         }
     } else {
-        val hWidth = 23f * scale
-        val hHeight = 14.5f * scale
-        val hLeft = cx - hWidth / 2f
-        val hBottom = headCy + 11.5f * scale
-        val hTop = hBottom - hHeight
+        val hw = 11.5f * scale
+        val hh = 7.2f * scale
+        val hLeft = centerX - hw / 2f
+        val hBottom = iconTop + 12.5f * scale
+        val hTop = hBottom - hh
         val roofPath = Path().apply {
-            moveTo(cx, headCy - 13.5f * scale)
-            lineTo(cx - hWidth / 2f - 3f * scale, hTop + 1f * scale)
-            lineTo(cx + hWidth / 2f + 3f * scale, hTop + 1f * scale)
+            moveTo(centerX, iconTop)
+            lineTo(centerX - hw / 2f - 1.6f * scale, hTop + 0.8f * scale)
+            lineTo(centerX + hw / 2f + 1.6f * scale, hTop + 0.8f * scale)
             close()
         }
-        canvas.drawPath(roofPath, paint)
-        canvas.drawRect(hLeft, hTop + 1f * scale, hLeft + hWidth, hBottom, paint)
+        canvas.drawPath(roofPath, iconPaint)
+        canvas.drawRoundRect(RectF(hLeft, hTop + 0.6f * scale, hLeft + hw, hBottom), 1.2f * scale, 1.2f * scale, iconPaint)
+        // Door cutout
+        canvas.drawRect(centerX - 1.6f * scale, hBottom - 4.2f * scale, centerX + 1.6f * scale, hBottom, cutoutPaint)
+    }
 
-        val doorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colorInt
+    // Top-right unit count badge for multi-unit buildings
+    if (hasBadge) {
+        val bx = cardRight - 2f * scale
+        val by = y + 2f * scale
+        val outerR = 9f * scale
+        val innerR = 7.5f * scale
+
+        val whiteRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
             style = Paint.Style.FILL
         }
-        canvas.drawRect(cx - 3.2f * scale, hBottom - 8.5f * scale, cx + 3.2f * scale, hBottom, doorPaint)
-    }
+        canvas.drawCircle(bx, by, outerR, whiteRingPaint)
 
-    // Small saved accent dot without overwriting primary status color
-    if (isSaved) {
-        val sx = cx - outerRadius * 0.72f
-        val sy = headCy - outerRadius * 0.68f
-        paint.color = android.graphics.Color.WHITE
-        canvas.drawCircle(sx, sy, 8.5f * scale, paint)
-        paint.color = ROOMIFY_SAVED_PINK.toInt()
-        canvas.drawCircle(sx, sy, 6.2f * scale, paint)
-    }
-
-    // Prominent glowing unit-count badge on bulk buildings
-    if (!countBadgeText.isNullOrBlank()) {
-        val bx = cx + outerRadius * 0.78f
-        val by = headCy - outerRadius * 0.72f
-        val br = 16.5f * scale
-        paint.color = android.graphics.Color.argb(95, 30, 41, 59)
-        canvas.drawCircle(bx, by, br + 4.5f * scale, paint)
-        paint.color = android.graphics.Color.WHITE
-        canvas.drawCircle(bx, by, br + 2.8f * scale, paint)
-        paint.color = 0xFF1E3A8A.toInt()
-        canvas.drawCircle(bx, by, br, paint)
-        paint.color = 0xFF0F172A.toInt()
-        canvas.drawCircle(bx + 1f * scale, by + 1f * scale, br * 0.78f, paint)
+        val badgeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF0F172A.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(bx, by, innerR, badgeFillPaint)
 
         val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
-            textSize = 15.5f * scale
+            textSize = 8.5f * scale
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        val textY = by - ((countPaint.descent() + countPaint.ascent()) / 2f)
-        canvas.drawText(countBadgeText, bx, textY, countPaint)
+        val bTextY = by - ((countPaint.descent() + countPaint.ascent()) / 2f)
+        canvas.drawText(countBadgeText!!, bx, bTextY, countPaint)
     }
 
     return BitmapDescriptorFactory.fromBitmap(bitmap)
@@ -485,112 +491,11 @@ private fun createRouteEtaMarkerIcon(
     return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
 
-private fun drawPricePillMarker(
-    text: String,
-    fillColorInt: Int,
-    textColorInt: Int,
-    selected: Boolean,
-    countBadgeText: String? = null,
-    alpha: Float = 1.0f
-): BitmapDescriptor {
-    val scale = if (selected) 1.1f else 1.0f
-
-    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = textColorInt
-        this.alpha = (255 * alpha).toInt()
-        textSize = 28f * scale
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        textAlign = Paint.Align.LEFT
-    }
-
-    val padX = 18f * scale
-    val padY = 12f * scale
-    val textWidth = textPaint.measureText(text)
-    val textHeight = textPaint.descent() - textPaint.ascent()
-
-    val badgeExtraSpace = if (!countBadgeText.isNullOrBlank()) 14f * scale else 0f
-
-    val pillWidth = textWidth + (padX * 2f)
-    val pillHeight = textHeight + (padY * 1.5f)
-
-    val width = (pillWidth + badgeExtraSpace + 24f * scale).toInt().coerceAtLeast(100)
-    val height = (pillHeight + badgeExtraSpace + 24f * scale).toInt().coerceAtLeast(60)
-
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-
-    val rectLeft = 12f * scale
-    val rectTop = 12f * scale + (if (!countBadgeText.isNullOrBlank()) 8f * scale else 0f)
-    val rectRight = rectLeft + pillWidth
-    val rectBottom = rectTop + pillHeight
-    val pillRect = RectF(rectLeft, rectTop, rectRight, rectBottom)
-
-    val cornerRadius = pillHeight / 2f
-
-    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb((60 * alpha).toInt(), 15, 23, 42)
-        style = Paint.Style.FILL
-    }
-    canvas.drawRoundRect(
-        RectF(rectLeft + 2f, rectTop + 4f, rectRight + 2f, rectBottom + 4f),
-        cornerRadius, cornerRadius, shadowPaint
-    )
-
-    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = fillColorInt
-        this.alpha = (255 * alpha).toInt()
-        style = Paint.Style.FILL
-    }
-    canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, fillPaint)
-
-    val strokeW = if (selected) 4.5f * scale else 2.5f * scale
-    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.argb((255 * alpha).toInt(), 255, 255, 255)
-        style = Paint.Style.STROKE
-        strokeWidth = strokeW
-    }
-    canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, borderPaint)
-
-    val textX = rectLeft + padX
-    val textY = rectTop + (pillHeight / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
-    canvas.drawText(text, textX, textY, textPaint)
-
-    if (!countBadgeText.isNullOrBlank()) {
-        val bx = rectRight - 2f * scale
-        val by = rectTop + 2f * scale
-        val br = 13f * scale
-
-        val bBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            style = Paint.Style.FILL
-        }
-        canvas.drawCircle(bx, by, br + 2.5f * scale, bBorderPaint)
-
-        val bFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF1E3A8A.toInt()
-            style = Paint.Style.FILL
-        }
-        canvas.drawCircle(bx, by, br, bFillPaint)
-
-        val countPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = 13f * scale
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        val bTextY = by - ((countPaint.descent() + countPaint.ascent()) / 2f)
-        canvas.drawText(countBadgeText, bx, bTextY, countPaint)
-    }
-
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
-}
-
 private fun createPriceMarker(
     room: Room,
     selected: Boolean,
     isSaved: Boolean = false,
-    isViewed: Boolean = false,
-    zoomLevel: Float = 15f
+    isViewed: Boolean = false
 ): BitmapDescriptor {
     val normStatus = normalizeRoomMapStatus(room.status)
     val colorInt = when (normStatus) {
@@ -598,25 +503,16 @@ private fun createPriceMarker(
         "PENDING" -> ROOMIFY_YELLOW.toInt()
         else -> ROOMIFY_RED.toInt()
     }
-    val textColorInt = if (normStatus == "PENDING") 0xFF1E293B.toInt() else android.graphics.Color.WHITE
-    val alpha = if (normStatus == "RENTED") 0.8f else 1.0f
-
-    if (zoomLevel < 14f) {
-        return drawCompactTeardropPin(
-            colorInt = colorInt,
-            selected = selected,
-            isBuilding = room.propertyId != null,
-            isSaved = isSaved
-        )
-    }
-
+    val contentColorInt = if (normStatus == "PENDING") 0xFF0F172A.toInt() else android.graphics.Color.WHITE
+    val alpha = if (normStatus == "RENTED") 0.85f else 1.0f
     val priceText = CurrencyManager.formatCompactMapPrice(room.price)
-    val pillText = "🏠 $priceText"
-    return drawPricePillMarker(
-        text = pillText,
+
+    return drawVerticalPricePinMarker(
+        text = priceText,
         fillColorInt = colorInt,
-        textColorInt = textColorInt,
+        contentColorInt = contentColorInt,
         selected = selected,
+        isBuilding = false,
         countBadgeText = null,
         alpha = alpha
     )
@@ -632,8 +528,7 @@ private fun createBuildingPriceMarker(
     buildingRooms: List<Room>,
     selected: Boolean,
     isSaved: Boolean = false,
-    isViewed: Boolean = false,
-    zoomLevel: Float = 15f
+    isViewed: Boolean = false
 ): BitmapDescriptor {
     val availableRooms = buildingRooms.filter { normalizeRoomMapStatus(it.status) == "AVAILABLE" }
     val inProgressRooms = buildingRooms.filter { normalizeRoomMapStatus(it.status) == "PENDING" }
@@ -644,24 +539,14 @@ private fun createBuildingPriceMarker(
         else -> ROOMIFY_RED.toInt()
     }
 
-    val textColorInt = if (availableRooms.isEmpty() && inProgressRooms.isNotEmpty()) {
-        0xFF1E293B.toInt()
+    val contentColorInt = if (availableRooms.isEmpty() && inProgressRooms.isNotEmpty()) {
+        0xFF0F172A.toInt()
     } else {
         android.graphics.Color.WHITE
     }
 
-    val alpha = if (availableRooms.isEmpty() && inProgressRooms.isEmpty()) 0.8f else 1.0f
+    val alpha = if (availableRooms.isEmpty() && inProgressRooms.isEmpty()) 0.85f else 1.0f
     val badgeText = if (buildingRooms.size > 99) "99+" else buildingRooms.size.toString()
-
-    if (zoomLevel < 14f) {
-        return drawCompactTeardropPin(
-            colorInt = colorInt,
-            selected = selected,
-            isBuilding = true,
-            isSaved = isSaved,
-            countBadgeText = badgeText
-        )
-    }
 
     val relevantRooms = when {
         availableRooms.isNotEmpty() -> availableRooms
@@ -671,52 +556,17 @@ private fun createBuildingPriceMarker(
 
     val minPrice = relevantRooms.map { it.price }.minOrNull() ?: 0.0
     val maxPrice = relevantRooms.map { it.price }.maxOrNull() ?: 0.0
-
     val rangeText = CurrencyManager.formatCompactMapRange(minPrice, maxPrice)
-    val pillText = "🏢 $rangeText"
 
-    return drawPricePillMarker(
-        text = pillText,
+    return drawVerticalPricePinMarker(
+        text = rangeText,
         fillColorInt = colorInt,
-        textColorInt = textColorInt,
+        contentColorInt = contentColorInt,
         selected = selected,
+        isBuilding = true,
         countBadgeText = badgeText,
         alpha = alpha
     )
-}
-
-/*
- * ============================================================
- * DOT MARKER
- * ============================================================
- */
-
-private fun createDotMarker(
-    room: Room,
-    selected: Boolean,
-    isSaved: Boolean = false,
-    isViewed: Boolean = false
-): BitmapDescriptor {
-    val size = if (selected) 68 else 52
-    val color = statusColor(room.status, selected, isSaved, isViewed)
-    
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    
-    // Outer glow/shadow
-    paint.color = android.graphics.Color.argb(90, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color))
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
-    
-    // Border
-    paint.color = if (selected) 0xFF1E293B.toInt() else android.graphics.Color.WHITE
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 2f, paint)
-    
-    // Main dot
-    paint.color = color
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 6f, paint)
-    
-    return BitmapDescriptorFactory.fromBitmap(bitmap)
 }
 
 /*
@@ -992,6 +842,13 @@ actual fun MapContent(
         }
     }
 
+    // React to "Near Me" taps from inside the Hamburger drawer
+    LaunchedEffect(MapLocationTrigger.requestCount) {
+        if (MapLocationTrigger.requestCount > 0) {
+            requestLocationOrAnimate()
+        }
+    }
+
     var isSatelliteMode by remember { mutableStateOf(false) }
     var localRouteOverride by remember(routingDestination?.id) { mutableStateOf<Room?>(null) }
     val activeRoutingDest = localRouteOverride ?: routingDestination
@@ -1262,7 +1119,7 @@ actual fun MapContent(
                     )
                 }
             } else {
-                // Keep markers visible and static across all zoom levels (never hide behind zoom thresholds)
+                // Always-visible vertical compact price pin markers at ALL zoom levels (1:1 Web parity)
                 val buildingMap = rooms.filter { it.latitude != 0.0 && it.longitude != 0.0 }
                     .groupBy { room ->
                         if (room.propertyId != null && room.propertyId > 0L) {
@@ -1272,7 +1129,6 @@ actual fun MapContent(
                         }
                     }
 
-                val currentZoomVal = cameraPositionState.position.zoom
                 val activeCurrency = CurrencyManager.selectedCurrency
 
                 buildingMap.forEach { (key, groupRooms) ->
@@ -1283,8 +1139,8 @@ actual fun MapContent(
                         val isViewed = groupRooms.any { viewedRoomIds.contains(it.id ?: -1L) }
                         val primaryRoom = groupRooms.firstOrNull { it.status.equals("AVAILABLE", ignoreCase = true) } ?: first
 
-                        val markerIcon = remember(key, isSelected, isSaved, isViewed, currentZoomVal >= 14f, activeCurrency) {
-                            createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed, currentZoomVal)
+                        val markerIcon = remember(key, isSelected, isSaved, isViewed, activeCurrency) {
+                            createBuildingPriceMarker(groupRooms, isSelected, isSaved, isViewed)
                         }
 
                         Marker(
@@ -1292,6 +1148,7 @@ actual fun MapContent(
                                 position = LatLng(first.latitude, first.longitude)
                             },
                             icon = markerIcon,
+                            anchor = Offset(0.5f, 1.0f),
                             title = first.title ?: "Building",
                             onClick = {
                                 onRoomSelected(primaryRoom)
@@ -1304,8 +1161,8 @@ actual fun MapContent(
                         val isSaved = savedRoomIds.contains(room.id ?: -1L)
                         val isViewed = viewedRoomIds.contains(room.id ?: -1L)
 
-                        val markerIcon = remember(room.id, isSelected, isSaved, isViewed, currentZoomVal >= 14f, activeCurrency) {
-                            createPriceMarker(room, isSelected, isSaved, isViewed, currentZoomVal)
+                        val markerIcon = remember(room.id, isSelected, isSaved, isViewed, activeCurrency) {
+                            createPriceMarker(room, isSelected, isSaved, isViewed)
                         }
 
                         Marker(
@@ -1313,6 +1170,7 @@ actual fun MapContent(
                                 position = LatLng(room.latitude, room.longitude)
                             },
                             icon = markerIcon,
+                            anchor = Offset(0.5f, 1.0f),
                             title = room.title ?: "Room",
                             onClick = {
                                 onRoomSelected(room)
@@ -1329,15 +1187,16 @@ actual fun MapContent(
             onClick = { isSatelliteMode = !isSatelliteMode },
             modifier = Modifier
                 .align(Alignment.BottomStart)
+                .navigationBarsPadding()
                 .padding(
                     bottom = when {
                         activeRoutingDest != null -> 405.dp
                         selectedRoom != null -> 285.dp
-                        else -> 90.dp
+                        else -> 18.dp
                     },
                     start = 16.dp
                 )
-                .height(40.dp),
+                .height(44.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (isSatelliteMode) Color(0xFF0F172A) else Color(0xFF142170),
@@ -1371,11 +1230,12 @@ actual fun MapContent(
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
                 .padding(
                     bottom = when {
                         activeRoutingDest != null -> 405.dp
                         selectedRoom != null -> 285.dp
-                        else -> 90.dp
+                        else -> 18.dp
                     },
                     end = 16.dp
                 ),
@@ -1676,29 +1536,53 @@ private fun MapHeader(
         }
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .padding(top = 12.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            /* SEARCH BAR */
-            Surface(
+        val isCompactMap = maxWidth < 840.dp
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(52.dp)
-                    .shadow(elevation = 8.dp, shape = RoundedCornerShape(18.dp)),
-                shape = RoundedCornerShape(18.dp),
-                color = RoomifyWhite.copy(alpha = 0.96f),
-                border = BorderStroke(1.dp, Color(0xFFBDBDBD))
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                /* FLOATING TOP-LEFT HAMBURGER BUTTON (48dp touch target on compact screens) */
+                if (isCompactMap) {
+                    Surface(
+                        onClick = onMenuClick,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .shadow(elevation = 8.dp, shape = RoundedCornerShape(14.dp)),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Menu,
+                                contentDescription = strings.filters,
+                                tint = RoomifyGradientStart,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
+
+                /* SEARCH BAR */
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .shadow(elevation = 8.dp, shape = RoundedCornerShape(16.dp)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = RoomifyWhite.copy(alpha = 0.96f),
+                    border = BorderStroke(1.dp, Color(0xFFBDBDBD))
+                ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1899,6 +1783,7 @@ private fun MapHeader(
                 }
             }
         }
+        }
     }
 }
 
@@ -1958,6 +1843,7 @@ private fun RoomPropertyPopup(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 16.dp),
         contentAlignment = Alignment.BottomCenter
     ) {

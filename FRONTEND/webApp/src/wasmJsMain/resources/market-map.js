@@ -223,7 +223,7 @@
             container.style.width = Math.round(vp.width) + "px";
             container.style.height = Math.round(vp.height) + "px";
         } else {
-            var isSmall = window.innerWidth < 600;
+            var isSmall = window.innerWidth <= 840;
             var leftFallback = isSmall ? 0 : 400;
             var topFallback = 64;
             container.style.left = leftFallback + "px";
@@ -303,7 +303,16 @@
             var point = projection.fromLatLngToDivPixel(this.position);
             var containerPoint = projection.fromLatLngToContainerPixel(this.position);
             if (point && containerPoint) {
-                this.container.style.left = point.x + "px";
+                var mapEl = document.getElementById("market-map-container");
+                var containerW = mapEl ? mapEl.clientWidth : window.innerWidth;
+                var cardHalfW = Math.min(125, Math.max(90, (containerW - 32) / 2));
+                var shiftX = 0;
+                if (containerPoint.x < cardHalfW + 12) {
+                    shiftX = (cardHalfW + 12) - containerPoint.x;
+                } else if (containerPoint.x > containerW - cardHalfW - 12) {
+                    shiftX = (containerW - cardHalfW - 12) - containerPoint.x;
+                }
+                this.container.style.left = (point.x + shiftX) + "px";
                 this.container.style.top = point.y + "px";
                 if (containerPoint.y < 120) {
                     this.container.style.transform = "translate(-50%, 12px)";
@@ -721,7 +730,7 @@
             escapeHtml(markerData.type) +
             "', '" +
             (markerData.shopId || "") +
-            '\', event);" style="cursor:pointer;width:250px;max-width:250px;background:#FFFFFF;border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(15,23,42,0.18);border:1px solid #E2E8F0;font-family:system-ui,-apple-system,sans-serif;color:#0F172A;box-sizing:border-box;pointer-events:auto;animation:marketPopupPopIn 0.18s cubic-bezier(0.16,1,0.3,1);">' +
+            '\', event);" style="cursor:pointer;width:min(250px, calc(100vw - 32px));max-width:calc(100vw - 32px);background:#FFFFFF;border-radius:12px;padding:8px;box-shadow:0 8px 24px rgba(15,23,42,0.18);border:1px solid #E2E8F0;font-family:system-ui,-apple-system,sans-serif;color:#0F172A;box-sizing:border-box;pointer-events:auto;animation:marketPopupPopIn 0.18s cubic-bezier(0.16,1,0.3,1);">' +
             '<div style="display:flex;align-items:center;gap:10px;">' +
             imgHtml +
             '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +

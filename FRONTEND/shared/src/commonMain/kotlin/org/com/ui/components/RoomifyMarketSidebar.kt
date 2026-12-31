@@ -188,7 +188,9 @@ private fun DarkMarketDashboardSidebar(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 20.dp, horizontal = 16.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(vertical = 16.dp, horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Top Logo Area (Left-aligned, 28.sp Black title matching Rooms sidebar)
@@ -958,6 +960,8 @@ private fun MarketMapSidebar(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
                             .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
                         if (user == null) {
@@ -1048,7 +1052,8 @@ private fun MarketSidebarHeader(onClose: () -> Unit, showCloseButton: Boolean = 
                 brush = Brush.verticalGradient(listOf(MarketPrimaryNavy, MarketPrimaryNavy.copy(alpha = 0.85f))),
                 shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
             )
-            .padding(top = 36.dp, bottom = 24.dp, start = 20.dp, end = 20.dp)
+            .statusBarsPadding()
+            .padding(top = 18.dp, bottom = 20.dp, start = 20.dp, end = 20.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(end = 40.dp),

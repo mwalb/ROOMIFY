@@ -3,7 +3,9 @@ package org.com.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -88,7 +90,7 @@ fun MoveInKitsScreen(
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().roomifyAmbientBackground()
     ) {
-        val isDesktop = maxWidth >= 768.dp
+        val isDesktop = maxWidth >= 840.dp
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(if (isDesktop) 2 else 1),
@@ -98,7 +100,7 @@ fun MoveInKitsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. Room-Type Filter Tabs Row (Full width span)
+            // 1. Room-Type Filter Tabs Row (Horizontally scrollable on narrow phones — zero truncation)
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -108,7 +110,9 @@ fun MoveInKitsScreen(
                         color = DarkNavy
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         data class FilterTab(val key: String, val labelEn: String, val labelSw: String)
@@ -126,19 +130,19 @@ fun MoveInKitsScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (isSelected) DarkNavy else Color.White,
                                 border = BorderStroke(1.dp, if (isSelected) DarkNavy else CardBorder),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.heightIn(min = 44.dp)
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 14.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = if (isSwahili) tab.labelSw else tab.labelEn,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) Color.White else Color(0xFF334155),
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        softWrap = false
                                     )
                                 }
                             }

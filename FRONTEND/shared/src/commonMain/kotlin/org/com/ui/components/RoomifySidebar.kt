@@ -53,7 +53,8 @@ fun RoomifySidebar(
     onLogout: () -> Unit,
     onSearch: (type: String?, area: String?, maxPrice: Double?, status: String?) -> Boolean,
     onClose: () -> Unit,
-    onMyLocationClick: (() -> Unit)? = null
+    onMyLocationClick: (() -> Unit)? = null,
+    showCloseButton: Boolean = true
 ) {
     var locationInput by remember { mutableStateOf("") }
     var locationSuggestions by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -103,12 +104,8 @@ fun RoomifySidebar(
         val status = if (selectedStatus.uppercase() == "ALL") null else selectedStatus
 
         val hasMatches = onSearch(type, area, parsedBudgetTzs, status)
-        if (hasMatches) {
-            showNoResults = false
-            onClose()
-        } else {
-            showNoResults = true
-        }
+        showNoResults = !hasMatches
+        onClose()
     }
 
     val clearFilter = {
@@ -129,7 +126,7 @@ fun RoomifySidebar(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 1. Header Section with Language Switcher
-            SidebarHeader(onClose = onClose)
+            SidebarHeader(onClose = onClose, showCloseButton = showCloseButton)
             
             Column(
                 modifier = Modifier
@@ -702,6 +699,9 @@ fun RoomifySidebar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(Color.White)
+                    .navigationBarsPadding()
+                    .imePadding()
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -822,7 +822,10 @@ fun RoomifySidebar(
 }
 
 @Composable
-private fun SidebarHeader(onClose: () -> Unit) {
+private fun SidebarHeader(
+    onClose: () -> Unit,
+    showCloseButton: Boolean = true
+) {
     val strings = LocalRoomifyStrings.current
     val localizationManager = org.com.i18n.LocalLocalizationManager.current
     val currentLang = localizationManager.currentLanguage
@@ -834,7 +837,8 @@ private fun SidebarHeader(onClose: () -> Unit) {
                 brush = Brush.verticalGradient(listOf(PrimaryColor, PrimaryColor.copy(alpha = 0.85f))),
                 shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
             )
-            .padding(top = 36.dp, bottom = 24.dp, start = 20.dp, end = 20.dp)
+            .statusBarsPadding()
+            .padding(top = 18.dp, bottom = 20.dp, start = 20.dp, end = 20.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
@@ -859,7 +863,7 @@ private fun SidebarHeader(onClose: () -> Unit) {
                 Text(
                     text = "Roomify",
                     color = Color.White,
-                    fontSize = 28.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Black
                 )
             }
@@ -931,14 +935,16 @@ private fun SidebarHeader(onClose: () -> Unit) {
                 }
             }
         }
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(34.dp)
-                .background(Color.White.copy(alpha = 0.2f), CircleShape)
-        ) {
-            Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        if (showCloseButton) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(36.dp)
+                    .background(Color.White.copy(alpha = 0.2f), CircleShape)
+            ) {
+                Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
         }
     }
 }
