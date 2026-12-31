@@ -281,7 +281,7 @@ public class MarketOrderController {
         }
         MarketOrder order = orderOpt.get();
         order.setStatus(status.toUpperCase(Locale.ROOT));
-        order.setUpdatedAt(LocalDateTime.now().toString());
+        order.setUpdatedAt(LocalDateTime.now());
         MarketOrder saved = marketOrderRepository.save(order);
         return ResponseEntity.ok(new ApiResponse<>(true, saved, "Order status updated to " + status));
     }
