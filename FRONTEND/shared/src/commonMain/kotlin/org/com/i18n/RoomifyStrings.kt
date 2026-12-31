@@ -1015,7 +1015,7 @@ object EnStrings : RoomifyStrings {
     override val management = "Management"
     override val dalaliTools = "Dalali Tools"
     override val administration = "Administration"
-    override val nearbyMe = "Nearby me"
+    override val nearbyMe = "Near me"
     override val preferences = "Preferences"
     override val location = "Location"
     override val whatAreYouLookingFor = "What are you looking for?"

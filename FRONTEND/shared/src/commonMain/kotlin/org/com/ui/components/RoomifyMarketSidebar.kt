@@ -325,16 +325,21 @@ private fun DarkMarketDashboardSidebar(
                     }
                 }
 
-                // Shrunk circular close button matching Rooms sidebar (34.dp diameter) - Hidden on desktop, shown on mobile drawer view
+                // Circular vector close button (36.dp) - Hidden on desktop, shown on mobile drawer view
                 if (showCloseButton) {
                     IconButton(
                         onClick = onClose,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .size(34.dp)
-                            .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                            .size(36.dp)
+                            .background(Color.White.copy(alpha = 0.16f), CircleShape)
                     ) {
-                        Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
@@ -583,8 +588,8 @@ private fun MarketMapSidebar(
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Compact 1-line color-key legend inside mobile slide-in drawer (< 840.dp)
                 if (showCloseButton) {
@@ -619,7 +624,7 @@ private fun MarketMapSidebar(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFD97706)))
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF7C3AED)))
                                 Text(
                                     strings.marketMapLegendSponsored,
                                     fontSize = 10.5.sp,
@@ -968,8 +973,8 @@ private fun MarketMapSidebar(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
@@ -977,17 +982,21 @@ private fun MarketMapSidebar(
                                 showSuggestions = false
                                 onApplyFilters(draft)
                             },
-                            modifier = Modifier.weight(1f).height(48.dp),
+                            modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MarketPrimaryNavy)
                         ) {
-                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
                             Text(
                                 strings.applyFilter,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.2.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -998,8 +1007,9 @@ private fun MarketMapSidebar(
                                 showSuggestions = false
                                 onClearFilters()
                             },
-                            modifier = Modifier.weight(1f).height(48.dp),
+                            modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             border = BorderStroke(1.5.dp, MarketPrimaryNavy),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MarketPrimaryNavy)
                         ) {
@@ -1007,7 +1017,10 @@ private fun MarketMapSidebar(
                                 strings.clearFilter,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                letterSpacing = 0.5.sp
+                                letterSpacing = 0.2.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1238,16 +1251,21 @@ private fun MarketSidebarHeader(onClose: () -> Unit, showCloseButton: Boolean = 
             }
         }
 
-        // Shrunk circular close button matching Rooms sidebar (34.dp diameter) - Hidden on desktop, shown on mobile drawer view
+        // Circular vector close button (36.dp) - Hidden on desktop, shown on mobile drawer view
         if (showCloseButton) {
             IconButton(
                 onClick = onClose,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(34.dp)
-                    .background(Color.White.copy(alpha = 0.2f), CircleShape)
+                    .size(36.dp)
+                    .background(Color.White.copy(alpha = 0.16f), CircleShape)
             ) {
-                Text("✕", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Close",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }

@@ -72,10 +72,6 @@
         if (lBtn && typeof window.marketRenderLayersBtn === "function") {
             window.marketRenderLayersBtn(lBtn);
         }
-        var backBtn = document.getElementById("market-mobile-back-btn");
-        if (backBtn) {
-            backBtn.textContent = mt("backMarket");
-        }
         var hamBtn = document.getElementById("market-mobile-hamburger-btn");
         if (hamBtn) {
             hamBtn.setAttribute("aria-label", mt("filtersLabel"));
@@ -227,23 +223,44 @@
         var parts = ensureMarketContainerAndCanvas();
         var container = parts.container;
         var vp = window.marketViewport;
+        var compose = document.getElementById("ComposeTarget");
 
-        if (!window.marketIsMapPage || !vp.visible) {
+        if (!window.marketIsMapPage) {
             container.style.display = "none";
             container.style.visibility = "hidden";
             container.style.opacity = "0";
             container.style.pointerEvents = "none";
             container.style.zIndex = "-1";
+            if (compose && !window.roomifyIsMapPage) {
+                compose.style.background = "#E8EEF7";
+                compose.style.backgroundColor = "#E8EEF7";
+            }
             syncMarketResponsiveControls();
             return;
         }
 
+        // Keep ComposeTarget transparent while #market_map is active so the Skiko canvas
+        // never turns a translucent drawer scrim into a solid grey wall over the live map.
+        if (compose) {
+            compose.style.background = "transparent";
+            compose.style.backgroundColor = "transparent";
+        }
+
+        // Never hide or collapse #market-map-container while on #market_map:
+        // when the mobile filter drawer opens (vp.visible === false), move the map behind
+        // #ComposeTarget (z-index 5 < 10) and disable map pointer-events so the drawer &
+        // translucent scrim render cleanly above the live Google Map.
         container.style.position = "fixed";
         container.style.display = "block";
         container.style.visibility = "visible";
         container.style.opacity = "1";
-        container.style.pointerEvents = "auto";
-        container.style.zIndex = "20";
+        if (vp.visible) {
+            container.style.pointerEvents = "auto";
+            container.style.zIndex = "20";
+        } else {
+            container.style.pointerEvents = "none";
+            container.style.zIndex = "5";
+        }
 
         if (vp.hasViewport && vp.width > 0 && vp.height > 0) {
             container.style.left = Math.round(vp.left) + "px";
@@ -597,22 +614,9 @@
             topLeftBar.appendChild(hamBtn);
         }
 
-        if (!document.getElementById("market-mobile-back-btn")) {
-            var backBtn = document.createElement("button");
-            backBtn.id = "market-mobile-back-btn";
-            backBtn.type = "button";
-            backBtn.textContent = mt("backMarket");
-            backBtn.style.cssText =
-                "height:44px;padding:0 14px;border-radius:12px;background:#FFFFFF;" +
-                "border:1px solid #D5E0F0;box-shadow:0 4px 14px rgba(15,23,42,0.16);" +
-                "display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" +
-                "color:#1E296B;font-family:system-ui,-apple-system,'Inter',sans-serif;font-size:13px;" +
-                "font-weight:800;white-space:nowrap;outline:none;";
-            backBtn.onclick = function (e) {
-                if (e) e.stopPropagation();
-                document.dispatchEvent(new CustomEvent("marketBackToOverview"));
-            };
-            topLeftBar.appendChild(backBtn);
+        var existingBackBtn = document.getElementById("market-mobile-back-btn");
+        if (existingBackBtn && existingBackBtn.parentNode) {
+            existingBackBtn.parentNode.removeChild(existingBackBtn);
         }
 
         var topControls = document.getElementById("market-top-right-controls");
@@ -773,11 +777,6 @@
         window.marketLastOverlayArgs = [isLoading, isEmpty, isNearbyActive, radiusKm, count, emptyTitle, emptySubtitle, clearLabel, errorMessage, hasActiveFilters, retryLabel, backToMarketLabel];
         window.marketHasActiveFilters = !!hasActiveFilters;
         window.marketIsNearbyActive = !!isNearbyActive;
-
-        var backBtn = document.getElementById("market-mobile-back-btn");
-        if (backBtn && backToMarketLabel) {
-            backBtn.textContent = backToMarketLabel;
-        }
 
         var parts = ensureMarketContainerAndCanvas();
         var overlay = parts.overlay;

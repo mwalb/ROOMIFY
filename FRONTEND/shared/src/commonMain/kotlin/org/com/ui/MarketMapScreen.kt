@@ -219,7 +219,13 @@ fun MarketMapScreen(
 
     val hasActiveFilter = filterState.hasActiveFilters || searchQuery.isNotBlank()
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().roomifyAmbientBackground()) {
+    BoxWithConstraints(
+        modifier = if (isWasmWeb) {
+            Modifier.fillMaxSize().background(Color.Transparent)
+        } else {
+            Modifier.fillMaxSize().roomifyAmbientBackground()
+        }
+    ) {
         val width = maxWidth
         val isMobile = width < 840.dp
 
@@ -358,28 +364,6 @@ fun MarketMapScreen(
                                             .size(9.dp)
                                             .clip(CircleShape)
                                             .background(MarketAmber)
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                onClick = onBackToMarketDashboard,
-                                modifier = Modifier.height(44.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White,
-                                shadowElevation = 6.dp,
-                                border = BorderStroke(1.dp, BorderColor)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = strings.marketMapBackPill,
-                                        color = Color(0xFF1E296B),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
                                     )
                                 }
                             }
@@ -530,7 +514,7 @@ fun MarketMapScreen(
                                     Text(strings.marketMapLegendShopsItems, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = DeepNavyDark)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MarketAmber))
+                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF7C3AED)))
                                     Text(strings.marketMapLegendSponsored, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = DeepNavyDark)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -648,20 +632,20 @@ fun MarketMapScreen(
                 modifier = Modifier.fillMaxSize().zIndex(30f)
             ) {
                 val safeDrawerWidth = if (width.value.isFinite() && width > 0.dp) {
-                    minOf(width * 0.84f, 320.dp)
+                    minOf(width * 0.80f, 300.dp)
                 } else {
-                    300.dp
+                    290.dp
                 }
                 val drawerInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.5f))
+                        .background(Color(0xFF0F172A).copy(alpha = 0.24f))
                         .clickable { isMobileDrawerOpen = false }
                 ) {
                     Surface(
                         modifier = Modifier
-                            .widthIn(max = 320.dp)
+                            .widthIn(max = 300.dp)
                             .width(safeDrawerWidth)
                             .fillMaxHeight()
                             .align(Alignment.CenterStart)
@@ -670,7 +654,7 @@ fun MarketMapScreen(
                                 indication = null
                             ) {},
                         color = Color.White,
-                        shadowElevation = 16.dp
+                        shadowElevation = 12.dp
                     ) {
                         RoomifyMarketSidebar(
                             activeSection = MarketSection.MARKET_MAP,
