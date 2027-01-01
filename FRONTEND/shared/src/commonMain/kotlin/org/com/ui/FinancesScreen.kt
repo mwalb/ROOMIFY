@@ -26,6 +26,7 @@ import org.com.model.FinancesSummary
 import org.com.model.Payment
 import org.com.model.User
 import org.com.network.RoomifyApi
+import org.com.network.RoomifyDataCache
 import org.com.ui.components.roomifyAmbientBackground
 
 private val PrimaryColor = Color(0xFF142170)
@@ -79,8 +80,11 @@ fun FinancesContent(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
-    var finances by remember { mutableStateOf<FinancesSummary?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
+    val cachedFinances = remember(currentUser?.id) {
+        currentUser?.id?.takeIf { it > 0 }?.let { RoomifyDataCache.getCachedFinances(it) }
+    }
+    var finances by remember(currentUser?.id) { mutableStateOf(cachedFinances) }
+    var isLoading by remember(currentUser?.id) { mutableStateOf(cachedFinances == null) }
     var showWithdrawDialog by remember { mutableStateOf(false) }
     var withdrawalSuccessMsg by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -91,6 +95,7 @@ fun FinancesContent(
                 val res = RoomifyApi.getOwnerFinances(currentUser.id)
                 if (res.success && res.data != null) {
                     finances = res.data
+                    RoomifyDataCache.putFinances(currentUser.id, res.data!!)
                 }
             } catch (e: Exception) {
                 println("Error loading finances: ${e.message}")

@@ -4,21 +4,29 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.document
 import kotlinx.browser.window
+import org.com.network.RoomifyHotReloadBus
 import org.com.ui.components.RoomifyImageReloadBus
+import org.com.util.PlatformNotifier
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
 
     println("Roomify: Kotlin/Wasm main() started")
 
-    // Automatically reload any failed images when browser connectivity recovers
-    // (e.g., after net::ERR_NETWORK_CHANGED or offline/online switch)
+    // Automatically reload stale data & failed images silently when browser connectivity
+    // or tab focus recovers (matches Android MainActivity.onStart hot-reload behavior)
     window.addEventListener("online") { _ ->
-        println("Roomify: Network online detected -> triggering photo reload")
+        println("Roomify: Network online detected -> triggering silent hot reload & photo reload")
         RoomifyImageReloadBus.triggerReloadAll()
+        RoomifyHotReloadBus.notifyForeground()
     }
     window.addEventListener("focus") { _ ->
-        RoomifyImageReloadBus.triggerReloadAll()
+        RoomifyHotReloadBus.notifyForeground()
+    }
+    document.addEventListener("visibilitychange") { _ ->
+        if (!PlatformNotifier.isAppInBackground()) {
+            RoomifyHotReloadBus.notifyForeground()
+        }
     }
 
     val composeTarget =

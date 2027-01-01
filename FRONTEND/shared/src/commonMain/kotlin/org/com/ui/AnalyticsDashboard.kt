@@ -33,12 +33,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 import org.com.model.AreaBookingAnalytics
 import org.com.model.MonthlyTrendAnalytics
 import org.com.model.PriceRangeAnalytics
 import org.com.model.TopRoomAnalytics
+import org.com.network.RoomifyDataCache
 
 private val PrimaryColor = Color(0xFF142170)
 private val PrimaryLight = Color(0xFF2B3A9E)
@@ -98,35 +101,51 @@ fun AnalyticsContent(
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Bookings", "Revenue", "Occupancy", "Insights")
 
-    var isLoading by remember { mutableStateOf(true) }
+    val cachedSnapshot = remember { RoomifyDataCache.getCachedAnalytics() }
+    var isLoading by remember { mutableStateOf(cachedSnapshot == null || !cachedSnapshot.hasData) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
 
-    var monthlyTrends by remember { mutableStateOf<List<MonthlyTrendAnalytics>>(emptyList()) }
-    var mostBookedAreas by remember { mutableStateOf<List<AreaBookingAnalytics>>(emptyList()) }
-    var priceRanges by remember { mutableStateOf<List<PriceRangeAnalytics>>(emptyList()) }
-    var topRooms by remember { mutableStateOf<List<TopRoomAnalytics>>(emptyList()) }
+    var monthlyTrends by remember { mutableStateOf(cachedSnapshot?.monthlyTrends.orEmpty()) }
+    var mostBookedAreas by remember { mutableStateOf(cachedSnapshot?.mostBookedAreas.orEmpty()) }
+    var priceRanges by remember { mutableStateOf(cachedSnapshot?.priceRanges.orEmpty()) }
+    var topRooms by remember { mutableStateOf(cachedSnapshot?.topRooms.orEmpty()) }
 
     LaunchedEffect(refreshTrigger) {
-        isLoading = true
+        val hasLocalData = monthlyTrends.isNotEmpty() || mostBookedAreas.isNotEmpty() ||
+            priceRanges.isNotEmpty() || topRooms.isNotEmpty()
+        if (!hasLocalData) {
+            isLoading = true
+        }
         try {
-            val priceRes = RoomifyApi.getAnalyticsPriceRanges()
-            if (priceRes.success && priceRes.data != null) {
-                priceRanges = priceRes.data!!
-            }
+            coroutineScope {
+                val priceDeferred = async { runCatching { RoomifyApi.getAnalyticsPriceRanges() }.getOrNull() }
+                val areaDeferred = async { runCatching { RoomifyApi.getAnalyticsMostBookedAreas() }.getOrNull() }
+                val trendDeferred = async { runCatching { RoomifyApi.getAnalyticsMonthlyTrends() }.getOrNull() }
+                val topDeferred = async { runCatching { RoomifyApi.getAnalyticsTopRooms() }.getOrNull() }
 
-            val areaRes = RoomifyApi.getAnalyticsMostBookedAreas()
-            if (areaRes.success && areaRes.data != null) {
-                mostBookedAreas = areaRes.data!!
-            }
+                val priceRes = priceDeferred.await()
+                val areaRes = areaDeferred.await()
+                val trendRes = trendDeferred.await()
+                val topRes = topDeferred.await()
 
-            val trendRes = RoomifyApi.getAnalyticsMonthlyTrends()
-            if (trendRes.success && trendRes.data != null) {
-                monthlyTrends = trendRes.data!!
-            }
+                val nextPrices = if (priceRes?.success == true && priceRes.data != null) priceRes.data!! else priceRanges
+                val nextAreas = if (areaRes?.success == true && areaRes.data != null) areaRes.data!! else mostBookedAreas
+                val nextTrends = if (trendRes?.success == true && trendRes.data != null) trendRes.data!! else monthlyTrends
+                val nextTops = if (topRes?.success == true && topRes.data != null) topRes.data!! else topRooms
 
-            val topRes = RoomifyApi.getAnalyticsTopRooms()
-            if (topRes.success && topRes.data != null) {
-                topRooms = topRes.data!!
+                priceRanges = nextPrices
+                mostBookedAreas = nextAreas
+                monthlyTrends = nextTrends
+                topRooms = nextTops
+
+                RoomifyDataCache.putAnalytics(
+                    RoomifyDataCache.AnalyticsSnapshot(
+                        priceRanges = nextPrices,
+                        mostBookedAreas = nextAreas,
+                        monthlyTrends = nextTrends,
+                        topRooms = nextTops
+                    )
+                )
             }
         } catch (e: Exception) {
             println("Analytics fetch error: ${e.message}")

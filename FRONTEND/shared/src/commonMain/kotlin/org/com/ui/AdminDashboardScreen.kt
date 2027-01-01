@@ -47,6 +47,8 @@ import org.com.model.User
 import org.com.model.isUserSuspended
 import org.com.model.isVerified
 import org.com.network.RoomifyApi
+import org.com.network.RoomifyDataCache
+import org.com.network.RoomifyHotReloadBus
 import org.com.util.CurrencyUtils
 import org.com.ui.components.DashboardAccountMenu
 import org.com.ui.components.EarningsHistogramCard
@@ -104,18 +106,21 @@ fun AdminDashboardScreen(
         )
     }
 
-    // Shared State across Admin Portal
-    var stats by remember { mutableStateOf(AdminStats()) }
-    var properties by remember { mutableStateOf<List<Room>>(emptyList()) }
-    var users by remember { mutableStateOf<List<User>>(emptyList()) }
-    var bookings by remember { mutableStateOf<List<Booking>>(emptyList()) }
-    var logs by remember { mutableStateOf<List<SystemLog>>(emptyList()) }
-    var admins by remember { mutableStateOf<List<User>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    // Shared State across Admin Portal (seeded instantaneously from SWR cache)
+    val initialAdminSnapshot = remember { RoomifyDataCache.getCachedAdmin() }
+    var stats by remember { mutableStateOf(initialAdminSnapshot?.stats ?: AdminStats()) }
+    var properties by remember { mutableStateOf(initialAdminSnapshot?.properties ?: emptyList()) }
+    var users by remember { mutableStateOf(initialAdminSnapshot?.users ?: emptyList()) }
+    var bookings by remember { mutableStateOf(initialAdminSnapshot?.bookings ?: emptyList()) }
+    var logs by remember { mutableStateOf(initialAdminSnapshot?.logs ?: emptyList()) }
+    var admins by remember { mutableStateOf(initialAdminSnapshot?.admins ?: emptyList()) }
+    var isLoading by remember { mutableStateOf(initialAdminSnapshot?.hasData != true) }
 
     val loadAllAdminData = {
         scope.launch {
-            isLoading = true
+            val hasLocalData = properties.isNotEmpty() || users.isNotEmpty() ||
+                bookings.isNotEmpty() || stats.totalUsers > 0 || stats.totalProperties > 0
+            if (!hasLocalData) isLoading = true
             try {
                 // Fetch stats, properties, users, and bookings concurrently with 8s safety timeout
                 val statsDeferred = async {
@@ -162,37 +167,61 @@ fun AdminDashboardScreen(
                     } catch (e: Exception) { null }
                 } else null
 
+                var nextStats = stats
+                var nextProperties = properties
+                var nextUsers = users
+                var nextBookings = bookings
+                var nextLogs = logs
+                var nextAdmins = admins
+
                 val statsRes = statsDeferred.await()
                 if (statsRes?.success == true && statsRes.data != null) {
-                    stats = statsRes.data!!
+                    nextStats = statsRes.data!!
+                    stats = nextStats
                 }
 
                 val roomsRes = roomsDeferred.await()
                 if (roomsRes?.success == true && roomsRes.data != null) {
-                    properties = roomsRes.data!!
+                    nextProperties = roomsRes.data!!
+                    properties = nextProperties
                 }
 
                 val usersRes = usersDeferred.await()
                 if (usersRes?.success == true && usersRes.data != null) {
-                    users = usersRes.data!!
+                    nextUsers = usersRes.data!!
+                    users = nextUsers
                 }
 
                 val bookingsRes = bookingsDeferred.await()
                 if (bookingsRes?.success == true && bookingsRes.data != null) {
-                    bookings = bookingsRes.data!!
+                    nextBookings = bookingsRes.data!!
+                    bookings = nextBookings
                 }
 
                 if (isSuperAdmin) {
                     val logsRes = logsDeferred?.await()
                     if (logsRes?.success == true && logsRes.data != null) {
-                        logs = logsRes.data!!
+                        nextLogs = logsRes.data!!
+                        logs = nextLogs
                     }
 
                     val adminsRes = adminsDeferred?.await()
                     if (adminsRes?.success == true && adminsRes.data != null) {
-                        admins = adminsRes.data!!
+                        nextAdmins = adminsRes.data!!
+                        admins = nextAdmins
                     }
                 }
+
+                RoomifyDataCache.putAdmin(
+                    RoomifyDataCache.AdminSnapshot(
+                        stats = nextStats,
+                        properties = nextProperties,
+                        users = nextUsers,
+                        bookings = nextBookings,
+                        logs = nextLogs,
+                        admins = nextAdmins
+                    )
+                )
             } catch (e: Exception) {
                 println("AdminDashboardScreen: Warning during data load: ${e.message}")
             } finally {
@@ -201,8 +230,21 @@ fun AdminDashboardScreen(
         }
     }
 
+    val foregroundEpoch by RoomifyHotReloadBus.foregroundEpoch.collectAsState()
+    val mutationEpoch by RoomifyHotReloadBus.mutationEpoch.collectAsState()
+
     LaunchedEffect(Unit) {
-        loadAllAdminData()
+        if (!RoomifyDataCache.isAdminFresh() || initialAdminSnapshot?.hasData != true) {
+            loadAllAdminData()
+        }
+    }
+
+    LaunchedEffect(foregroundEpoch, mutationEpoch) {
+        if (foregroundEpoch > 0L || mutationEpoch > 0L) {
+            if (!RoomifyDataCache.isAdminFresh()) {
+                loadAllAdminData()
+            }
+        }
     }
 
     BoxWithConstraints(

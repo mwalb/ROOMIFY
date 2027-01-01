@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.gms.maps.MapsInitializer
 import org.com.auth.initSessionStorage
 import org.com.i18n.AndroidLocalizationPersistence
+import org.com.network.RoomifyHotReloadBus
 import org.com.ui.AndroidMapsInitializer
 import org.com.util.PlatformNotifier
 
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         PlatformNotifier.setAppInForeground(true)
+        RoomifyHotReloadBus.notifyForeground()
     }
 
     override fun onStop() {

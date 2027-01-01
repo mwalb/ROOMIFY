@@ -52,6 +52,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.com.auth.AuthManager
@@ -68,6 +70,8 @@ import org.com.i18n.LocalRoomifyStrings
 import androidx.compose.ui.zIndex
 import org.com.model.*
 import org.com.network.RoomApi
+import org.com.network.RoomifyDataCache
+import org.com.network.RoomifyHotReloadBus
 import org.com.ui.OwnerDashboardScreen
 import org.com.ui.PostRoom
 import org.com.ui.ProfileScreen
@@ -99,6 +103,7 @@ import org.com.ui.auth.RegisterScreen
 import org.com.ui.components.RoomifyHeadsUpAlert
 import org.com.ui.components.RoomifyNotificationBanner
 import org.com.ui.components.ServiceRequestModal
+import org.com.ui.theme.RoomifyTheme
 import org.com.util.PlatformNotifier
 import org.com.util.formatChatBubbleTime
 import org.com.viewmodel.MapViewModel
@@ -160,6 +165,50 @@ fun App() {
     }
     val hasRestorableSession = remember {
         !readPersistedSessionToken().isNullOrBlank()
+    }
+
+    // ============================================================
+    // STARTUP PREFETCH (warms SWR cache during Splash for 0ms first paint)
+    // ============================================================
+
+    LaunchedEffect(Unit) {
+        try {
+            coroutineScope {
+                launch {
+                    if (!RoomifyDataCache.isRoomsFresh()) {
+                        try {
+                            RoomApi().getAllRooms()
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                launch {
+                    if (!RoomifyDataCache.isFurnitureFresh()) {
+                        try {
+                            val furnRes = RoomifyApi.getAllFurniture()
+                            if (furnRes.success && furnRes.data != null) {
+                                RoomifyDataCache.putFurniture(furnRes.data)
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                launch {
+                    if (!RoomifyDataCache.isShopsFresh()) {
+                        try {
+                            val shopRes = RoomifyApi.getAllShops()
+                            if (shopRes.success && shopRes.data != null) {
+                                RoomifyDataCache.putShops(shopRes.data.distinctBy { it.id })
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     // ============================================================
@@ -257,13 +306,13 @@ fun App() {
     var tenantConversations by remember { mutableStateOf<List<Conversation>>(emptyList()) }
     var tenantFavorites by remember { mutableStateOf<List<Room>>(emptyList()) }
     
-    var furnitureList by remember { mutableStateOf(emptyList<Furniture>()) }
+    var furnitureList by remember { mutableStateOf(RoomifyDataCache.getCachedFurniture()) }
     var isFurnitureLoading by remember { mutableStateOf(false) }
     var furnitureLoadError by remember { mutableStateOf<String?>(null) }
     var pendingFurniture by remember { mutableStateOf<Furniture?>(null) }
     var checkoutProduct by remember { mutableStateOf<Furniture?>(null) }
     var checkoutKit by remember { mutableStateOf<org.com.model.MoveInKit?>(null) }
-    var shopList by remember { mutableStateOf(emptyList<Shop>()) }
+    var shopList by remember { mutableStateOf(RoomifyDataCache.getCachedShops()) }
     var isShopsLoading by remember { mutableStateOf(false) }
     var shopsLoadError by remember { mutableStateOf<String?>(null) }
     var pendingShop by remember { mutableStateOf<Shop?>(null) }
@@ -313,10 +362,24 @@ fun App() {
         if (user != null && user.role.equals("TENANT", ignoreCase = true)) {
             scope.launch {
                 try {
-                    tenantBookings = bookingApi.getUserBookings(user.id)
-                    val favResponse = RoomifyApi.getUserFavorites(user.id)
-                    if (favResponse.success) {
-                        tenantFavorites = favResponse.data ?: emptyList()
+                    coroutineScope {
+                        val bookingsDeferred = async {
+                            try { bookingApi.getUserBookings(user.id) } catch (_: Exception) { null }
+                        }
+                        val favsDeferred = async {
+                            try { RoomifyApi.getUserFavorites(user.id) } catch (_: Exception) { null }
+                        }
+                        val fetchedBookings = bookingsDeferred.await()
+                        if (fetchedBookings != null && fetchedBookings != tenantBookings) {
+                            tenantBookings = fetchedBookings
+                        }
+                        val favResponse = favsDeferred.await()
+                        if (favResponse != null && favResponse.success) {
+                            val fetchedFavs = favResponse.data ?: emptyList()
+                            if (fetchedFavs != tenantFavorites) {
+                                tenantFavorites = fetchedFavs
+                            }
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -379,12 +442,12 @@ fun App() {
     LaunchedEffect(authState) {
         when (val state = authState) {
             is AuthState.Authenticated -> {
-                println("Roomify: Auth state changed to Authenticated -> force loading rooms for current user")
-                viewModel.loadRooms(force = true)
+                println("Roomify: Auth state changed to Authenticated -> refreshing rooms silently")
+                viewModel.loadRooms(force = true, silent = viewModel.rooms.isNotEmpty())
             }
             is AuthState.LoggedOut -> {
-                println("Roomify: Auth state changed to LoggedOut -> force loading rooms for guest")
-                viewModel.loadRooms(force = true)
+                println("Roomify: Auth state changed to LoggedOut -> refreshing rooms for guest")
+                viewModel.loadRooms(force = !RoomifyDataCache.isRoomsFresh(), silent = viewModel.rooms.isNotEmpty())
             }
             is AuthState.Loading -> {
                 println("Roomify: Auth state is Loading -> skipping room load during authentication in progress")
@@ -398,45 +461,71 @@ fun App() {
         }
     }
 
-    fun refreshMarketListings() {
-        if (!isFurnitureLoading) {
+    fun refreshMarketListings(force: Boolean = false, silent: Boolean = false) {
+        // Hydrate immediately from SWR cache if local state is empty
+        if (furnitureList.isEmpty()) {
+            val cachedFurn = RoomifyDataCache.getCachedFurniture()
+            if (cachedFurn.isNotEmpty()) furnitureList = cachedFurn
+        }
+        if (shopList.isEmpty()) {
+            val cachedShops = RoomifyDataCache.getCachedShops()
+            if (cachedShops.isNotEmpty()) shopList = cachedShops
+        }
+
+        val shouldFetchFurniture = !isFurnitureLoading && (force || furnitureList.isEmpty() || !RoomifyDataCache.isFurnitureFresh())
+        val shouldFetchShops = !isShopsLoading && (force || shopList.isEmpty() || !RoomifyDataCache.isShopsFresh())
+
+        if (shouldFetchFurniture) {
             scope.launch {
-                isFurnitureLoading = true
+                val showSpinner = !silent && furnitureList.isEmpty()
+                if (showSpinner) isFurnitureLoading = true
                 try {
                     val furnRes = RoomifyApi.getAllFurniture()
                     if (furnRes.success && furnRes.data != null) {
-                        furnitureList = furnRes.data
+                        RoomifyDataCache.putFurniture(furnRes.data)
+                        if (furnRes.data != furnitureList) {
+                            furnitureList = furnRes.data
+                        }
                         furnitureLoadError = null
-                    } else {
+                    } else if (furnitureList.isEmpty()) {
                         furnitureLoadError = furnRes.message.ifBlank { "Failed to load market listings" }
                         println("[MARKET] Failed loading furniture: ${furnRes.message}")
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    furnitureLoadError = e.message ?: "Failed to load market listings"
+                    if (furnitureList.isEmpty()) {
+                        furnitureLoadError = e.message ?: "Failed to load market listings"
+                    }
                     println("[MARKET] Exception loading furniture: ${e.message}")
                 } finally {
                     isFurnitureLoading = false
                 }
             }
         }
-        if (!isShopsLoading) {
+        if (shouldFetchShops) {
             scope.launch {
-                isShopsLoading = true
+                val showSpinner = !silent && shopList.isEmpty()
+                if (showSpinner) isShopsLoading = true
                 try {
                     val shopRes = RoomifyApi.getAllShops()
                     if (shopRes.success && shopRes.data != null) {
-                        shopList = shopRes.data.distinctBy { it.id }
+                        val deduped = shopRes.data.distinctBy { it.id }
+                        RoomifyDataCache.putShops(deduped)
+                        if (deduped != shopList) {
+                            shopList = deduped
+                        }
                         shopsLoadError = null
-                    } else {
+                    } else if (shopList.isEmpty()) {
                         shopsLoadError = shopRes.message.ifBlank { "Failed to load shops" }
                         println("[MARKET] Failed loading shops: ${shopRes.message}")
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    shopsLoadError = e.message ?: "Failed to load shops"
+                    if (shopList.isEmpty()) {
+                        shopsLoadError = e.message ?: "Failed to load shops"
+                    }
                     println("[MARKET] Exception loading shops: ${e.message}")
                 } finally {
                     isShopsLoading = false
@@ -446,7 +535,7 @@ fun App() {
     }
 
     LaunchedEffect(Unit) {
-        refreshMarketListings()
+        refreshMarketListings(silent = furnitureList.isNotEmpty() || shopList.isNotEmpty())
     }
 
     // ============================================================
@@ -484,11 +573,20 @@ fun App() {
             try {
                 var totalUnread = 0
 
-                val convRes = RoomifyApi.getConversations(currentUser.id)
-                if (convRes.success && convRes.data != null) {
+                val (convRes, notifRes) = coroutineScope {
+                    val convDeferred = async {
+                        try { RoomifyApi.getConversations(currentUser.id) } catch (_: Exception) { null }
+                    }
+                    val notifDeferred = async {
+                        try { RoomifyApi.getInAppNotifications(currentUser.id) } catch (_: Exception) { null }
+                    }
+                    convDeferred.await() to notifDeferred.await()
+                }
+
+                if (convRes != null && convRes.success && convRes.data != null) {
                     val fetched = convRes.data!!
-                    ownerConversations = fetched
-                    tenantConversations = fetched
+                    if (fetched != ownerConversations) ownerConversations = fetched
+                    if (fetched != tenantConversations) tenantConversations = fetched
 
                     val unreadMessages = fetched.sumOf { it.unreadCount }
                     totalUnread += unreadMessages
@@ -537,8 +635,7 @@ fun App() {
                     }
                 }
 
-                val notifRes = RoomifyApi.getInAppNotifications(currentUser.id)
-                if (notifRes.success && notifRes.data != null) {
+                if (notifRes != null && notifRes.success && notifRes.data != null) {
                     val notifs = notifRes.data!!
                     val unreadNotifs = notifs.filter { !it.isRead }
                     totalUnread += unreadNotifs.size
@@ -850,38 +947,55 @@ fun App() {
     LaunchedEffect(currentRoute) {
         when (currentRoute) {
             "map", "discovery" -> {
-                viewModel.loadRooms()
+                viewModel.loadRooms(silent = true)
             }
             "ownerdashboard", "dalalidashboard" -> {
-                viewModel.loadRooms()
+                viewModel.loadRooms(silent = true)
                 loadOwnerBookings()
                 loadOwnerConversations()
             }
-            "fundi_dashboard" -> {
+            "fundi_dashboard", "seller_dashboard", "furniture_dashboard" -> {
                 loadOwnerConversations()
-                scope.launch {
-                    try {
-                        val furnRes = RoomifyApi.getAllFurniture()
-                        if (furnRes.success && furnRes.data != null) {
-                            furnitureList = furnRes.data
-                            furnitureLoadError = null
-                        }
-                        val shopRes = RoomifyApi.getAllShops()
-                        if (shopRes.success && shopRes.data != null) {
-                            shopList = shopRes.data.distinctBy { it.id }
-                            shopsLoadError = null
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        println("[FUNDI] Exception refreshing market listings: ${e.message}")
-                    }
-                }
+                refreshMarketListings(silent = true)
             }
             "tenant", "bookings", "messages" -> {
-                viewModel.loadRooms()
+                viewModel.loadRooms(silent = true)
                 loadTenantBookings()
                 loadTenantConversations()
+            }
+        }
+    }
+
+    // ============================================================
+    // SILENT BACKGROUND HOT-RELOAD ENGINE (Android + Web)
+    // Automatically refreshes stale data on app resume, post-mutation,
+    // and every 30s in the foreground without flashing spinners.
+    // ============================================================
+
+    val hotReloadForegroundEpoch by RoomifyHotReloadBus.foregroundEpoch.collectAsState()
+    val hotReloadMutationEpoch by RoomifyHotReloadBus.mutationEpoch.collectAsState()
+
+    fun performSilentHotReload(forceBookings: Boolean = false) {
+        if (authState is AuthState.Loading) return
+        viewModel.loadRooms(silent = true)
+        refreshMarketListings(silent = true)
+        if (forceBookings || authenticatedUser != null) {
+            loadOwnerBookings()
+            loadTenantBookings()
+        }
+    }
+
+    LaunchedEffect(hotReloadForegroundEpoch, hotReloadMutationEpoch) {
+        if (hotReloadForegroundEpoch > 0L || hotReloadMutationEpoch > 0L) {
+            performSilentHotReload(forceBookings = true)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            if (!PlatformNotifier.isAppInBackground()) {
+                performSilentHotReload(forceBookings = false)
             }
         }
     }
@@ -1311,7 +1425,7 @@ fun App() {
 
 
     RoomifyLocalization {
-            MaterialTheme(typography = roomifyTypography) {
+        RoomifyTheme(typography = roomifyTypography) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = Color.Transparent,

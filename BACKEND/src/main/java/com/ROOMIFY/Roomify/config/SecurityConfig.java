@@ -211,6 +211,7 @@ public class SecurityConfig {
                 "Content-Length",
                 "Accept-Ranges",
                 "Content-Range",
+                "ETag",
                 "X-Roomify-Media-Fallback"
         ));
 

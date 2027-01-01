@@ -58,11 +58,11 @@ fun SplashScreen(
     // Track if composition is ready
     var isReady by remember { mutableStateOf(false) }
 
-    // Start timer once animation is ready
+    // Start timer once animation is ready (snappy 1.2s while data prefetches in parallel)
     LaunchedEffect(composition) {
         if (composition != null) {
             isReady = true
-            delay(3200)
+            delay(1200)
             onLoadingComplete()
         }
     }

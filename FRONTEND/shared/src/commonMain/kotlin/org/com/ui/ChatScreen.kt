@@ -3,6 +3,7 @@ package org.com.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.com.model.ChatMessage
 import org.com.model.User
+import org.com.network.RoomifyDataCache
 import org.com.util.currentLocalIsoTimestamp
 import org.com.util.formatChatBubbleTime
 import org.com.util.formatChatDayLabel
@@ -49,8 +51,15 @@ fun ChatScreen(
     embedded: Boolean = false,
     onBack: () -> Unit
 ) {
+    val chatCacheKey = remember(currentUser.id, otherUserId, roomId) {
+        "${currentUser.id}_${otherUserId}_${roomId ?: 0L}"
+    }
     var messageText by remember(otherUserId, roomId) { mutableStateOf("") }
-    val messages = remember(otherUserId, roomId) { mutableStateListOf<ChatMessage>() }
+    val messages = remember(otherUserId, roomId) {
+        mutableStateListOf<ChatMessage>().apply {
+            addAll(RoomifyDataCache.getCachedChatHistory(chatCacheKey))
+        }
+    }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(otherUserId, roomId) {
@@ -59,6 +68,7 @@ fun ChatScreen(
                 val response = org.com.network.RoomifyApi.getChatHistory(currentUser.id, otherUserId, roomId)
                 if (response.success && response.data != null) {
                     val serverMessages = response.data!!
+                    RoomifyDataCache.putChatHistory(chatCacheKey, serverMessages)
                     val needsUpdate = serverMessages.size != messages.size ||
                         messages.any { it.messageId == 0L } ||
                         serverMessages.lastOrNull()?.messageId != messages.lastOrNull()?.messageId ||
@@ -86,201 +96,66 @@ fun ChatScreen(
         }
     }
 
-    val threadAndComposer: @Composable ColumnScope.() -> Unit = {
-        // Chat Messages Area
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .background(ChatBgTint)
-                .padding(horizontal = 14.dp),
-            contentPadding = PaddingValues(vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            itemsIndexed(messages) { index, msg ->
-                val dayLabel = formatChatDayLabel(msg.timestamp)
-                val prevDayLabel = if (index > 0) formatChatDayLabel(messages[index - 1].timestamp) else ""
-                if (dayLabel.isNotEmpty() && dayLabel != prevDayLabel) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            color = Color(0xFFE2E8F0),
-                            shape = RoundedCornerShape(999.dp)
-                        ) {
-                            Text(
-                                text = dayLabel,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF475569),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-
-                val isMine = msg.senderId == currentUser.id
-                val formattedTime = formatChatBubbleTime(msg.timestamp)
-
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart
-                ) {
-                    Surface(
-                        color = if (isMine) PrimaryColor else Color.White,
-                        contentColor = if (isMine) Color.White else Color(0xFF0F172A),
-                        shadowElevation = 1.dp,
-                        shape = RoundedCornerShape(
-                            topStart = 16.dp,
-                            topEnd = 16.dp,
-                            bottomStart = if (isMine) 16.dp else 4.dp,
-                            bottomEnd = if (isMine) 4.dp else 16.dp
-                        ),
-                        modifier = Modifier.widthIn(min = 78.dp, max = 360.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(
-                                start = 12.dp,
-                                end = 10.dp,
-                                top = 8.dp,
-                                bottom = 6.dp
-                            )
-                        ) {
-                            Text(
-                                text = msg.content,
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Row(
-                                modifier = Modifier.align(Alignment.End),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = formattedTime,
-                                    fontSize = 10.5.sp,
-                                    color = if (isMine) Color.White.copy(alpha = 0.78f) else Color(0xFF64748B)
-                                )
-                                if (isMine) {
-                                    Icon(
-                                        imageVector = if (msg.messageId == 0L) Icons.Rounded.Schedule else Icons.Rounded.DoneAll,
-                                        contentDescription = if (msg.isRead) "Read" else "Sent",
-                                        tint = when {
-                                            msg.messageId == 0L -> Color.White.copy(alpha = 0.65f)
-                                            msg.isRead -> ReadTickBlue
-                                            else -> Color.White.copy(alpha = 0.85f)
-                                        },
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Input Area
-        HorizontalDivider(color = Color(0xFFE2E8F0))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = messageText,
-                onValueChange = { messageText = it },
-                placeholder = { Text("Type a message...", fontSize = 13.5.sp) },
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp, max = 104.dp),
-                shape = RoundedCornerShape(22.dp),
-                maxLines = 4,
-                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = PrimaryColor,
-                    unfocusedBorderColor = Color(0xFFCBD5E1),
-                    cursorColor = PrimaryColor
-                )
+    val handleSend: () -> Unit = {
+        val trimmed = messageText.trim()
+        if (trimmed.isNotEmpty()) {
+            val sentAtIso = currentLocalIsoTimestamp()
+            val optimisticMsg = ChatMessage(
+                messageId = 0L,
+                senderId = currentUser.id,
+                receiverId = otherUserId,
+                content = trimmed,
+                timestamp = sentAtIso,
+                isRead = false,
+                roomId = roomId,
+                roomTitle = roomTitle
             )
+            messages.add(optimisticMsg)
+            val optimisticIndex = messages.lastIndex
+            messageText = ""
 
-            Spacer(Modifier.width(8.dp))
-
-            IconButton(
-                onClick = {
-                    val trimmed = messageText.trim()
-                    if (trimmed.isNotEmpty()) {
-                        val sentAtIso = currentLocalIsoTimestamp()
-                        val optimisticMsg = ChatMessage(
-                            messageId = 0L,
+            scope.launch {
+                try {
+                    val response = org.com.network.RoomifyApi.sendMessage(
+                        ChatMessage(
                             senderId = currentUser.id,
                             receiverId = otherUserId,
                             content = trimmed,
-                            timestamp = sentAtIso,
-                            isRead = false,
                             roomId = roomId,
                             roomTitle = roomTitle
                         )
-                        messages.add(optimisticMsg)
-                        val optimisticIndex = messages.lastIndex
-                        messageText = ""
-
-                        scope.launch {
-                            try {
-                                val response = org.com.network.RoomifyApi.sendMessage(
-                                    ChatMessage(
-                                        senderId = currentUser.id,
-                                        receiverId = otherUserId,
-                                        content = trimmed,
-                                        roomId = roomId,
-                                        roomTitle = roomTitle
-                                    )
-                                )
-                                val saved = response.data
-                                if (response.success && saved != null) {
-                                    val resolved = if (saved.timestamp.isBlank()) {
-                                        saved.copy(timestamp = sentAtIso)
-                                    } else {
-                                        saved
-                                    }
-                                    if (optimisticIndex in messages.indices && messages[optimisticIndex] == optimisticMsg) {
-                                        messages[optimisticIndex] = resolved
-                                    }
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                println("ChatScreen: Send error: ${e.message}")
-                            }
+                    )
+                    val saved = response.data
+                    if (response.success && saved != null) {
+                        val resolved = if (saved.timestamp.isBlank()) {
+                            saved.copy(timestamp = sentAtIso)
+                        } else {
+                            saved
                         }
+                        if (optimisticIndex in messages.indices && messages[optimisticIndex] == optimisticMsg) {
+                            messages[optimisticIndex] = resolved
+                        }
+                        RoomifyDataCache.putChatHistory(chatCacheKey, messages.toList())
                     }
-                },
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(PrimaryColor)
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "Send",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    println("ChatScreen: Send error: ${e.message}")
+                }
             }
         }
     }
 
     if (embedded) {
         Column(modifier = Modifier.fillMaxSize()) {
-            threadAndComposer()
+            ChatThreadAndComposer(
+                currentUserId = currentUser.id,
+                messages = messages,
+                listState = listState,
+                messageText = messageText,
+                onMessageTextChange = { messageText = it },
+                onSend = handleSend
+            )
         }
         return
     }
@@ -388,8 +263,166 @@ fun ChatScreen(
                     }
                 }
 
-                threadAndComposer()
+                ChatThreadAndComposer(
+                    currentUserId = currentUser.id,
+                    messages = messages,
+                    listState = listState,
+                    messageText = messageText,
+                    onMessageTextChange = { messageText = it },
+                    onSend = handleSend
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.ChatThreadAndComposer(
+    currentUserId: Long,
+    messages: List<ChatMessage>,
+    listState: LazyListState,
+    messageText: String,
+    onMessageTextChange: (String) -> Unit,
+    onSend: () -> Unit
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .background(ChatBgTint)
+            .padding(horizontal = 14.dp),
+        contentPadding = PaddingValues(vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        itemsIndexed(messages) { index, msg ->
+            val dayLabel = formatChatDayLabel(msg.timestamp)
+            val prevDayLabel = if (index > 0) formatChatDayLabel(messages[index - 1].timestamp) else ""
+            if (dayLabel.isNotEmpty() && dayLabel != prevDayLabel) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        color = Color(0xFFE2E8F0),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            text = dayLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF475569),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            val isMine = msg.senderId == currentUserId
+            val formattedTime = formatChatBubbleTime(msg.timestamp)
+
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart
+            ) {
+                Surface(
+                    color = if (isMine) PrimaryColor else Color.White,
+                    contentColor = if (isMine) Color.White else Color(0xFF0F172A),
+                    shadowElevation = 1.dp,
+                    shape = RoundedCornerShape(
+                        topStart = 16.dp,
+                        topEnd = 16.dp,
+                        bottomStart = if (isMine) 16.dp else 4.dp,
+                        bottomEnd = if (isMine) 4.dp else 16.dp
+                    ),
+                    modifier = Modifier.widthIn(min = 78.dp, max = 360.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(
+                            start = 12.dp,
+                            end = 10.dp,
+                            top = 8.dp,
+                            bottom = 6.dp
+                        )
+                    ) {
+                        Text(
+                            text = msg.content,
+                            fontSize = 14.sp,
+                            lineHeight = 19.sp
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Row(
+                            modifier = Modifier.align(Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = formattedTime,
+                                fontSize = 10.5.sp,
+                                color = if (isMine) Color.White.copy(alpha = 0.78f) else Color(0xFF64748B)
+                            )
+                            if (isMine) {
+                                Icon(
+                                    imageVector = if (msg.messageId == 0L) Icons.Rounded.Schedule else Icons.Rounded.DoneAll,
+                                    contentDescription = if (msg.isRead) "Read" else "Sent",
+                                    tint = when {
+                                        msg.messageId == 0L -> Color.White.copy(alpha = 0.65f)
+                                        msg.isRead -> ReadTickBlue
+                                        else -> Color.White.copy(alpha = 0.85f)
+                                    },
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    HorizontalDivider(color = Color(0xFFE2E8F0))
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedTextField(
+            value = messageText,
+            onValueChange = onMessageTextChange,
+            placeholder = { Text("Type a message...", fontSize = 13.5.sp) },
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 44.dp, max = 104.dp),
+            shape = RoundedCornerShape(22.dp),
+            maxLines = 4,
+            textStyle = LocalTextStyle.current.copy(fontSize = 14.sp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = PrimaryColor,
+                unfocusedBorderColor = Color(0xFFCBD5E1),
+                cursorColor = PrimaryColor
+            )
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        IconButton(
+            onClick = onSend,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(PrimaryColor)
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.Send,
+                contentDescription = "Send",
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

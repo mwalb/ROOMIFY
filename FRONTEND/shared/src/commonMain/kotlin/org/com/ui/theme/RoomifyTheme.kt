@@ -61,6 +61,7 @@ object RoomifyDimens {
 
 @Composable
 fun RoomifyTheme(
+    typography: Typography = MaterialTheme.typography,
     content: @Composable () -> Unit
 ) {
     val colorScheme = lightColorScheme(
@@ -83,6 +84,7 @@ fun RoomifyTheme(
     ProvideRoomifyMotion {
         MaterialTheme(
             colorScheme = colorScheme,
+            typography = typography,
             content = content
         )
     }

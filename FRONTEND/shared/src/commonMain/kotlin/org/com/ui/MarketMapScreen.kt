@@ -39,6 +39,8 @@ import org.com.getPlatform
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.MarketMapMarker
 import org.com.network.RoomifyApi
+import org.com.network.RoomifyDataCache
+import org.com.network.RoomifyHotReloadBus
 import org.com.ui.components.MarketFilterState
 import org.com.ui.components.RoomifyMarketSidebar
 import org.com.ui.components.marketCategoryLabel
@@ -74,8 +76,26 @@ fun MarketMapScreen(
     var userLocationLng by remember { mutableStateOf<Double?>(null) }
     var activeRadiusKm by remember { mutableStateOf(5.0) }
 
-    var markers by remember { mutableStateOf<List<MarketMapMarker>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
+    fun markerFilterKey(targetState: MarketFilterState): String =
+        listOf(
+            targetState.lookingFor,
+            targetState.selectedCategory,
+            targetState.locationQuery,
+            targetState.minBudget,
+            targetState.maxBudget,
+            targetState.verifiedOnly,
+            targetState.freeDeliveryOnly,
+            targetState.payOnDeliveryOnly,
+            targetState.installmentsOnly,
+            targetState.isNearbyActive,
+            if (targetState.isNearbyActive) userLocationLat else null,
+            if (targetState.isNearbyActive) userLocationLng else null,
+            if (targetState.isNearbyActive) activeRadiusKm else null
+        ).joinToString("|")
+
+    val initialDefaultMarkers = remember { RoomifyDataCache.getCachedMarketMarkers(markerFilterKey(MarketFilterState())) }
+    var markers by remember { mutableStateOf(initialDefaultMarkers ?: emptyList()) }
+    var isLoading by remember { mutableStateOf(initialDefaultMarkers == null) }
     var apiError by remember { mutableStateOf<String?>(null) }
     var latestRequestId by remember { mutableStateOf(0) }
     var selectedMarker by remember { mutableStateOf<MarketMapMarker?>(null) }
@@ -99,10 +119,21 @@ fun MarketMapScreen(
         }
     }
 
-    fun loadMarkers(targetState: MarketFilterState = filterState) {
+    fun loadMarkers(targetState: MarketFilterState = filterState, silent: Boolean = false) {
+        val key = markerFilterKey(targetState)
+        val cached = RoomifyDataCache.getCachedMarketMarkers(key)
+        if (cached != null) {
+            markers = cached
+            if (silent && RoomifyDataCache.isMarketMarkersFresh(key)) {
+                isLoading = false
+                return
+            }
+        }
         val reqId = ++latestRequestId
         scope.launch {
-            isLoading = true
+            if (!silent && cached == null && markers.isEmpty()) {
+                isLoading = true
+            }
             apiError = null
             try {
                 val listingTypeParam = when (targetState.lookingFor.uppercase()) {
@@ -141,8 +172,11 @@ fun MarketMapScreen(
                 )
                 if (reqId == latestRequestId) {
                     if (res.success && res.data != null) {
-                        markers = res.data
-                    } else {
+                        RoomifyDataCache.putMarketMarkers(key, res.data)
+                        if (res.data != markers) {
+                            markers = res.data
+                        }
+                    } else if (markers.isEmpty()) {
                         println("[MARKET MAP] Failed to load markers: ${res.message}")
                         apiError = res.message.ifBlank { strings.marketMapErrorSubtitle }
                     }
@@ -150,7 +184,7 @@ fun MarketMapScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (reqId == latestRequestId) {
+                if (reqId == latestRequestId && markers.isEmpty()) {
                     println("[MARKET MAP] Exception loading markers: ${e.message}")
                     apiError = e.message ?: strings.marketMapErrorSubtitle
                 }
@@ -162,8 +196,20 @@ fun MarketMapScreen(
         }
     }
 
+    val foregroundEpoch by RoomifyHotReloadBus.foregroundEpoch.collectAsState()
+    val mutationEpoch by RoomifyHotReloadBus.mutationEpoch.collectAsState()
+
     LaunchedEffect(filterState) {
-        loadMarkers(filterState)
+        loadMarkers(filterState, silent = true)
+    }
+
+    LaunchedEffect(foregroundEpoch, mutationEpoch) {
+        if (foregroundEpoch > 0L || mutationEpoch > 0L) {
+            val key = markerFilterKey(filterState)
+            if (!RoomifyDataCache.isMarketMarkersFresh(key)) {
+                loadMarkers(filterState, silent = true)
+            }
+        }
     }
 
     fun activateNearbyLocation(lat: Double? = null, lng: Double? = null) {

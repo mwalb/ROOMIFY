@@ -55,11 +55,10 @@ class RoomApi {
                 if (!token.isNullOrBlank()) {
                     header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
                 }
-                // Add cache buster to prevent stale data
-                parameter("t", currentTimeMillis())
             }
             if (response.status.value in 200..299) {
                 response.body<List<Room>>().also { rooms ->
+                    RoomifyDataCache.putRooms(rooms)
                     println("RoomApi: received ${rooms.size} rooms")
                 }
             } else {
@@ -88,7 +87,6 @@ class RoomApi {
                     if (!token.isNullOrBlank()) {
                         header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
                     }
-                    parameter("t", currentTimeMillis())
                 }
                 .body<List<Room>>()
         } catch (c: CancellationException) { throw c } catch (e: Throwable) {
@@ -116,7 +114,6 @@ class RoomApi {
                     header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
                 }
                 parameter("q", query)
-                parameter("t", currentTimeMillis())
             }
             if (response.status.value in 200..299) {
                 response.body<List<Room>>()
@@ -157,7 +154,6 @@ class RoomApi {
                 if (!token.isNullOrBlank()) {
                     header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
                 }
-                parameter("t", currentTimeMillis())
             }
             if (response.status.value in 200..299) {
                 RoomLookupResult.Found(response.body<Room>())
@@ -206,7 +202,6 @@ class RoomApi {
                     if (!token.isNullOrBlank()) {
                         header(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
                     }
-                    parameter("t", currentTimeMillis())
                 }
                 .body<List<Room>>()
 

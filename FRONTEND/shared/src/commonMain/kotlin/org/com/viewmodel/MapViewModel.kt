@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.com.model.Room
 import org.com.network.RoomApi
+import org.com.network.RoomifyDataCache
 import org.com.ui.components.RoomifyImageReloadBus
 
 class MapViewModel(
@@ -18,7 +19,7 @@ class MapViewModel(
 ) {
 
     var rooms by mutableStateOf<List<Room>>(
-        emptyList()
+        RoomifyDataCache.getCachedRooms()
     )
         private set
 
@@ -161,71 +162,77 @@ class MapViewModel(
     private var fetchJob: Job? = null
     private var currentRequestId = 0L
 
-    fun loadRooms(force: Boolean = false) {
-        if (force) {
-            println("MapViewModel: loadRooms(force=true) -> Cancelling previous fetch job")
-            fetchJob?.cancel()
-        } else if (fetchJob?.isActive == true) {
-            println("MapViewModel: loadRooms() SKIPPED (already loading)")
+    fun loadRooms(force: Boolean = false, silent: Boolean = false) {
+        // Serve warm cache immediately if already hydrated in memory
+        if (rooms.isEmpty()) {
+            val cached = RoomifyDataCache.getCachedRooms()
+            if (cached.isNotEmpty()) {
+                rooms = cached
+            }
+        }
+
+        // Skip redundant network call when cache is fresh and caller did not force refresh
+        if (!force && rooms.isNotEmpty() && RoomifyDataCache.isRoomsFresh()) {
             return
         }
 
+        if (force) {
+            fetchJob?.cancel()
+        } else if (fetchJob?.isActive == true) {
+            return
+        }
+
+        val hadExistingData = rooms.isNotEmpty()
+        val hadErrorBefore = error != null
+        val showSpinner = !silent && !hadExistingData
         val requestId = ++currentRequestId
-        println("MapViewModel: loadRooms(requestId=$requestId, force=$force) STARTED")
 
         fetchJob = scope.launch {
-            isLoading = true
-            error = null
+            if (showSpinner) {
+                isLoading = true
+            }
+            if (!hadExistingData) {
+                error = null
+            }
 
             try {
-                println("MapViewModel: requesting /rooms [req #$requestId]")
-
                 val result = try {
                     roomApi.getAllRooms()
                 } catch (firstErr: Throwable) {
                     if (firstErr is CancellationException) throw firstErr
-                    println("MapViewModel: transient fetch failure [req #$requestId]: ${firstErr.message} -> retrying once in 1.5s")
-                    delay(1500)
+                    delay(1200)
                     roomApi.getAllRooms()
                 }
 
                 if (requestId == currentRequestId) {
-                    rooms = result
-                    RoomifyImageReloadBus.triggerReloadAll()
-                    println("MapViewModel: received ${result.size} rooms [req #$requestId]")
-
-                    if (result.isEmpty()) {
-                        error = "No rooms are currently available."
+                    RoomifyDataCache.putRooms(result)
+                    if (result != rooms) {
+                        rooms = result
                     }
-                } else {
-                    println("MapViewModel: ignoring response for stale req #$requestId (current: $currentRequestId)")
+                    error = if (result.isEmpty()) "No rooms are currently available." else null
+                    // Only nudge failed images on first load or error recovery so loaded photos never flicker
+                    if (!hadExistingData || hadErrorBefore) {
+                        RoomifyImageReloadBus.triggerReloadAll()
+                    }
                 }
-
             } catch (e: Throwable) {
                 if (e is CancellationException) {
                     val msg = e.message ?: ""
                     if (msg.contains("timeout", ignoreCase = true)) {
-                        println("MapViewModel: Request TIMEOUT [req #$requestId]: $msg")
-                        if (requestId == currentRequestId) {
+                        if (requestId == currentRequestId && !hadExistingData) {
                             error = "Connection timeout. Please check network connection and try again."
                         }
                     } else {
-                        println("MapViewModel: loadRooms() CANCELLED [req #$requestId]")
                         throw e
                     }
                 } else {
-                    if (requestId == currentRequestId) {
-                        println("MapViewModel: FAILED [req #$requestId]: ${e.message}")
+                    if (requestId == currentRequestId && !hadExistingData) {
                         error = e.message ?: "Failed to load rooms"
                     }
                 }
-
             } finally {
                 if (requestId == currentRequestId) {
                     isLoading = false
-                    println("MapViewModel: loadRooms() FINISHED [req #$requestId]")
-                } else {
-                    println("MapViewModel: finished stale req #$requestId without resetting isLoading")
                 }
             }
         }

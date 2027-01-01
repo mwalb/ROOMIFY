@@ -144,6 +144,7 @@ object ApiClient {
         token = null
         tokenExpiresAt = null
         persistSessionToken(null, null)
+        RoomifyDataCache.clearSessionScoped()
         println("ApiClient: token CLEARED")
     }
 
@@ -195,8 +196,8 @@ object ApiClient {
                     }
                 }
 
-            // INFO logs method/URL/status without dumping Authorization headers, JWTs or passwords.
-            level = LogLevel.INFO
+            // Keep production logging quiet to avoid console I/O overhead during silent hot-reloads
+            level = LogLevel.NONE
         }
 
         defaultRequest {
@@ -306,6 +307,7 @@ object ApiClient {
                 }
             }
             if (response.status.value in 200..299) {
+                RoomifyDataCache.markStaleForEndpoint(endpoint)
                 response.body()
             } else {
                 handleUnauthorizedResponse(response.status.value, endpoint)
@@ -343,6 +345,7 @@ object ApiClient {
                 }
             }
             if (response.status.value in 200..299) {
+                RoomifyDataCache.markStaleForEndpoint(endpoint)
                 response.body()
             } else {
                 handleUnauthorizedResponse(response.status.value, endpoint)
@@ -375,6 +378,7 @@ object ApiClient {
                 url(endpoint)
             }
             if (response.status.value in 200..299) {
+                RoomifyDataCache.markStaleForEndpoint(endpoint)
                 response.body()
             } else {
                 handleUnauthorizedResponse(response.status.value, endpoint)

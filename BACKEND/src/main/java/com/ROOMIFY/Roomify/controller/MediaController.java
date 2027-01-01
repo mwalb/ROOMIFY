@@ -60,7 +60,7 @@ public class MediaController {
             headers.setContentLength(data.length);
             headers.set(HttpHeaders.ACCEPT_RANGES, "bytes");
             headers.set("Cross-Origin-Resource-Policy", "cross-origin");
-            headers.setCacheControl(CacheControl.maxAge(java.time.Duration.ofHours(24)).cachePublic());
+            headers.setCacheControl(CacheControl.maxAge(java.time.Duration.ofDays(7)).cachePublic().immutable());
             return new ResponseEntity<>(data, headers, HttpStatus.OK);
         }
 

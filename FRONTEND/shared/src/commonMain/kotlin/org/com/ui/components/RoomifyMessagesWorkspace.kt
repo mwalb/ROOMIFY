@@ -53,8 +53,8 @@ fun RoomifyMessagesWorkspace(
     emptySubtitle: String = "Your conversations will appear here.",
     selectPrompt: String = "Select a conversation to reply",
     onOpenChat: (Conversation) -> Unit,
-    headerActions: (@Composable RowScope.(Conversation) -> Unit)? = null,
-    compactExtraActions: (@Composable RowScope.(Conversation) -> Unit)? = null,
+    headerActions: @Composable RowScope.(Conversation) -> Unit = {},
+    compactExtraActions: @Composable RowScope.(Conversation) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -362,9 +362,7 @@ fun RoomifyMessagesWorkspace(
                                 )
                             }
 
-                            if (headerActions != null) {
-                                headerActions(activeConv)
-                            }
+                            headerActions(activeConv)
                         }
 
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -515,9 +513,7 @@ fun RoomifyMessagesWorkspace(
                             ) {
                                 Text(openChatLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
-                            if (compactExtraActions != null) {
-                                compactExtraActions(conv)
-                            }
+                            compactExtraActions(conv)
                         }
                     }
                 }
