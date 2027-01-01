@@ -364,6 +364,105 @@ fun App() {
     }
 
 
+    val postRoomViewModel = remember(roomApi, authManager, scope) {
+        PostRoomViewModel(
+            roomApi = roomApi,
+            authManager = authManager,
+            scope = scope
+        )
+    }
+
+    // ============================================================
+    // LOAD ROOMS
+    // ============================================================
+
+    LaunchedEffect(authState) {
+        when (val state = authState) {
+            is AuthState.Authenticated -> {
+                println("Roomify: Auth state changed to Authenticated -> force loading rooms for current user")
+                viewModel.loadRooms(force = true)
+            }
+            is AuthState.LoggedOut -> {
+                println("Roomify: Auth state changed to LoggedOut -> force loading rooms for guest")
+                viewModel.loadRooms(force = true)
+            }
+            is AuthState.Loading -> {
+                println("Roomify: Auth state is Loading -> skipping room load during authentication in progress")
+            }
+            is AuthState.Error -> {
+                println("Roomify: Auth state is Error -> keeping current room state")
+            }
+            is AuthState.RequiresGoogleRoleSelection -> {
+                println("Roomify: Auth state requires exact role selection for ${state.email}")
+            }
+        }
+    }
+
+    fun refreshMarketListings() {
+        if (!isFurnitureLoading) {
+            scope.launch {
+                isFurnitureLoading = true
+                try {
+                    val furnRes = RoomifyApi.getAllFurniture()
+                    if (furnRes.success && furnRes.data != null) {
+                        furnitureList = furnRes.data
+                        furnitureLoadError = null
+                    } else {
+                        furnitureLoadError = furnRes.message.ifBlank { "Failed to load market listings" }
+                        println("[MARKET] Failed loading furniture: ${furnRes.message}")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    furnitureLoadError = e.message ?: "Failed to load market listings"
+                    println("[MARKET] Exception loading furniture: ${e.message}")
+                } finally {
+                    isFurnitureLoading = false
+                }
+            }
+        }
+        if (!isShopsLoading) {
+            scope.launch {
+                isShopsLoading = true
+                try {
+                    val shopRes = RoomifyApi.getAllShops()
+                    if (shopRes.success && shopRes.data != null) {
+                        shopList = shopRes.data.distinctBy { it.id }
+                        shopsLoadError = null
+                    } else {
+                        shopsLoadError = shopRes.message.ifBlank { "Failed to load shops" }
+                        println("[MARKET] Failed loading shops: ${shopRes.message}")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    shopsLoadError = e.message ?: "Failed to load shops"
+                    println("[MARKET] Exception loading shops: ${e.message}")
+                } finally {
+                    isShopsLoading = false
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        refreshMarketListings()
+    }
+
+    // ============================================================
+    // POST ROOM STATE
+    // ============================================================
+
+    val postRoomState by postRoomViewModel.uiState.collectAsState()
+
+    // ============================================================
+    // NAVIGATION
+    // ============================================================
+
+    var currentRoute by remember {
+        mutableStateOf(if (initialTamperDetected) "map" else (initialRestoredRoute?.route ?: "map"))
+    }
+
     var activeHeadsUpAlert by remember { mutableStateOf<RoomifyHeadsUpAlert?>(null) }
 
     val authenticatedUser = (authState as? AuthState.Authenticated)?.user
@@ -481,107 +580,8 @@ fun App() {
                 throw e
             } catch (_: Exception) {
             }
-            kotlinx.coroutines.delay(6000L)
+            delay(6000L)
         }
-    }
-
-    val postRoomViewModel = remember(roomApi, authManager, scope) {
-        PostRoomViewModel(
-            roomApi = roomApi,
-            authManager = authManager,
-            scope = scope
-        )
-    }
-
-    // ============================================================
-    // LOAD ROOMS
-    // ============================================================
-
-    LaunchedEffect(authState) {
-        when (val state = authState) {
-            is AuthState.Authenticated -> {
-                println("Roomify: Auth state changed to Authenticated -> force loading rooms for current user")
-                viewModel.loadRooms(force = true)
-            }
-            is AuthState.LoggedOut -> {
-                println("Roomify: Auth state changed to LoggedOut -> force loading rooms for guest")
-                viewModel.loadRooms(force = true)
-            }
-            is AuthState.Loading -> {
-                println("Roomify: Auth state is Loading -> skipping room load during authentication in progress")
-            }
-            is AuthState.Error -> {
-                println("Roomify: Auth state is Error -> keeping current room state")
-            }
-            is AuthState.RequiresGoogleRoleSelection -> {
-                println("Roomify: Auth state requires exact role selection for ${state.email}")
-            }
-        }
-    }
-
-    fun refreshMarketListings() {
-        if (!isFurnitureLoading) {
-            scope.launch {
-                isFurnitureLoading = true
-                try {
-                    val furnRes = RoomifyApi.getAllFurniture()
-                    if (furnRes.success && furnRes.data != null) {
-                        furnitureList = furnRes.data
-                        furnitureLoadError = null
-                    } else {
-                        furnitureLoadError = furnRes.message.ifBlank { "Failed to load market listings" }
-                        println("[MARKET] Failed loading furniture: ${furnRes.message}")
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    furnitureLoadError = e.message ?: "Failed to load market listings"
-                    println("[MARKET] Exception loading furniture: ${e.message}")
-                } finally {
-                    isFurnitureLoading = false
-                }
-            }
-        }
-        if (!isShopsLoading) {
-            scope.launch {
-                isShopsLoading = true
-                try {
-                    val shopRes = RoomifyApi.getAllShops()
-                    if (shopRes.success && shopRes.data != null) {
-                        shopList = shopRes.data.distinctBy { it.id }
-                        shopsLoadError = null
-                    } else {
-                        shopsLoadError = shopRes.message.ifBlank { "Failed to load shops" }
-                        println("[MARKET] Failed loading shops: ${shopRes.message}")
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    shopsLoadError = e.message ?: "Failed to load shops"
-                    println("[MARKET] Exception loading shops: ${e.message}")
-                } finally {
-                    isShopsLoading = false
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        refreshMarketListings()
-    }
-
-    // ============================================================
-    // POST ROOM STATE
-    // ============================================================
-
-    val postRoomState by postRoomViewModel.uiState.collectAsState()
-
-    // ============================================================
-    // NAVIGATION
-    // ============================================================
-
-    var currentRoute by remember {
-        mutableStateOf(if (initialTamperDetected) "map" else (initialRestoredRoute?.route ?: "map"))
     }
 
     var pendingRoom by remember {

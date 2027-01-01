@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.com.model.User
 import org.com.model.initials
-import org.com.util.RoomifyImage
+import org.com.model.isVerified
 
 private val AccountMenuNavy = Color(0xFF1A237E)
 private val AccountMenuNavyLight = Color(0xFF3949AB)
@@ -148,7 +148,7 @@ fun DashboardAccountMenu(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (user.verified) {
+                        if (user.isVerified()) {
                             Icon(
                                 imageVector = Icons.Rounded.Verified,
                                 contentDescription = "Verified",

@@ -32,14 +32,14 @@ actual object PlatformNotifier {
         try {
             val notifyFn: dynamic = js(
                 """
-                function(t, b, tg) {
+                (function(t, b, tg) {
                   try {
                     if ('Notification' in window && Notification.permission === 'granted') {
                       var n = new Notification(t, { body: b, icon: 'roomify-logo.svg', tag: tg });
                       n.onclick = function() { try { window.focus(); } catch (_) {} n.close(); };
                     }
                   } catch (_) {}
-                }
+                })
                 """
             )
             notifyFn(title, body, tag)
@@ -50,7 +50,7 @@ actual object PlatformNotifier {
     actual fun updateUnreadBadgeCount(unreadCount: Int) {
         try {
             val setTitle: dynamic = js(
-                "function(c) { if (typeof document !== 'undefined') document.title = c > 0 ? ('(' + c + ') New Message · Roomify') : 'Roomify'; }"
+                "(function(c) { if (typeof document !== 'undefined') document.title = c > 0 ? ('(' + c + ') New Message · Roomify') : 'Roomify'; })"
             )
             setTitle(unreadCount)
         } catch (_: Throwable) {
