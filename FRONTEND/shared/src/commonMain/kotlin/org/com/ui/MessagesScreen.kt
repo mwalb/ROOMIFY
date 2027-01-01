@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.com.model.Conversation
 import org.com.ui.components.roomifyAmbientBackground
+import org.com.util.formatConversationTime
 
 private val PrimaryColor = Color(0xFF1A237E)
 
@@ -120,41 +121,45 @@ private fun ConversationItem(conversation: Conversation, onClick: () -> Unit) {
                         color = Color(0xFF111111)
                     )
                     Text(
-                        text = conversation.lastMessageTime,
-                        fontSize = 11.sp,
-                        color = Color.Gray
+                        text = formatConversationTime(conversation.lastMessageTime),
+                        fontSize = 11.5.sp,
+                        fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.Medium,
+                        color = if (conversation.unreadCount > 0) Color(0xFF16A34A) else Color.Gray
                     )
                 }
-                
+
                 Spacer(Modifier.height(4.dp))
-                
-                Text("Regarding: ${conversation.roomTitle}", fontSize = 12.sp, color = PrimaryColor, fontWeight = FontWeight.ExtraBold)
-                
-                Spacer(Modifier.height(2.dp))
-                
+
+                if (conversation.roomTitle.isNotBlank()) {
+                    Text(conversation.roomTitle, fontSize = 12.sp, color = PrimaryColor, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(2.dp))
+                }
+
                 Text(
                     text = conversation.lastMessage,
-
                     fontSize = 14.sp,
-                    color = if (conversation.unreadCount > 0) Color.Black else Color.Gray,
-                    fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.Normal,
+                    color = if (conversation.unreadCount > 0) Color(0xFF0F172A) else Color.Gray,
+                    fontWeight = if (conversation.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            
+
             if (conversation.unreadCount > 0) {
                 Spacer(Modifier.width(8.dp))
                 Surface(
-                    color = PrimaryColor,
+                    color = Color(0xFF16A34A),
                     shape = CircleShape,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
                         Text(
-                            text = conversation.unreadCount.toString(),
+                            text = if (conversation.unreadCount > 99) "99+" else conversation.unreadCount.toString(),
                             color = Color.White,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -182,10 +187,10 @@ private fun EmptyMessagesState() {
             }
             Spacer(Modifier.height(24.dp))
             Text("No messages yet", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
-                "Your conversations with property owners and agents will appear here.",
-                fontSize = 14.sp,
+                "Your conversations will appear here.",
+                fontSize = 13.5.sp,
                 color = Color.Gray,
                 modifier = Modifier.padding(horizontal = 40.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center

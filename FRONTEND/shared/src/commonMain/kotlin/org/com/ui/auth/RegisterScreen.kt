@@ -87,6 +87,7 @@ import kotlin.math.roundToInt
 import org.com.auth.AuthState
 import org.com.auth.GoogleSignInErrorStore
 import org.com.auth.rememberGoogleSignInLauncher
+import org.com.ui.components.GoogleLogo
 import org.com.ui.components.RoomifyLogo
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.GoogleRegisterRequest
@@ -758,13 +759,8 @@ fun RegisterScreen(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, RegisterColors.Border)
                 ) {
-                    Text(
-                        text = "G",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = RegisterColors.TextDark
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    GoogleLogo(modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     val googleRoleLabel = when (selectedRole) {
                         "owner" -> "Owner"
                         "furniture_seller" -> "Seller"

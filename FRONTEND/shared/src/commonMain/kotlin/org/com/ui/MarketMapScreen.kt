@@ -242,9 +242,10 @@ fun MarketMapScreen(
                         modifier = Modifier
                             .width(400.dp)
                             .fillMaxHeight(),
+                        shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                         color = Color.White,
                         border = BorderStroke(1.dp, BorderColor),
-                        shadowElevation = 2.dp
+                        shadowElevation = 4.dp
                     ) {
                         RoomifyMarketSidebar(
                             activeSection = MarketSection.MARKET_MAP,
@@ -649,6 +650,7 @@ fun MarketMapScreen(
                                 interactionSource = drawerInteractionSource,
                                 indication = null
                             ) {},
+                        shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                         color = Color.White,
                         shadowElevation = 12.dp
                     ) {

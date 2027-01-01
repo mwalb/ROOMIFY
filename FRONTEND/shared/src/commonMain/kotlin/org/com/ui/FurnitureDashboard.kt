@@ -285,6 +285,7 @@ fun FurnitureDashboard(
                     modifier = Modifier
                         .width(315.dp)
                         .fillMaxHeight(),
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                     color = Color.White,
                     shadowElevation = 4.dp,
                     border = BorderStroke(1.dp, BorderColor)
@@ -663,6 +664,7 @@ fun FurnitureDashboard(
                         .fillMaxHeight()
                         .align(Alignment.CenterStart)
                         .clickable(enabled = false) {},
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                     color = Color.White,
                     shadowElevation = 16.dp
                 ) {

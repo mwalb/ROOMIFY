@@ -96,7 +96,11 @@ import org.com.ui.MyServiceRequestsScreen
 import org.com.ui.auth.AuthContext
 import org.com.ui.auth.LoginScreen
 import org.com.ui.auth.RegisterScreen
+import org.com.ui.components.RoomifyHeadsUpAlert
+import org.com.ui.components.RoomifyNotificationBanner
 import org.com.ui.components.ServiceRequestModal
+import org.com.util.PlatformNotifier
+import org.com.util.formatChatBubbleTime
 import org.com.viewmodel.MapViewModel
 import org.com.viewmodel.PostRoomViewModel
 import org.com.viewmodel.ServiceRequestViewModel
@@ -359,6 +363,127 @@ fun App() {
         }
     }
 
+
+    var activeHeadsUpAlert by remember { mutableStateOf<RoomifyHeadsUpAlert?>(null) }
+
+    val authenticatedUser = (authState as? AuthState.Authenticated)?.user
+    LaunchedEffect(authenticatedUser?.id) {
+        val currentUser = authenticatedUser
+        if (currentUser == null) {
+            activeHeadsUpAlert = null
+            PlatformNotifier.updateUnreadBadgeCount(0)
+            return@LaunchedEffect
+        }
+
+        PlatformNotifier.requestPermissionIfNeeded()
+
+        var initialized = false
+        val seenConvSignatures = mutableMapOf<Long, Pair<Int, String>>()
+        val seenNotificationIds = mutableSetOf<Long>()
+
+        while (true) {
+            try {
+                var totalUnread = 0
+
+                val convRes = RoomifyApi.getConversations(currentUser.id)
+                if (convRes.success && convRes.data != null) {
+                    val fetched = convRes.data!!
+                    ownerConversations = fetched
+                    tenantConversations = fetched
+
+                    val unreadMessages = fetched.sumOf { it.unreadCount }
+                    totalUnread += unreadMessages
+
+                    if (!initialized) {
+                        fetched.forEach { conv ->
+                            seenConvSignatures[conv.otherPartyId] = conv.unreadCount to "${conv.lastMessageTime}|${conv.lastMessage}"
+                        }
+                    } else {
+                        val newestIncoming = fetched.firstOrNull { conv ->
+                            val prev = seenConvSignatures[conv.otherPartyId]
+                            val currentSig = "${conv.lastMessageTime}|${conv.lastMessage}"
+                            val hasNewUnread = conv.unreadCount > 0 && (
+                                prev == null ||
+                                    conv.unreadCount > prev.first ||
+                                    currentSig != prev.second
+                                )
+                            val viewingThisChat = currentRoute == "chat" &&
+                                activeConversation?.otherPartyId == conv.otherPartyId
+                            hasNewUnread && !viewingThisChat
+                        }
+
+                        fetched.forEach { conv ->
+                            seenConvSignatures[conv.otherPartyId] = conv.unreadCount to "${conv.lastMessageTime}|${conv.lastMessage}"
+                        }
+
+                        if (newestIncoming != null) {
+                            val senderName = newestIncoming.otherPartyName.ifBlank { "New Message" }
+                            val preview = newestIncoming.lastMessage.ifBlank { "Sent you a message" }
+                            val timeStr = formatChatBubbleTime(newestIncoming.lastMessageTime)
+                            activeHeadsUpAlert = RoomifyHeadsUpAlert(
+                                id = "msg_${newestIncoming.otherPartyId}_${newestIncoming.lastMessageTime}",
+                                title = senderName,
+                                body = preview,
+                                timeLabel = timeStr,
+                                isMessage = true,
+                                conversation = newestIncoming
+                            )
+                            PlatformNotifier.notifyIncoming(
+                                title = senderName,
+                                body = preview,
+                                tag = "roomify_chat_${newestIncoming.otherPartyId}",
+                                isMessage = true
+                            )
+                        }
+                    }
+                }
+
+                val notifRes = RoomifyApi.getInAppNotifications(currentUser.id)
+                if (notifRes.success && notifRes.data != null) {
+                    val notifs = notifRes.data!!
+                    val unreadNotifs = notifs.filter { !it.isRead }
+                    totalUnread += unreadNotifs.size
+
+                    if (!initialized) {
+                        notifs.mapNotNull { it.id }.forEach { seenNotificationIds.add(it) }
+                    } else {
+                        val freshNotif = unreadNotifs.firstOrNull { n ->
+                            val id = n.id
+                            id != null && id !in seenNotificationIds
+                        }
+                        notifs.mapNotNull { it.id }.forEach { seenNotificationIds.add(it) }
+
+                        if (freshNotif != null) {
+                            val title = freshNotif.title.ifBlank { "Roomify Alert" }
+                            val body = freshNotif.message.ifBlank { "You have a new notification" }
+                            val timeStr = formatChatBubbleTime(freshNotif.createdAt)
+                            activeHeadsUpAlert = RoomifyHeadsUpAlert(
+                                id = "notif_${freshNotif.id}",
+                                title = title,
+                                body = body,
+                                timeLabel = timeStr,
+                                isMessage = false,
+                                notificationId = freshNotif.id
+                            )
+                            PlatformNotifier.notifyIncoming(
+                                title = title,
+                                body = body,
+                                tag = "roomify_alert_${freshNotif.id}",
+                                isMessage = false
+                            )
+                        }
+                    }
+                }
+
+                PlatformNotifier.updateUnreadBadgeCount(totalUnread)
+                initialized = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+            kotlinx.coroutines.delay(6000L)
+        }
+    }
 
     val postRoomViewModel = remember(roomApi, authManager, scope) {
         PostRoomViewModel(
@@ -2805,6 +2930,38 @@ fun App() {
                         }
                     }
                 }
+                // WhatsApp-style floating heads-up banner for incoming messages & alerts
+                RoomifyNotificationBanner(
+                    alert = activeHeadsUpAlert,
+                    onOpen = { alert ->
+                        activeHeadsUpAlert = null
+                        val conv = alert.conversation
+                        if (conv != null) {
+                            previousRoute = currentRoute
+                            activeConversation = conv
+                            currentRoute = "chat"
+                        } else {
+                            alert.notificationId?.let { notifId ->
+                                scope.launch {
+                                    try { RoomifyApi.markNotificationAsRead(notifId) } catch (_: Exception) {}
+                                }
+                            }
+                            val user = (authState as? AuthState.Authenticated)?.user
+                            currentRoute = when {
+                                user?.isOwner() == true -> "ownerdashboard"
+                                user?.isDalali() == true -> "dalalidashboard"
+                                user?.isFundi() == true -> "fundi_dashboard"
+                                user?.isFurnitureSeller() == true -> "seller_dashboard"
+                                user?.isAdmin() == true || user?.isSuperAdmin() == true -> "admindashboard"
+                                else -> "tenant"
+                            }
+                        }
+                    },
+                    onDismiss = { activeHeadsUpAlert = null },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(120f)
+                )
                 }
             }
         }
@@ -2845,6 +3002,7 @@ fun RoomifyMapDrawerShell(
                     modifier = Modifier
                         .width(360.dp)
                         .fillMaxHeight(),
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                     color = Color.White,
                     shadowElevation = 6.dp
                 ) {

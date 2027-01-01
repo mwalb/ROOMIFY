@@ -506,7 +506,10 @@ fun FundiDashboardScreen(
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 drawerContent = {
-                    ModalDrawerSheet(drawerContainerColor = FundiNavy) {
+                    ModalDrawerSheet(
+                        drawerContainerColor = FundiNavy,
+                        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+                    ) {
                         Box(modifier = Modifier.fillMaxHeight().width(280.dp).padding(16.dp)) {
                             sidebarContent()
                         }
@@ -518,7 +521,9 @@ fun FundiDashboardScreen(
             Row(modifier = Modifier.fillMaxSize()) {
                 Surface(
                     modifier = Modifier.width(280.dp).fillMaxHeight(),
-                    color = FundiNavy
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                    color = FundiNavy,
+                    shadowElevation = 6.dp
                 ) {
                     Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                         sidebarContent()

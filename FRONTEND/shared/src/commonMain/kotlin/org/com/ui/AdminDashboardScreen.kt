@@ -219,6 +219,7 @@ fun AdminDashboardScreen(
                     ModalDrawerSheet(
                         drawerContainerColor = NavySidebarBg,
                         drawerContentColor = Color.White,
+                        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                         modifier = Modifier.width(280.dp)
                     ) {
                         AdminSidebarContent(
@@ -274,12 +275,14 @@ fun AdminDashboardScreen(
             }
         } else {
             Row(modifier = Modifier.fillMaxSize()) {
-                // Persistent Desktop Left Sidebar (width = 240.dp)
-                Box(
+                // Persistent Desktop Left Sidebar (width = 248.dp, map-style rounded corner)
+                Surface(
                     modifier = Modifier
-                        .width(240.dp)
-                        .fillMaxHeight()
-                        .background(NavySidebarBg)
+                        .width(248.dp)
+                        .fillMaxHeight(),
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                    color = NavySidebarBg,
+                    shadowElevation = 6.dp
                 ) {
                     AdminSidebarContent(
                         isSuperAdmin = isSuperAdmin,
@@ -482,31 +485,13 @@ fun AdminMainShell(
                     }
 
                     Column(modifier = Modifier.weight(1f, fill = false)) {
-                        val adminName = user.name.ifBlank { "Raphael Frank" }
+                        val adminName = user.name.ifBlank { "Admin" }
                         val currentTitle = if (selectedSection == "Overview") "Welcome back, $adminName" else selectedSection
-                        val currentSub = when (selectedSection) {
-                            "Overview" -> "Property performance overview"
-                            "Properties" -> "Manage verified and pending properties"
-                            "Marketplace" -> "Verify furniture shops & moderate listings"
-                            "Promos & Ads" -> "Automate seasonal ads, holiday promos & splash effects"
-                            "Users" -> "Manage user accounts and roles"
-                            "Bookings" -> "Review system-wide booking requests"
-                            "Reports" -> "System audits, logs, and activity reports"
-                            "Administrators" -> "Admin access and permission management"
-                            else -> "Admin Control Panel"
-                        }
                         Text(
                             text = currentTitle,
                             fontSize = if (isSmallScreen) 15.sp else 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryTextDark,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = currentSub,
-                            fontSize = 11.sp,
-                            color = MutedTextGray,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

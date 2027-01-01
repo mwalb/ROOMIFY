@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,11 +111,14 @@ fun OwnerDashboardScreen(
         Row(modifier = Modifier.fillMaxSize()) {
             // Persistent Left Navy Sidebar on Expanded (maxWidth >= 840.dp)
             if (isExpanded) {
+                val unreadMessagesCount = remember(conversations) { conversations.sumOf { it.unreadCount } }
                 Surface(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(244.dp),
-                    color = PrimaryColor
+                        .width(248.dp),
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                    color = PrimaryColor,
+                    shadowElevation = 6.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -144,7 +149,12 @@ fun OwnerDashboardScreen(
                                 OwnerSidebarNavItem("Dashboard", Icons.Default.Dashboard, selectedTab == 0) { selectedTab = 0 }
                                 OwnerSidebarNavItem("Properties", Icons.Default.Home, selectedTab == 1) { selectedTab = 1 }
                                 OwnerSidebarNavItem("Requests", Icons.Default.Bookmark, selectedTab == 2) { selectedTab = 2 }
-                                OwnerSidebarNavItem("Messages", Icons.Default.Message, selectedTab == 3) { selectedTab = 3 }
+                                OwnerSidebarNavItem(
+                                    title = "Messages",
+                                    icon = Icons.Default.Message,
+                                    active = selectedTab == 3,
+                                    badgeCount = unreadMessagesCount
+                                ) { selectedTab = 3 }
                                 OwnerSidebarNavItem("Analytics", Icons.AutoMirrored.Filled.TrendingUp, selectedTab == 4) {
                                     selectedTab = 4
                                 }
@@ -198,36 +208,18 @@ fun OwnerDashboardScreen(
                                     0 -> "Welcome back, ${user.name}"
                                     1 -> "My Properties"
                                     2 -> "Pending Requests"
-                                    3 -> "Messages & Inquiries"
-                                    4 -> "Analytics Dashboard"
-                                    5 -> "Finances & Earnings"
-                                    6 -> "Notified Users & Broadcast"
+                                    3 -> "Messages"
+                                    4 -> "Analytics"
+                                    5 -> "Finances"
+                                    6 -> "Notifications & Broadcast"
                                     7 -> "Supportive Agent (Dalali)"
                                     else -> "Owner Portal"
-                                }
-                                val currentSub = when (selectedTab) {
-                                    0 -> "Property performance overview"
-                                    1 -> "Manage your listed rooms and units"
-                                    2 -> "Review incoming tenant booking requests"
-                                    3 -> "Conversations with prospective tenants"
-                                    4 -> "Real-time property and revenue metrics"
-                                    5 -> "Earnings summary and transaction history"
-                                    6 -> "Reach tenants waiting for availability"
-                                    7 -> "Add or manage your supportive agent who logs in via phone number"
-                                    else -> "Manage your property business"
                                 }
                                 Text(
                                     currentTitle,
                                     fontSize = if (isCompact) 15.sp else 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF0F172A),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    currentSub,
-                                    fontSize = 11.sp,
-                                    color = SubtitleColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -478,7 +470,13 @@ fun OwnerDashboardScreen(
 
 // Sidebar Item Composable
 @Composable
-private fun OwnerSidebarNavItem(title: String, icon: ImageVector, active: Boolean, onClick: () -> Unit) {
+private fun OwnerSidebarNavItem(
+    title: String,
+    icon: ImageVector,
+    active: Boolean,
+    badgeCount: Int = 0,
+    onClick: () -> Unit
+) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -500,7 +498,25 @@ private fun OwnerSidebarNavItem(title: String, icon: ImageVector, active: Boolea
                 modifier = Modifier.weight(1f)
             )
 
-            if (active) {
+            if (badgeCount > 0) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF16A34A),
+                    modifier = Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 20.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            } else if (active) {
                 Box(
                     modifier = Modifier
                         .size(18.dp)
@@ -1697,6 +1713,7 @@ private fun SupportiveAgentTabView(
     var agentPhone by remember { mutableStateOf("") }
     var agentArea by remember { mutableStateOf("") }
     var agentPassword by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
     var assignToAllProperties by remember { mutableStateOf(true) }
 
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
@@ -1724,394 +1741,499 @@ private fun SupportiveAgentTabView(
         loadAgents()
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Explanation Banner
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = PrimaryColor,
-            shadowElevation = 2.dp
-        ) {
-            Row(
-                modifier = Modifier.padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Handshake, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        strings.authorizeSupportiveAgent,
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Fill in the details below to authorize your supportive agent. Your agent can securely log in using their phone number and password to assist with property viewings and bookings.",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    )
-                }
-            }
-        }
+        val isWide = maxWidth >= 820.dp
+        val activeCount = agents.count { (it.status ?: "ACTIVE").equals("ACTIVE", ignoreCase = true) }
 
-        // Feedback Banner
-        if (feedbackMessage != null) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 980.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Compact, smart header bar
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                color = if (isErrorFeedback) Color(0xFFFEF2F2) else Color(0xFFECFDF5),
-                border = BorderStroke(1.dp, if (isErrorFeedback) Color(0xFFFECACA) else Color(0xFFA7F3D0))
+                shape = RoundedCornerShape(16.dp),
+                color = PrimaryColor,
+                shadowElevation = 2.dp
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (isErrorFeedback) Icons.Default.Error else Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = if (isErrorFeedback) Color(0xFFDC2626) else Color(0xFF059669),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = feedbackMessage!!,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isErrorFeedback) Color(0xFF991B1B) else Color(0xFF065F46),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        // Quick Add / Suggest Supportive Agent Form (Few Details Only)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, CardBorderColor),
-            shadowElevation = 1.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    "Add Supportive Agent Details",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A)
-                )
-                Text(
-                    "Only 4 quick fields are required. Your agent will use their phone number and this password on the Login screen.",
-                    fontSize = 12.sp,
-                    color = SubtitleColor
-                )
-
-                OutlinedTextField(
-                    value = agentName,
-                    onValueChange = { agentName = it },
-                    label = { Text("1. Agent Full Name (Jina Kamili la Dalali)") },
-                    placeholder = { Text("e.g. Juma Bakari") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-
-                OutlinedTextField(
-                    value = agentPhone,
-                    onValueChange = { agentPhone = it },
-                    label = { Text("2. Agent Phone Number (Used for Login)") },
-                    placeholder = { Text("e.g. 0712345678 or +255712345678") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-
-                OutlinedTextField(
-                    value = agentArea,
-                    onValueChange = { agentArea = it },
-                    label = { Text("3. Operating Area / Mtaa") },
-                    placeholder = { Text("e.g. Sinza, Kinondoni") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-
-                OutlinedTextField(
-                    value = agentPassword,
-                    onValueChange = { agentPassword = it },
-                    label = { Text("4. Agent Login Password (min 6 characters)") },
-                    placeholder = { Text("Set a password to share with your agent") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                )
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { assignToAllProperties = !assignToAllProperties },
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFF8FAFC),
-                    border = BorderStroke(1.dp, CardBorderColor)
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        androidx.compose.material3.Checkbox(
-                            checked = assignToAllProperties,
-                            onCheckedChange = { assignToAllProperties = it }
-                        )
-                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Handshake, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
                         Column {
                             Text(
-                                "Assign to my listed properties (${ownerProperties.size})",
-                                fontSize = 13.sp,
+                                strings.authorizeSupportiveAgent,
+                                color = Color.White,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Phone & password access",
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 11.5.sp
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = Color.White.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(999.dp)
+                    ) {
+                        Text(
+                            text = "$activeCount Active",
+                            color = Color(0xFF86EFAC),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            // Feedback Banner
+            if (feedbackMessage != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isErrorFeedback) Color(0xFFFEF2F2) else Color(0xFFECFDF5),
+                    border = BorderStroke(1.dp, if (isErrorFeedback) Color(0xFFFECACA) else Color(0xFFA7F3D0))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isErrorFeedback) Icons.Default.Error else Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = if (isErrorFeedback) Color(0xFFDC2626) else Color(0xFF059669),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = feedbackMessage!!,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isErrorFeedback) Color(0xFF991B1B) else Color(0xFF065F46),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            val formCard: @Composable (Modifier) -> Unit = { cardMod ->
+                Surface(
+                    modifier = cardMod,
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, CardBorderColor),
+                    shadowElevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            "New Supportive Agent",
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F172A)
+                        )
+
+                        OutlinedTextField(
+                            value = agentName,
+                            onValueChange = { agentName = it },
+                            label = { Text("Full Name") },
+                            placeholder = { Text("e.g. Juma Bakari") },
+                            leadingIcon = { Icon(Icons.Default.Person, null, tint = PrimaryColor, modifier = Modifier.size(18.dp)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = PrimaryColor,
+                                unfocusedBorderColor = CardBorderColor
+                            )
+                        )
+
+                        OutlinedTextField(
+                            value = agentPhone,
+                            onValueChange = { agentPhone = it },
+                            label = { Text("Phone Number") },
+                            placeholder = { Text("e.g. 0712345678") },
+                            leadingIcon = { Icon(Icons.Default.Phone, null, tint = PrimaryColor, modifier = Modifier.size(18.dp)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = PrimaryColor,
+                                unfocusedBorderColor = CardBorderColor
+                            )
+                        )
+
+                        OutlinedTextField(
+                            value = agentArea,
+                            onValueChange = { agentArea = it },
+                            label = { Text("Operating Area / Mtaa") },
+                            placeholder = { Text("e.g. Sinza, Kinondoni") },
+                            leadingIcon = { Icon(Icons.Default.LocationOn, null, tint = PrimaryColor, modifier = Modifier.size(18.dp)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = PrimaryColor,
+                                unfocusedBorderColor = CardBorderColor
+                            )
+                        )
+
+                        OutlinedTextField(
+                            value = agentPassword,
+                            onValueChange = { agentPassword = it },
+                            label = { Text("Login Password (min 6 chars)") },
+                            placeholder = { Text("Set agent password") },
+                            leadingIcon = { Icon(Icons.Default.Lock, null, tint = PrimaryColor, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = {
+                                IconButton(onClick = { showPassword = !showPassword }) {
+                                    Icon(
+                                        imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = "Toggle password",
+                                        tint = SubtitleColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            },
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = PrimaryColor,
+                                unfocusedBorderColor = CardBorderColor
+                            )
+                        )
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { assignToAllProperties = !assignToAllProperties },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF8FAFC),
+                            border = BorderStroke(1.dp, CardBorderColor)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "Assign to my properties (${ownerProperties.size})",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF0F172A),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = assignToAllProperties,
+                                    onCheckedChange = { assignToAllProperties = it }
+                                )
+                            }
+                        }
+
+                        val canSubmit = agentName.isNotBlank() &&
+                            agentPhone.replace(Regex("[^0-9]"), "").length >= 9 &&
+                            agentPassword.length >= 6 &&
+                            !isSaving
+
+                        Button(
+                            onClick = {
+                                isSaving = true
+                                feedbackMessage = null
+                                scope.launch {
+                                    try {
+                                        val res = org.com.network.RoomifyApi.createOwnerSupportiveAgent(
+                                            name = agentName.trim(),
+                                            phone = agentPhone.trim(),
+                                            password = agentPassword,
+                                            locationArea = agentArea.trim(),
+                                            assignToMyProperties = assignToAllProperties
+                                        )
+                                        if (res.success) {
+                                            isErrorFeedback = false
+                                            feedbackMessage = res.message.ifBlank {
+                                                "Agent ${agentName.trim()} authorized (${agentPhone.trim()})."
+                                            }
+                                            agentName = ""
+                                            agentPhone = ""
+                                            agentArea = ""
+                                            agentPassword = ""
+                                            loadAgents()
+                                        } else {
+                                            isErrorFeedback = true
+                                            feedbackMessage = res.message.ifBlank { "Could not save supportive agent" }
+                                        }
+                                    } catch (e: Exception) {
+                                        isErrorFeedback = true
+                                        feedbackMessage = e.message ?: "Error saving supportive agent"
+                                    } finally {
+                                        isSaving = false
+                                    }
+                                }
+                            },
+                            enabled = canSubmit,
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (isSaving) {
+                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text("Authorize Agent", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                        }
+                    }
+                }
+            }
+
+            val agentsListCard: @Composable (Modifier) -> Unit = { cardMod ->
+                Surface(
+                    modifier = cardMod,
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, CardBorderColor),
+                    shadowElevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Authorized Agents",
+                                fontSize = 15.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF0F172A)
                             )
-                            Text(
-                                "Allows this agent to assist with tenant viewings and booking requests for your properties",
-                                fontSize = 11.sp,
-                                color = SubtitleColor
-                            )
-                        }
-                    }
-                }
-
-                val canSubmit = agentName.isNotBlank() &&
-                    agentPhone.replace(Regex("[^0-9]"), "").length >= 9 &&
-                    agentPassword.length >= 6 &&
-                    !isSaving
-
-                Button(
-                    onClick = {
-                        isSaving = true
-                        feedbackMessage = null
-                        scope.launch {
-                            try {
-                                val res = org.com.network.RoomifyApi.createOwnerSupportiveAgent(
-                                    name = agentName.trim(),
-                                    phone = agentPhone.trim(),
-                                    password = agentPassword,
-                                    locationArea = agentArea.trim(),
-                                    assignToMyProperties = assignToAllProperties
+                            Surface(
+                                color = Color(0xFFEEF2FF),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text(
+                                    "${agents.size}",
+                                    color = PrimaryColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
                                 )
-                                if (res.success) {
-                                    isErrorFeedback = false
-                                    feedbackMessage = res.message.ifBlank {
-                                        "Supportive agent ${agentName.trim()} added! They can now log in with phone ${agentPhone.trim()}."
-                                    }
-                                    agentName = ""
-                                    agentPhone = ""
-                                    agentArea = ""
-                                    agentPassword = ""
-                                    loadAgents()
-                                } else {
-                                    isErrorFeedback = true
-                                    feedbackMessage = res.message.ifBlank { "Could not save supportive agent" }
-                                }
-                            } catch (e: Exception) {
-                                isErrorFeedback = true
-                                feedbackMessage = e.message ?: "Error saving supportive agent"
-                            } finally {
-                                isSaving = false
                             }
                         }
-                    },
-                    enabled = canSubmit,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
+
+                        if (isLoading) {
+                            Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = PrimaryColor, modifier = Modifier.size(24.dp))
+                            }
+                        } else if (agents.isEmpty()) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFF8FAFC)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.GroupAdd, null, tint = Color(0xFF94A3B8), modifier = Modifier.size(28.dp))
+                                    Text(
+                                        "No supportive agents yet",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = SubtitleColor
+                                    )
+                                }
+                            }
+                        } else {
+                            agents.forEach { agent ->
+                                val maskedPhone = agent.phone?.let { p ->
+                                    val digits = p.replace(Regex("[^0-9+]"), "")
+                                    if (digits.length >= 7) "${digits.take(4)}***${digits.takeLast(3)}" else p
+                                } ?: "N/A"
+                                val agentStatus = agent.status ?: "ACTIVE"
+
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFFF8FAFC),
+                                    border = BorderStroke(1.dp, CardBorderColor)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .background(PrimaryColor.copy(alpha = 0.12f), CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    agent.name.take(1).uppercase(),
+                                                    color = PrimaryColor,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp
+                                                )
+                                            }
+                                            Spacer(Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Text(
+                                                        agent.name,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 14.sp,
+                                                        color = Color(0xFF0F172A),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Surface(
+                                                        color = when (agentStatus.uppercase()) {
+                                                            "ACTIVE" -> Color(0xFFDEF7EC)
+                                                            "SUSPENDED" -> Color(0xFFFEF08A)
+                                                            "REVOKED" -> Color(0xFFFEE2E2)
+                                                            else -> Color(0xFFE0E7FF)
+                                                        },
+                                                        shape = RoundedCornerShape(6.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = agentStatus,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = when (agentStatus.uppercase()) {
+                                                                "ACTIVE" -> Color(0xFF03543F)
+                                                                "SUSPENDED" -> Color(0xFF713F12)
+                                                                "REVOKED" -> Color(0xFF991B1B)
+                                                                else -> Color(0xFF3730A3)
+                                                            },
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    maskedPhone,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = PrimaryColor
+                                                )
+                                                if (!agent.locationArea.isNullOrBlank()) {
+                                                    Text(agent.locationArea, fontSize = 11.sp, color = SubtitleColor)
+                                                }
+                                            }
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (agentStatus.uppercase() == "ACTIVE") {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            val res = org.com.network.RoomifyApi.suspendAgentAccess(agent.id)
+                                                            if (res.success) {
+                                                                feedbackMessage = "Suspended access for ${agent.name}"
+                                                                loadAgents()
+                                                            }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    Text(strings.suspendAccess, fontSize = 11.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Bold)
+                                                }
+                                            } else {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        scope.launch {
+                                                            val res = org.com.network.RoomifyApi.restoreAgentAccess(agent.id)
+                                                            if (res.success) {
+                                                                feedbackMessage = "Restored access for ${agent.name}"
+                                                                loadAgents()
+                                                            }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                    shape = RoundedCornerShape(8.dp)
+                                                ) {
+                                                    Text(strings.restoreAccess, fontSize = 11.sp, color = Color(0xFF059669), fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+
+                                            OutlinedButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        val res = org.com.network.RoomifyApi.revokeAgentAccess(agent.id)
+                                                        if (res.success) {
+                                                            feedbackMessage = "Revoked authorization for ${agent.name}"
+                                                            loadAgents()
+                                                        }
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Text(strings.revokeAccess, fontSize = 11.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Text("SAVE & AUTHORIZE SUPPORTIVE AGENT", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
-        }
 
-        // Existing Supportive Agents List
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, CardBorderColor),
-            shadowElevation = 1.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    "Your Authorized Supportive Agents (${agents.size})",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A)
-                )
-
-                if (isLoading) {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = PrimaryColor, modifier = Modifier.size(24.dp))
-                    }
-                } else if (agents.isEmpty()) {
-                    Text(
-                        "You have not added a supportive agent yet. Use the form above to add one.",
-                        fontSize = 13.sp,
-                        color = SubtitleColor
-                    )
-                } else {
-                    agents.forEach { agent ->
-                    val maskedPhone = agent.phone?.let { p ->
-                        val digits = p.replace(Regex("[^0-9+]"), "")
-                        if (digits.length >= 7) "${digits.take(4)}***${digits.takeLast(3)}" else p
-                    } ?: "N/A"
-                    val agentStatus = agent.status ?: "ACTIVE"
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF8FAFC),
-                        border = BorderStroke(1.dp, CardBorderColor)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .background(PrimaryColor.copy(alpha = 0.12f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        agent.name.take(1).uppercase(),
-                                        color = PrimaryColor,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp
-                                    )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(agent.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                                        Surface(
-                                            color = when (agentStatus.uppercase()) {
-                                                "ACTIVE" -> Color(0xFFDEF7EC)
-                                                "SUSPENDED" -> Color(0xFFFEF08A)
-                                                "REVOKED" -> Color(0xFFFEE2E2)
-                                                else -> Color(0xFFE0E7FF)
-                                            },
-                                            shape = RoundedCornerShape(6.dp)
-                                        ) {
-                                            Text(
-                                                text = agentStatus,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = when (agentStatus.uppercase()) {
-                                                    "ACTIVE" -> Color(0xFF03543F)
-                                                    "SUSPENDED" -> Color(0xFF713F12)
-                                                    "REVOKED" -> Color(0xFF991B1B)
-                                                    else -> Color(0xFF3730A3)
-                                                },
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        "Phone: $maskedPhone",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = PrimaryColor
-                                    )
-                                    if (!agent.locationArea.isNullOrBlank()) {
-                                        Text("Area: ${agent.locationArea}", fontSize = 11.sp, color = SubtitleColor)
-                                    }
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (agentStatus.uppercase() == "ACTIVE") {
-                                    OutlinedButton(
-                                        onClick = {
-                                            scope.launch {
-                                                val res = org.com.network.RoomifyApi.suspendAgentAccess(agent.id)
-                                                if (res.success) {
-                                                    feedbackMessage = "Suspended access for ${agent.name}"
-                                                    loadAgents()
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text(strings.suspendAccess, fontSize = 11.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Bold)
-                                    }
-                                } else {
-                                    OutlinedButton(
-                                        onClick = {
-                                            scope.launch {
-                                                val res = org.com.network.RoomifyApi.restoreAgentAccess(agent.id)
-                                                if (res.success) {
-                                                    feedbackMessage = "Restored access for ${agent.name}"
-                                                    loadAgents()
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Text(strings.restoreAccess, fontSize = 11.sp, color = Color(0xFF059669), fontWeight = FontWeight.Bold)
-                                    }
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        scope.launch {
-                                            val res = org.com.network.RoomifyApi.revokeAgentAccess(agent.id)
-                                            if (res.success) {
-                                                feedbackMessage = "Revoked authorization for ${agent.name}"
-                                                loadAgents()
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(strings.revokeAccess, fontSize = 11.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
+            if (isWide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    formCard(Modifier.weight(1.15f))
+                    agentsListCard(Modifier.weight(0.85f))
                 }
-                }
+            } else {
+                formCard(Modifier.fillMaxWidth())
+                agentsListCard(Modifier.fillMaxWidth())
             }
         }
     }

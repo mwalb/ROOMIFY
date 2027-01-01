@@ -116,12 +116,55 @@ fun formatBookingDate(rawDate: String?): String {
     return formatDate(rawDate, fallback = "Not specified")
 }
 
+/**
+ * Formats a chat bubble timestamp as `HH:mm` (e.g., `14:05`),
+ * falling back cleanly if the raw value is already short or empty.
+ */
+fun formatChatBubbleTime(value: String?): String {
+    if (value.isNullOrBlank() || value.equals("now", ignoreCase = true)) {
+        val nowTime = extractTimePart(currentLocalIsoTimestamp())
+        return nowTime.ifEmpty { "Just now" }
+    }
+    val timePart = extractTimePart(value)
+    if (timePart.isNotEmpty()) return timePart
+    val trimmed = value.trim()
+    return if (trimmed.length <= 8 && trimmed.contains(':')) trimmed else trimmed.take(10)
+}
+
+/**
+ * Formats a chat calendar day divider (e.g., `Today` or `01 Jan 2027`).
+ */
+fun formatChatDayLabel(value: String?): String {
+    if (value.isNullOrBlank()) return ""
+    val formatted = formatDate(value, "")
+    if (formatted.isEmpty()) return ""
+    val todayFormatted = formatDate(currentLocalIsoTimestamp(), "")
+    return if (todayFormatted.isNotEmpty() && formatted == todayFormatted) "Today" else formatted
+}
+
+/**
+ * Formats a conversation preview timestamp (shows `HH:mm` for today, else `dd MMM, HH:mm`).
+ */
+fun formatConversationTime(value: String?): String {
+    if (value.isNullOrBlank()) return ""
+    val timePart = extractTimePart(value)
+    val datePart = formatDate(value, "")
+    val todayPart = formatDate(currentLocalIsoTimestamp(), "")
+    return when {
+        datePart.isNotEmpty() && datePart == todayPart && timePart.isNotEmpty() -> timePart
+        datePart.isNotEmpty() && timePart.isNotEmpty() -> "${datePart.substringBeforeLast(' ')}, $timePart"
+        timePart.isNotEmpty() -> timePart
+        datePart.isNotEmpty() -> datePart
+        else -> value.trim()
+    }
+}
+
 private fun extractTimePart(raw: String): String {
     val trimmed = raw.trim()
     val timeSegment = when {
         trimmed.contains('T') -> trimmed.substringAfter('T').substringBefore('Z').substringBefore('+')
         trimmed.contains(' ') -> trimmed.substringAfter(' ')
-        else -> ""
+        else -> trimmed
     }
 
     if (timeSegment.contains(':')) {

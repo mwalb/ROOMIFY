@@ -985,6 +985,8 @@
                 height: 100vh !important;
                 background: linear-gradient(180deg, #F0F4FC 0%, #E8EEF7 100%) !important;
                 border-right: 1px solid #D5E0F0 !important;
+                border-radius: 0 28px 28px 0 !important;
+                overflow: hidden !important;
                 z-index: 10000 !important;
                 box-shadow: 10px 0 30px rgba(20,33,112,0.08);
                 display: none;
@@ -1445,7 +1447,7 @@
                     height: 100dvh !important;
                     max-height: 100dvh !important;
                     min-height: 0 !important;
-                    border-radius: 0 !important;
+                    border-radius: 0 28px 28px 0 !important;
                     box-shadow: 8px 0 32px rgba(15, 23, 42, 0.28) !important;
                     border-top: none !important;
                     border-right: 1px solid #D5E0F0 !important;

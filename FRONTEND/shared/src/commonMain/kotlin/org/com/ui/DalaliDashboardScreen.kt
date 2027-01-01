@@ -101,8 +101,10 @@ fun DalaliDashboardScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(244.dp),
-                    color = PrimaryColor
+                        .width(248.dp),
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                    color = PrimaryColor,
+                    shadowElevation = 6.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -182,28 +184,14 @@ fun DalaliDashboardScreen(
                                     0 -> "Welcome back, ${user.name}"
                                     1 -> "My Listings"
                                     2 -> "Pending Requests"
-                                    3 -> "Analytics Dashboard"
+                                    3 -> "Analytics"
                                     else -> "Agent Portal"
-                                }
-                                val currentSub = when (selectedTab) {
-                                    0 -> "Property performance overview"
-                                    1 -> "Manage your assigned rooms and units"
-                                    2 -> "Review incoming tenant booking requests"
-                                    3 -> "Commission & real-time activity metrics"
-                                    else -> "Manage your broker operations"
                                 }
                                 Text(
                                     currentTitle,
                                     fontSize = if (isCompact) 15.sp else 18.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF0F172A),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    currentSub,
-                                    fontSize = 11.sp,
-                                    color = SubtitleColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

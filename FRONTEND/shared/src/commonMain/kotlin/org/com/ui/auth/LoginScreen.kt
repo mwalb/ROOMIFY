@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import org.com.auth.AuthState
 import org.com.auth.GoogleSignInErrorStore
 import org.com.auth.rememberGoogleSignInLauncher
+import org.com.ui.components.GoogleLogo
 import org.com.ui.components.RoomifyLogo
 import org.com.i18n.Language
 import org.com.i18n.LocalLocalizationManager
@@ -1154,17 +1155,10 @@ private fun DesktopLoginLayout(
                         )
                 ) {
 
-                    Text(
-                        text = "G",
-                        fontSize = 18.sp,
-                        fontWeight =
-                            FontWeight.Bold,
-                        color =
-                            LoginColors.TextDark
-                    )
+                    GoogleLogo(modifier = Modifier.size(20.dp))
 
                     Spacer(
-                        modifier = Modifier.width(8.dp)
+                        modifier = Modifier.width(10.dp)
                     )
 
                     Text(
@@ -1724,17 +1718,10 @@ private fun LoginFormCard(
                     )
             ) {
 
-                Text(
-                    text = "G",
-                    fontSize = 16.sp,
-                    fontWeight =
-                        FontWeight.Bold,
-                    color =
-                        LoginColors.TextDark
-                )
+                GoogleLogo(modifier = Modifier.size(18.dp))
 
                 Spacer(
-                    modifier = Modifier.width(8.dp)
+                    modifier = Modifier.width(10.dp)
                 )
 
                 Text(
@@ -1980,7 +1967,9 @@ fun AuthModalDialog(
                     }
 
                     TextButton(onClick = onGoogleLogin) {
-                        Text("Continue with Google", color = Color(0xFF475569), fontSize = 12.sp)
+                        GoogleLogo(modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Continue with Google", color = Color(0xFF475569), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

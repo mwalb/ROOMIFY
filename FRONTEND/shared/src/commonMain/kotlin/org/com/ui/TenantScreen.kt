@@ -50,6 +50,7 @@ import org.com.ui.components.SeasonalPromoBanner
 import org.com.ui.components.rememberActiveSeasonalCampaign
 import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.theme.RoomifyColors
+import org.com.util.formatConversationTime
 
 private val PrimaryColor = Color(0xFF142170)
 private val PrimaryLight = Color(0xFF1A237E)
@@ -96,7 +97,8 @@ fun TenantScreen(
                     .fillMaxHeight()
                     .width(if (isMobile) 280.dp else 260.dp),
                 color = PrimaryColor,
-                shape = if (isMobile) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
+                shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                shadowElevation = 6.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -155,7 +157,13 @@ fun TenantScreen(
                                 activeSection = "saved"
                                 if (isMobile) mobileDrawerOpen = false
                             }
-                            TenantSidebarNavItem("Messages (${conversations.size})", Icons.Default.Email, activeSection == "messages") {
+                            val unreadMessagesTotal = conversations.sumOf { it.unreadCount }
+                            TenantSidebarNavItem(
+                                title = "Messages",
+                                icon = Icons.Default.Email,
+                                active = activeSection == "messages",
+                                badgeCount = unreadMessagesTotal
+                            ) {
                                 activeSection = "messages"
                                 if (isMobile) mobileDrawerOpen = false
                             }
@@ -266,28 +274,18 @@ fun TenantScreen(
                                                     modifier = Modifier.size(if (isMobile) 18.dp else 20.dp)
                                                 )
                                             }
-                                            Text(
-                                                "Customer Panel Overview",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = PrimaryColor
-                                            )
                                         }
                                         "bookings" -> {
                                             Text("My Bookings", fontSize = if (isMobile) 16.sp else 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
-                                            Text("Your property inquiries and active bookings", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryColor)
                                         }
                                         "saved" -> {
                                             Text("Saved Places", fontSize = if (isMobile) 16.sp else 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
-                                            Text("Your favourite saved properties", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryColor)
                                         }
                                         "messages" -> {
                                             Text("Messages", fontSize = if (isMobile) 16.sp else 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
-                                            Text("Your conversations with property owners and agents", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryColor)
                                         }
                                         "profile" -> {
                                             Text("Profile Settings", fontSize = if (isMobile) 16.sp else 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
-                                            Text("Manage your personal account and preferences", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PrimaryColor)
                                         }
                                         else -> {
                                             Text("Customer Panel", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
@@ -977,22 +975,24 @@ private fun CustomerMessagesPane(
                                     color = Color(0xFF0F172A)
                                 )
                                 Text(
-                                    text = conversation.lastMessageTime,
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF64748B)
+                                    text = formatConversationTime(conversation.lastMessageTime),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (conversation.unreadCount > 0) Color(0xFF16A34A) else Color(0xFF64748B)
                                 )
                             }
 
                             Spacer(Modifier.height(3.dp))
 
-                            Text(
-                                "Regarding: ${conversation.roomTitle}",
-                                fontSize = 12.sp,
-                                color = PrimaryColor,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-
-                            Spacer(Modifier.height(2.dp))
+                            if (conversation.roomTitle.isNotBlank()) {
+                                Text(
+                                    conversation.roomTitle,
+                                    fontSize = 12.sp,
+                                    color = PrimaryColor,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(Modifier.height(2.dp))
+                            }
 
                             Text(
                                 text = conversation.lastMessage,
@@ -1007,13 +1007,16 @@ private fun CustomerMessagesPane(
                         if (conversation.unreadCount > 0) {
                             Spacer(Modifier.width(8.dp))
                             Surface(
-                                color = PrimaryColor,
+                                color = Color(0xFF16A34A),
                                 shape = CircleShape,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
                                     Text(
-                                        text = conversation.unreadCount.toString(),
+                                        text = if (conversation.unreadCount > 99) "99+" else conversation.unreadCount.toString(),
                                         color = Color.White,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
@@ -1029,7 +1032,13 @@ private fun CustomerMessagesPane(
 }
 
 @Composable
-private fun TenantSidebarNavItem(title: String, icon: ImageVector, active: Boolean, onClick: () -> Unit) {
+private fun TenantSidebarNavItem(
+    title: String,
+    icon: ImageVector,
+    active: Boolean,
+    badgeCount: Int = 0,
+    onClick: () -> Unit
+) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -1051,7 +1060,25 @@ private fun TenantSidebarNavItem(title: String, icon: ImageVector, active: Boole
                 modifier = Modifier.weight(1f)
             )
 
-            if (active) {
+            if (badgeCount > 0) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF16A34A),
+                    modifier = Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 20.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            } else if (active) {
                 Box(
                     modifier = Modifier
                         .size(18.dp)

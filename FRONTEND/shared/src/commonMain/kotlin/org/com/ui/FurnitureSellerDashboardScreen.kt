@@ -502,6 +502,7 @@ fun FurnitureSellerDashboardScreen(
                     ModalDrawerSheet(
                         drawerContainerColor = SellerNavy,
                         drawerContentColor = Color.White,
+                        drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                         modifier = Modifier.width(minOf(320.dp, maxWidth * 0.82f))
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
@@ -532,8 +533,9 @@ fun FurnitureSellerDashboardScreen(
             Row(modifier = Modifier.fillMaxSize()) {
                 Surface(
                     modifier = Modifier.width(260.dp).fillMaxHeight(),
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
                     color = SellerNavy,
-                    shadowElevation = 4.dp
+                    shadowElevation = 6.dp
                 ) {
                     sidebarContent()
                 }
