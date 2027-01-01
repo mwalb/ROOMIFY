@@ -85,7 +85,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import org.com.auth.AuthState
+import org.com.auth.GoogleSignInErrorStore
 import org.com.auth.rememberGoogleSignInLauncher
+import org.com.ui.components.RoomifyLogo
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.GoogleRegisterRequest
 import org.com.model.RegisterRequest
@@ -304,27 +306,11 @@ fun RegisterScreen(
             ) {
 
                 // Logo
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    RegisterColors.GradientStart,
-                                    RegisterColors.GradientEnd
-                                )
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (context == AuthContext.MARKET) Icons.Default.Storefront else Icons.Default.Home,
-                        contentDescription = if (context == AuthContext.MARKET) "Roomify Market" else "Roomify",
-                        tint = Color.White,
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
+                RoomifyLogo(
+                    size = 64.dp,
+                    showBadge = false,
+                    contentDescription = if (context == AuthContext.MARKET) "Roomify Market" else "Roomify"
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -733,7 +719,12 @@ fun RegisterScreen(
                         googleSignInError = null
                         googleSignInLauncher.launchGoogleSignIn { idToken ->
                             if (idToken.isNullOrBlank()) {
-                                googleSignInError = "Google sign-in was cancelled or could not be started."
+                                googleSignInError = if (GoogleSignInErrorStore.lastCancelledByUser) {
+                                    null
+                                } else {
+                                    GoogleSignInErrorStore.lastErrorMessage
+                                        ?: "Google sign-in could not be started. Please try again."
+                                }
                             } else if (phone.isNotBlank() && roleFieldsValid) {
                                 onGoogleRegister(
                                     GoogleRegisterRequest(

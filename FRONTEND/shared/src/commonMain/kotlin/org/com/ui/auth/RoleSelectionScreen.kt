@@ -25,8 +25,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
 import org.com.i18n.LocalRoomifyStrings
 import org.com.ui.AppColors
+import org.com.ui.components.RoomifyLogo
 
 @Composable
 fun RoleSelectionScreen(
@@ -59,6 +61,14 @@ fun RoleSelectionScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+
+            RoomifyLogo(
+                size = 76.dp,
+                showBadge = true,
+                badgeShape = CircleShape
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
 
             Text(
                 text = strings.welcomeToRoomify,

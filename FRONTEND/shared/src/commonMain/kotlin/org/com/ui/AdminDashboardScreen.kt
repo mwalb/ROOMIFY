@@ -48,6 +48,8 @@ import org.com.model.isUserSuspended
 import org.com.model.isVerified
 import org.com.network.RoomifyApi
 import org.com.util.CurrencyUtils
+import org.com.ui.components.DashboardAccountMenu
+import org.com.ui.components.RoomifyLogo
 import org.com.ui.components.parseHexColorOrDefault
 import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.components.seasonalThemeIcon
@@ -241,6 +243,7 @@ fun AdminDashboardScreen(
                     onOpenDrawer = { scope.launch { drawerState.open() } },
                     onBack = onBack,
                     onLogout = onLogout,
+                    onOpenProfile = { onNavigate("profile") },
                     onSelectSection = { selectedSection = it },
                     content = {
                         AdminSectionSwitcher(
@@ -298,6 +301,7 @@ fun AdminDashboardScreen(
                         onOpenDrawer = {},
                         onBack = onBack,
                         onLogout = onLogout,
+                        onOpenProfile = { onNavigate("profile") },
                         onSelectSection = { selectedSection = it },
                         content = {
                             AdminSectionSwitcher(
@@ -355,15 +359,11 @@ fun AdminSidebarContent(
                 .padding(horizontal = 8.dp, vertical = 8.dp)
                 .fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Security, null, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
+            RoomifyLogo(
+                size = 38.dp,
+                showBadge = true,
+                badgeShape = RoundedCornerShape(10.dp)
+            )
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(
@@ -417,18 +417,6 @@ fun AdminSidebarContent(
                 }
             }
         }
-
-        // Logout Pinned at Bottom
-        Button(
-            onClick = onLogout,
-            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.12f)),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth().height(44.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Filled.Logout, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("Logout", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        }
     }
 }
 
@@ -443,6 +431,7 @@ fun AdminMainShell(
     onOpenDrawer: () -> Unit,
     onBack: () -> Unit = {},
     onLogout: () -> Unit = {},
+    onOpenProfile: () -> Unit = {},
     onSelectSection: (String) -> Unit = {},
     content: @Composable () -> Unit
 ) {
@@ -524,25 +513,40 @@ fun AdminMainShell(
                     }
                 }
 
-                // Right Pill Badge matching Owner Dashboard
-                Surface(
-                    color = NavySidebarBg,
-                    shape = RoundedCornerShape(14.dp)
+                // Right Pill Badge + Account Menu Popover
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isSmallScreen) 8.dp else 12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = if (isSmallScreen) 10.dp else 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Security, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (isSuperAdmin) "SUPER ADMIN" else "ADMIN",
-                            color = Color.White,
-                            fontSize = if (isSmallScreen) 12.sp else 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            softWrap = false
-                        )
+                    if (!isSmallScreen) {
+                        Surface(
+                            color = NavySidebarBg,
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Security, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (isSuperAdmin) "SUPER ADMIN" else "ADMIN",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    softWrap = false
+                                )
+                            }
+                        }
                     }
+
+                    DashboardAccountMenu(
+                        user = user,
+                        roleLabel = if (isSuperAdmin) "SUPER ADMIN" else "ADMIN",
+                        compact = isSmallScreen,
+                        onOpenProfile = onOpenProfile,
+                        onLogout = onLogout
+                    )
                 }
             }
         }

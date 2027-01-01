@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="296dp"
+    android:height="296dp"
+    android:viewportWidth="296"
+    android:viewportHeight="296">
+
+    <group
+        android:translateX="-194"
+        android:translateY="-27">
+
+        <!-- Navy map pin body -->
+        <path
+            android:fillColor="#1A237E"
+            android:pathData="M340,268 C300,226 238,194 240,140 C242,82 288,40 342,42 C396,44 442,86 440,142 C438,194 380,226 340,268 Z" />
+
+        <!-- Amber dashed outer contour (De Casteljau segments matching stroke-dasharray 120 14 60 16 90 10) -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFB300"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M346,275 C318.24,245.16 280.85,220.61 261.23,190.33" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFB300"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M254.50,178.11 C250.01,168.20 247.57,157.61 248,146 C248.34,136.48 249.89,127.42 252.50,118.94" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFB300"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M258.52,103.93 C271.92,77.12 296.91,58.19 326.89,52.10" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFB300"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M336.97,50.56 C340.59,50.19 344.27,50 348,50 C386.34,51.42 419.64,72.00 435.73,103.86" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFB300"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M440.99,116.50 C444.24,126.24 446,136.80 446,148" />
+
+        <!-- Amber roof chevron -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFB300"
+            android:strokeWidth="12"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M296,105 L342,71 L388,105" />
+
+        <!-- Stylized R + Amber arched door + Navy doorknob -->
+        <group
+            android:translateX="293.7"
+            android:translateY="202"
+            android:scaleX="0.058"
+            android:scaleY="-0.058">
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M144,0 Q127,0 118,20 Q110,40 110,51 Q110,84 143,88 Q191,92 235,106 Q279,119 279,152 L280,1234 Q280,1277 257,1296 Q234,1315 201,1322 Q168,1328 137,1331 Q116,1333 108,1340 Q101,1346 101,1368 Q101,1379 110,1399 Q118,1419 135,1419 Q197,1419 238,1420 Q279,1421 326,1421 Q391,1421 467,1423 Q543,1425 627,1427 Q711,1429 800,1429 Q979,1429 1106,1390 Q1234,1350 1302,1266 Q1369,1182 1369,1050 Q1369,916 1316,838 Q1263,760 1180,719 Q1096,678 1003,654 Q1102,644 1160,600 Q1217,555 1251,489 Q1286,423 1315,349 Q1344,275 1387,206 Q1421,141 1456,117 Q1490,93 1527,89 Q1563,85 1563,46 Q1563,35 1554,18 Q1546,0 1529,0 H1188 Q1128,0 1090,45 Q1052,90 1026,162 Q1000,233 976,312 Q953,392 922,464 Q892,535 846,580 Q800,625 728,625 H609 V185 Q609,142 637,122 Q664,103 704,97 Q743,91 779,88 Q800,86 808,80 Q815,74 815,51 Q815,40 806,20 Q798,0 781,0 Z M609,711 H753 Q836,711 898,740 Q960,768 994,835 Q1029,902 1029,1019 Q1029,1121 1000,1191 Q970,1261 908,1296 Q846,1332 750,1332 H609 Z" />
+            <path
+                android:fillColor="#FFB300"
+                android:pathData="M689,790 L689,1050 Q689,1250 819,1250 Q949,1250 949,1050 L949,790 Z" />
+            <path
+                android:fillColor="#1A237E"
+                android:pathData="M869,960 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0 Z" />
+        </group>
+
+        <!-- Bottom navy wave -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#1A237E"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:pathData="M294,292 Q316,284 340,292 Q364,300 388,291" />
+
+        <!-- Bottom amber wave -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFB300"
+            android:strokeWidth="4"
+            android:strokeLineCap="round"
+            android:pathData="M272,306 Q296,300 318,306" />
+    </group>
+</vector>

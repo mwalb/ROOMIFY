@@ -1,6 +1,7 @@
 package org.com.auth
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,14 +13,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 
+private const val TAG = "RoomifyGoogleSignIn"
 private const val FALLBACK_WEB_CLIENT_ID = "662625007473-omvhko9nmerj4slfrsu7cibeeenl6lt7.apps.googleusercontent.com"
 
 @Composable
 actual fun rememberGoogleSignInLauncher(): GoogleSignInLauncher {
     val context = LocalContext.current
     var callbackState by remember { mutableStateOf<((String?) -> Unit)?>(null) }
+
     val webClientIdResource = remember(context) {
         context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
     }
@@ -30,35 +37,138 @@ actual fun rememberGoogleSignInLauncher(): GoogleSignInLauncher {
     val signInClient = remember(context, webClientId) {
         val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
+            .requestProfile()
             .requestIdToken(webClientId)
-        GoogleSignIn.getClient(context, options.build())
+            .build()
+        GoogleSignIn.getClient(context, options)
     }
 
     val activityResultLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val callback = callbackState ?: return@rememberLauncherForActivityResult
-        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+        callbackState = null
+
+        val data = result.data
+        if (data == null) {
+            if (result.resultCode == Activity.RESULT_CANCELED) {
+                Log.i(TAG, "Google Sign-In cancelled by user (resultCode=RESULT_CANCELED, data=null)")
+                GoogleSignInErrorStore.recordError("Google sign-in was cancelled.", cancelledByUser = true)
+            } else {
+                Log.e(TAG, "Google Sign-In returned empty intent (resultCode=${result.resultCode})")
+                GoogleSignInErrorStore.recordError(
+                    "Google Sign-In could not complete (empty response, code ${result.resultCode})."
+                )
+            }
             callback(null)
             return@rememberLauncherForActivityResult
         }
 
+        // Always parse the GoogleSignIn intent even when resultCode != RESULT_OK:
+        // Play Services returns RESULT_CANCELED alongside ApiException details (e.g. DEVELOPER_ERROR 10).
         try {
-            val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+            val account = GoogleSignIn.getSignedInAccountFromIntent(data)
                 .getResult(ApiException::class.java)
-            callback(account.idToken)
+            val idToken = account?.idToken
+            if (idToken.isNullOrBlank()) {
+                Log.e(TAG, "Google Sign-In succeeded but idToken was null/blank (webClientId=$webClientId)")
+                GoogleSignInErrorStore.recordError(
+                    "Google Sign-In did not return an ID token. Verify default_web_client_id matches your Firebase Web OAuth client."
+                )
+                callback(null)
+            } else {
+                GoogleSignInErrorStore.clear()
+                callback(idToken)
+            }
         } catch (e: ApiException) {
-            Log.e("RoomifyGoogleSignIn", "Google sign-in status: ${e.statusCode}", e)
+            val statusName = CommonStatusCodes.getStatusCodeString(e.statusCode)
+            Log.e(
+                TAG,
+                "Google Sign-In failed: statusCode=${e.statusCode} ($statusName), " +
+                    "resultCode=${result.resultCode}, package=${context.packageName}, webClientId=$webClientId",
+                e
+            )
+            when (e.statusCode) {
+                GoogleSignInStatusCodes.SIGN_IN_CANCELLED,
+                CommonStatusCodes.CANCELED -> {
+                    GoogleSignInErrorStore.recordError("Google sign-in was cancelled.", cancelledByUser = true)
+                }
+                CommonStatusCodes.DEVELOPER_ERROR -> {
+                    GoogleSignInErrorStore.recordError(
+                        "Google Sign-In configuration error (Error 10: DEVELOPER_ERROR). " +
+                            "Register this APK's SHA-1 fingerprint for ${context.packageName} in Firebase Console and update google-services.json."
+                    )
+                }
+                CommonStatusCodes.NETWORK_ERROR -> {
+                    GoogleSignInErrorStore.recordError(
+                        "Network error during Google Sign-In. Check your internet connection and try again."
+                    )
+                }
+                GoogleSignInStatusCodes.SIGN_IN_FAILED -> {
+                    GoogleSignInErrorStore.recordError(
+                        "Google Sign-In failed (Error 12500). Ensure a Google account is signed in on this device and Play Services is up to date."
+                    )
+                }
+                GoogleSignInStatusCodes.SIGN_IN_CURRENTLY_IN_PROGRESS -> {
+                    GoogleSignInErrorStore.recordError(
+                        "Google Sign-In is already in progress. Please wait a moment and try again."
+                    )
+                }
+                else -> {
+                    GoogleSignInErrorStore.recordError(
+                        "Google Sign-In failed (Error ${e.statusCode}: $statusName). Please try again."
+                    )
+                }
+            }
+            callback(null)
+        } catch (e: Exception) {
+            Log.e(TAG, "Unexpected error reading Google Sign-In result", e)
+            GoogleSignInErrorStore.recordError("Google Sign-In failed: ${e.message ?: "unexpected error"}")
             callback(null)
         }
     }
 
-    return remember(signInClient, activityResultLauncher) {
+    return remember(context, signInClient, activityResultLauncher) {
         GoogleSignInLauncher { onResult ->
+            GoogleSignInErrorStore.clear()
+
+            val playServicesStatus = GoogleApiAvailability.getInstance()
+                .isGooglePlayServicesAvailable(context)
+            if (playServicesStatus != ConnectionResult.SUCCESS) {
+                val statusName = GoogleApiAvailability.getInstance().getErrorString(playServicesStatus)
+                Log.e(TAG, "Google Play Services unavailable: status=$playServicesStatus ($statusName)")
+                GoogleSignInErrorStore.recordError(
+                    "Google Play Services is required for Google Sign-In ($statusName)."
+                )
+                onResult(null)
+                return@GoogleSignInLauncher
+            }
+
             callbackState = onResult
-            // Sign out cached client session so the account picker always lets users choose their role account
+            val launchPicker = {
+                try {
+                    activityResultLauncher.launch(signInClient.signInIntent)
+                } catch (e: ActivityNotFoundException) {
+                    Log.e(TAG, "Google Sign-In activity not found on device", e)
+                    callbackState = null
+                    GoogleSignInErrorStore.recordError(
+                        "Google Sign-In is not available on this device."
+                    )
+                    onResult(null)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to launch Google Sign-In intent", e)
+                    callbackState = null
+                    GoogleSignInErrorStore.recordError(
+                        "Could not start Google Sign-In: ${e.message ?: "unknown error"}"
+                    )
+                    onResult(null)
+                }
+            }
+
+            // Sign out cached client session so users can pick any Google account;
+            // still launch the picker even if signOut fails (e.g. first-time login).
             signInClient.signOut().addOnCompleteListener {
-                activityResultLauncher.launch(signInClient.signInIntent)
+                launchPicker()
             }
         }
     }

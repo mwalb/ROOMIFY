@@ -44,6 +44,8 @@ import org.com.model.Booking
 import org.com.model.Conversation
 import org.com.model.Room
 import org.com.model.User
+import org.com.ui.components.DashboardAccountMenu
+import org.com.ui.components.RoomifyLogo
 import org.com.ui.components.SeasonalPromoBanner
 import org.com.ui.components.rememberActiveSeasonalCampaign
 import org.com.ui.components.roomifyAmbientBackground
@@ -110,14 +112,11 @@ fun TenantScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Home, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
+                                RoomifyLogo(
+                                    size = 42.dp,
+                                    showBadge = true,
+                                    badgeShape = RoundedCornerShape(12.dp)
+                                )
                                 Spacer(Modifier.width(12.dp))
                                 Column {
                                     Text("ROOMIFY", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
@@ -160,10 +159,6 @@ fun TenantScreen(
                                 activeSection = "messages"
                                 if (isMobile) mobileDrawerOpen = false
                             }
-                            TenantSidebarNavItem("Profile", Icons.Default.Person, activeSection == "profile") {
-                                activeSection = "profile"
-                                if (isMobile) mobileDrawerOpen = false
-                            }
                         }
 
                         Spacer(Modifier.height(20.dp))
@@ -186,46 +181,6 @@ fun TenantScreen(
                             TenantSidebarNavItem("Roomify Market", Icons.Default.Storefront, false) {
                                 onNavigate("furniture_dashboard")
                                 if (isMobile) mobileDrawerOpen = false
-                            }
-                        }
-                    }
-
-                    // Profile & Logout Footer
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                activeSection = "profile"
-                                if (isMobile) mobileDrawerOpen = false
-                            },
-                        color = Color.White.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    user.name.take(1).uppercase(),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(user.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("Logged In", color = SuccessColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
-                            IconButton(onClick = onLogout, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.Logout, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -341,21 +296,34 @@ fun TenantScreen(
                                 }
                             }
 
-                            Button(
-                                onClick = onExploreRooms,
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                modifier = Modifier.wrapContentWidth()
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(if (isMobile) 8.dp else 12.dp)
                             ) {
-                                Icon(Icons.Rounded.Explore, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    if (isMobile) "Explore" else "Explore Properties",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false
+                                Button(
+                                    onClick = onExploreRooms,
+                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = if (isMobile) 10.dp else 14.dp, vertical = 8.dp),
+                                    modifier = Modifier.wrapContentWidth()
+                                ) {
+                                    Icon(Icons.Rounded.Explore, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        if (isMobile) "Explore" else "Explore Properties",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+
+                                DashboardAccountMenu(
+                                    user = user,
+                                    roleLabel = "CUSTOMER",
+                                    compact = isMobile,
+                                    onOpenProfile = { activeSection = "profile" },
+                                    onLogout = onLogout
                                 )
                             }
                         }

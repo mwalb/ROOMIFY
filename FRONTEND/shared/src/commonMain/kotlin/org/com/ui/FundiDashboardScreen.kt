@@ -52,6 +52,8 @@ import org.com.ui.components.EmptyState
 import org.com.ui.components.LocationPickerModal
 import org.com.ui.components.ServiceRequestStatusBadge
 import org.com.ui.components.SkeletonBox
+import org.com.ui.components.DashboardAccountMenu
+import org.com.ui.components.RoomifyLogo
 import org.com.ui.components.serviceCategoryLabel
 import org.com.ui.theme.RoomifyColors
 import org.com.util.*
@@ -354,6 +356,16 @@ fun FundiDashboardScreen(
                                     softWrap = false
                                 )
                             }
+
+                            DashboardAccountMenu(
+                                user = user,
+                                roleLabel = if (primaryProfile?.verified == true) "VERIFIED FUNDI" else "FUNDI",
+                                compact = isPhone,
+                                profileActionLabel = if (isSwahili) "Wasifu na Mipangilio" else "My Profile & Settings",
+                                logoutActionLabel = if (isSwahili) "Ondoka" else "Sign Out",
+                                onOpenProfile = { onNavigate("profile") },
+                                onLogout = onLogout
+                            )
                         }
                     }
                 },
@@ -576,20 +588,17 @@ private fun FundiSidebarContent(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Handyman, null, tint = Color(0xFFFFB300), modifier = Modifier.size(24.dp))
-            }
+            RoomifyLogo(
+                size = 42.dp,
+                showBadge = true,
+                badgeShape = RoundedCornerShape(12.dp)
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = primaryProfile?.name ?: user.businessName ?: user.name,
+                    text = "ROOMIFY",
                     color = Color.White,
                     fontWeight = FontWeight.Black,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -660,7 +669,7 @@ private fun FundiSidebarContent(
         Spacer(Modifier.weight(1f))
         HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
 
-        // Single clean borderless Back to Market link directly above Sign Out
+        // Single clean borderless Back to Market link
         Surface(
             onClick = onBackToMarket,
             color = Color.Transparent,
@@ -678,27 +687,6 @@ private fun FundiSidebarContent(
                     color = Color.White.copy(alpha = 0.9f),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-
-        Surface(
-            onClick = onLogout,
-            color = Color(0xFFEF4444).copy(alpha = 0.18f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = if (isSwahili) "Ondoka" else "Sign Out",
-                    color = Color(0xFFFECACA),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold
                 )
             }
         }

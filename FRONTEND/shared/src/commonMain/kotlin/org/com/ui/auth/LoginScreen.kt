@@ -80,7 +80,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.com.auth.AuthState
+import org.com.auth.GoogleSignInErrorStore
 import org.com.auth.rememberGoogleSignInLauncher
+import org.com.ui.components.RoomifyLogo
 import org.com.i18n.Language
 import org.com.i18n.LocalLocalizationManager
 import org.com.i18n.LocalRoomifyStrings
@@ -168,7 +170,12 @@ fun LoginScreen(
         googleSignInError = null
         googleSignInLauncher.launchGoogleSignIn { idToken ->
             if (idToken.isNullOrBlank()) {
-                googleSignInError = "Google sign-in was cancelled or could not be started."
+                googleSignInError = if (GoogleSignInErrorStore.lastCancelledByUser) {
+                    null
+                } else {
+                    GoogleSignInErrorStore.lastErrorMessage
+                        ?: "Google sign-in could not be started. Please try again."
+                }
             } else {
                 onGoogleLogin(idToken)
             }
@@ -802,32 +809,10 @@ private fun DesktopLoginLayout(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(60.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        LoginColors.GradientStart,
-                                        LoginColors.GradientEnd
-                                    )
-                                )
-                            ),
-                        contentAlignment =
-                            Alignment.Center
-                    ) {
-
-                        Icon(
-                            imageVector =
-                                Icons.Default.Home,
-                            contentDescription =
-                                "Roomify",
-                            tint = Color.White,
-                            modifier =
-                                Modifier.size(30.dp)
-                        )
-                    }
+                    RoomifyLogo(
+                        size = 64.dp,
+                        showBadge = false
+                    )
                 }
 
                 Spacer(
@@ -1375,36 +1360,11 @@ private fun LoginBrand(
 private fun BrandLogo(
     size: androidx.compose.ui.unit.Dp
 ) {
-
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(
-                RoundedCornerShape(20.dp)
-            )
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        LoginColors.GradientStart,
-                        LoginColors.GradientEnd
-                    )
-                )
-            ),
-        contentAlignment =
-            Alignment.Center
-    ) {
-
-        Icon(
-            imageVector = Icons.Default.Home,
-            contentDescription =
-                "Roomify",
-            tint = Color.White,
-            modifier =
-                Modifier.size(
-                    size * 0.45f
-                )
-        )
-    }
+    RoomifyLogo(
+        size = size,
+        showBadge = true,
+        badgeShape = RoundedCornerShape(20.dp)
+    )
 }
 
 

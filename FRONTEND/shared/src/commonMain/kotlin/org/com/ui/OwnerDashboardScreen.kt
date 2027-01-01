@@ -48,6 +48,8 @@ import org.com.model.Booking
 import org.com.model.Conversation
 import org.com.model.User
 import org.com.network.ApiClient
+import org.com.ui.components.DashboardAccountMenu
+import org.com.ui.components.RoomifyLogo
 import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.theme.RoomifyColors
 
@@ -125,14 +127,11 @@ fun OwnerDashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(bottom = 28.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .background(Color.White.copy(alpha = 0.15f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Business, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
+                                RoomifyLogo(
+                                    size = 40.dp,
+                                    showBadge = true,
+                                    badgeShape = RoundedCornerShape(12.dp)
+                                )
                                 Spacer(Modifier.width(12.dp))
                                 Column {
                                     Text("ROOMIFY", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
@@ -154,47 +153,6 @@ fun OwnerDashboardScreen(
                                 }
                                 OwnerSidebarNavItem("Notified & Broadcast", Icons.Default.Notifications, selectedTab == 6) { selectedTab = 6 }
                                 OwnerSidebarNavItem("Supportive Agent", Icons.Default.Handshake, selectedTab == 7) { selectedTab = 7 }
-                            }
-                        }
-
-                        // User Footer
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onNavigate("profile") },
-                            color = Color.White.copy(alpha = 0.1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        user.name.take(1).uppercase(),
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp
-                                    )
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(user.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFF4ADE80)))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Online", color = Color(0xFF4ADE80), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                                IconButton(onClick = onLogout, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.Logout, "Logout", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
-                                }
                             }
                         }
                     }
@@ -276,26 +234,39 @@ fun OwnerDashboardScreen(
                             }
                         }
 
-                        // Wallet Balance Pill
-                        val revenue = finances?.totalRevenue?.toLong() ?: 0L
-                        Surface(
-                            color = PrimaryColor,
-                            shape = RoundedCornerShape(14.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = if (isCompact) 10.dp else 14.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            // Wallet Balance Pill
+                            val revenue = finances?.totalRevenue?.toLong() ?: 0L
+                            Surface(
+                                color = PrimaryColor,
+                                shape = RoundedCornerShape(14.dp)
                             ) {
-                                Icon(Icons.Default.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    org.com.util.CurrencyManager.formatPrice(revenue),
-                                    color = Color.White,
-                                    fontSize = if (isCompact) 12.sp else 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    softWrap = false
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = if (isCompact) 10.dp else 14.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        org.com.util.CurrencyManager.formatPrice(revenue),
+                                        color = Color.White,
+                                        fontSize = if (isCompact) 12.sp else 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        softWrap = false
+                                    )
+                                }
                             }
+
+                            DashboardAccountMenu(
+                                user = user,
+                                roleLabel = "PROPERTY OWNER",
+                                compact = isCompact,
+                                onOpenProfile = { onNavigate("profile") },
+                                onLogout = onLogout
+                            )
                         }
                     }
                 }

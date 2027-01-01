@@ -53,7 +53,9 @@ import org.com.i18n.LocalRoomifyStrings
 import org.com.i18n.RoomifyStrings
 import org.com.model.*
 import org.com.network.RoomifyApi
+import org.com.ui.components.DashboardAccountMenu
 import org.com.ui.components.LocationPickerModal
+import org.com.ui.components.RoomifyLogo
 import org.com.ui.theme.ResponsiveTwoColumn
 import org.com.util.*
 
@@ -314,6 +316,14 @@ fun FurnitureSellerDashboardScreen(
                                     softWrap = false
                                 )
                             }
+
+                            DashboardAccountMenu(
+                                user = user,
+                                roleLabel = if (myShops.firstOrNull()?.verified == true) "VERIFIED SELLER" else "SELLER",
+                                compact = isPhone,
+                                onOpenProfile = { onNavigate("profile") },
+                                onLogout = onLogout
+                            )
                         }
                     }
                 },
@@ -852,29 +862,23 @@ private fun SellerSidebarContent(
 
         Spacer(Modifier.height(4.dp))
 
-        // 2. Shop Header Info
+        // 2. Brand Portal Header (User profile details moved to top-header account menu)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(
-                        Brush.linearGradient(listOf(Color(0xFFFFB300), Color(0xFFF59E0B))),
-                        RoundedCornerShape(13.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Storefront, null, tint = SellerNavy, modifier = Modifier.size(24.dp))
-            }
+            RoomifyLogo(
+                size = 42.dp,
+                showBadge = true,
+                badgeShape = RoundedCornerShape(12.dp)
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = primaryShop?.name ?: user.businessName ?: user.name,
+                    text = "ROOMIFY",
                     color = Color.White,
                     fontWeight = FontWeight.Black,
-                    fontSize = 15.sp,
+                    fontSize = 15.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -981,22 +985,6 @@ private fun SellerSidebarContent(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Text("Back to Map", color = Color.White.copy(alpha = 0.9f), fontSize = 12.5.sp)
-            }
-        }
-
-        Surface(
-            onClick = onLogout,
-            color = Color(0xFFEF4444).copy(alpha = 0.18f),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = Color(0xFFFCA5A5), modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Sign Out", color = Color(0xFFFECACA), fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

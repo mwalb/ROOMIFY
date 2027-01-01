@@ -47,6 +47,7 @@ import org.com.i18n.RoomifyStrings
 import org.com.model.*
 import org.com.network.RoomifyApi
 import org.com.ui.components.AIRoomArrangerDialog
+import org.com.ui.components.DashboardAccountMenu
 import org.com.ui.components.MarketFilterState
 import org.com.ui.components.RoomifyImage
 import org.com.ui.components.RoomifyMarketSidebar
@@ -475,6 +476,15 @@ fun FurnitureDashboard(
                                         maxLines = 1
                                     )
                                 }
+                            }
+
+                            if (currentUser != null) {
+                                DashboardAccountMenu(
+                                    user = currentUser,
+                                    compact = isMobile,
+                                    onOpenProfile = { onNavigate("profile") },
+                                    onLogout = onLogout
+                                )
                             }
                         }
                     }

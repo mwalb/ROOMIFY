@@ -22,6 +22,7 @@ import io.github.alexzhirkevich.compottie.*
 import kotlinx.coroutines.delay
 import org.com.i18n.LocalRoomifyStrings
 import org.com.model.SeasonalTheme
+import org.com.ui.components.RoomifyLogo
 import org.com.ui.components.SeasonalRainfallOverlay
 import org.com.ui.components.SplashChristmasHorizonCanvas
 import org.com.ui.components.rememberActiveSeasonalCampaign
@@ -164,7 +165,7 @@ fun SplashScreen(
                 }
             }
 
-            // App Name
+            // App Brand Pill with Official Roomify Logo
             Box(
                 modifier = Modifier
                     .shadow(4.dp, shape = RoundedCornerShape(24.dp))
@@ -172,15 +173,25 @@ fun SplashScreen(
                         color = Color.White.copy(alpha = 0.15f),
                         shape = RoundedCornerShape(24.dp)
                     )
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
             ) {
-                Text(
-                    text = strings.appName.lowercase().replaceFirstChar { it.uppercase() },
-                    color = AppColors.AppNameColor,
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.SansSerif
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    RoomifyLogo(
+                        size = 44.dp,
+                        showBadge = true,
+                        badgeShape = CircleShape
+                    )
+                    Text(
+                        text = strings.appName.lowercase().replaceFirstChar { it.uppercase() },
+                        color = AppColors.AppNameColor,
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.SansSerif
+                    )
+                }
             }
 
             // Tagline

@@ -206,20 +206,12 @@ private fun DarkMarketDashboardSidebar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Start
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.Storefront,
-                                contentDescription = "Roomify Market Logo",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        RoomifyLogo(
+                            size = 40.dp,
+                            showBadge = true,
+                            badgeShape = RoundedCornerShape(12.dp),
+                            contentDescription = "Roomify Market Logo"
+                        )
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
@@ -1081,20 +1073,12 @@ private fun MarketSidebarHeader(onClose: () -> Unit, showCloseButton: Boolean = 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Start
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.Storefront,
-                        contentDescription = "Roomify Market Logo",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                RoomifyLogo(
+                    size = 40.dp,
+                    showBadge = true,
+                    badgeShape = RoundedCornerShape(12.dp),
+                    contentDescription = "Roomify Market Logo"
+                )
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(

@@ -715,20 +715,11 @@ private fun SidebarHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.HomeWork,
-                        contentDescription = "Roomify Logo",
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                RoomifyLogo(
+                    size = 40.dp,
+                    showBadge = true,
+                    badgeShape = RoundedCornerShape(12.dp)
+                )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = "Roomify",

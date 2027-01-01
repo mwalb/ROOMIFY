@@ -3529,7 +3529,12 @@
 
         sidebar.innerHTML = `
             <div class="roomify-sidebar-header">
-                <div class="roomify-sidebar-brand">Roomify</div>
+                <div class="roomify-sidebar-brand" style="display:flex;align-items:center;gap:10px;">
+                    <span style="width:40px;height:40px;border-radius:12px;background:#FFF8EC;border:1px solid rgba(255,179,0,0.35);display:inline-flex;align-items:center;justify-content:center;padding:4px;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,0.18);">
+                        <img src="roomify-logo.svg" alt="Roomify" style="width:100%;height:100%;object-fit:contain;display:block;" />
+                    </span>
+                    <span>Roomify</span>
+                </div>
                 <div class="roomify-sidebar-tagline" id="sidebar-tagline">${loc.yourLivingSpacePartner || (isSw ? "Mshirika wako wa makazi bora" : "Your living space partner")}</div>
 
                 <!-- Language Selector Toggle in Map Sidebar Header -->
