@@ -127,8 +127,9 @@ fun EarningsHistogramCard(
         shadowElevation = 1.dp
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val isCompact = maxWidth < 460.dp
-            val isWide = maxWidth >= 680.dp
+            val availableWidth = maxWidth
+            val isCompact = availableWidth < 460.dp
+            val isWide = availableWidth >= 680.dp
             val cardPadding = if (isCompact) 16.dp else 20.dp
 
             Column(Modifier.fillMaxWidth().padding(cardPadding)) {
@@ -272,7 +273,7 @@ fun EarningsHistogramCard(
                     else -> 36.dp
                 }
                 val binMinWidth = if (isCompact) 16.dp else 22.dp
-                val approxPlotWidth = (maxWidth - cardPadding * 2 - yAxisWidth - yAxisGap).coerceAtLeast(120.dp)
+                val approxPlotWidth = (availableWidth - cardPadding * 2 - yAxisWidth - yAxisGap).coerceAtLeast(120.dp)
                 val barWidth = (approxPlotWidth / count * 0.48f).coerceIn(binMinWidth, binMaxWidth)
 
                 Row(
