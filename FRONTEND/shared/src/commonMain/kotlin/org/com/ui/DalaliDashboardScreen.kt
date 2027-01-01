@@ -41,6 +41,7 @@ import org.com.i18n.LocalRoomifyStrings
 import org.com.model.*
 import kotlinx.coroutines.launch
 import org.com.ui.components.DashboardAccountMenu
+import org.com.ui.components.EarningsHistogramCard
 import org.com.ui.components.RoomifyLogo
 import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.theme.RoomifyColors
@@ -601,131 +602,21 @@ private fun DalaliKPICard(title: String, value: String, icon: ImageVector, modif
     }
 }
 
-// Commission Performance Card (Matching RevenuePerformanceCard in OwnerDashboard)
+// Commission Performance Card (Interactive Histogram)
 @Composable
 private fun CommissionPerformanceCard(propertiesCount: Int) {
     val commissionData = listOf(1.2f, 2.4f, 1.8f, 3.6f, 4.2f, 3.1f)
     val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun")
-    val maxCommission = commissionData.maxOrNull() ?: 1f
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Color.White,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, CardBorderColor),
-        shadowElevation = 1.dp
-    ) {
-        Column(Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .background(PrimaryColor.copy(alpha = 0.08f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.ShowChart, null, tint = PrimaryColor, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text("Monthly Commission", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (propertiesCount == 0) {
-                        Surface(
-                            color = Color(0xFFFEF3C7),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                "Sample / Preview",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFD97706),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    Surface(
-                        color = Color(0xFFF1F5F9),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            "${org.com.util.CurrencyManager.selectedCurrency.name} (Millions)",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PrimaryColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            // Chart area
-            Column(
-                modifier = Modifier.fillMaxWidth().height(160.dp),
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    commissionData.forEachIndexed { index, value ->
-                        val barRatio = value / maxCommission
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom
-                        ) {
-                            Text(
-                                text = "${value}M",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryColor,
-                                softWrap = false
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(barRatio.coerceIn(0.1f, 1f))
-                                    .background(
-                                        Brush.verticalGradient(listOf(PrimaryLight, PrimaryColor)),
-                                        RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
-                                    )
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    months.forEach { month ->
-                        Text(
-                            text = month,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = SubtitleColor,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-            }
-        }
-    }
+    EarningsHistogramCard(
+        title = "Monthly Commission",
+        data = commissionData,
+        labels = months,
+        unitLabel = "${org.com.util.CurrencyManager.selectedCurrency.name} (Millions)",
+        valueSuffix = "M",
+        showSampleBadge = propertiesCount == 0,
+        accentColor = PrimaryColor
+    )
 }
 
 // Quick Action Card

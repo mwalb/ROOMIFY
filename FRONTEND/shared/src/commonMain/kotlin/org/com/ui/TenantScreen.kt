@@ -46,6 +46,7 @@ import org.com.model.Room
 import org.com.model.User
 import org.com.ui.components.DashboardAccountMenu
 import org.com.ui.components.RoomifyLogo
+import org.com.ui.components.RoomifyMessagesWorkspace
 import org.com.ui.components.SeasonalPromoBanner
 import org.com.ui.components.rememberActiveSeasonalCampaign
 import org.com.ui.components.roomifyAmbientBackground
@@ -372,6 +373,7 @@ fun TenantScreen(
                             }
                             "messages" -> {
                                 CustomerMessagesPane(
+                                    user = user,
                                     conversations = conversations,
                                     isMobile = isMobile,
                                     onConversationClick = onConversationClick
@@ -385,7 +387,8 @@ fun TenantScreen(
                                     onUpdateUser = onUpdateUser,
                                     onProfileImageUpdated = onProfileImageUpdated,
                                     onUserRefreshed = onUserRefreshed,
-                                    onNavigate = onNavigate
+                                    onNavigate = onNavigate,
+                                    embedded = true
                                 )
                             }
                             else -> {
@@ -896,139 +899,24 @@ private fun SavedPropertyCard(
 
 @Composable
 private fun CustomerMessagesPane(
+    user: User,
     conversations: List<Conversation>,
     isMobile: Boolean,
     onConversationClick: (Conversation) -> Unit
 ) {
-    if (conversations.isEmpty()) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(
-                    modifier = Modifier.size(80.dp),
-                    shape = CircleShape,
-                    color = PrimaryColor.copy(alpha = 0.08f)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Email, null, tint = PrimaryColor, modifier = Modifier.size(40.dp))
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-                Text("No messages yet", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Your conversations with property owners and agents will appear here.",
-                    fontSize = 14.sp,
-                    color = Color(0xFF64748B),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-            }
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(if (isMobile) 16.dp else 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(conversations) { conversation ->
-                Card(
-                    onClick = { onConversationClick(conversation) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(PrimaryColor.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = conversation.otherPartyName.take(1).uppercase(),
-                                color = PrimaryColor,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 18.sp
-                            )
-                        }
-
-                        Spacer(Modifier.width(14.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = conversation.otherPartyName,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = Color(0xFF0F172A)
-                                )
-                                Text(
-                                    text = formatConversationTime(conversation.lastMessageTime),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (conversation.unreadCount > 0) Color(0xFF16A34A) else Color(0xFF64748B)
-                                )
-                            }
-
-                            Spacer(Modifier.height(3.dp))
-
-                            if (conversation.roomTitle.isNotBlank()) {
-                                Text(
-                                    conversation.roomTitle,
-                                    fontSize = 12.sp,
-                                    color = PrimaryColor,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(Modifier.height(2.dp))
-                            }
-
-                            Text(
-                                text = conversation.lastMessage,
-                                fontSize = 13.sp,
-                                color = if (conversation.unreadCount > 0) Color(0xFF0F172A) else Color(0xFF64748B),
-                                fontWeight = if (conversation.unreadCount > 0) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        if (conversation.unreadCount > 0) {
-                            Spacer(Modifier.width(8.dp))
-                            Surface(
-                                color = Color(0xFF16A34A),
-                                shape = CircleShape,
-                                modifier = Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = if (conversation.unreadCount > 99) "99+" else conversation.unreadCount.toString(),
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    RoomifyMessagesWorkspace(
+        conversations = conversations,
+        currentUser = user,
+        isExpanded = !isMobile,
+        listTitle = "Messages",
+        defaultTopicLabel = "Property Inquiry",
+        openChatLabel = "Open Chat",
+        emptyTitle = "No messages yet",
+        emptySubtitle = "Your conversations will appear here.",
+        selectPrompt = "Select a conversation to reply",
+        onOpenChat = onConversationClick,
+        modifier = Modifier.padding(if (isMobile) 14.dp else 20.dp)
+    )
 }
 
 @Composable

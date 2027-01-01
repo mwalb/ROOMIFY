@@ -54,6 +54,7 @@ import org.com.ui.components.ServiceRequestStatusBadge
 import org.com.ui.components.SkeletonBox
 import org.com.ui.components.DashboardAccountMenu
 import org.com.ui.components.RoomifyLogo
+import org.com.ui.components.RoomifyMessagesWorkspace
 import org.com.ui.components.serviceCategoryLabel
 import org.com.ui.theme.RoomifyColors
 import org.com.util.*
@@ -375,7 +376,7 @@ fun FundiDashboardScreen(
                             containerColor = Color.White,
                             tonalElevation = 4.dp
                         ) {
-                            FundiSection.entries.forEach { section ->
+                            FundiSection.entries.filter { it != FundiSection.PROFILE }.forEach { section ->
                                 val selected = activeSection == section
                                 NavigationBarItem(
                                     selected = selected,
@@ -621,7 +622,7 @@ private fun FundiSidebarContent(
 
         // Note: Duplicate Add Service button removed from sidebar. Only top-right header button remains.
 
-        FundiSection.entries.forEach { section ->
+        FundiSection.entries.filter { it != FundiSection.PROFILE }.forEach { section ->
             val selected = activeSection == section
             val badge = when (section) {
                 FundiSection.REQUESTS -> if (pendingRequestsCount > 0) "$pendingRequestsCount" else null
@@ -1820,204 +1821,67 @@ private fun FundiMessagesTab(
     onOpenChat: (Conversation) -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
-    var selectedConversation by remember(conversations) { mutableStateOf(conversations.firstOrNull()) }
 
-    if (conversations.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Card(
-                modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, FundiBorder)
+    RoomifyMessagesWorkspace(
+        conversations = conversations,
+        currentUser = user,
+        isExpanded = isExpanded,
+        listTitle = if (isSwahili) "Mazungumzo ya Wateja" else "Client Leads",
+        defaultTopicLabel = if (isSwahili) "Ombi la Huduma" else "Service Inquiry",
+        openChatLabel = if (isSwahili) "Fungua Chat" else "Open Chat",
+        emptyTitle = if (isSwahili) "Hakuna maombi ya wateja bado" else "No client inquiries yet",
+        emptySubtitle = if (isSwahili) "Maombi ya wateja yataonekana hapa." else "Client inquiries will appear here.",
+        selectPrompt = if (isSwahili) "Chagua mazungumzo" else "Select a conversation to reply",
+        onOpenChat = onOpenChat,
+        headerActions = { activeConv ->
+            Button(
+                onClick = {
+                    val phone = user.phone ?: "+255700000000"
+                    uriHandler.openUri("https://wa.me/${cleanPhoneForWhatsApp(phone)}?text=Hello%20${activeConv.otherPartyName}")
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = FundiGreen),
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(32.dp).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.size(52.dp).clip(CircleShape).background(FundiNavy.copy(alpha = 0.08f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.Chat, null, tint = FundiNavy, modifier = Modifier.size(26.dp))
-                    }
-                    Text(
-                        if (isSwahili) "Hakuna maombi ya wateja bado" else "No client inquiries yet",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = FundiSlate
-                    )
-                    Text(
-                        if (isSwahili) "Hakuna maombi ya wateja bado. Wanapopiga simu au kutuma WhatsApp kupitia Roomify Market, maombi yao yataonekana hapa."
-                        else "No client inquiries yet. When tenants or buyers call or WhatsApp you from Roomify Market, their inquiries will appear here.",
-                        fontSize = 13.sp,
-                        color = Color(0xFF64748B),
-                        textAlign = TextAlign.Center
-                    )
-                }
+                Icon(Icons.Rounded.Message, null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("WhatsApp", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Button(
+                onClick = {
+                    uriHandler.openUri("tel:${user.phone ?: ""}")
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = FundiAmber),
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Icon(Icons.Rounded.Call, null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (isSwahili) "Simu" else "Call", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+        compactExtraActions = { conv ->
+            OutlinedButton(
+                onClick = {
+                    val phone = user.phone ?: "+255700000000"
+                    uriHandler.openUri("https://wa.me/${cleanPhoneForWhatsApp(phone)}?text=Hello%20${conv.otherPartyName}")
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("WhatsApp", fontSize = 11.5.sp, color = FundiGreen, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = {
+                    uriHandler.openUri("tel:${user.phone ?: ""}")
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(if (isSwahili) "Piga Simu" else "Call", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             }
         }
-    } else if (isExpanded) {
-        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(
-                modifier = Modifier.weight(0.38f).fillMaxHeight(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, FundiBorder)
-            ) {
-                LazyColumn(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        Text(
-                            if (isSwahili) "Mazungumzo ya Wateja (${conversations.size})" else "Client Leads (${conversations.size})",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = FundiSlate,
-                            modifier = Modifier.padding(8.dp)
-                        )
-                    }
-                    items(conversations, key = { it.conversationId }) { conv ->
-                        val isSelected = selectedConversation?.conversationId == conv.conversationId
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { selectedConversation = conv },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) FundiNavy.copy(alpha = 0.09f) else Color.Transparent
-                        ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier.size(40.dp).clip(CircleShape).background(FundiNavy.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(conv.otherPartyName.take(1).uppercase(), color = FundiNavy, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(conv.otherPartyName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = FundiSlate)
-                                    Text(conv.roomTitle.ifBlank { "Service Inquiry" }, fontSize = 11.sp, color = FundiAmber, fontWeight = FontWeight.SemiBold)
-                                    Text(conv.lastMessage, fontSize = 12.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Surface(
-                modifier = Modifier.weight(0.62f).fillMaxHeight(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, FundiBorder)
-            ) {
-                val activeConv = selectedConversation
-                if (activeConv != null) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().background(FundiNavy).padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(activeConv.otherPartyName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            Button(
-                                onClick = {
-                                    val phone = user.phone ?: "+255700000000"
-                                    uriHandler.openUri("https://wa.me/${cleanPhoneForWhatsApp(phone)}?text=Hello%20${activeConv.otherPartyName}")
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = FundiGreen),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Rounded.Message, null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("WhatsApp", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Button(
-                                onClick = {
-                                    uriHandler.openUri("tel:${user.phone ?: ""}")
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = FundiAmber),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Icon(Icons.Rounded.Call, null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (isSwahili) "Simu" else "Call", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                            ChatScreen(
-                                currentUser = user,
-                                otherUserName = activeConv.otherPartyName,
-                                otherUserId = activeConv.otherPartyId,
-                                roomId = activeConv.roomId,
-                                roomTitle = activeConv.roomTitle,
-                                onBack = {}
-                            )
-                        }
-                    }
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(if (isSwahili) "Chagua mazungumzo" else "Select a conversation to reply", color = Color(0xFF64748B))
-                    }
-                }
-            }
-        }
-    } else {
-        LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(conversations, key = { it.conversationId }) { conv ->
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, FundiBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier.size(44.dp).clip(CircleShape).background(FundiNavy.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Rounded.Chat, null, tint = FundiNavy, modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(conv.otherPartyName.ifBlank { "Client" }, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = FundiSlate)
-                                Text(conv.roomTitle.ifBlank { "Service Inquiry" }, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = FundiAmber)
-                                Text(conv.lastMessage.ifBlank { "Tap to chat" }, fontSize = 12.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { onOpenChat(conv) },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = FundiNavy),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(if (isSwahili) "Fungua Chat" else "Open Chat", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    val phone = user.phone ?: "+255700000000"
-                                    uriHandler.openUri("https://wa.me/${cleanPhoneForWhatsApp(phone)}?text=Hello%20${conv.otherPartyName}")
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(if (isSwahili) "WhatsApp" else "WhatsApp", fontSize = 11.5.sp, color = FundiGreen, fontWeight = FontWeight.Bold)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    uriHandler.openUri("tel:${user.phone ?: ""}")
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(if (isSwahili) "Piga Simu" else "Call", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    )
 }
 
 @Composable

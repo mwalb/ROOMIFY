@@ -74,7 +74,8 @@ fun ProfileScreen(
     onUpdateUser: (User) -> Unit = {},
     onProfileImageUpdated: (String) -> Unit = {},
     onUserRefreshed: (User) -> Unit = {},
-    onNavigate: (String) -> Unit = {}
+    onNavigate: (String) -> Unit = {},
+    embedded: Boolean = false
 ) {
     val localizationManager = LocalLocalizationManager.current
     val scope = rememberCoroutineScope()
@@ -157,26 +158,94 @@ fun ProfileScreen(
         val isExpanded = width >= 840.dp
         val isMobile = width < 600.dp
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(if (isMobile) 16.dp else 24.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Column {
-                Text(
-                    text = "Profile Settings",
-                    fontSize = if (isMobile) 20.sp else 24.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF0F172A)
-                )
-                Text(
-                    text = "Manage your account, preferences, and personal details",
-                    fontSize = 13.sp,
-                    color = Color(0xFF64748B)
-                )
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (!embedded) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color.White,
+                    shadowElevation = 1.dp
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = if (isMobile) 14.dp else 24.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                onClick = onBack,
+                                shape = CircleShape,
+                                color = Color(0xFFF1F5F9),
+                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = NavyPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Text(
+                                text = "Profile Settings",
+                                fontSize = if (isMobile) 18.sp else 20.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF0F172A),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        HorizontalDivider(color = Color(0xFFE2E8F0), thickness = 1.dp)
+                    }
+                }
             }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(if (isMobile) 16.dp else 24.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                if (embedded) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            onClick = onBack,
+                            shape = CircleShape,
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                            shadowElevation = 1.dp,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .pointerHoverIcon(PointerIcon.Hand)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = NavyPrimary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Profile Settings",
+                            fontSize = if (isMobile) 19.sp else 22.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF0F172A)
+                        )
+                    }
+                }
 
             if (isExpanded) {
                 Row(
@@ -370,6 +439,7 @@ fun ProfileScreen(
                     LogoutButton(onClick = onLogout, height = 48.dp)
                 }
             }
+        }
         }
     }
 

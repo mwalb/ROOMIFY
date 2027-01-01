@@ -51,7 +51,9 @@ import org.com.model.Conversation
 import org.com.model.User
 import org.com.network.ApiClient
 import org.com.ui.components.DashboardAccountMenu
+import org.com.ui.components.EarningsHistogramCard
 import org.com.ui.components.RoomifyLogo
+import org.com.ui.components.RoomifyMessagesWorkspace
 import org.com.ui.components.roomifyAmbientBackground
 import org.com.ui.theme.RoomifyColors
 
@@ -668,132 +670,21 @@ private fun KPICard(title: String, value: String, icon: ImageVector, modifier: M
     }
 }
 
-// Revenue Performance Card
+// Revenue Performance Card (Interactive Histogram)
 @Composable
 private fun RevenuePerformanceCard(propertiesCount: Int) {
     val revenueData = listOf(1.2f, 2.4f, 1.8f, 3.6f, 4.2f, 3.1f)
     val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun")
-    val maxRevenue = revenueData.maxOrNull() ?: 1f
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Color.White,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, CardBorderColor),
-        shadowElevation = 1.dp
-    ) {
-        Column(Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .background(PrimaryColor.copy(alpha = 0.08f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.ShowChart, null, tint = PrimaryColor, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text("Monthly Earnings", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (propertiesCount == 0) {
-                        Surface(
-                            color = Color(0xFFFEF3C7),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                "Sample / Preview",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFD97706),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    Surface(
-                        color = Color(0xFFF1F5F9),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            "${org.com.util.CurrencyManager.selectedCurrency.name} (Millions)",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PrimaryColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            // Chart area with sufficient bottom padding so month labels never clip
-            Column(
-                modifier = Modifier.fillMaxWidth().height(160.dp),
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    revenueData.forEachIndexed { index, value ->
-                        val barRatio = value / maxRevenue
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom
-                        ) {
-                            Text(
-                                text = "${value}M",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryColor,
-                                softWrap = false
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(barRatio.coerceIn(0.1f, 1f))
-                                    .background(
-                                        Brush.verticalGradient(listOf(PrimaryLight, PrimaryColor)),
-                                        RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)
-                                    )
-                            )
-                        }
-                    }
-                }
-
-                // Month tick labels row with >= 24.dp bottom space
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    months.forEach { month ->
-                        Text(
-                            text = month,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = SubtitleColor,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-            }
-        }
-    }
+    EarningsHistogramCard(
+        title = "Monthly Earnings",
+        data = revenueData,
+        labels = months,
+        unitLabel = "${org.com.util.CurrencyManager.selectedCurrency.name} (Millions)",
+        valueSuffix = "M",
+        showSampleBadge = propertiesCount == 0,
+        accentColor = PrimaryColor
+    )
 }
 
 // Quick Action Card
@@ -1259,7 +1150,7 @@ private fun BookingRequestCardItem(booking: Booking, onAccept: () -> Unit, onRej
     }
 }
 
-// TAB 3: Messages Tab View (Split view on Expanded >= 840.dp)
+// TAB 3: Messages Tab View (Fundi-style smart split view on Expanded >= 840.dp)
 @Composable
 private fun MessagesTabView(
     conversations: List<Conversation>,
@@ -1267,127 +1158,19 @@ private fun MessagesTabView(
     isExpanded: Boolean,
     onConversationClick: (Conversation) -> Unit
 ) {
-    var selectedConversation by remember { mutableStateOf<Conversation?>(conversations.firstOrNull()) }
-
-    if (conversations.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Card(
-                modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, CardBorderColor)
-            ) {
-                Column(
-                    modifier = Modifier.padding(36.dp).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(PrimaryColor.copy(alpha = 0.08f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Message, null, tint = PrimaryColor, modifier = Modifier.size(24.dp))
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Text("No messages received yet", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Conversations with potential tenants will appear here.",
-                        fontSize = 14.sp,
-                        color = SubtitleColor,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-    } else if (isExpanded) {
-        // Split view: 38% list, 62% thread panel
-        Row(modifier = Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            // Left List (38%)
-            Surface(
-                modifier = Modifier.weight(0.38f).fillMaxHeight(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, CardBorderColor)
-            ) {
-                LazyColumn(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        Text("Conversations", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A), modifier = Modifier.padding(8.dp))
-                    }
-                    items(conversations) { conv ->
-                        val isSelected = selectedConversation?.conversationId == conv.conversationId
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().clickable { selectedConversation = conv },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) PrimaryColor.copy(alpha = 0.08f) else Color.Transparent
-                        ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(40.dp).clip(CircleShape).background(PrimaryColor.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                                    Text(conv.otherPartyName.take(1).uppercase(), color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(conv.otherPartyName, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
-                                    Text(conv.lastMessage, fontSize = 12.sp, color = SubtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Right Thread Panel (62%)
-            Surface(
-                modifier = Modifier.weight(0.62f).fillMaxHeight(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, CardBorderColor)
-            ) {
-                val activeConv = selectedConversation
-                if (activeConv != null) {
-                    ChatScreen(
-                        currentUser = user,
-                        otherUserName = activeConv.otherPartyName,
-                        otherUserId = activeConv.otherPartyId,
-                        roomId = activeConv.roomId,
-                        roomTitle = activeConv.roomTitle,
-                        onBack = {}
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Select a conversation to view messages", color = SubtitleColor, fontSize = 14.sp)
-                    }
-                }
-            }
-        }
-    } else {
-        // Compact full screen list
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(conversations) { conv ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable { onConversationClick(conv) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, CardBorderColor)
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).background(PrimaryColor.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Chat, null, tint = PrimaryColor, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(conv.otherPartyName.ifBlank { "Tenant" }, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF0F172A))
-                            Spacer(Modifier.height(2.dp))
-                            Text(conv.lastMessage.ifBlank { "New inquiry" }, fontSize = 12.sp, color = SubtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Color.LightGray, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-    }
+    RoomifyMessagesWorkspace(
+        conversations = conversations,
+        currentUser = user,
+        isExpanded = isExpanded,
+        listTitle = "Tenant Inquiries",
+        defaultTopicLabel = "Property Inquiry",
+        openChatLabel = "Open Chat",
+        emptyTitle = "No messages yet",
+        emptySubtitle = "Conversations with tenants will appear here.",
+        selectPrompt = "Select a conversation to reply",
+        onOpenChat = onConversationClick,
+        modifier = Modifier.padding(16.dp)
+    )
 }
 
 @Composable
