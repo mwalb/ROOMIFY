@@ -646,6 +646,7 @@ fun RoomifySidebar(
                             }
                         }
 
+                        val unreadBadgeCount by NotificationBadgeBus.unreadCount.collectAsState()
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -653,33 +654,57 @@ fun RoomifySidebar(
                                 .clickable { onNavigate("profile"); onClose() }
                                 .padding(vertical = 4.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(PrimaryColor.copy(alpha = 0.12f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (!user.profileImage.isNullOrBlank()) {
-                                    RoomifyImage(
-                                        url = user.profileImage,
-                                        contentDescription = "Profile Picture",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                        fallbackContent = {
-                                            Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Box(modifier = Modifier.wrapContentSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(PrimaryColor.copy(alpha = 0.12f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (!user.profileImage.isNullOrBlank()) {
+                                        RoomifyImage(
+                                            url = user.profileImage,
+                                            contentDescription = "Profile",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                            fallbackContent = {
+                                                Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            }
+                                        )
+                                    } else {
+                                        Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
+                                if (unreadBadgeCount > 0) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xFFEF4444),
+                                        border = BorderStroke(1.5.dp, Color.White),
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 3.dp, y = (-3).dp)
+                                            .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
+                                            Text(
+                                                text = if (unreadBadgeCount > 99) "99+" else unreadBadgeCount.toString(),
+                                                color = Color.White,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Black
+                                            )
                                         }
-                                    )
-                                } else {
-                                    Text(user.initials, color = PrimaryColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
                                 }
                             }
                             Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(user.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF111827))
-                                Spacer(Modifier.height(2.dp))
-                                Text(strings.accountSettings, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = TextDarkGray)
-                            }
+                            Text(
+                                text = if (unreadBadgeCount > 0) "Profile ($unreadBadgeCount)" else "Profile",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = Color(0xFF111827),
+                                modifier = Modifier.weight(1f)
+                            )
                             IconButton(onClick = { onLogout(); onClose() }) {
                                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout", tint = Color.Red, modifier = Modifier.size(18.dp))
                             }

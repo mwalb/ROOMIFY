@@ -9,9 +9,9 @@ import org.com.util.PlatformNotifier
 private const val TAG = "RoomifyFCMService"
 
 /**
- * Receives real-time Firebase Cloud Messaging (FCM) pushes from the Roomify backend
- * even when the app is minimized or closed, and renders rich WhatsApp-style notifications
- * with circular sender avatars, inline Quick Reply, and instant silent hot-reload.
+ * Receives real-time high-priority data pushes from the Roomify backend even when the app
+ * is minimized or completely closed — rendering organized Android notifications, updating
+ * the launcher app-icon badge, supporting inline Quick Reply, and triggering silent hot-reload.
  */
 class RoomifyFirebaseMessagingService : FirebaseMessagingService() {
 
@@ -34,9 +34,17 @@ class RoomifyFirebaseMessagingService : FirebaseMessagingService() {
         val body = data["body"]?.takeIf { it.isNotBlank() }
             ?: remoteMessage.notification?.body
             ?: "You have a new update"
+        val badgeCount = data["badgeCount"]?.toIntOrNull()
 
         // Trigger instant silent UI refresh if the app process is alive
-        RoomifyHotReloadBus.notifyMutation(if (type.equals("CHAT", ignoreCase = true)) "chat" else "notifications")
+        val reloadTopic = when (type.uppercase()) {
+            "CHAT" -> "chat"
+            "NEARBY_ROOM", "PROPERTY" -> "rooms"
+            "BOOKING" -> "bookings"
+            "PAYMENT", "ORDER" -> "payments"
+            else -> "notifications"
+        }
+        RoomifyHotReloadBus.notifyMutation(reloadTopic)
 
         if (type.equals("CHAT", ignoreCase = true)) {
             val senderId = data["senderId"]?.toLongOrNull()
@@ -55,12 +63,19 @@ class RoomifyFirebaseMessagingService : FirebaseMessagingService() {
                 roomId = roomId,
                 roomTitle = roomTitle,
                 timestampMs = System.currentTimeMillis(),
-                isSelfReply = false
+                isSelfReply = false,
+                badgeCount = badgeCount
             )
         } else {
             val notifId = data["notificationId"]?.toLongOrNull()
                 ?: data["referenceId"]?.toLongOrNull()
+            val roomId = data["roomId"]?.toLongOrNull()
+                ?: if (type.equals("NEARBY_ROOM", true) || type.equals("PROPERTY", true) || type.equals("PROPERTY_WAITLIST", true)) {
+                    data["referenceId"]?.toLongOrNull()
+                } else null
+            val roomTitle = data["roomTitle"]?.takeIf { it.isNotBlank() }
             val tag = "roomify_alert_${type.lowercase()}_${notifId ?: System.currentTimeMillis()}"
+
             PlatformNotifier.postGeneralNotification(
                 ctx = applicationContext,
                 title = title,
@@ -68,7 +83,10 @@ class RoomifyFirebaseMessagingService : FirebaseMessagingService() {
                 tag = tag,
                 isMessage = false,
                 type = type,
-                notificationIdExtra = notifId
+                notificationIdExtra = notifId,
+                roomIdExtra = roomId,
+                roomTitleExtra = roomTitle,
+                badgeCount = badgeCount
             )
         }
     }

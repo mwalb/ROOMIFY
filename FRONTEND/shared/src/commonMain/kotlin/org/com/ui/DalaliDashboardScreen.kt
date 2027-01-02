@@ -182,7 +182,7 @@ fun DalaliDashboardScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 val currentTitle = when (selectedTab) {
-                                    0 -> "Welcome back, ${user.name}"
+                                    0 -> "Dashboard"
                                     1 -> "My Listings"
                                     2 -> "Pending Requests"
                                     3 -> "Analytics"

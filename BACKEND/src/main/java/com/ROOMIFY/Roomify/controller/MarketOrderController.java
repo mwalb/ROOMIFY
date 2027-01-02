@@ -50,6 +50,9 @@ public class MarketOrderController {
     @Autowired
     private CurrentUserService currentUserService;
 
+    @Autowired
+    private com.ROOMIFY.Roomify.service.NotificationService notificationService;
+
     private static <T> ResponseEntity<ApiResponse<T>> error(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(new ApiResponse<>(false, null, message));
     }
@@ -219,6 +222,13 @@ public class MarketOrderController {
         responseData.put("payment", savedPayment);
         responseData.put("referenceNumber", referenceNo);
 
+        notificationService.notifyMarketOrderEvent(
+                currentUser.getId(),
+                order.getId(),
+                "Order Confirmed (" + formatTzs(amount) + ")",
+                "Your order for '" + (order.getItemTitle() != null ? order.getItemTitle() : "Marketplace Item") + "' is " + order.getStatus() + ". Ref: " + referenceNo
+        );
+
         return ResponseEntity.ok(new ApiResponse<>(true, responseData, "Checkout processed successfully"));
     }
 
@@ -283,6 +293,12 @@ public class MarketOrderController {
         order.setStatus(status.toUpperCase(Locale.ROOT));
         order.setUpdatedAt(LocalDateTime.now());
         MarketOrder saved = marketOrderRepository.save(order);
+        notificationService.notifyMarketOrderEvent(
+                saved.getUserId(),
+                saved.getId(),
+                "Order Update: " + saved.getStatus(),
+                "Your order '" + (saved.getItemTitle() != null ? saved.getItemTitle() : "#" + saved.getId()) + "' is now " + saved.getStatus() + "."
+        );
         return ResponseEntity.ok(new ApiResponse<>(true, saved, "Order status updated to " + status));
     }
 }

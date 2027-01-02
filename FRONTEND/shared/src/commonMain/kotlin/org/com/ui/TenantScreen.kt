@@ -258,23 +258,14 @@ fun TenantScreen(
                                 Column {
                                     when (activeSection) {
                                         "dashboard" -> {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    "Karibu, ${user.name}!",
-                                                    fontSize = if (isMobile) 16.sp else 18.sp,
-                                                    fontWeight = FontWeight.Black,
-                                                    color = Color(0xFF0F172A),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Spacer(Modifier.width(6.dp))
-                                                Icon(
-                                                    imageVector = Icons.Default.WavingHand,
-                                                    contentDescription = null,
-                                                    tint = AccentAmber,
-                                                    modifier = Modifier.size(if (isMobile) 18.dp else 20.dp)
-                                                )
-                                            }
+                                            Text(
+                                                "Dashboard",
+                                                fontSize = if (isMobile) 16.sp else 18.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color(0xFF0F172A),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
                                         "bookings" -> {
                                             Text("My Bookings", fontSize = if (isMobile) 16.sp else 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))

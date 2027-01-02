@@ -528,8 +528,7 @@ fun AdminMainShell(
                     }
 
                     Column(modifier = Modifier.weight(1f, fill = false)) {
-                        val adminName = user.name.ifBlank { "Admin" }
-                        val currentTitle = if (selectedSection == "Overview") "Welcome back, $adminName" else selectedSection
+                        val currentTitle = if (selectedSection == "Overview") "Overview" else selectedSection
                         Text(
                             text = currentTitle,
                             fontSize = if (isSmallScreen) 15.sp else 18.sp,

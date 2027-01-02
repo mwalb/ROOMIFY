@@ -56,6 +56,9 @@ public class PaymentController {
     @Autowired
     private CurrentUserService currentUserService;
 
+    @Autowired
+    private com.ROOMIFY.Roomify.service.NotificationService notificationService;
+
     private static <T> ResponseEntity<ApiResponse<T>> error(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(new ApiResponse<>(false, null, message));
     }
@@ -182,6 +185,17 @@ public class PaymentController {
             room.setUpdatedAt(LocalDateTime.now());
             roomRepository.save(room);
         }
+        String roomLabel = room != null && room.getTitle() != null ? room.getTitle() : "Property";
+        notificationService.notifyPaymentEvent(
+                bookingUserId,
+                ownerId,
+                savedPayment.getId(),
+                roomId,
+                "Payment Recorded (" + formatTzs(amount) + ")",
+                "Your payment for '" + roomLabel + "' is " + status.replace("_", " ") + ". Ref: " + referenceNo,
+                "New Payment Received (" + formatTzs(amount) + ")",
+                "Payment submitted for '" + roomLabel + "' via " + provider + ". Ref: " + referenceNo
+        );
         return ResponseEntity.ok(new ApiResponse<>(true, savedPayment, "Payment processed successfully"));
     }
 
@@ -225,6 +239,17 @@ public class PaymentController {
                 }
             });
         }
+
+        notificationService.notifyPaymentEvent(
+                saved.getUserId(),
+                saved.getOwnerId(),
+                saved.getId(),
+                saved.getRoomId(),
+                "Cash Payment Confirmed",
+                "Your cash payment of " + formatTzs(saved.getAmount()) + " was confirmed by the owner.",
+                null,
+                null
+        );
 
         return ResponseEntity.ok(new ApiResponse<>(true, saved, "Cash payment confirmed successfully"));
     }
@@ -270,6 +295,17 @@ public class PaymentController {
                 }
             });
         }
+
+        notificationService.notifyPaymentEvent(
+                saved.getUserId(),
+                saved.getOwnerId(),
+                saved.getId(),
+                saved.getRoomId(),
+                "Check-In Complete",
+                "Escrow funds (" + formatTzs(saved.getAmount()) + ") have been released to the host.",
+                "Escrow Funds Released",
+                formatTzs(saved.getAmount()) + " has been released to your account after tenant check-in."
+        );
 
         return ResponseEntity.ok(new ApiResponse<>(true, saved, "Escrow funds released to host successfully"));
     }

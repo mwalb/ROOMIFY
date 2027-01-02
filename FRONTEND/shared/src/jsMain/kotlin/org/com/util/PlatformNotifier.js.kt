@@ -62,6 +62,7 @@ actual object PlatformNotifier {
     actual fun onAuthenticatedUserChanged(userId: Long?, userName: String?) {}
 
     actual fun updateUnreadBadgeCount(unreadCount: Int) {
+        NotificationBadgeBus.update(unreadCount)
         try {
             val setTitle: dynamic = js(
                 "(function(c) { if (typeof document !== 'undefined') document.title = c > 0 ? ('(' + c + ') New Message · Roomify') : 'Roomify'; })"

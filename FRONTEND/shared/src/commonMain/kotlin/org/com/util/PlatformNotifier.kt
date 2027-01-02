@@ -34,6 +34,19 @@ object NotificationDeepLinkBus {
 }
 
 /**
+ * Shared live unread notification + message counter observed by minimal top-bar avatars
+ * and the Profile Notification Hub across Android and Web.
+ */
+object NotificationBadgeBus {
+    private val _unreadCount = MutableStateFlow(0)
+    val unreadCount: StateFlow<Int> = _unreadCount
+
+    fun update(count: Int) {
+        _unreadCount.value = count.coerceAtLeast(0)
+    }
+}
+
+/**
  * Cross-platform alert & background notification bridge.
  * - Android: High-importance WhatsApp-style MessagingStyle notifications with circular avatars,
  *   inline Quick Reply, monochrome status-bar icon, FCM push token sync, and WorkManager fallback.

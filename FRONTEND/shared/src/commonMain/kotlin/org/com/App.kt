@@ -557,46 +557,70 @@ fun App() {
         mutableStateOf("map")
     }
 
+    var pendingRoom by remember {
+        mutableStateOf<Room?>(null)
+    }
+
     var activeHeadsUpAlert by remember { mutableStateOf<RoomifyHeadsUpAlert?>(null) }
 
     val authenticatedUser = (authState as? AuthState.Authenticated)?.user
 
-    // Deep-link handler: tapping any Android push notification opens the exact chat or alert directly
+    // Deep-link handler: tapping any Android push notification opens the exact chat, room, or profile alert directly
     val pendingPushTarget by NotificationDeepLinkBus.pendingTarget.collectAsState()
     LaunchedEffect(pendingPushTarget, authenticatedUser?.id, ownerConversations, tenantConversations) {
         val target = pendingPushTarget ?: return@LaunchedEffect
         val user = authenticatedUser ?: return@LaunchedEffect
         NotificationDeepLinkBus.clear()
 
-        if (target.type.equals("CHAT", ignoreCase = true) && target.senderId != null) {
-            val existing = (ownerConversations + tenantConversations).firstOrNull {
-                it.otherPartyId == target.senderId
+        target.notificationId?.let { notifId ->
+            scope.launch {
+                try { RoomifyApi.markNotificationAsRead(notifId) } catch (_: Exception) {}
             }
-            activeConversation = existing ?: Conversation(
-                otherPartyId = target.senderId,
-                otherPartyName = target.senderName?.takeIf { it.isNotBlank() } ?: "Roomify User",
-                otherPartyRole = "",
-                roomId = target.roomId ?: 0L,
-                roomTitle = target.roomTitle ?: "",
-                lastMessage = "",
-                lastMessageTime = "",
-                unreadCount = 0
-            )
-            previousRoute = currentRoute
-            currentRoute = "chat"
-        } else {
-            target.notificationId?.let { notifId ->
-                scope.launch {
-                    try { RoomifyApi.markNotificationAsRead(notifId) } catch (_: Exception) {}
+        }
+
+        val normalizedType = target.type.trim().uppercase()
+        when {
+            normalizedType == "CHAT" && target.senderId != null -> {
+                val existing = (ownerConversations + tenantConversations).firstOrNull {
+                    it.otherPartyId == target.senderId
+                }
+                activeConversation = existing ?: Conversation(
+                    otherPartyId = target.senderId,
+                    otherPartyName = target.senderName?.takeIf { it.isNotBlank() } ?: "Roomify User",
+                    otherPartyRole = "",
+                    roomId = target.roomId ?: 0L,
+                    roomTitle = target.roomTitle ?: "",
+                    lastMessage = "",
+                    lastMessageTime = "",
+                    unreadCount = 0
+                )
+                previousRoute = currentRoute
+                currentRoute = "chat"
+            }
+            (normalizedType == "NEARBY_ROOM" || normalizedType == "PROPERTY" || normalizedType == "PROPERTY_WAITLIST") &&
+                target.roomId != null && target.roomId > 0L -> {
+                val matchedRoom = try { RoomifyApi.getRoomById(target.roomId) } catch (_: Exception) { null }
+                if (matchedRoom != null) {
+                    previousRoute = currentRoute
+                    pendingRoom = matchedRoom
+                    currentRoute = "property_details"
+                } else {
+                    currentRoute = "map"
                 }
             }
-            currentRoute = when {
-                user.isOwner() -> "ownerdashboard"
-                user.isDalali() -> "dalalidashboard"
-                user.isFundi() -> "fundi_dashboard"
-                user.isFurnitureSeller() -> "seller_dashboard"
-                user.isAdmin() || user.isSuperAdmin() -> "admindashboard"
-                else -> "tenant"
+            normalizedType == "SECURITY" || normalizedType == "SYSTEM" -> {
+                previousRoute = currentRoute
+                currentRoute = "profile"
+            }
+            else -> {
+                currentRoute = when {
+                    user.isOwner() -> "ownerdashboard"
+                    user.isDalali() -> "dalalidashboard"
+                    user.isFundi() -> "fundi_dashboard"
+                    user.isFurnitureSeller() -> "seller_dashboard"
+                    user.isAdmin() || user.isSuperAdmin() -> "admindashboard"
+                    else -> "tenant"
+                }
             }
         }
     }
@@ -687,16 +711,16 @@ fun App() {
 
                 if (notifRes != null && notifRes.success && notifRes.data != null) {
                     val notifs = notifRes.data!!
-                    val unreadNotifs = notifs.filter { !it.isRead }
-                    totalUnread += unreadNotifs.size
+                    val unreadNonChatNotifs = notifs.filter { !it.isRead && !it.type.equals("CHAT", ignoreCase = true) }
+                    totalUnread += unreadNonChatNotifs.size
 
                     if (!initialized) {
                         notifs.mapNotNull { it.id }.forEach { seenNotificationIds.add(it) }
                     } else {
                         // Deduplicate: CHAT notifications are already alerted above with richer conversation metadata
-                        val freshNotif = unreadNotifs.firstOrNull { n ->
+                        val freshNotif = unreadNonChatNotifs.firstOrNull { n ->
                             val id = n.id
-                            id != null && id !in seenNotificationIds && !n.type.equals("CHAT", ignoreCase = true)
+                            id != null && id !in seenNotificationIds
                         }
                         notifs.mapNotNull { it.id }.forEach { seenNotificationIds.add(it) }
 
@@ -732,9 +756,7 @@ fun App() {
         }
     }
 
-    var pendingRoom by remember {
-        mutableStateOf<Room?>(null)
-    }
+    // pendingRoom declared above so notification deep-links can open property_details directly.
 
     var restoredRoomIdTarget by remember {
         mutableStateOf(if (initialTamperDetected) null else initialRestoredRoute?.roomId)

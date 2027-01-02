@@ -299,6 +299,13 @@ public class RoomController {
             }
 
             log.info("Room saved successfully with ID {}", saved.getId());
+            try {
+                if ("AVAILABLE".equalsIgnoreCase(saved.getStatus()) || saved.isAvailable()) {
+                    notificationService.notifyNearbyRoomPosted(saved);
+                }
+            } catch (Exception notifEx) {
+                log.warn("Nearby room notification failed for room {}: {}", saved.getId(), notifEx.getMessage());
+            }
             return ResponseEntity.ok(saved);
 
         } catch (Exception e) {

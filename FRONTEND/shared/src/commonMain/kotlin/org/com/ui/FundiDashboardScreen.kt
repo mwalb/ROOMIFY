@@ -746,7 +746,7 @@ private fun FundiOverviewTab(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (isSwahili) "Karibu, ${user.name}" else "Welcome, ${user.name}",
+                                        text = if (isSwahili) "Kituo cha Fundi" else "Fundi Workspace",
                                         color = Color.White,
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.Black

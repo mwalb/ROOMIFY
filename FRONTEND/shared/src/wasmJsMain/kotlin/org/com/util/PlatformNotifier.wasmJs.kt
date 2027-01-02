@@ -126,6 +126,7 @@ actual object PlatformNotifier {
     }
 
     actual fun updateUnreadBadgeCount(unreadCount: Int) {
+        NotificationBadgeBus.update(unreadCount)
         try {
             jsUpdateDocumentTitle(unreadCount)
         } catch (_: Throwable) {

@@ -22,6 +22,8 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     List<ChatMessage> findByReceiverIdAndIsReadFalse(Long receiverId);
 
+    long countByReceiverIdAndIsReadFalse(Long receiverId);
+
     @Query("SELECT m FROM ChatMessage m WHERE m.senderId = :userId OR m.receiverId = :userId ORDER BY m.timestamp DESC, m.id DESC")
     List<ChatMessage> findAllForUserOrderByNewest(@Param("userId") Long userId);
 }

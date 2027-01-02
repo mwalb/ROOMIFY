@@ -2,73 +2,79 @@ package com.ROOMIFY.Roomify.service;
 
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.AndroidConfig;
-import com.google.firebase.messaging.AndroidNotification;
 import com.google.firebase.messaging.ApnsConfig;
 import com.google.firebase.messaging.Aps;
+import com.google.firebase.messaging.ApsAlert;
 import com.google.firebase.messaging.BatchResponse;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.Message;
 import com.google.firebase.messaging.MulticastMessage;
-import com.google.firebase.messaging.Notification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
 public class FCMService {
 
     private static final Logger log = LoggerFactory.getLogger(FCMService.class);
-    private static final String CHANNEL_MESSAGES = "roomify_messages_high";
-    private static final String CHANNEL_ALERTS = "roomify_alerts_high";
+
+    public static final String CHANNEL_MESSAGES = "roomify_messages_high";
+    public static final String CHANNEL_BOOKINGS = "roomify_bookings_high";
+    public static final String CHANNEL_NEARBY_ROOMS = "roomify_nearby_rooms_high";
+    public static final String CHANNEL_PAYMENTS = "roomify_payments_high";
+    public static final String CHANNEL_ACCOUNT = "roomify_account_high";
 
     private boolean isFirebaseAvailable() {
         return !FirebaseApp.getApps().isEmpty();
     }
 
-    private String resolveChannelId(Map<String, String> data) {
-        String type = data != null ? data.getOrDefault("type", "") : "";
-        return "CHAT".equalsIgnoreCase(type) ? CHANNEL_MESSAGES : CHANNEL_ALERTS;
+    public String resolveChannelId(Map<String, String> data) {
+        String type = data != null ? data.getOrDefault("type", "").toUpperCase(Locale.ROOT) : "";
+        return switch (type) {
+            case "CHAT" -> CHANNEL_MESSAGES;
+            case "BOOKING", "SERVICE_REQUEST" -> CHANNEL_BOOKINGS;
+            case "NEARBY_ROOM", "PROPERTY", "PROPERTY_WAITLIST", "OWNER_BROADCAST" -> CHANNEL_NEARBY_ROOMS;
+            case "PAYMENT", "ORDER" -> CHANNEL_PAYMENTS;
+            default -> CHANNEL_ACCOUNT;
+        };
     }
 
-    private String resolveTag(Map<String, String> data) {
-        if (data == null) return "roomify_general";
-        String type = data.getOrDefault("type", "GENERAL");
-        if ("CHAT".equalsIgnoreCase(type)) {
-            String senderId = data.getOrDefault("senderId", data.getOrDefault("referenceId", "chat"));
-            return "roomify_chat_" + senderId;
-        }
-        String refId = data.getOrDefault("referenceId", "");
-        return "roomify_alert_" + type.toLowerCase() + "_" + refId;
-    }
-
-    private AndroidConfig buildHighPriorityAndroidConfig(String title, String body, Map<String, String> data) {
-        String channelId = resolveChannelId(data);
-        AndroidNotification androidNotification = AndroidNotification.builder()
-                .setTitle(title)
-                .setBody(body)
-                .setChannelId(channelId)
-                .setSound("default")
-                .setColor("#1A237E")
-                .setTag(resolveTag(data))
-                .setPriority(AndroidNotification.Priority.MAX)
-                .setVisibility(AndroidNotification.Visibility.PUBLIC)
-                .setDefaultVibrateTimings(true)
-                .build();
-
+    private AndroidConfig buildHighPriorityDataAndroidConfig() {
+        // Data-only HIGH priority Android push guarantees Firebase ALWAYS invokes
+        // RoomifyFirebaseMessagingService.onMessageReceived() even when the app is
+        // in the background or completely closed/swiped away — enabling WhatsApp-style
+        // MessagingStyle, organized category channels, inline Quick Reply, and live
+        // app-icon badge updates.
         return AndroidConfig.builder()
                 .setPriority(AndroidConfig.Priority.HIGH)
-                .setTtl(3600L * 1000L)
-                .setNotification(androidNotification)
+                .setTtl(24L * 3600L * 1000L)
                 .build();
     }
 
-    private ApnsConfig buildApnsConfig() {
+    private ApnsConfig buildApnsConfig(String title, String body, Map<String, String> data) {
+        Aps.Builder apsBuilder = Aps.builder()
+                .setAlert(ApsAlert.builder()
+                        .setTitle(title != null ? title : "Roomify")
+                        .setBody(body != null ? body : "")
+                        .build())
+                .setSound("default");
+
+        if (data != null && data.containsKey("badgeCount")) {
+            try {
+                int badge = Integer.parseInt(data.get("badgeCount"));
+                if (badge >= 0) {
+                    apsBuilder.setBadge(badge);
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+
         return ApnsConfig.builder()
-                .setAps(Aps.builder().setSound("default").build())
+                .setAps(apsBuilder.build())
                 .build();
     }
 
@@ -81,9 +87,10 @@ public class FCMService {
                 }
             }
         }
-        merged.putIfAbsent("title", title != null ? title : "Roomify");
-        merged.putIfAbsent("body", body != null ? body : "");
-        merged.putIfAbsent("channelId", resolveChannelId(data));
+        merged.put("title", title != null && !title.isBlank() ? title : "Roomify");
+        merged.put("body", body != null ? body : "");
+        merged.put("channelId", resolveChannelId(merged));
+        merged.putIfAbsent("timestamp", String.valueOf(System.currentTimeMillis()));
         return merged;
     }
 
@@ -101,20 +108,17 @@ public class FCMService {
         }
 
         try {
-            Notification notification = Notification.builder()
-                    .setTitle(title)
-                    .setBody(body)
+            Map<String, String> mergedData = buildMergedData(title, body, data);
+
+            Message message = Message.builder()
+                    .setToken(fcmToken)
+                    .setAndroidConfig(buildHighPriorityDataAndroidConfig())
+                    .setApnsConfig(buildApnsConfig(title, body, mergedData))
+                    .putAllData(mergedData)
                     .build();
 
-            Message.Builder messageBuilder = Message.builder()
-                    .setToken(fcmToken)
-                    .setNotification(notification)
-                    .setAndroidConfig(buildHighPriorityAndroidConfig(title, body, data))
-                    .setApnsConfig(buildApnsConfig())
-                    .putAllData(buildMergedData(title, body, data));
-
-            String response = FirebaseMessaging.getInstance().send(messageBuilder.build());
-            log.debug("FCM high-priority notification dispatched (messageId={})", response);
+            String response = FirebaseMessaging.getInstance().send(message);
+            log.debug("FCM high-priority background data push dispatched (messageId={})", response);
             return response != null && !response.isBlank();
         } catch (Exception e) {
             log.warn("Failed to send FCM notification: {}", e.getMessage());
@@ -128,19 +132,16 @@ public class FCMService {
         }
 
         try {
-            Notification notification = Notification.builder()
-                    .setTitle(title)
-                    .setBody(body)
+            Map<String, String> mergedData = buildMergedData(title, body, data);
+
+            MulticastMessage message = MulticastMessage.builder()
+                    .addAllTokens(fcmTokens)
+                    .setAndroidConfig(buildHighPriorityDataAndroidConfig())
+                    .setApnsConfig(buildApnsConfig(title, body, mergedData))
+                    .putAllData(mergedData)
                     .build();
 
-            MulticastMessage.Builder messageBuilder = MulticastMessage.builder()
-                    .addAllTokens(fcmTokens)
-                    .setNotification(notification)
-                    .setAndroidConfig(buildHighPriorityAndroidConfig(title, body, data))
-                    .setApnsConfig(buildApnsConfig())
-                    .putAllData(buildMergedData(title, body, data));
-
-            BatchResponse response = FirebaseMessaging.getInstance().sendEachForMulticast(messageBuilder.build());
+            BatchResponse response = FirebaseMessaging.getInstance().sendEachForMulticast(message);
             log.info("FCM multicast complete: success={}, failure={}",
                     response.getSuccessCount(), response.getFailureCount());
         } catch (Exception e) {

@@ -16,6 +16,8 @@ actual object PlatformNotifier {
         println("RoomifyChat [$senderId]: $senderName - $message")
     }
     actual fun onAuthenticatedUserChanged(userId: Long?, userName: String?) {}
-    actual fun updateUnreadBadgeCount(unreadCount: Int) {}
+    actual fun updateUnreadBadgeCount(unreadCount: Int) {
+        NotificationBadgeBus.update(unreadCount)
+    }
     actual fun isAppInBackground(): Boolean = false
 }

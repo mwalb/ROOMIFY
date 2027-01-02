@@ -19,7 +19,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.Volatile
@@ -29,12 +31,21 @@ private const val PREFS_PUSH = "roomify_push_prefs"
 private const val KEY_ACTIVE_USER_ID = "active_user_id"
 private const val KEY_ACTIVE_USER_NAME = "active_user_name"
 private const val KEY_LAST_FCM_TOKEN = "last_fcm_token"
+private const val KEY_UNREAD_BADGE_COUNT = "unread_badge_count"
 
 actual object PlatformNotifier {
+    // 5 Organized High-Importance Channels (all with app-icon launcher badge enabled)
     const val CHANNEL_MESSAGES_ID = "roomify_messages_high"
-    const val CHANNEL_ALERTS_ID = "roomify_alerts_high"
+    const val CHANNEL_BOOKINGS_ID = "roomify_bookings_high"
+    const val CHANNEL_NEARBY_ROOMS_ID = "roomify_nearby_rooms_high"
+    const val CHANNEL_PAYMENTS_ID = "roomify_payments_high"
+    const val CHANNEL_ACCOUNT_ID = "roomify_account_high"
+    const val CHANNEL_ALERTS_ID = CHANNEL_BOOKINGS_ID
+
     const val GROUP_KEY_MESSAGES = "org.com.ROOMIFY_MESSAGES_GROUP"
+    const val GROUP_KEY_ALERTS = "org.com.ROOMIFY_ALERTS_GROUP"
     const val GROUP_SUMMARY_ID = 9000
+    const val GROUP_ALERTS_SUMMARY_ID = 9001
 
     const val ACTION_QUICK_REPLY = "org.com.ACTION_ROOMIFY_QUICK_REPLY"
     const val KEY_QUICK_REPLY_TEXT = "roomify_quick_reply_text"
@@ -68,8 +79,12 @@ actual object PlatformNotifier {
     var onRequestPermissionCallback: (() -> Unit)? = null
 
     fun init(context: Context) {
-        appContext = context.applicationContext
-        ensureNotificationChannels(context.applicationContext)
+        val appCtx = context.applicationContext
+        appContext = appCtx
+        ensureNotificationChannels(appCtx)
+        val savedBadge = appCtx.getSharedPreferences(PREFS_PUSH, Context.MODE_PRIVATE)
+            .getInt(KEY_UNREAD_BADGE_COUNT, 0)
+        NotificationBadgeBus.update(savedBadge)
     }
 
     fun setAppInForeground(foreground: Boolean) {
@@ -98,6 +113,91 @@ actual object PlatformNotifier {
         return context.applicationContext.getSharedPreferences(PREFS_PUSH, Context.MODE_PRIVATE)
             .getString(KEY_LAST_FCM_TOKEN, null)
             ?.takeIf { it.isNotBlank() }
+    }
+
+    fun getSavedBadgeCount(context: Context): Int {
+        return context.applicationContext.getSharedPreferences(PREFS_PUSH, Context.MODE_PRIVATE)
+            .getInt(KEY_UNREAD_BADGE_COUNT, 0)
+            .coerceAtLeast(0)
+    }
+
+    fun bumpAndApplyBadgeCount(context: Context, serverBadgeCount: Int?): Int {
+        val nextCount = if (serverBadgeCount != null && serverBadgeCount >= 0) {
+            serverBadgeCount
+        } else {
+            getSavedBadgeCount(context) + 1
+        }
+        applyLauncherBadgeCount(context, nextCount)
+        return nextCount
+    }
+
+    /**
+     * Updates the unread notification badge on the Roomify Android launcher icon across
+     * Stock Android (notification dot/count), Samsung One UI, Huawei/Honor, Sony, and Xiaomi/OPPO launchers.
+     */
+    fun applyLauncherBadgeCount(context: Context, count: Int) {
+        val safeCount = count.coerceAtLeast(0)
+        val appCtx = context.applicationContext
+        appCtx.getSharedPreferences(PREFS_PUSH, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_UNREAD_BADGE_COUNT, safeCount)
+            .apply()
+        NotificationBadgeBus.update(safeCount)
+
+        val launchClassName = resolveLauncherClassName(appCtx) ?: "org.com.MainActivity"
+
+        // 1. Samsung TouchWiz / One UI / Apex / Nova standard badge broadcast
+        try {
+            val samsungIntent = Intent("android.intent.action.BADGE_COUNT_UPDATE").apply {
+                putExtra("badge_count", safeCount)
+                putExtra("badge_count_package_name", appCtx.packageName)
+                putExtra("badge_count_class_name", launchClassName)
+            }
+            appCtx.sendBroadcast(samsungIntent)
+        } catch (_: Throwable) {}
+
+        // 2. Sony / Xperia / Android OEM broadcast
+        try {
+            val sonyIntent = Intent("com.sonyericsson.home.action.UPDATE_BADGE").apply {
+                putExtra("com.sonyericsson.home.intent.extra.badge.ACTIVITY_NAME", launchClassName)
+                putExtra("com.sonyericsson.home.intent.extra.badge.SHOW_MESSAGE", safeCount > 0)
+                putExtra("com.sonyericsson.home.intent.extra.badge.MESSAGE", safeCount.toString())
+                putExtra("com.sonyericsson.home.intent.extra.badge.PACKAGE_NAME", appCtx.packageName)
+            }
+            appCtx.sendBroadcast(sonyIntent)
+        } catch (_: Throwable) {}
+
+        // 3. Huawei / Honor launcher content provider
+        try {
+            val bundle = Bundle().apply {
+                putString("package", appCtx.packageName)
+                putString("class", launchClassName)
+                putInt("badgenumber", safeCount)
+            }
+            appCtx.contentResolver.call(
+                Uri.parse("content://com.huawei.android.launcher.settings/badge/"),
+                "change_badge",
+                null,
+                bundle
+            )
+        } catch (_: Throwable) {}
+
+        // 4. Clear stale tray notifications if unread count drops to 0
+        if (safeCount == 0) {
+            try {
+                val manager = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                manager?.cancelAll()
+                recentMessagesBySender.clear()
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun resolveLauncherClassName(ctx: Context): String? {
+        return try {
+            ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.component?.className
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     fun clearChatNotificationStack(senderId: Long) {
@@ -130,6 +230,7 @@ actual object PlatformNotifier {
                     remove(KEY_ACTIVE_USER_ID)
                     remove(KEY_ACTIVE_USER_NAME)
                     recentMessagesBySender.clear()
+                    applyLauncherBadgeCount(ctx, 0)
                 }
                 apply()
             }
@@ -142,7 +243,12 @@ actual object PlatformNotifier {
     }
 
     actual fun updateUnreadBadgeCount(unreadCount: Int) {
-        // Android launcher badges sync automatically with active notifications on API 26+
+        val ctx = appContext
+        if (ctx != null) {
+            applyLauncherBadgeCount(ctx, unreadCount)
+        } else {
+            NotificationBadgeBus.update(unreadCount)
+        }
     }
 
     /**
@@ -186,6 +292,7 @@ actual object PlatformNotifier {
     private fun parseLongExtra(intent: Intent, key: String): Long? {
         val extras = intent.extras ?: return null
         if (!extras.containsKey(key)) return null
+        @Suppress("DEPRECATION")
         val raw = extras.get(key)
         return when (raw) {
             is Long -> raw.takeIf { it >= 0L }
@@ -193,6 +300,34 @@ actual object PlatformNotifier {
             is String -> raw.trim().toLongOrNull()?.takeIf { it >= 0L }
             else -> null
         }
+    }
+
+    fun resolveChannelForType(type: String): String = when (type.trim().uppercase()) {
+        "CHAT" -> CHANNEL_MESSAGES_ID
+        "BOOKING", "SERVICE_REQUEST" -> CHANNEL_BOOKINGS_ID
+        "NEARBY_ROOM", "PROPERTY", "PROPERTY_WAITLIST", "OWNER_BROADCAST" -> CHANNEL_NEARBY_ROOMS_ID
+        "PAYMENT", "ORDER" -> CHANNEL_PAYMENTS_ID
+        else -> CHANNEL_ACCOUNT_ID
+    }
+
+    private fun resolveAccentColorForType(type: String): Int = when (type.trim().uppercase()) {
+        "CHAT" -> Color.parseColor("#1A237E")
+        "NEARBY_ROOM", "PROPERTY", "PROPERTY_WAITLIST", "OWNER_BROADCAST" -> Color.parseColor("#059669")
+        "BOOKING", "SERVICE_REQUEST" -> Color.parseColor("#D97706")
+        "PAYMENT", "ORDER" -> Color.parseColor("#0D9488")
+        "SECURITY" -> Color.parseColor("#DC2626")
+        else -> Color.parseColor("#1A237E")
+    }
+
+    private fun resolveCategoryBadgeText(type: String): String = when (type.trim().uppercase()) {
+        "NEARBY_ROOM" -> "NR"
+        "PROPERTY", "PROPERTY_WAITLIST", "OWNER_BROADCAST" -> "RM"
+        "BOOKING" -> "BK"
+        "SERVICE_REQUEST" -> "SV"
+        "PAYMENT" -> "TS"
+        "ORDER" -> "OR"
+        "SECURITY" -> "SC"
+        else -> "RF"
     }
 
     actual fun notifyIncoming(
@@ -232,10 +367,6 @@ actual object PlatformNotifier {
         )
     }
 
-    /**
-     * Appends the user's own inline quick-reply to the active MessagingStyle notification
-     * so it mirrors WhatsApp's immediate visual confirmation right inside the shade.
-     */
     fun appendSelfReplyToNotification(
         ctx: Context,
         senderId: Long,
@@ -264,11 +395,18 @@ actual object PlatformNotifier {
         roomId: Long = 0L,
         roomTitle: String? = null,
         timestampMs: Long = System.currentTimeMillis(),
-        isSelfReply: Boolean = false
+        isSelfReply: Boolean = false,
+        badgeCount: Int? = null
     ) {
         try {
             val appCtx = ctx.applicationContext
             ensureNotificationChannels(appCtx)
+
+            val effectiveBadge = if (!isSelfReply) {
+                bumpAndApplyBadgeCount(appCtx, badgeCount)
+            } else {
+                getSavedBadgeCount(appCtx)
+            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = appCtx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
@@ -382,6 +520,7 @@ actual object PlatformNotifier {
                 .setColor(Color.parseColor("#1A237E"))
                 .setContentTitle(conversationHeader)
                 .setContentText(message)
+                .setNumber(effectiveBadge.coerceAtLeast(1))
                 .setWhen(timestampMs)
                 .setShowWhen(true)
                 .setAutoCancel(true)
@@ -391,12 +530,14 @@ actual object PlatformNotifier {
                 .setOnlyAlertOnce(isSelfReply)
                 .addAction(replyAction)
                 .apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        setBadgeIconType(Notification.BADGE_ICON_SMALL)
+                    }
                     if (contentPendingIntent != null) setContentIntent(contentPendingIntent)
                 }
 
             manager.notify(notifId, builder.build())
 
-            // Post neat Group Summary when 2+ separate conversations have unread notifications
             if (recentMessagesBySender.size >= 2) {
                 val summaryBuilder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     Notification.Builder(appCtx, CHANNEL_MESSAGES_ID)
@@ -409,6 +550,7 @@ actual object PlatformNotifier {
                     .setColor(Color.parseColor("#1A237E"))
                     .setContentTitle("Roomify Messages")
                     .setContentText("${recentMessagesBySender.size} active conversations")
+                    .setNumber(effectiveBadge.coerceAtLeast(1))
                     .setGroup(GROUP_KEY_MESSAGES)
                     .setGroupSummary(true)
                     .setAutoCancel(true)
@@ -428,11 +570,16 @@ actual object PlatformNotifier {
         tag: String = "roomify_alert",
         isMessage: Boolean = false,
         type: String = if (isMessage) "CHAT" else "GENERAL",
-        notificationIdExtra: Long? = null
+        notificationIdExtra: Long? = null,
+        roomIdExtra: Long? = null,
+        roomTitleExtra: String? = null,
+        badgeCount: Int? = null
     ) {
         try {
             val appCtx = ctx.applicationContext
             ensureNotificationChannels(appCtx)
+
+            val effectiveBadge = bumpAndApplyBadgeCount(appCtx, badgeCount)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = appCtx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
@@ -451,6 +598,8 @@ actual object PlatformNotifier {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
                 putExtra(EXTRA_OPEN_TYPE, type)
                 if (notificationIdExtra != null) putExtra(EXTRA_NOTIFICATION_ID, notificationIdExtra)
+                if (roomIdExtra != null && roomIdExtra > 0L) putExtra(EXTRA_ROOM_ID, roomIdExtra)
+                if (!roomTitleExtra.isNullOrBlank()) putExtra(EXTRA_ROOM_TITLE, roomTitleExtra)
             }
             val contentIntent = launchIntent?.let {
                 PendingIntent.getActivity(
@@ -461,9 +610,14 @@ actual object PlatformNotifier {
                 )
             }
 
-            val channelId = if (isMessage) CHANNEL_MESSAGES_ID else CHANNEL_ALERTS_ID
+            val channelId = if (isMessage) CHANNEL_MESSAGES_ID else resolveChannelForType(type)
+            val accentColor = resolveAccentColorForType(type)
             val smallIconRes = resolveSmallIconRes(appCtx)
-            val badgeBitmap = createCircularAvatarBitmap(title, notifId.toLong())
+            val badgeBitmap = createCircularAvatarBitmap(
+                label = resolveCategoryBadgeText(type),
+                seed = notifId.toLong(),
+                explicitBgColor = accentColor
+            )
 
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Notification.Builder(appCtx, channelId)
@@ -474,18 +628,35 @@ actual object PlatformNotifier {
                     .setDefaults(Notification.DEFAULT_ALL)
             }
 
+            val subLabel = when (type.trim().uppercase()) {
+                "NEARBY_ROOM" -> "Nearby Room"
+                "PROPERTY", "PROPERTY_WAITLIST", "OWNER_BROADCAST" -> "Listing Update"
+                "BOOKING" -> "Booking"
+                "PAYMENT" -> "Payment"
+                "ORDER" -> "Order"
+                "SECURITY" -> "Security"
+                "SERVICE_REQUEST" -> "Service"
+                else -> "Roomify"
+            }
+
             val notification = builder
                 .setSmallIcon(smallIconRes)
                 .setLargeIcon(badgeBitmap)
-                .setColor(Color.parseColor("#1A237E"))
+                .setColor(accentColor)
+                .setSubText(subLabel)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(Notification.BigTextStyle().bigText(body))
+                .setNumber(effectiveBadge.coerceAtLeast(1))
+                .setStyle(Notification.BigTextStyle().bigText(body).setSummaryText(subLabel))
                 .setShowWhen(true)
                 .setAutoCancel(true)
-                .setCategory(if (isMessage) Notification.CATEGORY_MESSAGE else Notification.CATEGORY_SOCIAL)
+                .setGroup(GROUP_KEY_ALERTS)
+                .setCategory(if (isMessage) Notification.CATEGORY_MESSAGE else Notification.CATEGORY_EVENT)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        setBadgeIconType(Notification.BADGE_ICON_SMALL)
+                    }
                     if (contentIntent != null) setContentIntent(contentIntent)
                 }
                 .build()
@@ -496,10 +667,6 @@ actual object PlatformNotifier {
         }
     }
 
-    /**
-     * Resolves the pure-white monochrome Roomify vector icon (ic_stat_roomify) required
-     * by Android 12–16 status bars, falling back safely if unavailable.
-     */
     private fun resolveSmallIconRes(ctx: Context): Int {
         val statIcon = ctx.resources.getIdentifier("ic_stat_roomify", "drawable", ctx.packageName)
         if (statIcon != 0) return statIcon
@@ -508,10 +675,11 @@ actual object PlatformNotifier {
         return android.R.drawable.ic_dialog_email
     }
 
-    /**
-     * Generates a crisp WhatsApp-style circular avatar with sender initials & brand-harmonized color.
-     */
-    private fun createCircularAvatarBitmap(label: String, seed: Long): Bitmap {
+    private fun createCircularAvatarBitmap(
+        label: String,
+        seed: Long,
+        explicitBgColor: Int? = null
+    ): Bitmap {
         val size = 128
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -524,7 +692,7 @@ actual object PlatformNotifier {
             Color.parseColor("#7C3AED"),
             Color.parseColor("#059669")
         )
-        val bgColor = palette[((seed.hashCode() and 0x7FFFFFFF) % palette.size)]
+        val bgColor = explicitBgColor ?: palette[((seed.hashCode() and 0x7FFFFFFF) % palette.size)]
 
         val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = bgColor
@@ -532,7 +700,6 @@ actual object PlatformNotifier {
         }
         canvas.drawCircle(size / 2f, size / 2f, size / 2f, circlePaint)
 
-        // Subtle gold accent ring
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#55FFB300")
             style = Paint.Style.STROKE
@@ -578,37 +745,52 @@ actual object PlatformNotifier {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        val msgChannel = NotificationChannel(
-            CHANNEL_MESSAGES_ID,
-            "Messages",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "Incoming chat messages from property owners, agents, and customers"
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0L, 180L, 100L, 180L)
-            enableLights(true)
-            lightColor = Color.parseColor("#1A237E")
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setShowBadge(true)
-            setSound(soundUri, audioAttrs)
+        fun buildChannel(id: String, name: String, desc: String, colorHex: String): NotificationChannel {
+            return NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                description = desc
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0L, 180L, 100L, 180L)
+                enableLights(true)
+                lightColor = Color.parseColor(colorHex)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                setShowBadge(true)
+                setSound(soundUri, audioAttrs)
+            }
         }
 
-        val alertChannel = NotificationChannel(
-            CHANNEL_ALERTS_ID,
-            "Bookings & Alerts",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "Booking updates, property approvals, and Roomify account alerts"
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0L, 150L)
-            enableLights(true)
-            lightColor = Color.parseColor("#FFB300")
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setShowBadge(true)
-            setSound(soundUri, audioAttrs)
-        }
-
-        manager.createNotificationChannel(msgChannel)
-        manager.createNotificationChannel(alertChannel)
+        manager.createNotificationChannels(
+            listOf(
+                buildChannel(
+                    CHANNEL_MESSAGES_ID,
+                    "Messages & Chats",
+                    "Incoming chat messages from property owners, agents, and customers",
+                    "#1A237E"
+                ),
+                buildChannel(
+                    CHANNEL_BOOKINGS_ID,
+                    "Bookings & Approvals",
+                    "Booking requests, acceptances, cancellations, and service updates",
+                    "#D97706"
+                ),
+                buildChannel(
+                    CHANNEL_NEARBY_ROOMS_ID,
+                    "Nearby Rooms & Listings",
+                    "New rooms posted nearby, property verifications, and availability alerts",
+                    "#059669"
+                ),
+                buildChannel(
+                    CHANNEL_PAYMENTS_ID,
+                    "Payments & Orders",
+                    "Payment confirmations, escrow releases, and marketplace order updates",
+                    "#0D9488"
+                ),
+                buildChannel(
+                    CHANNEL_ACCOUNT_ID,
+                    "Account & Security",
+                    "Account verification, welcome messages, sign-in alerts, and security updates",
+                    "#1A237E"
+                )
+            )
+        )
     }
 }

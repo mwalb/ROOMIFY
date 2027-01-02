@@ -33,6 +33,9 @@ public class NotificationService {
     private UserRepository userRepository;
 
     @Autowired
+    private ChatMessageRepository chatMessageRepository;
+
+    @Autowired
     private FCMService fcmService;
 
     @Autowired
@@ -90,9 +93,18 @@ public class NotificationService {
                 });
 
                 if (!targetTokens.isEmpty()) {
+                    long unreadNotifs = 0L;
+                    long unreadChats = 0L;
+                    try {
+                        unreadNotifs = inAppNotificationRepository.countByUserIdAndIsReadFalse(userId);
+                        unreadChats = chatMessageRepository.countByReceiverIdAndIsReadFalse(userId);
+                    } catch (Exception ignored) {}
+                    long totalBadge = Math.max(1L, unreadNotifs + unreadChats);
+
                     Map<String, String> payload = new HashMap<>();
                     payload.put("type", type != null ? type : "GENERAL");
                     payload.put("referenceId", referenceId != null ? referenceId.toString() : "");
+                    payload.put("badgeCount", String.valueOf(totalBadge));
                     if (notification.getId() != null) {
                         payload.put("notificationId", notification.getId().toString());
                     }
@@ -199,6 +211,16 @@ public class NotificationService {
         if (user == null || user.getEmail() == null) return;
 
         try {
+            // 1. Background push + in-app security notice (mirrors email without leaking code on lockscreen)
+            sendInAppAndPush(
+                    user.getId(),
+                    "Password Reset Requested",
+                    "A password reset code has been sent to your email. If this wasn't you, secure your account.",
+                    "SECURITY",
+                    user.getId()
+            );
+
+            // 2. Original email delivery (unchanged)
             String html = emailService.buildPasswordResetEmail(
                     user.getName() != null ? user.getName() : "Roomify User",
                     resetCode
@@ -521,7 +543,12 @@ public class NotificationService {
                     ? "Congratulations! Your property '" + room.getTitle() + "' has been verified and published."
                     : "Your property '" + room.getTitle() + "' requires changes: " + (reason != null ? reason : "Please review details.");
 
-            sendInAppAndPush(room.getPostedBy(), title, msg, "PROPERTY", room.getId());
+            Map<String, String> propMeta = new HashMap<>();
+            propMeta.put("roomId", room.getId() != null ? room.getId().toString() : "");
+            propMeta.put("roomTitle", room.getTitle() != null ? room.getTitle() : "");
+            propMeta.put("status", status != null ? status : "");
+
+            sendInAppAndPush(room.getPostedBy(), title, msg, "PROPERTY", room.getId(), propMeta);
 
             if (ownerEmail != null && !ownerEmail.isBlank()) {
                 String html = emailService.buildPropertyStatusEmail(
@@ -533,9 +560,133 @@ public class NotificationService {
                 emailService.sendEmail(ownerEmail, ownerName, title + ": " + room.getTitle(), html);
             }
 
+            // When a room is newly verified & available, alert nearby room-seekers in the background
+            if (isApproved && ("AVAILABLE".equalsIgnoreCase(room.getStatus()) || room.isAvailable())) {
+                notifyNearbyRoomPosted(room);
+            }
+
         } catch (Exception e) {
             log.error("Error in notifyPropertyStatusUpdated for roomId={}: {}", room.getId(), e.getMessage(), e);
         }
+    }
+
+    @Async
+    public void notifyNearbyRoomPosted(Room room) {
+        if (room == null || room.getId() == null) return;
+        if (!"AVAILABLE".equalsIgnoreCase(room.getStatus()) && !room.isAvailable()) return;
+
+        try {
+            Long posterId = room.getPostedBy();
+            Double roomLat = room.getLatitude();
+            Double roomLng = room.getLongitude();
+            boolean hasRoomCoords = roomLat != null && roomLng != null && (roomLat != 0.0 || roomLng != 0.0);
+
+            String roomAddress = room.getAddress() != null ? room.getAddress().trim() : "";
+            String roomAddressLower = roomAddress.toLowerCase(Locale.ROOT);
+            String roomTitle = room.getTitle() != null && !room.getTitle().isBlank() ? room.getTitle().trim() : "New Room";
+            String priceText = room.getPrice() > 0
+                    ? "TSH " + String.format(Locale.US, "%,.0f", room.getPrice()) + "/mo"
+                    : "Available now";
+
+            // Collect active push-token userIds so mobile users without saved GPS still receive alerts
+            Set<Long> activeTokenUserIds = new HashSet<>();
+            try {
+                for (NotificationToken nt : tokenRepository.findAllActiveTokens()) {
+                    if (nt.getUserId() != null) activeTokenUserIds.add(nt.getUserId());
+                }
+            } catch (Exception ignored) {}
+
+            List<User> allUsers = userRepository.findAll();
+            int notifiedCount = 0;
+            final int MAX_NEARBY_ALERTS = 300;
+            final double NEARBY_RADIUS_KM = 18.0;
+
+            for (User candidate : allUsers) {
+                if (notifiedCount >= MAX_NEARBY_ALERTS) break;
+                if (candidate == null || candidate.getId() == null) continue;
+                if (posterId != null && posterId.equals(candidate.getId())) continue;
+                if ("SUSPENDED".equalsIgnoreCase(candidate.getStatus()) || "DELETED".equalsIgnoreCase(candidate.getStatus())) {
+                    continue;
+                }
+
+                UserRole role = candidate.getRole();
+                boolean isSeekerRole = role == null || role == UserRole.TENANT || role == UserRole.USER;
+                boolean hasToken = activeTokenUserIds.contains(candidate.getId())
+                        || (candidate.getFcmToken() != null && !candidate.getFcmToken().isBlank());
+
+                Double distanceKm = null;
+                if (hasRoomCoords && candidate.getLatitude() != null && candidate.getLongitude() != null
+                        && (candidate.getLatitude() != 0.0 || candidate.getLongitude() != 0.0)) {
+                    distanceKm = haversineKm(roomLat, roomLng, candidate.getLatitude(), candidate.getLongitude());
+                }
+
+                boolean isWithinRadius = distanceKm != null && distanceKm <= NEARBY_RADIUS_KM;
+                boolean matchesArea = !roomAddressLower.isBlank() && matchesUserArea(candidate, roomAddressLower);
+
+                // Notify users who are geographically nearby, in the matching area, or active room-seekers with push tokens
+                if (!isWithinRadius && !matchesArea && !(isSeekerRole && hasToken)) {
+                    continue;
+                }
+
+                String title;
+                if (isWithinRadius) {
+                    title = String.format(Locale.US, "New Room Nearby (%.1f km)", distanceKm);
+                } else if (!roomAddress.isBlank()) {
+                    String shortArea = roomAddress.contains(",") ? roomAddress.substring(0, roomAddress.indexOf(',')).trim() : roomAddress;
+                    title = "New Room in " + (shortArea.length() > 26 ? shortArea.substring(0, 26) : shortArea);
+                } else {
+                    title = "New Room Posted";
+                }
+
+                String body = roomTitle + " • " + priceText
+                        + (!roomAddress.isBlank() ? " • " + roomAddress : "");
+
+                Map<String, String> meta = new HashMap<>();
+                meta.put("roomId", room.getId().toString());
+                meta.put("roomTitle", roomTitle);
+                meta.put("roomAddress", roomAddress);
+                meta.put("roomPrice", String.valueOf((long) room.getPrice()));
+                if (distanceKm != null) {
+                    meta.put("distanceKm", String.format(Locale.US, "%.1f", distanceKm));
+                }
+
+                sendInAppAndPush(candidate.getId(), title, body, "NEARBY_ROOM", room.getId(), meta);
+                notifiedCount++;
+            }
+
+            log.info("Nearby room push dispatched for roomId={} to {} users", room.getId(), notifiedCount);
+        } catch (Exception e) {
+            log.error("Error in notifyNearbyRoomPosted for roomId={}: {}", room.getId(), e.getMessage(), e);
+        }
+    }
+
+    private boolean matchesUserArea(User user, String roomAddressLower) {
+        List<String> userAreas = Arrays.asList(
+                user.getLocationArea(),
+                user.getLocalAuthorityArea(),
+                user.getLocalAuthorityWard(),
+                user.getLocalAuthorityDistrict(),
+                user.getLocalAuthorityRegion()
+        );
+        for (String area : userAreas) {
+            if (area != null && area.trim().length() >= 3) {
+                String token = area.trim().toLowerCase(Locale.ROOT);
+                if (roomAddressLower.contains(token)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private double haversineKm(double lat1, double lon1, double lat2, double lon2) {
+        final double R = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
     @Async
@@ -546,6 +697,11 @@ public class NotificationService {
             List<NotificationSubscription> subs = subscriptionRepository.findByPropertyId(room.getId());
             if (subs == null || subs.isEmpty()) return;
 
+            Map<String, String> meta = new HashMap<>();
+            meta.put("roomId", room.getId().toString());
+            meta.put("roomTitle", room.getTitle() != null ? room.getTitle() : "");
+            meta.put("roomAddress", room.getAddress() != null ? room.getAddress() : "");
+
             for (NotificationSubscription sub : subs) {
                 if (sub.getUserId() == null) continue;
 
@@ -553,7 +709,7 @@ public class NotificationService {
                     String title = "Available Now: " + room.getTitle();
                     String msg = "The property '" + room.getTitle() + "' you subscribed to is now available for rent!";
 
-                    sendInAppAndPush(user.getId(), title, msg, "PROPERTY", room.getId());
+                    sendInAppAndPush(user.getId(), title, msg, "NEARBY_ROOM", room.getId(), meta);
 
                     if (user.getEmail() != null) {
                         String html = emailService.buildAvailabilityAlertEmail(
@@ -585,7 +741,11 @@ public class NotificationService {
             String title = "Tenant Waiting: " + roomTitle;
             String msg = tenantName + " requested to be notified as soon as '" + roomTitle + "' becomes vacant/open.";
 
-            sendInAppAndPush(ownerId, title, msg, "PROPERTY_WAITLIST", room.getId());
+            Map<String, String> meta = new HashMap<>();
+            meta.put("roomId", room.getId().toString());
+            meta.put("roomTitle", roomTitle);
+
+            sendInAppAndPush(ownerId, title, msg, "PROPERTY_WAITLIST", room.getId(), meta);
 
             String ownerEmail = owner != null ? owner.getEmail() : room.getContactEmail();
             if (ownerEmail != null && !ownerEmail.isBlank()) {
@@ -596,6 +756,39 @@ public class NotificationService {
             }
         } catch (Exception e) {
             log.error("Error in notifyOwnerWaitingTenant for roomId={}: {}", room.getId(), e.getMessage(), e);
+        }
+    }
+
+    // =========================================================================
+    // Payment & Marketplace Order Notifications
+    // =========================================================================
+
+    @Async
+    public void notifyPaymentEvent(Long userId, Long ownerId, Long paymentId, Long roomId, String title, String tenantBody, String ownerTitle, String ownerBody) {
+        try {
+            Map<String, String> meta = new HashMap<>();
+            if (roomId != null) meta.put("roomId", roomId.toString());
+            if (paymentId != null) meta.put("paymentId", paymentId.toString());
+
+            if (userId != null && title != null && tenantBody != null) {
+                sendInAppAndPush(userId, title, tenantBody, "PAYMENT", paymentId, meta);
+            }
+            if (ownerId != null && !ownerId.equals(userId) && ownerTitle != null && ownerBody != null) {
+                sendInAppAndPush(ownerId, ownerTitle, ownerBody, "PAYMENT", paymentId, meta);
+            }
+        } catch (Exception e) {
+            log.error("Error in notifyPaymentEvent for paymentId={}: {}", paymentId, e.getMessage(), e);
+        }
+    }
+
+    @Async
+    public void notifyMarketOrderEvent(Long buyerId, Long orderId, String title, String body) {
+        try {
+            if (buyerId != null) {
+                sendInAppAndPush(buyerId, title, body, "ORDER", orderId);
+            }
+        } catch (Exception e) {
+            log.error("Error in notifyMarketOrderEvent for orderId={}: {}", orderId, e.getMessage(), e);
         }
     }
 }

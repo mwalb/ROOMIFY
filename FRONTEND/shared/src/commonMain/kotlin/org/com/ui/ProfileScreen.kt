@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -63,6 +64,10 @@ import org.com.i18n.LocalRoomifyStrings
 import org.com.model.*
 import org.com.network.ApiClient
 import org.com.network.RoomifyApi
+import org.com.util.NotificationDeepLinkBus
+import org.com.util.NotificationLaunchTarget
+import org.com.util.PlatformNotifier
+import org.com.util.formatChatBubbleTime
 
 private val NavyPrimary = Color(0xFF142170)
 
@@ -284,11 +289,13 @@ fun ProfileScreen(
                         }
                     }
 
-                    // Right Column: Settings Sections
+                    // Right Column: Organized Notification Hub & Settings Sections
                     Column(
                         modifier = Modifier.weight(0.62f),
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
+                        ProfileNotificationsHub(user = effectiveUser)
+
                         SettingsSectionCard(
                             headerTitle = "ACCOUNT DETAILS",
                             items = listOf(
@@ -375,6 +382,8 @@ fun ProfileScreen(
                             )
                         }
                     }
+
+                    ProfileNotificationsHub(user = effectiveUser)
 
                     SettingsSectionCard(
                         headerTitle = "ACCOUNT DETAILS",
@@ -633,35 +642,407 @@ private fun AvatarSummary(
             color = Color(0xFF64748B),
             textAlign = TextAlign.Center
         )
+        if (!user.phone.isNullOrBlank()) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = user.phone,
+                fontSize = 12.5.sp,
+                color = Color(0xFF475569),
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
+        }
+        if (!user.bio.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = user.bio,
+                fontSize = 12.sp,
+                color = Color(0xFF64748B),
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
 
-        Surface(
-            color = Color(0xFFEEF2FF),
-            shape = RoundedCornerShape(50),
-            border = BorderStroke(1.dp, Color(0xFFC7D2FE))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                color = Color(0xFFEEF2FF),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, Color(0xFFC7D2FE))
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = when (user.role.uppercase()) {
+                            "OWNER" -> Icons.Default.Business
+                            "DALALI" -> Icons.Default.Handshake
+                            else -> Icons.Default.Person
+                        },
+                        contentDescription = null,
+                        tint = Color(0xFF1E3A8A),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = user.role.uppercase(),
+                        color = Color(0xFF1E3A8A),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            if (user.isVerified()) {
+                Surface(
+                    color = Color(0xFFECFDF5),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, Color(0xFFA7F3D0))
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = null,
+                            tint = Color(0xFF059669),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "VERIFIED",
+                            color = Color(0xFF065F46),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileNotificationsHub(user: User) {
+    val scope = rememberCoroutineScope()
+    var notifications by remember { mutableStateOf<List<InAppNotification>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var selectedFilter by remember { mutableStateOf("ALL") }
+
+    fun loadNotifications() {
+        if (user.id <= 0L) {
+            isLoading = false
+            return
+        }
+        scope.launch {
+            isLoading = true
+            try {
+                val res = RoomifyApi.getInAppNotifications(user.id)
+                if (res.success && res.data != null) {
+                    notifications = res.data.filter { !it.type.equals("CHAT", ignoreCase = true) }
+                }
+            } catch (_: Exception) {
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(user.id) {
+        loadNotifications()
+    }
+
+    val unreadCount = remember(notifications) { notifications.count { !it.isRead } }
+
+    val filtered = remember(notifications, selectedFilter) {
+        when (selectedFilter) {
+            "ROOMS" -> notifications.filter {
+                val t = it.type.uppercase()
+                t == "NEARBY_ROOM" || t == "PROPERTY" || t == "PROPERTY_WAITLIST" || t == "OWNER_BROADCAST"
+            }
+            "BOOKINGS" -> notifications.filter {
+                val t = it.type.uppercase()
+                t == "BOOKING" || t == "SERVICE_REQUEST"
+            }
+            "PAYMENTS" -> notifications.filter {
+                val t = it.type.uppercase()
+                t == "PAYMENT" || t == "ORDER"
+            }
+            "ACCOUNT" -> notifications.filter {
+                val t = it.type.uppercase()
+                t == "SYSTEM" || t == "SECURITY" || t == "GENERAL"
+            }
+            else -> notifications
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = when (user.role.uppercase()) {
-                        "OWNER" -> Icons.Default.Business
-                        "DALALI" -> Icons.Default.Handshake
-                        else -> Icons.Default.Person
-                    },
-                    contentDescription = null,
-                    tint = Color(0xFF1E3A8A),
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(6.dp))
                 Text(
-                    text = user.role.uppercase(),
-                    color = Color(0xFF1E3A8A),
+                    text = "NOTIFICATIONS",
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                    color = Color(0xFF94A3B8)
                 )
+                if (unreadCount > 0) {
+                    Surface(
+                        color = Color(0xFFEF4444),
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = if (unreadCount > 99) "99+" else "$unreadCount new",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            if (unreadCount > 0) {
+                TextButton(
+                    onClick = {
+                        val unreadIds = notifications.filter { !it.isRead }.mapNotNull { it.id }
+                        notifications = notifications.map { it.copy(isRead = true) }
+                        PlatformNotifier.updateUnreadBadgeCount(0)
+                        scope.launch {
+                            unreadIds.forEach { id ->
+                                try { RoomifyApi.markNotificationAsRead(id) } catch (_: Exception) {}
+                            }
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "Mark all read",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = NavyPrimary
+                    )
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Organized Category Filter Chips
+                val categories = listOf(
+                    "ALL" to "All",
+                    "ROOMS" to "Rooms",
+                    "BOOKINGS" to "Bookings",
+                    "PAYMENTS" to "Payments",
+                    "ACCOUNT" to "Account"
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categories.forEach { (key, label) ->
+                        val active = selectedFilter == key
+                        Surface(
+                            onClick = { selectedFilter = key },
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (active) NavyPrimary else Color(0xFFF1F5F9),
+                            border = BorderStroke(1.dp, if (active) NavyPrimary else Color(0xFFE2E8F0))
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (active) Color.White else Color(0xFF475569),
+                                fontSize = 11.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp,
+                            color = NavyPrimary
+                        )
+                    }
+                } else if (filtered.isEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsNone,
+                            contentDescription = null,
+                            tint = Color(0xFF94A3B8),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = "You're all caught up. Background alerts are active.",
+                            fontSize = 13.sp,
+                            color = Color(0xFF64748B)
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        filtered.take(12).forEach { notif ->
+                            val upperType = notif.type.uppercase()
+                            val (icon, tint, bg) = when (upperType) {
+                                "NEARBY_ROOM", "PROPERTY", "PROPERTY_WAITLIST", "OWNER_BROADCAST" ->
+                                    Triple(Icons.Rounded.HomeWork, Color(0xFF059669), Color(0xFFECFDF5))
+                                "BOOKING", "SERVICE_REQUEST" ->
+                                    Triple(Icons.Rounded.EventAvailable, Color(0xFFD97706), Color(0xFFFEF3C7))
+                                "PAYMENT", "ORDER" ->
+                                    Triple(Icons.Rounded.Payments, Color(0xFF0D9488), Color(0xFFCCFBF1))
+                                "SECURITY" ->
+                                    Triple(Icons.Rounded.Security, Color(0xFFDC2626), Color(0xFFFEE2E2))
+                                else ->
+                                    Triple(Icons.Rounded.NotificationsActive, NavyPrimary, Color(0xFFEEF2FF))
+                            }
+
+                            Surface(
+                                onClick = {
+                                    val id = notif.id
+                                    if (!notif.isRead && id != null) {
+                                        notifications = notifications.map {
+                                            if (it.id == id) it.copy(isRead = true) else it
+                                        }
+                                        val remaining = notifications.count { !it.isRead }
+                                        PlatformNotifier.updateUnreadBadgeCount(remaining)
+                                        scope.launch {
+                                            try { RoomifyApi.markNotificationAsRead(id) } catch (_: Exception) {}
+                                        }
+                                    }
+                                    if (upperType == "NEARBY_ROOM" || upperType == "PROPERTY" || upperType == "PROPERTY_WAITLIST") {
+                                        notif.referenceId?.let { refId ->
+                                            NotificationDeepLinkBus.publish(
+                                                NotificationLaunchTarget(
+                                                    type = upperType,
+                                                    roomId = refId,
+                                                    notificationId = id
+                                                )
+                                            )
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (notif.isRead) Color(0xFFFAFAFC) else Color(0xFFF0F4FF),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (notif.isRead) Color(0xFFE2E8F0) else NavyPrimary.copy(alpha = 0.25f)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(bg),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = tint,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = notif.title.ifBlank { "Roomify Alert" },
+                                                fontSize = 13.5.sp,
+                                                fontWeight = if (notif.isRead) FontWeight.SemiBold else FontWeight.Bold,
+                                                color = Color(0xFF0F172A),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            val timeLabel = formatChatBubbleTime(notif.createdAt)
+                                            if (timeLabel.isNotBlank()) {
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    text = timeLabel,
+                                                    fontSize = 10.5.sp,
+                                                    color = Color(0xFF64748B)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = notif.message,
+                                            fontSize = 12.5.sp,
+                                            color = Color(0xFF475569),
+                                            lineHeight = 17.sp,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    if (!notif.isRead) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(top = 6.dp)
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(NavyPrimary)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
