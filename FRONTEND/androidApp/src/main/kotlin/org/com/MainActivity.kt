@@ -1,6 +1,7 @@
 package org.com
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +13,7 @@ import com.google.android.gms.maps.MapsInitializer
 import org.com.auth.initSessionStorage
 import org.com.i18n.AndroidLocalizationPersistence
 import org.com.network.RoomifyHotReloadBus
+import org.com.notifications.RoomifyPushCoordinator
 import org.com.ui.AndroidMapsInitializer
 import org.com.util.PlatformNotifier
 
@@ -19,6 +21,17 @@ class MainActivity : ComponentActivity() {
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ -> }
+
+    private fun requestPostNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                try {
+                    requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +45,13 @@ class MainActivity : ComponentActivity() {
         }
         try {
             PlatformNotifier.init(applicationContext)
+            PlatformNotifier.onPushTokenSyncRequested = { userId ->
+                RoomifyPushCoordinator.syncForUser(applicationContext, userId)
+            }
+            PlatformNotifier.onRequestPermissionCallback = {
+                runOnUiThread { requestPostNotificationsIfNeeded() }
+            }
+            PlatformNotifier.handleLaunchIntent(intent)
         } catch (_: Throwable) {
         }
         try {
@@ -43,14 +63,7 @@ class MainActivity : ComponentActivity() {
         } catch (_: Throwable) {
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                try {
-                    requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } catch (_: Throwable) {
-                }
-            }
-        }
+        requestPostNotificationsIfNeeded()
 
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -58,6 +71,16 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             App()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        try {
+            PlatformNotifier.handleLaunchIntent(intent)
+            RoomifyHotReloadBus.notifyForeground()
+        } catch (_: Throwable) {
         }
     }
 

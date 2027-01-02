@@ -103,16 +103,27 @@ public class NotificationController {
         }
         userId = currentUser.getId();
 
+        String trimmedToken = fcmToken != null ? fcmToken.trim() : "";
+        if (trimmedToken.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new ApiResponse<>(false, null, "FCM token is required"));
+        }
+
         try {
+            // Rebind if this device token was previously registered to another account on the same phone,
+            // avoiding unique-constraint violations on notification_tokens.fcm_token.
             NotificationToken token = tokenRepository
-                    .findByUserId(userId)
-                    .orElse(new NotificationToken());
+                    .findByFcmToken(trimmedToken)
+                    .orElseGet(() -> tokenRepository.findByUserId(currentUser.getId()).orElse(new NotificationToken()));
 
-            token.setUserId(userId);
-            token.setFcmToken(fcmToken);
+            token.setUserId(currentUser.getId());
+            token.setFcmToken(trimmedToken);
             token.setActive(true);
-
             tokenRepository.save(token);
+
+            // Keep users.fcm_token in sync as secondary fallback
+            currentUser.setFcmToken(trimmedToken);
+            userRepository.save(currentUser);
 
             return ResponseEntity.ok(
                     new ApiResponse<>(true, null, "Token saved")

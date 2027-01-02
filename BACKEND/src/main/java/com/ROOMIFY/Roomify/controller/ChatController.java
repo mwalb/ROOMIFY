@@ -74,18 +74,29 @@ public class ChatController {
 
             if (notificationService != null) {
                 try {
-                    String preview = saved.getContent() != null && saved.getContent().length() > 80
-                            ? saved.getContent().substring(0, 80) + "..."
+                    String preview = saved.getContent() != null && saved.getContent().length() > 140
+                            ? saved.getContent().substring(0, 140) + "..."
                             : saved.getContent();
                     String senderName = currentUser.getName() != null && !currentUser.getName().isBlank()
                             ? currentUser.getName()
                             : "Roomify User";
+                    java.util.Map<String, String> chatMeta = new java.util.HashMap<>();
+                    chatMeta.put("senderId", String.valueOf(currentUser.getId()));
+                    chatMeta.put("senderName", senderName);
+                    chatMeta.put("roomId", String.valueOf(saved.getRoomId() != null ? saved.getRoomId() : 0L));
+                    if (saved.getRoomTitle() != null && !saved.getRoomTitle().isBlank()) {
+                        chatMeta.put("roomTitle", saved.getRoomTitle());
+                    }
+                    if (saved.getTimestamp() != null) {
+                        chatMeta.put("timestamp", saved.getTimestamp().toString());
+                    }
                     notificationService.sendInAppAndPush(
                             saved.getReceiverId(),
-                            "New message from " + senderName,
+                            senderName,
                             preview != null ? preview : "You have a new message",
                             "CHAT",
-                            saved.getId()
+                            saved.getId(),
+                            chatMeta
                     );
                 } catch (Exception ignored) {
                 }

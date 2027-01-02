@@ -17,6 +17,12 @@ public interface NotificationTokenRepository extends JpaRepository<NotificationT
     // Find token by user ID
     Optional<NotificationToken> findByUserId(Long userId);
 
+    // Find all tokens registered for a user (supports multi-device delivery)
+    List<NotificationToken> findAllByUserId(Long userId);
+
+    // Find token by exact FCM token value (allows clean rebinding when switching accounts on the same phone)
+    Optional<NotificationToken> findByFcmToken(String fcmToken);
+
     // Find all tokens for a list of users (for sending bulk notifications)
     List<NotificationToken> findAllByUserIdIn(List<Long> userIds);
 

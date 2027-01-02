@@ -1462,6 +1462,15 @@ object RoomifyApi {
         }
     }
 
+    suspend fun registerFcmToken(userId: Long, fcmToken: String): ApiResponse<Unit> {
+        return try {
+            val encodedToken = fcmToken.trim().encodeURLParameter()
+            ApiClient.post("notifications/register-token?userId=$userId&fcmToken=$encodedToken", Unit)
+        } catch (c: CancellationException) { throw c } catch (e: Throwable) {
+            ApiResponse.failure(e.message ?: "Failed to register push token")
+        }
+    }
+
     // ============================================================
     // FORGOT / RESET PASSWORD
     // ============================================================

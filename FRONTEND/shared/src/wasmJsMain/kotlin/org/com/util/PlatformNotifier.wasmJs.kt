@@ -104,6 +104,27 @@ actual object PlatformNotifier {
         }
     }
 
+    actual fun notifyIncomingChat(
+        senderId: Long,
+        senderName: String,
+        message: String,
+        roomId: Long,
+        roomTitle: String?,
+        timestampMs: Long
+    ) {
+        val label = if (!roomTitle.isNullOrBlank()) "$senderName · $roomTitle" else senderName
+        notifyIncoming(
+            title = label,
+            body = message,
+            tag = "roomify_chat_$senderId",
+            isMessage = true
+        )
+    }
+
+    actual fun onAuthenticatedUserChanged(userId: Long?, userName: String?) {
+        // Browser Notification API does not require an Android FCM device token
+    }
+
     actual fun updateUnreadBadgeCount(unreadCount: Int) {
         try {
             jsUpdateDocumentTitle(unreadCount)

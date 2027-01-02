@@ -104,6 +104,7 @@ import org.com.ui.components.RoomifyHeadsUpAlert
 import org.com.ui.components.RoomifyNotificationBanner
 import org.com.ui.components.ServiceRequestModal
 import org.com.ui.theme.RoomifyTheme
+import org.com.util.NotificationDeepLinkBus
 import org.com.util.PlatformNotifier
 import org.com.util.formatChatBubbleTime
 import org.com.viewmodel.MapViewModel
@@ -551,18 +552,66 @@ fun App() {
     var currentRoute by remember {
         mutableStateOf(if (initialTamperDetected) "map" else (initialRestoredRoute?.route ?: "map"))
     }
+    // Track the route the user came from so Back buttons return to the previous dashboard or map
+    var previousRoute by remember {
+        mutableStateOf("map")
+    }
 
     var activeHeadsUpAlert by remember { mutableStateOf<RoomifyHeadsUpAlert?>(null) }
 
     val authenticatedUser = (authState as? AuthState.Authenticated)?.user
+
+    // Deep-link handler: tapping any Android push notification opens the exact chat or alert directly
+    val pendingPushTarget by NotificationDeepLinkBus.pendingTarget.collectAsState()
+    LaunchedEffect(pendingPushTarget, authenticatedUser?.id, ownerConversations, tenantConversations) {
+        val target = pendingPushTarget ?: return@LaunchedEffect
+        val user = authenticatedUser ?: return@LaunchedEffect
+        NotificationDeepLinkBus.clear()
+
+        if (target.type.equals("CHAT", ignoreCase = true) && target.senderId != null) {
+            val existing = (ownerConversations + tenantConversations).firstOrNull {
+                it.otherPartyId == target.senderId
+            }
+            activeConversation = existing ?: Conversation(
+                otherPartyId = target.senderId,
+                otherPartyName = target.senderName?.takeIf { it.isNotBlank() } ?: "Roomify User",
+                otherPartyRole = "",
+                roomId = target.roomId ?: 0L,
+                roomTitle = target.roomTitle ?: "",
+                lastMessage = "",
+                lastMessageTime = "",
+                unreadCount = 0
+            )
+            previousRoute = currentRoute
+            currentRoute = "chat"
+        } else {
+            target.notificationId?.let { notifId ->
+                scope.launch {
+                    try { RoomifyApi.markNotificationAsRead(notifId) } catch (_: Exception) {}
+                }
+            }
+            currentRoute = when {
+                user.isOwner() -> "ownerdashboard"
+                user.isDalali() -> "dalalidashboard"
+                user.isFundi() -> "fundi_dashboard"
+                user.isFurnitureSeller() -> "seller_dashboard"
+                user.isAdmin() || user.isSuperAdmin() -> "admindashboard"
+                else -> "tenant"
+            }
+        }
+    }
+
     LaunchedEffect(authenticatedUser?.id) {
         val currentUser = authenticatedUser
         if (currentUser == null) {
             activeHeadsUpAlert = null
+            PlatformNotifier.onAuthenticatedUserChanged(null, null)
             PlatformNotifier.updateUnreadBadgeCount(0)
             return@LaunchedEffect
         }
 
+        // Immediately sync Android FCM push token & background WorkManager fallback for this user
+        PlatformNotifier.onAuthenticatedUserChanged(currentUser.id, currentUser.name)
         PlatformNotifier.requestPermissionIfNeeded()
 
         var initialized = false
@@ -625,11 +674,12 @@ fun App() {
                                 isMessage = true,
                                 conversation = newestIncoming
                             )
-                            PlatformNotifier.notifyIncoming(
-                                title = senderName,
-                                body = preview,
-                                tag = "roomify_chat_${newestIncoming.otherPartyId}",
-                                isMessage = true
+                            PlatformNotifier.notifyIncomingChat(
+                                senderId = newestIncoming.otherPartyId,
+                                senderName = senderName,
+                                message = preview,
+                                roomId = newestIncoming.roomId ?: 0L,
+                                roomTitle = newestIncoming.roomTitle
                             )
                         }
                     }
@@ -643,9 +693,10 @@ fun App() {
                     if (!initialized) {
                         notifs.mapNotNull { it.id }.forEach { seenNotificationIds.add(it) }
                     } else {
+                        // Deduplicate: CHAT notifications are already alerted above with richer conversation metadata
                         val freshNotif = unreadNotifs.firstOrNull { n ->
                             val id = n.id
-                            id != null && id !in seenNotificationIds
+                            id != null && id !in seenNotificationIds && !n.type.equals("CHAT", ignoreCase = true)
                         }
                         notifs.mapNotNull { it.id }.forEach { seenNotificationIds.add(it) }
 
@@ -677,7 +728,7 @@ fun App() {
                 throw e
             } catch (_: Exception) {
             }
-            delay(6000L)
+            delay(3500L)
         }
     }
 
@@ -1169,10 +1220,7 @@ fun App() {
     // NAVIGATION FUNCTIONS
     // ============================================================
 
-    // Track the route the user came from so Back buttons return to the previous dashboard or map
-    var previousRoute by remember {
-        mutableStateOf("map")
-    }
+    // previousRoute is declared near currentRoute above so notification deep-links can also update it.
 
     fun getRoleHomeRoute(): String {
         val user = (authManager.authState.value as? AuthState.Authenticated)?.user ?: return "map"

@@ -2,6 +2,9 @@ package org.com.auth
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,9 +21,35 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
+import java.security.MessageDigest
 
 private const val TAG = "RoomifyGoogleSignIn"
 private const val FALLBACK_WEB_CLIENT_ID = "662625007473-omvhko9nmerj4slfrsu7cibeeenl6lt7.apps.googleusercontent.com"
+
+private fun readInstalledApkSha1(context: Context): String? {
+    return try {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES
+            )
+            info.signingInfo?.let { si ->
+                if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_SIGNATURES
+            ).signatures
+        }
+        val certBytes = signatures?.firstOrNull()?.toByteArray() ?: return null
+        val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+        digest.joinToString(":") { b -> "%02X".format(b.toInt() and 0xFF) }
+    } catch (_: Throwable) {
+        null
+    }
+}
 
 @Composable
 actual fun rememberGoogleSignInLauncher(): GoogleSignInLauncher {
@@ -94,9 +123,11 @@ actual fun rememberGoogleSignInLauncher(): GoogleSignInLauncher {
                     GoogleSignInErrorStore.recordError("Google sign-in was cancelled.", cancelledByUser = true)
                 }
                 CommonStatusCodes.DEVELOPER_ERROR -> {
+                    val apkSha1 = readInstalledApkSha1(context)
+                    val shaHint = if (apkSha1 != null) " (SHA-1: $apkSha1)" else ""
+                    Log.e(TAG, "DEVELOPER_ERROR (10): Missing Android OAuth client for package=${context.packageName}$shaHint")
                     GoogleSignInErrorStore.recordError(
-                        "Google Sign-In configuration error (Error 10: DEVELOPER_ERROR). " +
-                            "Register this APK's SHA-1 fingerprint for ${context.packageName} in Firebase Console and update google-services.json."
+                        "Google Sign-In config error (Error 10). Add an Android OAuth client in Google Cloud/Firebase for ${context.packageName}$shaHint."
                     )
                 }
                 CommonStatusCodes.NETWORK_ERROR -> {

@@ -38,6 +38,7 @@
         <activity
                 android:name=".MainActivity"
                 android:exported="true"
+                android:launchMode="singleTop"
                 android:windowSoftInputMode="adjustResize">
 
             <intent-filter>
@@ -47,6 +48,35 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Real-time Firebase Cloud Messaging receiver for instant app-to-app push notifications -->
+        <service
+                android:name=".notifications.RoomifyFirebaseMessagingService"
+                android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- WhatsApp-style inline Quick Reply directly from the notification shade -->
+        <receiver
+                android:name=".notifications.RoomifyNotificationReplyReceiver"
+                android:exported="false">
+            <intent-filter>
+                <action android:name="org.com.ACTION_ROOMIFY_QUICK_REPLY" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Default FCM heads-up channel, pure-white monochrome status icon, and Roomify brand accent -->
+        <meta-data
+                android:name="com.google.firebase.messaging.default_notification_icon"
+                android:resource="@drawable/ic_stat_roomify" />
+        <meta-data
+                android:name="com.google.firebase.messaging.default_notification_color"
+                android:value="#1A237E" />
+        <meta-data
+                android:name="com.google.firebase.messaging.default_notification_channel_id"
+                android:value="roomify_messages_high" />
 
         <meta-data
                 android:name="com.google.android.geo.API_KEY"

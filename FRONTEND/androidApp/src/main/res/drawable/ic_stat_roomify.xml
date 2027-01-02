@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Pure-white monochrome Roomify map-pin + roof silhouette for Android status bar -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,2 C7.58,2 4,5.58 4,10 C4,15.25 10.6,20.85 11.45,21.55 C11.77,21.81 12.23,21.81 12.55,21.55 C13.4,20.85 20,15.25 20,10 C20,5.58 16.42,2 12,2 Z M12,5.6 L16.2,8.9 L15.1,10.2 L12,7.8 L8.9,10.2 L7.8,8.9 Z M9.6,10.4 H12.4 C13.85,10.4 14.8,11.15 14.8,12.35 C14.8,13.2 14.3,13.85 13.45,14.12 L15.05,16.4 H13.35 L11.95,14.35 H11.1 V16.4 H9.6 Z M11.1,11.65 V13.15 H12.3 C12.95,13.15 13.3,12.85 13.3,12.4 C13.3,11.95 12.95,11.65 12.3,11.65 Z" />
+</vector>

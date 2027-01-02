@@ -49,6 +49,16 @@ public class NotificationService {
     // =========================================================================
 
     public InAppNotification sendInAppAndPush(Long userId, String title, String message, String type, Long referenceId) {
+        return sendInAppAndPush(userId, title, message, type, referenceId, null);
+    }
+
+    public InAppNotification sendInAppAndPush(
+            Long userId,
+            String title,
+            String message,
+            String type,
+            Long referenceId,
+            Map<String, String> extraData) {
         if (userId == null) return null;
 
         InAppNotification notification = new InAppNotification(userId, title, message, type, referenceId);
@@ -64,21 +74,37 @@ public class NotificationService {
                 }
             }
 
-            // FCM Push notification
+            // High-priority FCM push across all active device tokens + User.fcmToken fallback
             try {
-                tokenRepository.findByUserId(userId).ifPresent(t -> {
+                Set<String> targetTokens = new LinkedHashSet<>();
+                List<NotificationToken> registered = tokenRepository.findAllByUserId(userId);
+                for (NotificationToken t : registered) {
                     if (t.isActive() && t.getFcmToken() != null && !t.getFcmToken().isBlank()) {
-                        fcmService.sendNotificationToUser(
-                                t.getFcmToken(),
-                                title,
-                                message,
-                                Map.of(
-                                        "type", type != null ? type : "GENERAL",
-                                        "referenceId", referenceId != null ? referenceId.toString() : ""
-                                )
-                        );
+                        targetTokens.add(t.getFcmToken().trim());
+                    }
+                }
+                userRepository.findById(userId).ifPresent(u -> {
+                    if (u.getFcmToken() != null && !u.getFcmToken().isBlank()) {
+                        targetTokens.add(u.getFcmToken().trim());
                     }
                 });
+
+                if (!targetTokens.isEmpty()) {
+                    Map<String, String> payload = new HashMap<>();
+                    payload.put("type", type != null ? type : "GENERAL");
+                    payload.put("referenceId", referenceId != null ? referenceId.toString() : "");
+                    if (notification.getId() != null) {
+                        payload.put("notificationId", notification.getId().toString());
+                    }
+                    if (extraData != null) {
+                        extraData.forEach((k, v) -> {
+                            if (k != null && v != null) payload.put(k, v);
+                        });
+                    }
+                    for (String token : targetTokens) {
+                        fcmService.sendNotificationToUser(token, title, message, payload);
+                    }
+                }
             } catch (Exception pushEx) {
                 log.warn("FCM push warning for userId={}: {}", userId, pushEx.getMessage());
             }

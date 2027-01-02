@@ -179,6 +179,25 @@ fun RoomifyNotificationBanner(
                             overflow = TextOverflow.Ellipsis,
                             lineHeight = 17.sp
                         )
+
+                        Spacer(Modifier.height(2.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                color = if (current.isMessage) AlertNavy else badgeBg,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = if (current.isMessage) "Tap to reply" else "View details",
+                                    color = if (current.isMessage) Color.White else accentColor,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                     }
 
                     IconButton(
